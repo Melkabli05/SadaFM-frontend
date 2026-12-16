@@ -52,6 +52,15 @@ import type { VoiceDraft } from '../../../shared/ui/voice-message/voice-recorder
 
 const RECONCILE_READ_TIMEOUT_MS = 8_000;
 
+type HistoryRefresh = string | true | null;
+interface PendingRefresh {
+  requests: boolean;
+  history: HistoryRefresh;
+  live: boolean;
+  retry: boolean;
+}
+
+
 export type ChatItem = Omit<ChatMessage, 'sequence' | 'id'> & {
   id: string | null;
   sequence: number | null;
@@ -186,10 +195,10 @@ export class ChatsStore {
   private historyRequests = new AbortController();
   private epoch = 0;
   private historyEpoch = 0;
-  private refreshQueued = false;
-  private dirty = false;
+  private refreshScheduled = false;
   private refreshing = false;
-  private historyDirty = false;
+  private pendingRefresh: PendingRefresh | null = null;
+  private pendingHistory: { live: boolean; retry: boolean } | null = null;
   private historyEstablished = false;
   private serverSequence: number | null = null;
   // A stable seed for WATCH; live appends must not re-register the subscription.
@@ -421,14 +430,8 @@ export class ChatsStore {
     this.readInFlight.clear();
     this.advanced.clear();
     this.startRetry = null;
-    this.refreshQueued = this.refreshing = this.dirty = this.historyDirty = false;
-    this.liveRefreshPending =
-      this.liveHistoryPending =
-      this.revalidateHistoryPending =
-      this.historyRetryPending =
-        false;
-    this.requestsRefreshPending = false;
-    this.historyRefreshPending = null;
+    this.refreshScheduled = this.refreshing = this.revalidateHistoryPending = false;
+    this.pendingRefresh = this.pendingHistory = null;
     for (const flag of [
       this.loadingInbox,
       this.loadingRequests,
@@ -478,32 +481,43 @@ export class ChatsStore {
     return this.call(source, scope);
   }
 
-  private liveRefreshPending = false;
   private revalidateHistoryPending = false;
-  private liveHistoryPending = false;
-  private historyRetryPending = false;
-  private requestsRefreshPending = false;
-  private historyRefreshPending: string | true | null = null;
 
-  private queueHistory(includeHistory: boolean, delta: string | null): void {
-    if (includeHistory) {
-      this.historyRefreshPending = delta && (this.historyRefreshPending === null || this.historyRefreshPending === delta)
-        ? delta
-        : true;
-    }
+  private queueRefresh(requests: boolean, history: HistoryRefresh, live: boolean, retry: boolean): void {
+    const pending = this.pendingRefresh;
+    const previousHistory = pending?.history ?? null;
+    this.pendingRefresh = {
+      requests: requests || !!pending?.requests,
+      history: previousHistory === null ? history
+        : history === null || previousHistory === history ? previousHistory : true,
+      live: live || !!pending?.live,
+      retry: retry || !!pending?.retry,
+    };
+    this.scheduleRefresh();
   }
 
-  async refresh(includeRequests = true, retryTransient = false, includeHistory = true, delta: string | null = null): Promise<void> {
+  private scheduleRefresh(): void {
+    if (this.refreshScheduled || this.refreshing || !this.pendingRefresh) return;
+    const epoch = this.epoch;
+    this.refreshScheduled = true;
+    queueMicrotask(() => {
+      if (epoch !== this.epoch) return;
+      this.refreshScheduled = false;
+      if (this.refreshing) return;
+      const pending = this.pendingRefresh;
+      this.pendingRefresh = null;
+      if (pending) void this.refresh(pending.requests, pending.retry, pending.history !== null,
+        typeof pending.history === 'string' ? pending.history : null, pending.live);
+    });
+  }
+
+  async refresh(includeRequests = true, retryTransient = false, includeHistory = true, delta: string | null = null, announceIncoming = false): Promise<void> {
     if (!this.account()) return;
     if (this.refreshing) {
-      this.dirty = true;
-      this.requestsRefreshPending ||= includeRequests;
-      this.queueHistory(includeHistory, delta);
+      this.queueRefresh(includeRequests, includeHistory ? delta ?? true : null, announceIncoming, retryTransient);
       return;
     }
     const epoch = this.epoch;
-    const announceIncoming = this.liveRefreshPending;
-    this.liveRefreshPending = false;
     this.refreshing = true;
     try {
       await Promise.all([
@@ -514,11 +528,7 @@ export class ChatsStore {
     } finally {
       if (epoch === this.epoch) {
         this.refreshing = false;
-        if (this.dirty) {
-          this.dirty = false;
-          // Preserve the queued scope instead of turning a narrow refresh into a full reload.
-          this.onSync(false, false, false, false);
-        }
+        this.scheduleRefresh();
       }
     }
   }
@@ -587,22 +597,8 @@ export class ChatsStore {
 
   onSync(live = false, refreshHistory = false, includeRequests = true, includeHistory = true, delta: string | null = null): void {
     if (!this.account()) return;
-    this.liveRefreshPending ||= live && includeHistory;
     this.revalidateHistoryPending ||= refreshHistory;
-    this.requestsRefreshPending ||= includeRequests;
-    this.queueHistory(includeHistory, delta);
-    if (this.refreshQueued) return;
-    const epoch = this.epoch;
-    this.refreshQueued = true;
-    queueMicrotask(() => {
-      if (epoch !== this.epoch) return;
-      this.refreshQueued = false;
-      const includeRequests = this.requestsRefreshPending;
-      const history = this.historyRefreshPending;
-      this.requestsRefreshPending = false;
-      this.historyRefreshPending = null;
-      void this.refresh(includeRequests, true, history !== null, typeof history === 'string' ? history : null);
-    });
+    this.queueRefresh(includeRequests, includeHistory ? delta ?? true : null, live && includeHistory, true);
   }
 
   /** Apply only complete viewer-authorized append windows. Never replace newer local mutations
@@ -612,7 +608,7 @@ export class ChatsStore {
     if (account !== this.account() || id !== this.active() || this.activeStatus() !== 'ACTIVE' ||
         after === null || !this.historyEstablished || this.denied().has(id) ||
         this.loadingHistory() || this.loadingOlder() || this.revalidateHistoryPending ||
-        this.historyDirty || this.historyRefreshPending === true ||
+        this.pendingHistory || this.pendingRefresh?.history === true ||
         page?.hasMore !== false || !Array.isArray(page.messages)) return false;
 
     if (!page.messages.every((row, index, rows) => row?.conversationId === id &&
@@ -867,11 +863,8 @@ export class ChatsStore {
     this.serverSequence = null;
     this.watchSeed.set(null);
     this.watchedConversation = null;
-    this.historyDirty =
-      this.liveHistoryPending =
-      this.revalidateHistoryPending =
-      this.historyRetryPending =
-        false;
+    this.pendingHistory = null;
+    this.revalidateHistoryPending = false;
     this.active.set(id);
     this.detailValue.set(null);
     this.selectedRequest.set(null);
@@ -976,13 +969,14 @@ export class ChatsStore {
     if (!id) return false;
     if (this.loadingHistory() || this.loadingOlder()) {
       if (mode === 'refresh') {
-        this.historyDirty = true;
-        this.liveHistoryPending ||= live;
-        this.historyRetryPending ||= retryTransient;
+        this.pendingHistory = {
+          live: live || !!this.pendingHistory?.live,
+          retry: retryTransient || !!this.pendingHistory?.retry,
+        };
       }
       return false;
     }
-    this.historyDirty = false;
+    this.pendingHistory = null;
     const cursor = this.olderCursor();
     if (mode === 'older' && cursor === null) return false;
     const epoch = this.historyEpoch;
@@ -1010,8 +1004,8 @@ export class ChatsStore {
           );
           if (!historyCurrent()) return false;
           if (page?.hasMore === false && Array.isArray(page.messages) &&
-              this.history() === before && !this.revalidateHistoryPending && !this.historyDirty &&
-              this.historyRefreshPending !== true &&
+              this.history() === before && !this.revalidateHistoryPending && !this.pendingHistory &&
+              this.pendingRefresh?.history !== true &&
               page.messages.every((row, index, rows) => row?.conversationId === id &&
                 typeof row.id === 'string' && typeof row.senderId === 'string' &&
                 typeof row.clientMessageId === 'string' && typeof row.createdAt === 'string' &&
@@ -1171,12 +1165,9 @@ export class ChatsStore {
     } finally {
       if (epoch === this.historyEpoch) {
         busy.set(false);
-        if (this.historyDirty) {
-          const pendingLive = this.liveHistoryPending;
-          const retryPending = this.historyRetryPending;
-          this.liveHistoryPending = this.historyRetryPending = false;
-          void this.fetchHistory('refresh', pendingLive, retryPending);
-        }
+        const pending = this.pendingHistory;
+        this.pendingHistory = null;
+        if (pending) void this.fetchHistory('refresh', pending.live, pending.retry);
       }
     }
     return false;
