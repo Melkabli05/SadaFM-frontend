@@ -7,8 +7,7 @@ import { EMPTY } from 'rxjs';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
 import { PreferencesStore } from '../../../core/preferences/preferences.store';
 import { ChatsAvailability } from '../../../core/services/chats-availability';
-import { ChatsApi } from '../../chats/data-access/chats.api';
-import { ChatSocketService } from '../../chats/data-access/chat-socket.service';
+import { ChatsApi, ChatSocketService } from '../../chats/data-access/chats.api';
 import {
   acceptsMessagingNotice,
   MessagingAttentionService,
