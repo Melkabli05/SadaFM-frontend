@@ -17,7 +17,6 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTimepickerModule } from '@angular/material/timepicker';
 import type {
-  MessagingContactPolicy,
   PreferencesPatch,
   UserPreferences,
 } from '../../../../core/preferences/preferences.store';
@@ -130,32 +129,6 @@ const INVITE_POLICY_OPTIONS: readonly InvitePolicyOption[] = [
   { value: 'NOBODY', label: 'No one' },
 ] as const;
 
-const MESSAGE_POLICY_OPTIONS: readonly {
-  value: MessagingContactPolicy;
-  label: string;
-  description: string;
-  icon: string;
-}[] = [
-  {
-    value: 'OFF',
-    label: 'No one',
-    description: 'Keep incoming messages off.',
-    icon: 'lock_outline',
-  },
-  {
-    value: 'MUTUALS',
-    label: 'Mutual followers',
-    description: 'People who follow each other.',
-    icon: 'people_outline',
-  },
-  {
-    value: 'ALLOW_REQUESTS',
-    label: 'Everyone',
-    description: 'New contacts send a request first.',
-    icon: 'forum',
-  },
-];
-
 @Component({
   selector: 'app-profile-preferences',
   imports: [
@@ -183,13 +156,13 @@ export class ProfilePreferences {
   readonly preferences = input<UserPreferences>();
   readonly preferencesOnline = input(true);
   readonly preferencesError = input(false);
-  readonly messagingPolicySaving = input(false);
-  readonly messagingPolicyLoadError = input(false);
+
+
   readonly pushCapability = input<PushCapability>('unsupported');
   readonly pushEnabled = input(false);
   readonly pushBusy = input(false);
   readonly preferencesChange = output<PreferencesPatch>();
-  readonly messagingPolicyChange = output<MessagingContactPolicy>();
+
   readonly preferencesRetry = output<void>();
   readonly pushToggle = output<boolean>();
   readonly blockedAccountsClicked = output<void>();
@@ -208,12 +181,6 @@ export class ProfilePreferences {
   );
   readonly engagementCategories = ENGAGEMENT_PREFERENCE_CATEGORIES;
   readonly invitePolicyOptions = INVITE_POLICY_OPTIONS;
-  readonly messagePolicyOptions = MESSAGE_POLICY_OPTIONS;
-  readonly selectedMessagePolicy = computed(() =>
-    this.messagePolicyOptions.find(
-      ({ value }) => value === this.preferences()?.privacy.messagingContactPolicy,
-    ),
-  );
   readonly quietPresets = QUIET_HOURS_PRESETS;
   readonly deviceTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
@@ -405,18 +372,6 @@ export class ProfilePreferences {
     const end = this.endValue();
     if (!this.preferencesOnline() || !start || !end || start === end) return;
     this.preferencesChange.emit({ notifications: { quietHours: { start, end, timezone } } });
-  }
-
-  setMessagePolicy(messagingContactPolicy: MessagingContactPolicy): void {
-    const current = this.preferences()?.privacy.messagingContactPolicy;
-    if (
-      !this.preferencesOnline() ||
-      this.messagingPolicySaving() ||
-      !current ||
-      current === messagingContactPolicy
-    )
-      return;
-    this.messagingPolicyChange.emit(messagingContactPolicy);
   }
 
   setInvitePolicy(allowRoomInvites: AllowRoomInvitesPolicy): void {
