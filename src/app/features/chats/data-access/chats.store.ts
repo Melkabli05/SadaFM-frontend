@@ -254,6 +254,12 @@ function safeError(error: unknown, fallback: string): string {
       return 'This conversation changed. Refresh and try again.';
     case 429:
       return 'Too many attempts. Try again in a bit.';
+    case 408:
+    case 500:
+    case 502:
+    case 503:
+    case 504:
+      return 'Messaging is temporarily unavailable. Try again.';
     default:
       return fallback;
   }
@@ -1766,7 +1772,7 @@ export class ChatsStore {
       // A malformed success acknowledgement is an ambiguous commit, not a failed send.
       const error = result.ok ? null : result.error;
       const code = result.ok ? 0 : status(error);
-      const uncertain = code === 0 || code === 502 || code === 504;
+      const uncertain = [0, 408, 500, 502, 503, 504].includes(code);
       this.putOutbox({ ...item, delivery: uncertain ? 'unknown' : 'failed' });
       // A refused write doesn't establish that the account may no longer read this chat.
       // Keep local bytes/text and reconcile against the history endpoint.
@@ -1780,6 +1786,9 @@ export class ChatsStore {
         this.permissionRevision.update((revision) => revision + 1);
       }
       if (!deniedWrite && this.active() === item.conversationId) {
+        this.actionError.set(uncertain
+          ? 'Delivery could not be confirmed. Retry safely if needed.'
+          : safeError(error, 'Message not sent. Try again.'));
         this.deliveryAnnouncement.update(({ revision }) => ({
           kind: item.kind ?? 'TEXT',
           status: uncertain ? 'unknown' : 'failed',
