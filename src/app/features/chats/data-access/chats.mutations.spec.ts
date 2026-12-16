@@ -173,11 +173,11 @@ describe('private chat mutations', () => {
       .expectOne((req) => req.url === url && req.params.get('beforeSequence') === '4')
       .flush({ messages: [message(2), message(3)], nextBeforeSequence: 2 });
     await settleResources();
-    store.onSync(true);
+    store.onSync({ announceIncoming: true });
     await finishReconcile([message(5), message(6)], 5);
     expect(store.messages().map((entry) => entry.id)).toEqual(['m2', 'm3', 'm4', 'm5', 'm6']);
 
-    store.onSync(false, true);
+    store.onSync({ revalidateHistory: true });
     await finishReconcile([message(6)], 6);
     TestBed.tick();
     http
