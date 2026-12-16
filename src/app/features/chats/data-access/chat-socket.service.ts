@@ -6,6 +6,7 @@ import { defer, filter, firstValueFrom, Observable, Subject, switchMap, take, ti
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
 import { ChatsAvailability } from '../../../core/services/chats-availability';
 import type { MessagingNoticeDto } from '../../notifications/models/notification.model';
+import type { MessageUpdates } from './chats.api';
 
 const PROTOCOL = 'sadafm-chat-v1';
 const COMMAND_TIMEOUT_MS = 12_000;
@@ -35,6 +36,13 @@ interface Ack {
   body?: unknown;
   problem?: string;
   retryAfter?: string;
+}
+
+export interface LiveMessageUpdates {
+  readonly revision: number;
+  readonly account: string;
+  readonly conversationId: string;
+  readonly updates: MessageUpdates;
 }
 
 interface SyncState {
@@ -96,6 +104,8 @@ export class ChatSocketService {
   readonly messagingHistoryRevision = computed(() => this.sync().historyRevision);
   readonly messagingRefreshLive = computed(() => this.sync().live);
   readonly messagingConversation = computed(() => this.sync().conversationId);
+  private readonly updateEvents = new Subject<LiveMessageUpdates>();
+  readonly messageUpdates = this.updateEvents.asObservable();
   private readonly noticeEvents = new Subject<MessagingNoticeDto>();
   readonly messagingNotices = this.noticeEvents.asObservable();
   private readonly seen = new Set<string>();
@@ -212,8 +222,17 @@ export class ChatSocketService {
                 const invalidated = frame['invalidateHistory'] !== false;
                 this.serverRevision = revision;
                 const id = frame['conversationId'];
-                this.reconcile(!gap, gap || invalidated,
-                  !gap && !invalidated && typeof id === 'string' && UUID.test(id) ? id : null);
+                const scope = !gap && !invalidated && typeof id === 'string' && UUID.test(id) ? id : null;
+                this.reconcile(!gap, gap || invalidated, scope);
+                const updates = frame['updates'];
+                if (scope && updates && typeof updates === 'object' &&
+                    'messages' in updates && Array.isArray(updates.messages) &&
+                    'hasMore' in updates && typeof updates.hasMore === 'boolean') {
+                  this.updateEvents.next({
+                    revision: this.messagingRefresh(), account, conversationId: scope,
+                    updates: updates as MessageUpdates,
+                  });
+                }
               } else if (frame['type'] === 'notice') {
                 const notice = noticeFrom(frame['body']);
                 if (!notice || this.seen.has(notice.id)) return;
