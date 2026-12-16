@@ -31,19 +31,28 @@
 .message-action-reaction-strip {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   padding: var(--sp-xxs);
   border-block-end: 1px solid var(--mat-sys-outline-variant);
 }
 
 .message-action-reaction-strip button {
   flex: 0 0 var(--touch-min);
+  display: grid;
+  place-items: center;
   inline-size: var(--touch-min);
   min-inline-size: var(--touch-min);
   min-block-size: var(--touch-min);
-  justify-content: center;
-  padding-inline: var(--sp-xs);
-  font-size: 1.125rem;
+  padding: 0;
+  text-align: center;
   border-radius: var(--r-full);
+}
+
+.message-action-reaction-strip button span {
+  display: block;
+  font-size: 1.125rem;
+  line-height: 1;
+  text-align: center;
 }
 
 .message-action-reaction-strip button[aria-checked='true'] {
