@@ -233,7 +233,8 @@
                     title="Start a conversation"
                     message="Find a language partner and say hello."
                   >
-                    <a matButton="filled" routerLink="/people">Explore people</a>
+                    <button matButton="filled" type="button" (click)="chooseRecipient()">New message</button>
+                    <a matButton="text" routerLink="/people">Explore people</a>
                   </app-empty-state>
                 }
               }
@@ -294,6 +295,20 @@
               }
             </h2>
           </div>
+          @if (person && canSend() && app.inRoom()) {
+            @if (app.activeRoomId(); as roomId) {
+              @if (store.accountId(); as accountId) {
+                <app-chat-room-invite
+                  [accountId]="accountId"
+                  [roomId]="roomId"
+                  [roomTitle]="app.activeRoomTitle()"
+                  [participantId]="person.id"
+                  [participantName]="person.displayName"
+                  [disabled]="offline()"
+                />
+              }
+            }
+          }
           @if (person || blockTarget()) {
             <button
               #conversationMenuTrigger="matMenuTrigger"
