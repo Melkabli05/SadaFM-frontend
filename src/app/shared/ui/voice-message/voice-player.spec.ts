@@ -1,3 +1,4 @@
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
@@ -35,7 +36,7 @@ describe('VoicePlayer', () => {
   it('shows total time idle and elapsed time during playback, with a named native seek control', () => {
     const { fixture, host, audio, play, seek } = create();
     expect(host.querySelector('.time')?.textContent?.trim()).toContain('0:18');
-    expect(play.getAttribute('aria-label')).toBe('Play voice message');
+    expect(play.getAttribute('aria-label')).toBe('Play voice message, 18 seconds');
     expect(seek.disabled).toBe(true);
     expect(host.querySelectorAll('.wave span')).toHaveLength(4);
 
@@ -50,22 +51,39 @@ describe('VoicePlayer', () => {
     expect(play.classList.contains('playing')).toBe(true);
     expect(play.getAttribute('aria-label')).toBe('Pause voice message');
     expect(seek.getAttribute('aria-label')).toBe('Voice message position');
-    expect(seek.getAttribute('aria-valuetext')).toBe('0:06 of 0:18');
+    expect(seek.getAttribute('aria-valuetext')).toBe('6 seconds of 18 seconds');
+    expect(play.getAttribute('aria-description')).toBe('6 seconds of 18 seconds');
     expect(seek.disabled).toBe(false);
 
     seek.value = '10';
     seek.dispatchEvent(new Event('input'));
     fixture.detectChanges();
     expect(audio.currentTime).toBe(10);
-    expect(seek.getAttribute('aria-valuetext')).toBe('0:10 of 0:18');
+    expect(seek.getAttribute('aria-valuetext')).toBe('10 seconds of 18 seconds');
   });
 
-  it('changes playback speed without reloading or replacing the audio element', () => {
+  it('offers every speed directly and marks the chosen setting without reloading audio', () => {
     const { fixture, host, audio, rate } = create();
+    const overlay = TestBed.inject(OverlayContainer).getContainerElement();
     rate.click();
     fixture.detectChanges();
-    expect(audio.playbackRate).toBe(1.5);
-    expect(rate.getAttribute('aria-label')).toContain('1.5 times');
+    const options = [...overlay.querySelectorAll<HTMLButtonElement>('[role=menuitemradio]')];
+    expect(options.map((option) => option.getAttribute('aria-label'))).toEqual([
+      '0.75 times',
+      '1 times',
+      '1.5 times',
+      '2 times',
+    ]);
+    expect(options.map((option) => option.getAttribute('aria-checked'))).toEqual([
+      'false',
+      'true',
+      'false',
+      'false',
+    ]);
+    options[3]?.click();
+    fixture.detectChanges();
+    expect(audio.playbackRate).toBe(2);
+    expect(rate.getAttribute('aria-label')).toBe('Playback speed, 2 times');
     expect(host.querySelector('audio')).toBe(audio);
   });
 
@@ -84,6 +102,7 @@ describe('VoicePlayer', () => {
     fixture.detectChanges();
     expect(document.activeElement).toBe(play);
     expect(play.getAttribute('aria-disabled')).toBe('true');
+    expect(play.getAttribute('aria-label')).toBe('Loading voice message');
     await fixture.whenStable();
     fixture.detectChanges();
     expect(play.getAttribute('aria-label')).toBe('Retry voice message');

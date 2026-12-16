@@ -1,0 +1,29 @@
+@if (image(); as image) {
+  <img
+    [src]="image.url"
+    [alt]="description()"
+    [attr.width]="image.width"
+    [attr.height]="image.height"
+    [class.sized]="image.width && image.height"
+    [style.--gif-width]="image.width ? image.width + 'px' : null"
+    [style.--gif-ratio]="image.width && image.height ? image.width / image.height : null"
+    loading="lazy"
+    decoding="async"
+    referrerpolicy="no-referrer"
+    (error)="onImageError(image.url)"
+  />
+} @else {
+  <div class="placeholder">
+    <mat-icon aria-hidden="true">gif_box</mat-icon>
+    <span dir="auto">{{ description() }}</span>
+  </div>
+}
+@if (canPlay()) {
+  <button type="button" matButton="tonal" (click)="toggle()">
+    <mat-icon aria-hidden="true">{{ playing() ? 'pause' : 'play_arrow' }}</mat-icon>
+    {{ playing() ? 'Pause GIF' : 'Play GIF' }}
+  </button>
+}
+@if (failed()) {
+  <span class="error" role="status">Couldn't load GIF.</span>
+}

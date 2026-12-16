@@ -81,6 +81,7 @@
                 [routerLink]="['/chats', request.conversationId]"
                 [queryParams]="{ view: 'requests' }"
                 [attr.aria-current]="id() === request.conversationId ? 'page' : null"
+                [attr.data-conversation-id]="request.conversationId"
               >
                 @if (requesterProfiles().get(request.requesterId); as sender) {
                   <app-user-avatar
@@ -140,6 +141,7 @@
                 [routerLink]="['/chats', row.conversationId]"
                 [queryParams]="inboxParams()"
                 [attr.aria-current]="id() === row.conversationId ? 'page' : null"
+                [attr.data-conversation-id]="row.conversationId"
               >
                 <app-user-avatar
                   class="avatar"
@@ -289,8 +291,9 @@
               }
             </h2>
           </div>
-          @if (person) {
+          @if (person || hasMessageActions()) {
             <button
+              #messageActionsToggle="matMenuTrigger"
               mat-icon-button
               type="button"
               aria-label="Conversation settings"
@@ -299,9 +302,23 @@
               <mat-icon aria-hidden="true">more_vert</mat-icon>
             </button>
             <mat-menu #threadActions="matMenu" aria-label="Conversation settings">
-              <button mat-menu-item type="button" (click)="previewProfile()">
-                <mat-icon aria-hidden="true">person_outline</mat-icon> View profile
-              </button>
+              @if (person) {
+                <button mat-menu-item type="button" (click)="previewProfile()">
+                  <mat-icon aria-hidden="true">person_outline</mat-icon> View profile
+                </button>
+              }
+              @if (hasMessageActions()) {
+                <button
+                  mat-menu-item
+                  type="button"
+                  (click)="messageActionsMode.set(!messageActionsMode())"
+                >
+                  <mat-icon aria-hidden="true">{{
+                    messageActionsMode() ? 'done' : 'touch_app'
+                  }}</mat-icon>
+                  {{ messageActionsMode() ? 'Done selecting' : 'Message actions' }}
+                </button>
+              }
               @if (canMute()) {
                 <button
                   mat-menu-item
@@ -405,9 +422,14 @@
               </mat-menu>
             </div>
           } @else {
+            @if (messageActionsMode()) {
+              <p class="message-actions-hint" role="status">Choose the actions beside a message.</p>
+            }
             <div
               class="history"
               #history
+              [class.action-selection]="messageActionsMode()"
+              (keydown)="handleMessageActionKey($event)"
               (scroll)="onScroll(history)"
               role="region"
               aria-label="Message history"
@@ -442,8 +464,7 @@
                 @for (row of messageRows(); track row.message.key) {
                   @let msg = row.message;
                   @let own = msg.senderId === store.accountId();
-                  @let canAct =
-                    !msg.deletedAt && (msg.text || (!own && msg.delivery === 'sent' && msg.id));
+                  @let canAct = hasMessageActions() && canActOnMessage(msg);
                   @let showTimestamp = !row.connectsAfter && msg.delivery === 'sent';
                   @let mediaMessage =
                     !msg.deletedAt &&
@@ -467,8 +488,7 @@
                     [class.entering]="enteringMessage() === msg.key"
                     [class.has-actions]="canAct"
                     [class.voice-message]="mediaMessage && msg.kind === 'VOICE'"
-                    [class.actions-revealed]="revealedActions() === msg.key"
-                    (pointerup)="canAct && revealMessageActions($event, msg.key)"
+                    (pointerdown)="canAct && startMessageHold($event)"
                     [attr.data-sequence]="msg.sequence"
                   >
                     <span class="sr-only"
@@ -478,30 +498,18 @@
                           : conversation()?.participant?.displayName || 'Other participant'
                       }}:
                     </span>
+                    @if (msg.delivery === 'sent' && !showTimestamp) {
+                      <time class="sr-only" [attr.datetime]="msg.createdAt">{{
+                        msg.createdAt | date: 'shortTime'
+                      }}</time>
+                    }
                     <div class="message-main">
                       @if (!msg.deletedAt && msg.kind === 'GIF') {
-                        @let gif = msg.gif;
-                        @let rendition = gif ? gifDisplay(gif) : null;
-                        <div class="bubble media-bubble" [class.gif-bubble]="rendition !== null">
-                          @if (rendition) {
-                            <img
-                              [src]="rendition.url"
-                              [alt]="gif?.altText || 'GIF'"
-                              [attr.width]="rendition.width"
-                              [attr.height]="rendition.height"
-                              [class.gif-sized]="rendition.width && rendition.height"
-                              [style.--gif-width]="rendition.width ? rendition.width + 'px' : null"
-                              [style.--gif-ratio]="
-                                rendition.width && rendition.height
-                                  ? rendition.width / rendition.height
-                                  : null
-                              "
-                              loading="lazy"
-                              decoding="async"
-                              referrerpolicy="no-referrer"
-                            />
+                        <div class="bubble media-bubble" [class.gif-bubble]="msg.gif">
+                          @if (msg.gif; as gif) {
+                            <app-chat-gif-media [gif]="gif" />
                           } @else {
-                            <span>{{ gif?.altText || 'GIF' }}</span>
+                            <span>GIF</span>
                           }
                         </div>
                       } @else if (
@@ -527,9 +535,9 @@
                         </div>
                       } @else {
                         <div class="bubble" dir="auto">
-                          {{
+                          <span class="message-text">{{
                             msg.deletedAt ? 'Message deleted' : msg.text || 'Message unavailable'
-                          }}
+                          }}</span>
                           @if (showTimestamp) {
                             <ng-container [ngTemplateOutlet]="messageTimestamp" />
                           }
@@ -540,12 +548,29 @@
                           mat-icon-button
                           type="button"
                           class="media-actions"
+                          #messageActionTrigger="matMenuTrigger"
                           [matMenuTriggerFor]="messageActions"
-                          aria-label="Message actions"
+                          (menuOpened)="setOpenedMessageMenu(msg.key, messageActionTrigger)"
+                          (menuClosed)="clearOpenedMessageMenu(msg.key)"
+                          [attr.aria-label]="
+                            'Message actions for ' +
+                            (own ? 'your ' : 'received ') +
+                            (msg.kind === 'GIF'
+                              ? 'GIF'
+                              : msg.kind === 'VOICE'
+                                ? 'voice message'
+                                : 'message') +
+                            ' at ' +
+                            (msg.createdAt | date: 'shortTime')
+                          "
                         >
                           <mat-icon aria-hidden="true">more_horiz</mat-icon>
                         </button>
-                        <mat-menu #messageActions="matMenu" aria-label="Message actions">
+                        <mat-menu
+                          #messageActions="matMenu"
+                          aria-label="Message actions"
+                          (closed)="restoreClosedMessageMenu($event, messageActionTrigger)"
+                        >
                           @if (msg.text) {
                             <button mat-menu-item type="button" (click)="copyMessage(msg.text)">
                               <mat-icon aria-hidden="true">content_copy</mat-icon> Copy text

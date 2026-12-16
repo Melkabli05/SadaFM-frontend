@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
 
 @Injectable({ providedIn: 'root' })
 class VoicePlayback {
@@ -34,10 +35,20 @@ export function voiceTime(seconds: number): string {
   return Math.floor(whole / 60) + ':' + String(whole % 60).padStart(2, '0');
 }
 
+function spokenTime(seconds: number): string {
+  const total = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0));
+  const minutes = Math.floor(total / 60);
+  const rest = total % 60;
+  const secondsLabel = `${rest} ${rest === 1 ? 'second' : 'seconds'}`;
+  return minutes
+    ? `${minutes} ${minutes === 1 ? 'minute' : 'minutes'} ${secondsLabel}`
+    : secondsLabel;
+}
+
 @Component({
   selector: 'app-voice-player',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatButtonModule, MatIconModule],
+  imports: [MatButtonModule, MatIconModule, MatMenuModule],
   template: `
     <audio
       #audio
@@ -59,13 +70,8 @@ export function voiceTime(seconds: number): string {
         class="play"
         [class.playing]="playing()"
         [attr.aria-disabled]="playDisabled()"
-        [attr.aria-label]="
-          failed()
-            ? 'Retry voice message'
-            : playing()
-              ? 'Pause voice message'
-              : 'Play voice message'
-        "
+        [attr.aria-label]="playLabel()"
+        [attr.aria-description]="playing() ? positionLabel() : null"
         (click)="toggle()"
       >
         <mat-icon aria-hidden="true">{{
@@ -89,7 +95,7 @@ export function voiceTime(seconds: number): string {
           [value]="cursor()"
           [disabled]="total() <= 0 || !seekable()"
           aria-label="Voice message position"
-          [attr.aria-valuetext]="elapsedLabel() + ' of ' + totalLabel()"
+          [attr.aria-valuetext]="positionLabel()"
           (input)="seek($event)"
         />
       </div>
@@ -101,12 +107,28 @@ export function voiceTime(seconds: number): string {
         matButton
         type="button"
         class="rate"
-        [attr.aria-label]="'Playback speed ' + rate() + ' times. Change speed'"
-        (click)="cycleRate()"
+        [attr.aria-label]="'Playback speed, ' + rate() + ' times'"
+        [matMenuTriggerFor]="speedMenu"
       >
         <bdi>{{ rate() }}×</bdi>
       </button>
-      <span class="status" role="status" [class.failed]="failed()">
+      <mat-menu #speedMenu="matMenu" aria-label="Playback speed">
+        <ng-template matMenuContent>
+          @for (option of rates; track option) {
+            <button
+              mat-menu-item
+              role="menuitemradio"
+              [attr.aria-checked]="rate() === option"
+              [attr.aria-label]="option + ' times'"
+              (click)="selectRate(option)"
+            >
+              <mat-icon aria-hidden="true">{{ rate() === option ? 'check' : '' }}</mat-icon>
+              <bdi>{{ option }}×</bdi>
+            </button>
+          }
+        </ng-template>
+      </mat-menu>
+      <span class="status" role="status" aria-atomic="true" [class.failed]="failed()">
         @if (failed()) {
           Couldn’t play audio
         } @else if (loading() && !playing()) {
@@ -259,7 +281,8 @@ export class VoicePlayer implements OnDestroy {
   readonly playing = signal(false);
   readonly loading = signal(false);
   readonly failed = signal(false);
-  readonly rate = signal(1);
+  readonly rates = [0.75, 1, 1.5, 2] as const;
+  readonly rate = signal<(typeof this.rates)[number]>(1);
   readonly playDisabled = computed(
     () => (!this.src() && !this.loadSource()) || (this.loading() && !this.playing()),
   );
@@ -267,6 +290,17 @@ export class VoicePlayer implements OnDestroy {
   readonly progress = computed(() => (this.total() > 0 ? this.cursor() / this.total() : 0));
   readonly elapsedLabel = computed(() => voiceTime(this.cursor()));
   readonly totalLabel = computed(() => voiceTime(this.total()));
+  readonly positionLabel = computed(
+    () => `${spokenTime(this.cursor())} of ${spokenTime(this.total())}`,
+  );
+  readonly playLabel = computed(() => {
+    if (this.failed()) return 'Retry voice message';
+    if (this.playing()) return 'Pause voice message';
+    if (this.loading()) return 'Loading voice message';
+    return this.total() > 0
+      ? `Play voice message, ${spokenTime(this.total())}`
+      : 'Play voice message';
+  });
   readonly bars = computed(() =>
     this.waveform().length
       ? this.waveform()
@@ -350,11 +384,9 @@ export class VoicePlayer implements OnDestroy {
     this.update();
   }
 
-  cycleRate(): void {
-    const rates = [1, 1.5, 2, 0.75];
-    const next = rates[(rates.indexOf(this.rate()) + 1) % rates.length]!;
-    this.rate.set(next);
-    this.audio().nativeElement.playbackRate = next;
+  selectRate(rate: (typeof this.rates)[number]): void {
+    this.rate.set(rate);
+    this.audio().nativeElement.playbackRate = rate;
   }
 
   onPlaying(): void {

@@ -23,6 +23,16 @@ describe('NotificationStreamService & SSE parser', () => {
     expect(second.remainder).toBe('');
   });
 
+  it('keeps reconciliation quiet and recognizes only live messaging refresh hints', () => {
+    const { events } = parseSseFrames(
+      'event: messaging.refresh\ndata: 3\n\n:live\nevent: messaging.refresh\ndata: 4\n\n',
+    );
+    expect(events).toEqual([
+      { id: null, event: 'messaging.refresh', data: '3' },
+      { id: null, event: 'messaging.refresh', data: '4', live: true },
+    ]);
+  });
+
   it('computes jittered exponential backoff clamped between 2s and 30s and parses Retry-After', () => {
     expect(computeBackoffWithJitterMs(0, 0.5)).toBe(2000);
     expect(computeBackoffWithJitterMs(1, 0.5)).toBe(4000);

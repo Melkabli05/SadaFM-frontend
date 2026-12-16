@@ -1,12 +1,17 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
   OnDestroy,
+  afterNextRender,
   computed,
   effect,
+  inject,
   input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { VoicePlayer, voiceTime } from './voice-player';
@@ -36,11 +41,19 @@ export function isVoiceRecordingSupported(): boolean {
   template: `
     <div class="recorder" [class.preview]="draft()">
       @if (draft(); as preview) {
-        <app-voice-player
-          [src]="previewUrl()"
-          [durationMs]="preview.durationMs"
-          [waveform]="preview.waveform"
-        />
+        <div
+          #previewFocus
+          class="preview-focus"
+          role="group"
+          aria-label="Voice message preview"
+          tabindex="-1"
+        >
+          <app-voice-player
+            [src]="previewUrl()"
+            [durationMs]="preview.durationMs"
+            [waveform]="preview.waveform"
+          />
+        </div>
         <button
           type="button"
           class="discard"
@@ -59,11 +72,14 @@ export function isVoiceRecordingSupported(): boolean {
         >
           <mat-icon aria-hidden="true">arrow_upward</mat-icon>
         </button>
-        @if (sending()) {
-          <span class="sr-only" role="status">Sending voice message…</span>
-        }
       } @else {
-        <button type="button" class="discard" aria-label="Cancel recording" (click)="dismiss()">
+        <button
+          #cancel
+          type="button"
+          class="discard"
+          aria-label="Cancel recording"
+          (click)="dismiss()"
+        >
           <mat-icon aria-hidden="true">delete_outline</mat-icon>
         </button>
         @if (state() === 'recording' || state() === 'stopping') {
@@ -74,6 +90,7 @@ export function isVoiceRecordingSupported(): boolean {
             }
           </div>
           <button
+            #stopOrRetry
             type="button"
             class="primary"
             aria-label="Stop recording"
@@ -83,8 +100,8 @@ export function isVoiceRecordingSupported(): boolean {
             <mat-icon aria-hidden="true">stop</mat-icon>
           </button>
         } @else if (state() === 'error') {
-          <span class="status" role="status">{{ error() }}</span>
           <button
+            #stopOrRetry
             type="button"
             class="primary"
             aria-label="Try recording again"
@@ -93,10 +110,11 @@ export function isVoiceRecordingSupported(): boolean {
           >
             <mat-icon aria-hidden="true">refresh</mat-icon>
           </button>
-        } @else {
-          <span class="status" role="status">Starting microphone…</span>
         }
       }
+      <span class="status" [class.sr-only]="!showStatus()" role="status" aria-atomic="true">
+        {{ announcement() }}
+      </span>
     </div>
   `,
   styles: `
@@ -118,9 +136,14 @@ export function isVoiceRecordingSupported(): boolean {
       background: var(--mat-sys-primary-container);
       color: var(--mat-sys-on-primary-container);
     }
-    app-voice-player {
+    .preview-focus {
       flex: 1 1 8rem;
       min-inline-size: 0;
+    }
+    .preview-focus:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+      border-radius: var(--r-m);
     }
     button {
       display: grid;
@@ -172,6 +195,12 @@ export function isVoiceRecordingSupported(): boolean {
       min-inline-size: 0;
       font-size: 0.85rem;
     }
+    .status:not(.sr-only) {
+      order: 1;
+    }
+    .primary {
+      order: 2;
+    }
     .wave {
       flex: 1;
       display: flex;
@@ -207,6 +236,26 @@ export class VoiceRecorder implements OnDestroy {
   readonly draft = signal<VoiceDraft | null>(null);
   readonly previewUrl = signal<string | null>(null);
   readonly error = signal('');
+  readonly showStatus = computed(() => this.state() === 'requesting' || this.state() === 'error');
+  readonly announcement = computed(() => {
+    switch (this.state()) {
+      case 'requesting':
+        return 'Starting microphone…';
+      case 'recording':
+        return 'Recording started.';
+      case 'stopping':
+        return '';
+      case 'preview':
+        return this.sending() ? 'Sending voice message…' : 'Recording ready to review.';
+      case 'error':
+        return this.error();
+    }
+  });
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly cancelButton = viewChild<ElementRef<HTMLButtonElement>>('cancel');
+  private readonly stopOrRetry = viewChild<ElementRef<HTMLButtonElement>>('stopOrRetry');
+  private readonly previewFocus = viewChild<ElementRef<HTMLElement>>('previewFocus');
   readonly durationMs = signal(0);
   readonly duration = computed(() => voiceTime(this.durationMs() / 1000));
   private readonly live = signal<readonly number[]>([]);
@@ -257,6 +306,7 @@ export class VoiceRecorder implements OnDestroy {
     }
     const token = this.generation;
     this.state.set('requesting');
+    this.moveFocus(() => this.cancelButton()?.nativeElement);
     this.durationMs.set(0);
     this.samples = [];
     this.live.set([]);
@@ -308,6 +358,7 @@ export class VoiceRecorder implements OnDestroy {
         }
         const draft = { recording: blob, durationMs: ms, waveform };
         this.showPreview(draft);
+        this.moveFocus(() => this.previewFocus()?.nativeElement);
         this.draftReady.emit(draft);
       };
       recorder.onerror = () => {
@@ -320,6 +371,7 @@ export class VoiceRecorder implements OnDestroy {
       this.beganAt = performance.now();
       recorder.start(250);
       this.state.set('recording');
+      this.moveFocus(() => this.stopOrRetry()?.nativeElement);
       const buffer = analyser ? new Uint8Array(analyser.fftSize) : undefined;
       this.ticker = setInterval(() => {
         if (!this.mayRecord()) {
@@ -411,6 +463,27 @@ export class VoiceRecorder implements OnDestroy {
     this.cleanup();
     this.error.set(message);
     this.state.set('error');
+    this.moveFocus(() => {
+      const retry = this.stopOrRetry()?.nativeElement;
+      return retry && !retry.disabled ? retry : this.cancelButton()?.nativeElement;
+    });
+  }
+
+  private moveFocus(target: () => HTMLElement | undefined): void {
+    // Replace focus lost during a recorder transition, but don't pull someone
+    // back if they moved to a different control while permission was pending.
+    afterNextRender(
+      () => {
+        const current = this.host.nativeElement.ownerDocument.activeElement;
+        if (
+          current === this.host.nativeElement.ownerDocument.body ||
+          this.host.nativeElement.contains(current)
+        ) {
+          target()?.focus({ preventScroll: true });
+        }
+      },
+      { injector: this.injector },
+    );
   }
 
   private clearTimers(): void {

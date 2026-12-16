@@ -425,18 +425,6 @@ button[mat-icon-button] {
   background: transparent;
   overflow: clip;
 }
-.gif-bubble img {
-  display: block;
-  inline-size: auto;
-  block-size: auto;
-  max-inline-size: min(100%, 13rem);
-  max-block-size: 13rem;
-  object-fit: contain;
-}
-.gif-bubble img.gif-sized {
-  inline-size: min(var(--gif-width), 13rem, calc(13rem * var(--gif-ratio)));
-  aspect-ratio: var(--gif-ratio);
-}
 .voice-bubble {
   inline-size: min(100%, 22rem);
 }
@@ -453,10 +441,13 @@ button[mat-icon-button] {
   inset-inline-end: 100%;
 }
 .message:focus-within .media-actions,
-.message.actions-revealed .media-actions,
+.history.action-selection .media-actions,
 .media-actions[aria-expanded='true'] {
   opacity: 1;
   pointer-events: auto;
+}
+.history.action-selection .message.has-actions .message-main {
+  min-block-size: var(--touch-min);
 }
 @media (hover: hover) {
   .message-main:hover .media-actions {
@@ -529,4 +520,11 @@ button[mat-icon-button] {
   content: '';
   flex: 1;
   border-block-start: 1px solid var(--mat-sys-outline-variant);
+}
+
+.message-actions-hint {
+  padding: var(--sp-xxs) var(--sp-m);
+  margin: 0;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: var(--type-size-label);
 }

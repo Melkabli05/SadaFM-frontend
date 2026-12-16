@@ -1,3 +1,4 @@
+import { describeChatUpdate } from '../utils/chat-announcement';
 import { DOCUMENT, DatePipe, NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -28,14 +29,13 @@ import { rxResource, takeUntilDestroyed, toObservable, toSignal } from '@angular
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatMenuModule } from '@angular/material/menu';
+import { MatMenuModule, type MatMenuTrigger } from '@angular/material/menu';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   ChatsApi,
   MESSAGE_MAX_LENGTH,
   type ReportReason,
   type ConversationMuteDuration,
-  type ChatGif,
   type Participant,
 } from '../data-access/chats.api';
 import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
@@ -47,7 +47,8 @@ import { UserAvatar } from '../../../shared/ui/user-avatar/user-avatar';
 import { UsersApi } from '../../../core/auth/users-api';
 import { ChatsAvailability } from '../../../core/services/chats-availability';
 import { NotificationStreamService } from '../../notifications/data-access/notification-stream.service';
-import { ChatsStore } from '../data-access/chats.store';
+import { ChatsStore, type ChatItem } from '../data-access/chats.store';
+import { ChatGifMedia } from '../ui/chat-gif-media/chat-gif-media';
 import { ChatVoiceNote } from '../ui/chat-voice-note';
 import { PrivateChatAttention } from '../../../core/services/private-chat-attention';
 import { BrowserStorage } from '../../../core/services/browser-storage';
@@ -61,6 +62,7 @@ import {
   SegmentedControl,
   type SegmentedOption,
 } from '../../../shared/ui/segmented-control/segmented-control';
+import { mayHoldMessage, messageHoldMoved } from './message-hold';
 import { gifRenditionSize } from '../utils/gif-rendition-size';
 import { createInboxTimestampFormatter } from '../utils/inbox-timestamp';
 import { KlipyGifSearch } from '../../../shared/data-access/klipy-gifs';
@@ -79,6 +81,7 @@ type InboxView = 'all' | 'unread' | 'requests';
     PageHeader,
     MessageComposer,
     ChatVoiceNote,
+    ChatGifMedia,
     MatProgressBarModule,
     CountBadge,
     UserAvatar,
@@ -100,7 +103,8 @@ type InboxView = 'all' | 'unread' | 'requests';
     '(window:offline)': 'updateConnectivity()',
     '(window:focus)': 'onWindowFocus()',
     '(window:resize)': 'recheckRead()',
-    '(document:visibilitychange)': 'recheckRead()',
+    '(document:visibilitychange)': 'onConversationVisibilityChange()',
+    '(window:blur)': 'cancelMessageHold()',
   },
 })
 export class ChatsPage {
@@ -350,7 +354,22 @@ export class ChatsPage {
     return !!key && this.storage.getString('local', key) === '1';
   });
   readonly showStarters = computed(() => !this.startersDismissed() && this.draftStart() === '');
-  readonly revealedActions = signal<string | null>(null);
+  readonly messageActionsMode = signal(false);
+  readonly hasMessageActions = computed(
+    () =>
+      this.id() === this.store.activeId() &&
+      this.store.activeStatus() === 'ACTIVE' &&
+      this.store.messages().some((msg) => this.canActOnMessage(msg)),
+  );
+  private readonly messageActionsToggle = viewChild<MatMenuTrigger>('messageActionsToggle');
+  private messageHold?: {
+    id: number;
+    x: number;
+    y: number;
+    timer: ReturnType<typeof setTimeout>;
+    listeners: AbortController;
+  };
+  private openedMessageMenu?: { key: string; trigger: MatMenuTrigger };
   readonly isToday = (value: string) =>
     new Date(value).toDateString() === new Date(this.now()).toDateString();
   readonly unseen = signal(false);
@@ -443,7 +462,6 @@ export class ChatsPage {
       waveform: capabilities.voiceWaveform === true,
     };
   });
-  readonly reducesMotion = toSignal(this.breakpoints.observe('(prefers-reduced-motion: reduce)'));
   private previous: string | null = null;
   private newest: string | undefined;
   private anchor: { element: HTMLElement; top: number } | null = null;
@@ -462,7 +480,7 @@ export class ChatsPage {
       const revision = this.stream.messagingRefresh();
       if (revision > 0 && this.availability.accountId()) {
         untracked(() => {
-          this.store.onSync();
+          this.store.onSync(this.stream.messagingRefreshLive?.() === true);
           this.scheduleDetailsRefresh();
         });
       }
@@ -481,7 +499,22 @@ export class ChatsPage {
       this.store.accountId();
       this.id();
       this.reportNotice.set('');
-      this.revealedActions.set(null);
+      this.messageActionsMode.set(false);
+      this.cancelMessageHold();
+      this.openedMessageMenu?.trigger.closeMenu();
+    });
+    effect(() => {
+      const active = this.hasMessageActions();
+      const items = this.store.messages();
+      if (!active) this.messageActionsMode.set(false);
+      const menu = this.openedMessageMenu;
+      if (
+        menu &&
+        (!active || !items.some((msg) => msg.key === menu.key && this.canActOnMessage(msg)))
+      ) {
+        menu.trigger.closeMenu();
+        queueMicrotask(() => this.restoreMessageActionsFocus());
+      }
     });
     if (this.supportBrowser) {
       const clock = setInterval(() => this.now.set(Date.now()), 60_000);
@@ -524,6 +557,7 @@ export class ChatsPage {
       viewport?.addEventListener('resize', recheckRead);
       viewport?.addEventListener('scroll', recheckRead);
       this.destroyRef.onDestroy(() => {
+        this.cancelMessageHold();
         mediaListening.abort();
         clearTimeout(this.detailsRefreshTimer);
         viewport?.removeEventListener('resize', recheckRead);
@@ -536,7 +570,7 @@ export class ChatsPage {
     let deliveryRevision = this.store.deliveryAnnouncement().revision;
     let announcementTimer: ReturnType<typeof setTimeout> | undefined;
     let count = 0;
-    let deliveryFailure: string | null = null;
+    let announcedDelivery: ReturnType<typeof this.store.deliveryAnnouncement> | undefined;
     effect((onCleanup) => {
       const account = this.store.accountId();
       const thread = this.id();
@@ -545,7 +579,7 @@ export class ChatsPage {
         clearTimeout(announcementTimer);
         announcementTimer = undefined;
         count = 0;
-        deliveryFailure = null;
+        announcedDelivery = undefined;
       });
     });
     effect(() => {
@@ -553,8 +587,13 @@ export class ChatsPage {
       const delivery = this.store.deliveryAnnouncement();
       if (incoming.revision === incomingRevision && delivery.revision === deliveryRevision) return;
       if (incoming.revision !== incomingRevision) count += incoming.count;
-      if (delivery.revision !== deliveryRevision) {
-        deliveryFailure = delivery.uncertain ? 'Delivery not confirmed' : 'Message not sent';
+      if (
+        delivery.revision !== deliveryRevision &&
+        (!announcedDelivery ||
+          announcedDelivery.status !== 'failed' ||
+          delivery.status === 'failed')
+      ) {
+        announcedDelivery = delivery;
       }
       incomingRevision = incoming.revision;
       deliveryRevision = delivery.revision;
@@ -562,11 +601,16 @@ export class ChatsPage {
       const thread = untracked(() => this.id());
       if (!owner || !thread || announcementTimer !== undefined) return;
       announcementTimer = setTimeout(() => {
-        const message = deliveryFailure ?? (count === 1 ? 'New message' : `${count} new messages`);
+        const message = describeChatUpdate(
+          count,
+          this.threadParticipant()?.displayName,
+          announcedDelivery,
+        );
         count = 0;
-        deliveryFailure = null;
+        announcedDelivery = undefined;
         announcementTimer = undefined;
         if (
+          message &&
           owner === this.store.accountId() &&
           thread === this.id() &&
           this.doc.hasFocus() &&
@@ -653,6 +697,14 @@ export class ChatsPage {
       // Restore only on entry or view changes, not when new messages reorder the inbox.
       this.restoredInboxKey = signature;
       pane.scrollTop = this.store.inboxPosition(key);
+      const prior = this.router.lastSuccessfulNavigation()?.previousNavigation?.finalUrl;
+      const segments = prior?.root.children['primary']?.segments;
+      if (segments?.length === 2 && segments[0]?.path === 'chats') {
+        const row = Array.from(pane.querySelectorAll<HTMLElement>('[data-conversation-id]')).find(
+          (entry) => entry.dataset['conversationId'] === segments[1]?.path,
+        );
+        (row ?? pane).focus({ preventScroll: true });
+      }
     });
     afterRenderEffect(() => {
       const current = this.id() ?? this.recipient();
@@ -736,6 +788,7 @@ export class ChatsPage {
   }
 
   onScroll(el: HTMLElement): void {
+    this.cancelMessageHold();
     const distance = el.scrollHeight - el.clientHeight - el.scrollTop;
     this.docking = distance <= 64;
     const id = this.id();
@@ -752,7 +805,20 @@ export class ChatsPage {
     );
     this.anchor = first ? { element: first, top: first.getBoundingClientRect().top } : null;
     this.docking = false;
-    void this.store.loadOlder();
+    const account = this.store.accountId();
+    const conversation = this.id();
+    void this.store.loadOlder().then((loaded) => {
+      if (
+        loaded &&
+        !this.destroyRef.destroyed &&
+        account === this.store.accountId() &&
+        conversation === this.id() &&
+        this.doc.hasFocus() &&
+        this.doc.visibilityState === 'visible'
+      ) {
+        void this.liveAnnouncer.announce('Earlier messages loaded', 'polite', 1800);
+      }
+    });
   }
   jump(el: HTMLElement): void {
     this.docking = true;
@@ -942,24 +1008,6 @@ export class ChatsPage {
     });
   }
 
-  gifDisplay(gif: ChatGif): { url: string; width: number | null; height: number | null } | null {
-    const still = this.reducesMotion()?.matches;
-    const value = still ? gif.stillUrl || gif.previewUrl : gif.url;
-    if (!value) return null;
-    try {
-      const url = new URL(value);
-      if (url.origin !== 'https://static.klipy.com' || url.username || url.password) return null;
-      if (still && !/\.(?:png|jpe?g)$/i.test(url.pathname)) return null;
-      const size =
-        value === gif.url
-          ? gifRenditionSize(gif.url, value, gif.width, gif.height)
-          : gifRenditionSize(gif.previewUrl ?? '', value, gif.previewWidth, gif.previewHeight);
-      return { url: url.href, ...size };
-    } catch {
-      return null;
-    }
-  }
-
   sendVoice(draft: VoiceDraft, composer: MessageComposer): void {
     const limits = this.voiceLimits();
     if (!this.canSend() || !limits || this.roomMicInUse()) return;
@@ -1041,13 +1089,134 @@ export class ChatsPage {
     this.lookupRecipient.reload();
   }
 
-  revealMessageActions(event: PointerEvent, key: string): void {
-    // Touch users can reveal the existing action button without stealing browser selection,
-    // playback or links. Mouse hover and ordinary keyboard focus are handled in CSS.
-    if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
-    if (event.target instanceof Element && event.target.closest('button, a')) return;
-    if (this.doc.getSelection()?.isCollapsed === false) return;
-    this.revealedActions.set(key);
+  canActOnMessage(msg: ChatItem): boolean {
+    return (
+      !msg.deletedAt &&
+      !!(msg.text || (msg.senderId !== this.store.accountId() && msg.delivery === 'sent' && msg.id))
+    );
+  }
+
+  onConversationVisibilityChange(): void {
+    this.cancelMessageHold();
+    this.recheckRead();
+  }
+
+  private restoreMessageActionsFocus(): void {
+    const trigger = this.messageActionsToggle();
+    if (trigger) trigger.focus('keyboard', { preventScroll: true });
+    else this.heading()?.nativeElement.focus({ preventScroll: true });
+  }
+
+  handleMessageActionKey(event: KeyboardEvent): void {
+    if (!this.hasMessageActions() || event.defaultPrevented) return;
+    if (event.key === 'Escape' && this.messageActionsMode() && !this.openedMessageMenu) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.messageActionsMode.set(false);
+      this.doc.defaultView?.requestAnimationFrame(() => {
+        if (!this.destroyRef.destroyed && !this.messageActionsMode())
+          this.restoreMessageActionsFocus();
+      });
+      return;
+    }
+    if (
+      !((event.shiftKey && event.key === 'F10') || event.key === 'ContextMenu') ||
+      this.doc.getSelection()?.isCollapsed === false ||
+      !(event.target instanceof Element) ||
+      event.target.closest('input, textarea, [contenteditable]')
+    )
+      return;
+    const button = event.target
+      .closest('.message')
+      ?.querySelector<HTMLButtonElement>('.media-actions');
+    if (!button) return;
+    event.preventDefault();
+    button.focus({ preventScroll: true });
+    button.click();
+  }
+
+  setOpenedMessageMenu(key: string, trigger: MatMenuTrigger): void {
+    this.openedMessageMenu = { key, trigger };
+  }
+
+  restoreClosedMessageMenu(
+    reason: void | 'click' | 'keydown' | 'tab',
+    trigger: MatMenuTrigger,
+  ): void {
+    if (reason === 'keydown')
+      queueMicrotask(() => trigger.focus('keyboard', { preventScroll: true }));
+  }
+
+  clearOpenedMessageMenu(key: string): void {
+    if (this.openedMessageMenu?.key === key) this.openedMessageMenu = undefined;
+  }
+
+  startMessageHold(event: PointerEvent): void {
+    this.cancelMessageHold();
+    const target = event.target;
+    // Text, GIF controls and audio retain their browser-native gestures. Only inert padding holds.
+    if (
+      !(target instanceof Element) ||
+      !target.classList.contains('bubble') ||
+      !this.hasMessageActions() ||
+      this.hasReadOverlay() ||
+      !mayHoldMessage(
+        event,
+        this.doc.documentElement.clientWidth,
+        this.doc.getSelection()?.isCollapsed !== false,
+      )
+    )
+      return;
+    const button = target.closest('.message')?.querySelector<HTMLButtonElement>('.media-actions');
+    if (!button) return;
+    const scope = this.id();
+    const { pointerId: id, clientX: x, clientY: y } = event;
+    const listeners = new AbortController();
+    const opts = { passive: true, signal: listeners.signal };
+    const window = this.doc.defaultView;
+    window?.addEventListener('pointermove', (event) => this.moveMessageHold(event), opts);
+    window?.addEventListener('pointerdown', (event) => this.interruptMessageHold(event), opts);
+    window?.addEventListener('pointerup', () => this.cancelMessageHold(), opts);
+    window?.addEventListener('pointercancel', () => this.cancelMessageHold(), opts);
+    this.messageHold = {
+      id,
+      x,
+      y,
+      listeners,
+      timer: setTimeout(() => {
+        this.cancelMessageHold();
+        if (
+          this.id() !== scope ||
+          !button.isConnected ||
+          !this.hasMessageActions() ||
+          this.doc.getSelection()?.isCollapsed === false ||
+          this.hasReadOverlay()
+        )
+          return;
+        button.focus({ preventScroll: true });
+        button.click();
+      }, 500),
+    };
+  }
+
+  cancelMessageHold(): void {
+    if (this.messageHold) {
+      clearTimeout(this.messageHold.timer);
+      this.messageHold.listeners.abort();
+    }
+    this.messageHold = undefined;
+  }
+
+  interruptMessageHold(event: PointerEvent): void {
+    if (this.messageHold && this.messageHold.id !== event.pointerId) this.cancelMessageHold();
+  }
+
+  moveMessageHold(event: PointerEvent): void {
+    if (
+      this.messageHold &&
+      (this.messageHold.id !== event.pointerId || messageHoldMoved(this.messageHold, event))
+    )
+      this.cancelMessageHold();
   }
 
   async copyMessage(text: string): Promise<void> {

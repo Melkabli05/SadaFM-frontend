@@ -58,7 +58,13 @@ describe('MessageComposer', () => {
     fixture.detectChanges();
     const input = fixture.nativeElement.querySelector('textarea') as HTMLTextAreaElement;
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true }));
+    const safariCompositionEnter = new KeyboardEvent('keydown', { key: 'Enter' });
+    Object.defineProperty(safariCompositionEnter, 'keyCode', { value: 229 });
+    input.dispatchEvent(safariCompositionEnter);
     expect(submit).not.toHaveBeenCalled();
+
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+    expect(submit).toHaveBeenCalledExactlyOnceWith('こんにちは');
   });
 
   it('only mounts the recorder after an explicit mic click and hides it when voice is unavailable', async () => {
@@ -165,6 +171,87 @@ describe('MessageComposer', () => {
     } finally {
       if (original) Object.defineProperty(navigator, 'mediaDevices', original);
       else Reflect.deleteProperty(navigator, 'mediaDevices');
+    }
+  });
+
+  it('announces recording and preview once and sends only on explicit confirmation', async () => {
+    const original = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices');
+    let elapsed = 0;
+    const time = vi.spyOn(performance, 'now').mockImplementation(() => elapsed);
+    const stopTrack = vi.fn();
+    const track = { stop: stopTrack, addEventListener: vi.fn() };
+    const getUserMedia = vi
+      .fn()
+      .mockRejectedValueOnce(new DOMException('Denied', 'NotAllowedError'))
+      .mockResolvedValue({ getTracks: () => [track], getAudioTracks: () => [track] });
+    class Recorder {
+      static isTypeSupported = () => true;
+      state = 'inactive';
+      mimeType = 'audio/webm';
+      ondataavailable?: (event: { data: Blob }) => void;
+      onstop?: () => void;
+      start() {
+        this.state = 'recording';
+      }
+      stop() {
+        this.state = 'inactive';
+        this.ondataavailable?.({ data: new Blob(['voice'], { type: this.mimeType }) });
+        this.onstop?.();
+      }
+    }
+    vi.stubGlobal('MediaRecorder', Recorder);
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia },
+    });
+    try {
+      const fixture = TestBed.createComponent(MessageComposer);
+      const send = vi.fn();
+      fixture.componentInstance.submitVoice.subscribe(send);
+      fixture.componentRef.setInput('voiceEnabled', true);
+      fixture.detectChanges();
+
+      const host: HTMLElement = fixture.nativeElement;
+      const button = (label: string) =>
+        host.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!;
+      button('Record voice note').focus();
+      button('Record voice note').click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(host.querySelector('.recorder > [role="status"]')?.textContent).toContain(
+        'Allow microphone access',
+      );
+      button('Try recording again').click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(host.querySelectorAll('.recorder > [role="status"]')).toHaveLength(1);
+      expect(host.querySelector('.recorder > [role="status"]')?.textContent).toContain(
+        'Recording started',
+      );
+
+      elapsed = 2500;
+      button('Stop recording').focus();
+      button('Stop recording').click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(host.querySelector('.recorder > [role="status"]')?.textContent).toContain(
+        'Recording ready to review',
+      );
+      expect(document.activeElement).toBe(
+        host.querySelector('[aria-label="Voice message preview"]'),
+      );
+      expect(stopTrack).toHaveBeenCalled();
+      expect(send).not.toHaveBeenCalled();
+
+      button('Send voice message').click();
+      expect(send).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ durationMs: 2500 }));
+      fixture.destroy();
+    } finally {
+      if (original) Object.defineProperty(navigator, 'mediaDevices', original);
+      else Reflect.deleteProperty(navigator, 'mediaDevices');
+      vi.unstubAllGlobals();
+      time.mockRestore();
     }
   });
 

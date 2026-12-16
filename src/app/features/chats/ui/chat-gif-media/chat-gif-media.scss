@@ -1,0 +1,61 @@
+:host {
+  display: grid;
+  justify-items: start;
+  gap: var(--sp-xs);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+img {
+  display: block;
+  inline-size: auto;
+  block-size: auto;
+  max-inline-size: min(100%, 13rem);
+  max-block-size: 13rem;
+  object-fit: contain;
+  border-radius: var(--r-m);
+
+  &.sized {
+    inline-size: min(var(--gif-width), 13rem, calc(13rem * var(--gif-ratio)));
+    aspect-ratio: var(--gif-ratio);
+  }
+}
+
+.placeholder {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-s);
+  padding: var(--sp-m) var(--sp-l);
+  max-inline-size: 100%;
+  color: var(--mat-sys-on-surface-variant);
+  background: var(--mat-sys-surface-container);
+  border-radius: var(--r-m);
+  overflow-wrap: anywhere;
+  user-select: text;
+
+  mat-icon {
+    flex: none;
+  }
+}
+
+button {
+  min-block-size: var(--touch-min);
+  max-inline-size: 100%;
+  white-space: normal;
+
+  &:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: -2px;
+  }
+}
+
+@media (forced-colors: active) {
+  button:focus-visible {
+    outline-color: Highlight;
+  }
+}
+
+.error {
+  color: var(--mat-sys-on-surface-variant);
+  overflow-wrap: anywhere;
+}

@@ -1,0 +1,111 @@
+import { provideZonelessChangeDetection } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import type { ChatGif } from '../../data-access/chats.api';
+import { ChatGifMedia } from './chat-gif-media';
+
+const poster = 'https://static.klipy.com/gifs/preview.jpg';
+const animation = 'https://static.klipy.com/gifs/main.gif';
+const sample: ChatGif = {
+  providerId: 'gif-example',
+  url: animation,
+  width: 256,
+  height: 128,
+  previewUrl: poster,
+  previewWidth: 96,
+  previewHeight: 72,
+  altText: 'A cat waves',
+};
+
+describe('ChatGifMedia', () => {
+  function render(gif: ChatGif = sample) {
+    TestBed.configureTestingModule({
+      imports: [ChatGifMedia],
+      providers: [provideZonelessChangeDetection()],
+    });
+    const fixture = TestBed.createComponent(ChatGifMedia);
+    const host: HTMLElement = fixture.nativeElement;
+    const setGif = (item: ChatGif) => {
+      fixture.componentRef.setInput('gif', item);
+      fixture.detectChanges();
+    };
+    setGif(gif);
+    return {
+      host,
+      setGif,
+      image: () => host.querySelector('img'),
+      button: () => host.querySelector('button'),
+      click: () => {
+        host.querySelector('button')?.click();
+        fixture.detectChanges();
+      },
+      check: () => fixture.detectChanges(),
+    };
+  }
+
+  it('only loads the static exact-size preview before Play and stops playback when paused', () => {
+    const view = render();
+    expect(view.image()?.src).toBe(poster);
+    expect(view.image()?.getAttribute('width')).toBe('96');
+    expect(view.image()?.getAttribute('height')).toBe('72');
+    expect(view.image()?.alt).toBe('A cat waves');
+    expect(view.host.innerHTML).not.toContain(animation);
+    expect(view.button()?.textContent).toContain('Play GIF');
+    const control = view.button();
+    control?.focus();
+    view.click();
+    expect(view.button()).toBe(control);
+    expect(view.image()?.src).toBe(animation);
+    expect(view.image()?.getAttribute('width')).toBe('256');
+    expect(view.image()?.getAttribute('height')).toBe('128');
+    expect(view.button()?.textContent).toContain('Pause GIF');
+    view.click();
+    expect(view.image()?.src).toBe(poster);
+    expect(view.host.innerHTML).not.toContain(animation);
+  });
+
+  it('shows selectable descriptive text when there is no static rendition', () => {
+    const view = render({ ...sample, previewUrl: animation });
+    expect(view.image()).toBeNull();
+    expect(view.host.querySelector('.placeholder span')?.textContent).toBe('A cat waves');
+    expect(view.host.innerHTML).not.toContain(animation);
+    view.click();
+    expect(view.image()?.src).toBe(animation);
+    view.click();
+    expect(view.image()).toBeNull();
+  });
+
+  it('does not use thumbnail geometry for a different still', () => {
+    const still = 'https://static.klipy.com/gifs/still.png';
+    const view = render({ ...sample, stillUrl: still });
+    expect(view.image()?.src).toBe(still);
+    expect(view.image()?.hasAttribute('width')).toBe(false);
+    expect(view.image()?.hasAttribute('height')).toBe(false);
+  });
+
+  it('rejects untrusted media and does not play invalid URLs', () => {
+    const view = render({
+      ...sample,
+      url: 'https://static.klipy.com.attacker.test/main.gif',
+      previewUrl: 'https://user@static.klipy.com/preview.jpg',
+      stillUrl: 'https://untrusted.test/still.png',
+    });
+    expect(view.image()).toBeNull();
+    expect(view.button()).toBeNull();
+    expect(view.host.textContent).toContain('A cat waves');
+  });
+
+  it('reverts to the poster on error, preserves the retry button and resets for new content', () => {
+    const view = render();
+    view.click();
+    view.image()?.dispatchEvent(new Event('error'));
+    view.check();
+    expect(view.image()?.src).toBe(poster);
+    expect(view.host.querySelector('[role="status"]')?.textContent).toContain("Couldn't load GIF");
+    expect(view.button()?.textContent).toContain('Play GIF');
+    view.click();
+    expect(view.image()?.src).toBe(animation);
+    view.setGif({ ...sample, url: 'https://static.klipy.com/gifs/other.gif' });
+    expect(view.image()?.src).toBe(poster);
+    expect(view.button()?.textContent).toContain('Play GIF');
+  });
+});

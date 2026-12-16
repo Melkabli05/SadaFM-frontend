@@ -400,6 +400,28 @@ describe('ChatsStore', () => {
     expect(store.activeStatus()).toBe('RESTRICTED');
   });
 
+  it('announces new arrivals only on a live revision, not on reconciliation', async () => {
+    await connected();
+    const snapshot = store.refresh();
+    lists();
+    http.expectOne(url).flush({ messages: [message(3, 'recovered', 'peer')] });
+    await snapshot;
+    expect(store.incomingAnnouncement()).toEqual({ count: 0, revision: 0 });
+
+    store.onSync(true);
+    await Promise.resolve();
+    lists();
+    http.expectOne(url).flush({
+      messages: [
+        message(4, 'sent-by-me'),
+        message(5, 'live-one', 'peer'),
+        message(6, 'live-two', 'peer'),
+      ],
+    });
+    await Promise.resolve();
+    expect(store.incomingAnnouncement()).toEqual({ count: 2, revision: 1 });
+  });
+
   it('coalesces sync while older history loads and preserves the older cursor', async () => {
     await connected();
     const older = store.loadOlder();
@@ -646,12 +668,13 @@ describe('ChatsStore', () => {
     http.expectOne(`${url}?beforeSequence=2`).flush({ messages: [message(1, 'old', 'peer')] });
     await older;
     expect(store.incomingAnnouncement().revision).toBe(0);
-    const refreshed = store.refresh();
+    store.onSync(true);
+    await Promise.resolve();
     lists();
     http.expectOne(url).flush({
       messages: [message(2, 'existing', 'peer'), message(3, 'mine'), message(4, 'new', 'peer')],
     });
-    await refreshed;
+    await Promise.resolve();
     expect(store.incomingAnnouncement()).toEqual({ revision: 1, count: 1 });
   });
 

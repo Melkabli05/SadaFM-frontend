@@ -52,6 +52,7 @@ export interface ParsedSseResult {
     readonly id: string | null;
     readonly event: string | null;
     readonly data: string;
+    readonly live?: true;
   }[];
   readonly remainder: string;
 }
@@ -59,7 +60,7 @@ export interface ParsedSseResult {
 /** Parses complete SSE frames from a text buffer while retaining incomplete trailing bytes. */
 export function parseSseFrames(buffer: string): ParsedSseResult {
   const normalized = buffer.replace(/\r\n?/g, '\n');
-  const events: { id: string | null; event: string | null; data: string }[] = [];
+  const events: { id: string | null; event: string | null; data: string; live?: true }[] = [];
   let start = 0;
 
   while (true) {
@@ -77,9 +78,11 @@ export function parseSseFrames(buffer: string): ParsedSseResult {
     let id: string | null = null;
     let event: string | null = null;
     const dataLines: string[] = [];
+    let live = false;
 
     for (const line of rawBlock.split('\n')) {
       if (line.startsWith(':')) {
+        live ||= line.slice(1).trim() === 'live';
         continue;
       }
       const colon = line.indexOf(':');
@@ -95,7 +98,12 @@ export function parseSseFrames(buffer: string): ParsedSseResult {
     }
 
     if (dataLines.length > 0) {
-      events.push({ id, event, data: dataLines.join('\n') });
+      events.push({
+        id,
+        event,
+        data: dataLines.join('\n'),
+        ...(event === 'messaging.refresh' && live ? { live: true as const } : {}),
+      });
     }
   }
 
@@ -155,6 +163,8 @@ export class NotificationStreamService {
 
   private readonly messagingRefreshState = signal(0);
   readonly messagingRefresh = this.messagingRefreshState.asReadonly();
+  private readonly messagingRefreshLiveState = signal(false);
+  readonly messagingRefreshLive = this.messagingRefreshLiveState.asReadonly();
   private messagingRevision: bigint | null = null;
   private readonly messagingNoticeEvents = new Subject<MessagingNoticeDto>();
   readonly messagingNotices = this.messagingNoticeEvents.asObservable();
@@ -221,7 +231,7 @@ export class NotificationStreamService {
         } else if (msg.type === 'RELATIONSHIP_CHANGED') {
           handlers.onRelationshipChanged?.(msg.item);
         } else if (msg.type === 'MESSAGING_REFRESH') {
-          this.acceptMessagingRevision(msg.revision);
+          this.acceptMessagingRevision(msg.revision, msg.live === true);
         } else if (msg.type === 'MESSAGING_NOTICE') {
           this.acceptMessagingNotice(readMessagingNotice(msg.item));
         } else if (msg.type === 'SYNC_INBOX') {
@@ -294,6 +304,7 @@ export class NotificationStreamService {
     this.channel = null;
     this.lastEventId = null;
     this.messagingRevision = null;
+    this.messagingRefreshLiveState.set(false);
     this.knownNotices.clear();
     this.retryAttempt = 0;
     this.retryAfterOverrideMs = null;
@@ -319,16 +330,18 @@ export class NotificationStreamService {
     return true;
   }
 
-  private acceptMessagingRevision(revision: string): boolean {
+  private acceptMessagingRevision(revision: string, live: boolean): boolean {
     if (typeof revision !== 'string' || !/^\d{1,19}$/.test(revision)) return false;
     const value = BigInt(revision);
     if (this.messagingRevision !== null && value <= this.messagingRevision) return false;
     this.messagingRevision = value;
+    this.messagingRefreshLiveState.set(live);
     this.messagingRefreshState.update((current) => current + 1);
     return true;
   }
 
   private reconcileMessaging(): void {
+    this.messagingRefreshLiveState.set(false);
     this.messagingRefreshState.update((current) => current + 1);
   }
 
@@ -583,8 +596,12 @@ export class NotificationStreamService {
             continue;
           }
           if (frame.event === 'messaging.refresh') {
-            if (this.acceptMessagingRevision(frame.data)) {
-              this.broadcast({ type: 'MESSAGING_REFRESH', revision: frame.data });
+            if (this.acceptMessagingRevision(frame.data, frame.live === true)) {
+              this.broadcast({
+                type: 'MESSAGING_REFRESH',
+                revision: frame.data,
+                ...(frame.live ? { live: true } : {}),
+              });
             }
             continue;
           }
