@@ -5,23 +5,22 @@
 }
 
 .gif-frame {
-  --gif-frame-limit: 13rem;
+  --gif-frame-width: 208px;
+  --gif-frame-tall-limit: 352px;
   --gif-frame-ratio: var(--gif-ratio, 4 / 3);
   position: relative;
   display: grid;
   place-items: center;
-  inline-size: min(
-    100%,
-    max(
-      var(--touch-min),
-      min(
-        var(--gif-width, var(--gif-frame-limit)),
-        var(--gif-frame-limit),
-        calc(var(--gif-frame-limit) * var(--gif-frame-ratio))
-      )
-    )
+  // A definite preferred width keeps the shrink-to-fit message row from
+  // sizing the frame to zero. Rendition dimensions determine shape, not size.
+  inline-size: clamp(
+    var(--touch-min),
+    calc(var(--gif-frame-tall-limit) * var(--gif-frame-ratio)),
+    var(--gif-frame-width)
   );
+  max-inline-size: 100%;
   min-block-size: var(--touch-min);
+  max-block-size: var(--gif-frame-tall-limit);
   aspect-ratio: var(--gif-frame-ratio);
   border-radius: var(--r-m);
   overflow: clip;
@@ -71,12 +70,19 @@ img {
 .playback-glyph {
   display: grid;
   place-items: center;
-  inline-size: min(100%, var(--touch-min));
-  block-size: min(100%, var(--touch-min));
+  inline-size: min(100%, 1.75rem);
+  block-size: min(100%, 1.75rem);
+  margin: var(--sp-xxs);
   border-radius: var(--r-full);
   color: var(--mat-sys-inverse-on-surface);
   background: var(--mat-sys-inverse-surface);
   pointer-events: none;
+
+  mat-icon {
+    inline-size: var(--icon-s);
+    block-size: var(--icon-s);
+    font-size: var(--icon-s);
+  }
 }
 
 @media (forced-colors: active) {

@@ -3,7 +3,6 @@
   class="gif-frame"
   data-chat-gif-hold
   (chat-gif-hold)="onRecognizedHold($event)"
-  [style.--gif-width]="frameSize?.width ? frameSize!.width + 'px' : null"
   [style.--gif-ratio]="
     frameSize?.width && frameSize?.height ? frameSize!.width! / frameSize!.height! : null
   "

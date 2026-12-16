@@ -82,6 +82,32 @@ describe('groupMessages', () => {
     ]);
   });
 
+  it('summarizes consecutive deleted identities using the latest exposed sequence and time', () => {
+    const deleted = (key: string, sender: string, time: string): ChatItem => ({
+      ...message(key, sender, time),
+      deletedAt: '2026-07-13T10:00:00',
+    });
+    const entries = [
+      deleted('1', 'A', '2026-07-12T08:00:00'),
+      deleted('2', 'A', '2026-07-12T08:41:00'),
+      deleted('3', 'A', '2026-07-12T09:09:00'),
+      deleted('4', 'B', '2026-07-12T09:15:00'),
+      deleted('5', 'B', '2026-07-13T08:01:00'),
+    ];
+    const compact = groupMessages(entries, '3');
+    expect(compact.map((row) => row.message.key)).toEqual(['1', '2', '3', '4', '5']);
+    expect(
+      compact.map((row) => [row.tombstone?.count ?? 0, row.tombstone?.latest.sequence]),
+    ).toEqual([
+      [2, 2],
+      [0, undefined],
+      [1, 3],
+      [1, 4],
+      [1, 5],
+    ]);
+    expect(compact[0]?.tombstone?.latest.createdAt).toBe(entries[1]?.createdAt);
+  });
+
   it('keeps text and media together unless the unread boundary separates them', () => {
     const text = message('1', 'A', '2026-07-12T08:00:00');
     const gif: ChatItem = { ...message('2', 'A', '2026-07-12T08:00:30'), kind: 'GIF', text: null };

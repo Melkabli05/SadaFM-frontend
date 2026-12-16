@@ -146,7 +146,7 @@
   color: var(--mat-sys-on-surface-variant);
   font-size: 0.8125rem;
   line-height: 1.3;
-  animation: composer-context-enter var(--motion-effects) var(--motion-standard-easing);
+  animation: composer-context-enter var(--motion-spatial) var(--motion-standard-easing);
 }
 
 @keyframes composer-context-enter {

@@ -447,7 +447,7 @@ export class ChatsPage {
     timer: ReturnType<typeof setTimeout>;
     listeners: AbortController;
     gifFrame: Element | null;
-    swipe?: { message: ChatItem; rtl: boolean; content: HTMLElement };
+    swipe?: { message: ChatItem; rtl: boolean; row: HTMLElement; content: HTMLElement };
   };
   private openedMessageMenu?: { key: string; trigger: MatMenuTrigger };
   private openedMessageSheet?: {
@@ -571,6 +571,7 @@ export class ChatsPage {
   private previous: string | null = null;
   private previousTimelineAccount: string | null = null;
   private priorTimeline: readonly ChatItem[] = [];
+  private animatedIncomingRevision = 0;
   readonly fadingTombstones = signal<ReadonlySet<string>>(new Set());
   private anchor: { element: HTMLElement; top: number } | null = null;
   private docking = true;
@@ -845,12 +846,14 @@ export class ChatsPage {
       const entries = this.store.messages(),
         el = this.log()?.nativeElement;
       const account = this.store.accountId();
+      const incomingRevision = this.store.incomingAnnouncement().revision;
       if (current !== this.previous || account !== this.previousTimelineAccount) {
         this.previous = current;
         this.previousTimelineAccount = account;
         this.restoreDistance = this.id() ? this.store.readingPosition(this.id()!) : undefined;
         this.docking = this.restoreDistance === undefined;
         this.priorTimeline = [];
+        this.animatedIncomingRevision = incomingRevision;
         this.fadingTombstones.set(new Set());
         this.enteringMessage.set(null);
         this.selectedMessageActions.set(null);
@@ -896,6 +899,8 @@ export class ChatsPage {
       }
       if (entries !== this.priorTimeline) {
         const previous = this.priorTimeline;
+        const newLiveMessage = incomingRevision !== this.animatedIncomingRevision;
+        this.animatedIncomingRevision = incomingRevision;
         this.priorTimeline = entries;
         const newest = entries.at(-1);
         const priorNewest = previous.at(-1);
@@ -907,8 +912,13 @@ export class ChatsPage {
           !newest.locallyDeleted &&
           !previous.some(({ key }) => key === newest.key)
         ) {
-          if (this.docking) this.enteringMessage.set(newest.key);
-          else this.unseen.set(true);
+          if (this.docking) {
+            if (newLiveMessage || newest.delivery !== 'sent') {
+              this.enteringMessage.set(newest.key);
+            }
+          } else {
+            this.unseen.set(true);
+          }
         }
         if (previous.length) {
           const active = new Set(
@@ -1000,9 +1010,9 @@ export class ChatsPage {
   }
   older(el: HTMLElement): void {
     const top = el.getBoundingClientRect().top;
-    const first = Array.from(el.querySelectorAll<HTMLElement>('[data-sequence]')).find(
-      (row) => row.getBoundingClientRect().bottom > top,
-    );
+    const first = Array.from(
+      el.querySelectorAll<HTMLElement>('[data-sequence]:not([hidden])'),
+    ).find((row) => row.getBoundingClientRect().bottom > top);
     this.anchor = first ? { element: first, top: first.getBoundingClientRect().top } : null;
     this.docking = false;
     const account = this.store.accountId();
@@ -1120,7 +1130,7 @@ export class ChatsPage {
       viewport ? viewport.offsetTop + viewport.height : this.doc.documentElement.clientHeight,
     );
     const account = this.store.accountId();
-    const rows = el.querySelectorAll<HTMLElement>('[data-sequence]:not(.mine)');
+    const rows = el.querySelectorAll<HTMLElement>('[data-sequence]:not(.mine):not([hidden])');
     for (let i = rows.length - 1; i >= 0; i--) {
       const row = rows[i];
       if (!row) continue;
@@ -1567,6 +1577,7 @@ export class ChatsPage {
       return;
     const valid = this.scopeForMessage(message);
     if (!valid()) return;
+    this.selectedMessageActions.set(message.key);
     if (event.currentTarget instanceof HTMLElement)
       event.currentTarget.focus({ preventScroll: true });
     this.selectMutationTarget(message);
@@ -1595,7 +1606,10 @@ export class ChatsPage {
     });
     this.openedMessageSheet = { key: message.key, ref };
     void firstValueFrom(ref.afterDismissed()).then((choice) => {
-      if (this.openedMessageSheet?.ref === ref) this.openedMessageSheet = undefined;
+      if (this.openedMessageSheet?.ref === ref) {
+        this.openedMessageSheet = undefined;
+        this.selectedMessageActions.set(null);
+      }
       this.heldGifFrame = null;
       const current = currentMessage();
       if (choice && current && valid() && choice.kind !== 'copy') {
@@ -1867,8 +1881,8 @@ export class ChatsPage {
       listeners,
       gifFrame,
       swipe:
-        canSwipe && content
-          ? { message, rtl: getComputedStyle(button).direction === 'rtl', content }
+        canSwipe && row && content
+          ? { message, rtl: getComputedStyle(button).direction === 'rtl', row, content }
           : undefined,
       timer: setTimeout(() => {
         if (!canHold) return;
@@ -1896,6 +1910,8 @@ export class ChatsPage {
       const content = this.messageHold.swipe?.content;
       content?.classList.remove('reply-swipe-tracking');
       content?.style.removeProperty('--reply-swipe-x');
+      this.messageHold.swipe?.row.classList.remove('reply-swipe-ready');
+      this.messageHold.swipe?.row.style.removeProperty('--reply-swipe-progress');
     }
     this.messageHold = undefined;
   }
@@ -1915,6 +1931,9 @@ export class ChatsPage {
       return;
     }
     swipe.content.classList.add('reply-swipe-tracking');
+    const progress = Math.min(distance / 56, 1);
+    swipe.row.style.setProperty('--reply-swipe-progress', progress.toFixed(2));
+    swipe.row.classList.toggle('reply-swipe-ready', progress === 1);
     const displacement = Math.min(distance * 0.4, 26) * (swipe.rtl ? -1 : 1);
     swipe.content.style.setProperty('--reply-swipe-x', `${displacement}px`);
   }

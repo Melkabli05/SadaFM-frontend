@@ -469,7 +469,10 @@
                     [class.connects-after]="row.connectsAfter"
                     [class.entering]="enteringMessage() === msg.key"
                     [class.tombstone-row]="deleted"
-                    [class.tombstone-changing]="fadingTombstones().has(msg.key)"
+                    [hidden]="deleted && !row.tombstone"
+                    [class.tombstone-changing]="
+                      row.tombstone && fadingTombstones().has(row.tombstone.latest.key)
+                    "
                     [class.actions-selected]="selectedMessageActions() === msg.key"
                     [class.swipe-reply]="canAct && canReplyTo(msg)"
                     [class.has-actions]="canAct"
@@ -478,9 +481,9 @@
                     (click)="canAct && revealMessageActions($event, msg.key)"
                     (keydown)="handleMessageActionKey($event)"
                     (contextmenu)="onMessageContextMenu($event)"
-                    [attr.data-sequence]="msg.sequence"
+                    [attr.data-sequence]="row.tombstone?.latest.sequence ?? msg.sequence"
                     [attr.data-message-id]="msg.id"
-                    [attr.tabindex]="msg.id ? -1 : null"
+                    [attr.tabindex]="msg.id && !deleted ? -1 : null"
                   >
                     <span class="sr-only"
                       >{{
@@ -489,7 +492,7 @@
                           : conversation()?.participant?.displayName || 'Other participant'
                       }}:
                     </span>
-                    @if (msg.delivery === 'sent' && !showTimestamp) {
+                    @if (msg.delivery === 'sent' && !showTimestamp && !deleted) {
                       <time class="sr-only" [attr.datetime]="msg.createdAt">{{
                         msg.createdAt | date: 'shortTime'
                       }}</time>
@@ -518,16 +521,19 @@
                             }
                           }
                         </ng-template>
-                        @if (deleted) {
+                        @if (row.tombstone; as summary) {
                           <div class="message-tombstone">
-                            <mat-icon aria-hidden="true">block</mat-icon>
-                            <span>Message deleted</span>
-                            @if (showTimestamp) {
-                              <time [attr.datetime]="msg.createdAt">{{
-                                msg.createdAt | date: 'shortTime'
-                              }}</time>
-                            }
+                            <span>{{
+                              summary.count === 1
+                                ? 'Message deleted'
+                                : summary.count + ' messages deleted'
+                            }}</span>
+                            <time [attr.datetime]="summary.latest.createdAt">{{
+                              summary.latest.createdAt | date: 'shortTime'
+                            }}</time>
                           </div>
+                        } @else if (deleted) {
+                          <!-- This member retains its tracked identity; the run is summarized above. -->
                         } @else if (msg.kind === 'GIF') {
                           <ng-container [ngTemplateOutlet]="quotedMessage" />
                           <div class="bubble media-bubble" [class.gif-bubble]="msg.gif">
@@ -535,6 +541,9 @@
                               <app-chat-gif-media [gif]="gif" />
                             } @else {
                               <span>GIF</span>
+                            }
+                            @if (showTimestamp) {
+                              <ng-container [ngTemplateOutlet]="messageTimestamp" />
                             }
                           </div>
                         } @else if (
@@ -571,6 +580,9 @@
                           </div>
                         }
                       </div>
+                      @if (canAct && canReplyTo(msg)) {
+                        <mat-icon class="swipe-reply-indicator" aria-hidden="true">reply</mat-icon>
+                      }
                       @if (canAct) {
                         <button
                           mat-icon-button
@@ -694,10 +706,7 @@
                         }
                       </ul>
                     }
-                    @if (
-                      msg.delivery !== 'sent' ||
-                      (mediaMessage && msg.kind === 'GIF' && showTimestamp)
-                    ) {
+                    @if (msg.delivery !== 'sent') {
                       <div class="message-meta">
                         @switch (msg.delivery) {
                           @case ('pending') {
@@ -731,9 +740,6 @@
                               Discard
                             </button>
                           }
-                          @default {
-                            <ng-container [ngTemplateOutlet]="messageTimestamp" />
-                          }
                         }
                       </div>
                     }
@@ -766,6 +772,7 @@
                 <app-message-composer
                   #threadComposer
                   class="composer"
+                  (focusin)="selectedMessageActions.set(null)"
                   appearance="tonal"
                   inputId="chat-draft"
                   [ariaLabel]="editMessage() ? 'Edit message' : 'Message'"

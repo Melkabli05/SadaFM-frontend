@@ -92,6 +92,10 @@
   line-height: 1.33;
 }
 
+.gif-bubble .bubble-timestamp {
+  padding-inline: var(--sp-xxs);
+}
+
 .intro-scroll {
   display: flex;
   flex-direction: column;
@@ -244,23 +248,17 @@
   gap: var(--sp-xs);
   padding-inline: var(--sp-xs);
   color: var(--mat-sys-on-surface-variant);
-  font: var(--mat-sys-label-medium);
+  font: var(--mat-sys-body-small);
   font-style: italic;
 }
 
 .tombstone-changing .message-tombstone {
-  animation: tombstone-reveal var(--motion-effects) var(--motion-standard-easing) both;
-}
-
-.message-tombstone mat-icon {
-  font-size: var(--icon-s);
-  inline-size: var(--icon-s);
-  block-size: var(--icon-s);
-  font-style: normal;
+  animation: tombstone-reveal var(--motion-standard) var(--motion-standard-easing) both;
 }
 
 .message-tombstone time {
   font-style: normal;
+  font-size: var(--type-size-label);
   font-variant-numeric: tabular-nums;
 }
 
@@ -294,6 +292,51 @@
   }
 }
 
-.message:has(.media-actions:is(:focus, [aria-expanded='true'])) .bubble:not(.gif-bubble) {
-  box-shadow: 0 0 0 1px var(--mat-sys-outline-variant);
+.message-content .bubble:not(.gif-bubble) {
+  transition:
+    background-color var(--motion-effects) var(--motion-standard-easing),
+    box-shadow var(--motion-effects) var(--motion-standard-easing);
+}
+
+.message:is(.actions-selected, :has(.media-actions:is(:focus-visible, [aria-expanded='true'])))
+  .bubble:not(.gif-bubble) {
+  background: var(--selected-bg);
+  color: var(--selected-ink);
+  box-shadow: inset 0 0 0 1px var(--mat-sys-outline-variant);
+}
+
+.swipe-reply-indicator {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: 50%;
+  translate: 0 -50%;
+  inline-size: var(--icon-m);
+  block-size: var(--icon-m);
+  font-size: var(--icon-m);
+  border-radius: var(--r-full);
+  opacity: var(--reply-swipe-progress, 0);
+  color: var(--mat-sys-primary);
+  background: var(--mat-sys-surface);
+  pointer-events: none;
+  transition:
+    opacity var(--motion-effects) var(--motion-standard-easing),
+    background-color var(--motion-effects) var(--motion-standard-easing);
+}
+
+:host-context([dir='rtl']) .swipe-reply-indicator {
+  scale: -1 1;
+}
+
+.reply-swipe-ready .swipe-reply-indicator {
+  background: var(--selected-bg);
+  color: var(--selected-ink);
+}
+
+.message:has(.reply-swipe-tracking) .media-actions {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.message:has(.reply-swipe-tracking) .swipe-reply-indicator {
+  transition: none;
 }

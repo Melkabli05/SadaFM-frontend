@@ -9,6 +9,7 @@ export function isTombstone(message: ChatItem): boolean {
 export function groupMessages(messages: readonly ChatItem[], firstUnread: string | null = null) {
   const dates = messages.map((message) => new Date(message.createdAt));
   const days = dates.map((date) => date.toDateString());
+  const tombstones = messages.map(isTombstone);
   const connected = (a: number, b: number) => {
     const first = messages[a];
     const second = messages[b];
@@ -23,16 +24,29 @@ export function groupMessages(messages: readonly ChatItem[], firstUnread: string
       days[a] !== days[b]
     )
       return false;
-    if (isTombstone(first) !== isTombstone(second)) return false;
+    if (tombstones[a] !== tombstones[b] || first.senderId !== second.senderId) return false;
     const gap = +secondDate - +firstDate;
-    return gap >= 0 && gap <= GROUP_GAP_MS && first.senderId === second.senderId;
+    return gap >= 0 && (tombstones[a] || gap <= GROUP_GAP_MS);
   };
 
-  return messages.map((message, index) => ({
-    message,
-    deleted: isTombstone(message),
-    startsDay: index === 0 || days[index] !== days[index - 1],
-    connectsBefore: connected(index - 1, index),
-    connectsAfter: connected(index, index + 1),
-  }));
+  const links = messages.map((_, index) => connected(index, index + 1));
+  return messages.map((message, index) => {
+    const deleted = tombstones[index] ?? false;
+    const connectsBefore = links[index - 1] ?? false;
+    const connectsAfter = links[index] ?? false;
+    let tombstone: { count: number; latest: ChatItem } | null = null;
+    if (deleted && !connectsBefore) {
+      let end = index;
+      while (links[end]) end++;
+      tombstone = { count: end - index + 1, latest: messages[end] ?? message };
+    }
+    return {
+      message,
+      deleted,
+      startsDay: index === 0 || days[index] !== days[index - 1],
+      connectsBefore,
+      connectsAfter,
+      tombstone,
+    };
+  });
 }

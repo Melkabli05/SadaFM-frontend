@@ -146,6 +146,9 @@
   max-inline-size: min(85%, 35rem);
   min-inline-size: 0;
 }
+.message[hidden] {
+  display: none;
+}
 .message.mine {
   align-self: end;
   justify-items: end;
@@ -443,9 +446,12 @@ button[mat-icon-button] {
   transition: opacity var(--motion-effects) var(--motion-standard-easing);
 }
 .media-actions mat-icon {
+  border-radius: var(--r-full);
   font-size: var(--icon-m);
   inline-size: var(--icon-m);
   block-size: var(--icon-m);
+  background: var(--mat-sys-surface-container);
+  box-shadow: 0 0 0 var(--sp-xs) var(--mat-sys-surface-container);
   pointer-events: none;
 }
 .mine .media-actions {

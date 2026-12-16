@@ -57,7 +57,8 @@ describe('ChatGifMedia', () => {
     expect(view.image()?.src).toBe(poster);
     expect(view.image()?.getAttribute('width')).toBe('96');
     expect(view.image()?.getAttribute('height')).toBe('72');
-    expect(view.frame()?.style.getPropertyValue('--gif-width')).toBe('256px');
+    // Provider dimensions shape the frame but must never clamp its display width.
+    expect(view.frame()?.style.getPropertyValue('--gif-width')).toBe('');
     expect(view.frame()?.style.getPropertyValue('--gif-ratio')).toBe('2');
     expect(view.image()?.alt).toBe('A cat waves');
     expect(view.host.innerHTML).not.toContain(animation);
