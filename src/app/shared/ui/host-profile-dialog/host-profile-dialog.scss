@@ -184,7 +184,7 @@
 .hp-actions {
   width: 100%;
   justify-content: flex-end;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: var(--sp-s);
 }
 

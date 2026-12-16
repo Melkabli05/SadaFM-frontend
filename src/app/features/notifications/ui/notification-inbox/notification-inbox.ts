@@ -48,6 +48,7 @@ import {
   groupNotificationsByDay,
 } from '../../utils/notification.utils';
 import { NotificationRow } from '../notification-row/notification-row';
+import { ChatsAvailability } from '../../../../core/services/chats-availability';
 import { ClearNotificationsDialog } from './clear-notifications-dialog';
 
 const RELATIVE_TIME_TICK_MS = 30_000;
@@ -77,6 +78,7 @@ import { groupRoomActions } from '../../utils/notification-action';
 })
 export class NotificationInbox {
   readonly store = inject(NotificationsStore);
+  readonly chats = inject(ChatsAvailability);
   private readonly dialog = inject(MatDialog, { optional: true });
   private readonly router = inject(Router);
   private readonly platformId = inject(PLATFORM_ID);
@@ -395,6 +397,22 @@ export class NotificationInbox {
     this.store.markRead(item.id);
     this.store.openActorProfile(item);
     this.itemActivated.emit();
+  }
+
+  async onMessageActor(item: NotificationDto): Promise<void> {
+    const recipientId = item.actorId?.trim();
+    const accountId = this.chats.accountId();
+    if (!accountId || !this.chats.available() || !recipientId || recipientId === accountId ||
+        !this.store.canOpenActor(item)) return;
+    if (await this.router.navigate(['/chats'], {
+      queryParams: { recipientId },
+      info: item.actorName ? {
+        chatRecipient: { id: recipientId, displayName: item.actorName, avatarUrl: item.actorAvatar },
+      } : undefined,
+    }) && accountId === this.chats.accountId()) {
+      this.store.markRead(item.id);
+      this.itemActivated.emit();
+    }
   }
 
   onEnablePush(): void {

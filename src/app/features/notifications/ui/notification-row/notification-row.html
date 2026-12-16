@@ -147,6 +147,12 @@
           <span>Mark as read</span>
         </button>
       }
+      @if (canMessage()) {
+        <button mat-menu-item type="button" (click)="onMessageClick($event)">
+          <mat-icon aria-hidden="true">chat_bubble_outline</mat-icon>
+          <span>Message</span>
+        </button>
+      }
       @if (canOpenProfile()) {
         <button mat-menu-item type="button" (click)="onAvatarClick($event)">
           <mat-icon aria-hidden="true">person</mat-icon>

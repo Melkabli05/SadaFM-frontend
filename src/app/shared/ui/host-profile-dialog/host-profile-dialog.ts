@@ -25,6 +25,7 @@ import {
   profilePreviewLanguages,
 } from '../../utils/profile-preview.utils';
 import { SocialRelationshipStore } from '../../../core/auth/social-relationship.store';
+import { ChatsAvailability } from '../../../core/services/chats-availability';
 
 export function openHostProfileDialog(
   dialog: MatDialog,
@@ -92,6 +93,7 @@ export class HostProfileDialog {
   private readonly relationships = inject(SocialRelationshipStore);
   private readonly roomsApi = inject(RoomsApi);
   private readonly router = inject(Router);
+  readonly chats = inject(ChatsAvailability);
 
   readonly following = computed(() =>
     this.relationships.followedByMe(this.data.profile.id, this.data.stats.followedByMe),
@@ -209,6 +211,19 @@ export class HostProfileDialog {
     if (!toggle || this.followBusy() || this.alertsBusy()) return;
     const next = !this.following();
     await toggle(next);
+  }
+
+  openChat(): void {
+    const { profile, isYou } = this.data;
+    if (isYou || !this.chats.available() || this.relationships.isBlocked(profile.id)) return;
+    this.close();
+    void this.router.navigate(['/chats'], {
+      queryParams: { recipientId: profile.id },
+      info: { chatRecipient: {
+        id: profile.id, displayName: profile.displayName,
+        avatarUrl: profile.avatarUrl, nativeLanguage: profile.nativeLanguage,
+      } },
+    });
   }
 
   joinActiveRoom(room: VoiceRoomDto): void {

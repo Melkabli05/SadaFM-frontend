@@ -72,6 +72,7 @@ import {
 } from '../ui/message-actions/message-actions';
 import { ReportMessagePicker } from '../ui/message-actions/report-message';
 import { ChatVoiceNote } from '../ui/chat-voice-note';
+import { ChatRoomInvite } from '../ui/chat-room-invite';
 import { PrivateChatAttention } from '../../../core/services/private-chat-attention';
 import { MessagingAttentionService } from '../../notifications/data-access/messaging-attention.service';
 import { BrowserStorage } from '../../../core/services/browser-storage';
@@ -153,6 +154,7 @@ interface EditSession {
     PageHeader,
     MessageComposer,
     ChatVoiceNote,
+    ChatRoomInvite,
     ChatGifMedia,
     MatProgressBarModule,
     CountBadge,
@@ -192,7 +194,9 @@ export class ChatsPage {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly privateAudio = signal<HTMLAudioElement | null>(null);
   private readonly privateAttention = inject(PrivateChatAttention);
-  readonly pendingRequestCount = inject(MessagingAttentionService).pendingRequests;
+  private readonly attention = inject(MessagingAttentionService);
+  readonly pendingRequestCount = this.attention.pendingRequests;
+  readonly unreadConversationCount = this.attention.unreadConversations;
   private readonly reviewingRequest = viewChild<ElementRef<HTMLElement>>('reviewingRequest');
   private readonly threadComposer = viewChild<MessageComposer>('threadComposer');
   private lastReviewedRequest = '';
@@ -371,7 +375,9 @@ export class ChatsPage {
     const count = this.pendingRequestCount();
     return [
       { value: 'all', label: 'All' },
-      ...(this.media()?.inboxFilters ? [{ value: 'unread' as const, label: 'Unread' }] : []),
+      ...(this.media()?.inboxFilters
+        ? [{ value: 'unread' as const, label: 'Unread', count: this.unreadConversationCount() || null }]
+        : []),
       {
         value: 'requests',
         label: 'Requests',

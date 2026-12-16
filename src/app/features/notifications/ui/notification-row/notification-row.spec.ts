@@ -345,4 +345,23 @@ describe('NotificationRow', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.notif-quick-action-btn')).toBeNull();
   });
+  it('offers messaging on follower and room-invite alerts without replacing their primary action', () => {
+    const fixture = TestBed.createComponent(NotificationRow);
+    const item = { ...SAMPLE, type: 'ROOM_DIRECT_INVITE' as const };
+    fixture.componentRef.setInput('item', item);
+    fixture.componentRef.setInput('roomStatus', 'live');
+    fixture.componentRef.setInput('messagingAvailable', true);
+    fixture.detectChanges();
+    const message = vi.fn();
+    fixture.componentInstance.messageActor.subscribe(message);
+    expect(fixture.componentInstance.canMessage()).toBe(true);
+    expect(fixture.componentInstance.action()?.kind).toBe('join');
+    fixture.componentInstance.onMessageClick(new Event('click'));
+    expect(message).toHaveBeenCalledWith(item);
+    fixture.componentRef.setInput('actorAccessible', false);
+    fixture.detectChanges();
+    fixture.componentInstance.onMessageClick(new Event('click'));
+    expect(message).toHaveBeenCalledTimes(1);
+  });
+
 });

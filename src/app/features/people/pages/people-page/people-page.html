@@ -160,6 +160,7 @@
           @for (person of people; track person.id) {
             <app-person-row
               [person]="person"
+              [showMessage]="chats.available()"
               [layout]="facade.view() === 'explore' ? 'row' : 'card'"
               [busy]="facade.busyIds().has(person.id)"
               (openProfile)="facade.openPersonProfile($event)"

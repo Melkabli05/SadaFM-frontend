@@ -78,6 +78,10 @@ export class AppStore {
   readonly activeRoom = this.roomStore.room;
   readonly inRoom = computed(() => this.activeRoom() !== null);
   readonly activeRoomTitle = computed(() => this.activeRoom()?.title ?? 'Live room');
+  readonly activeRoomParticipantIds = computed(() => new Set([
+    ...(this.roomStore.stage.speakers?.() ?? []).map(participant => participant.id),
+    ...(this.roomStore.stage.listeners?.() ?? []).map(participant => participant.id),
+  ]));
   readonly activeRoomLang = this.roomStore.practiseLangLabel;
   readonly activeRoomSeats = computed(() => this.activeRoom()?.maxStageSeats ?? 8);
   readonly activeRoomRole = computed<ActiveRoomRole>(() =>

@@ -264,3 +264,28 @@
     padding-inline: var(--sp-xs);
   }
 }
+
+.person-card:has(.person-message-action) {
+  grid-template-areas:
+    'identity actions'
+    'exchange exchange'
+    'match match'
+    'message message';
+}
+.person-message-action {
+  grid-area: message;
+  min-inline-size: 0;
+}
+.person-message-action a {
+  inline-size: 100%;
+  min-block-size: var(--touch-min);
+}
+@container (max-width: 20rem) {
+  .person-card:has(.person-message-action) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'identity' 'exchange' 'match' 'actions' 'message';
+  }
+  .person-actions {
+    justify-self: start;
+  }
+}
