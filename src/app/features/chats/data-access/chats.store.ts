@@ -216,10 +216,8 @@ export class ChatsStore {
   private accountRequests = new AbortController();
   private epoch = 0;
   private historyEpoch = 0;
-  private refreshScheduled = false;
-  private pendingRefresh: PendingRefresh | null = null;
+  private readonly pendingRefresh = signal<PendingRefresh | null>(null);
   private pendingHistory: { live: boolean; retry: boolean } | null = null;
-  private historyEstablished = false;
   private serverSequence: number | null = null;
   // A stable seed for WATCH; live appends must not re-register the subscription.
   private readonly watchSeed = signal<{ afterSequence: number } | null>(null);
@@ -550,9 +548,22 @@ export class ChatsStore {
           this.knownStatus.set(null);
       });
     });
+    // Angular coalesces same-turn invalidations. Keep one pending intent until
+    // the current list/history reads have settled.
     effect(() => {
-      if (!this.loadingInbox() && !this.loadingRequests() && this.historyRead()?.mode !== 'refresh')
-        untracked(() => this.scheduleRefresh());
+      const pending = this.pendingRefresh();
+      if (!pending || this.loadingInbox() || this.loadingRequests() ||
+          this.historyRead()?.mode === 'refresh') return;
+      untracked(() => {
+        this.pendingRefresh.set(null);
+        this.refresh({
+          includeRequests: pending.requests,
+          includeHistory: pending.history !== null,
+          deltaConversationId: typeof pending.history === 'string' ? pending.history : null,
+          announceIncoming: pending.live,
+          retryTransient: pending.retry,
+        });
+      });
     });
     effect(() => {
       const read = this.historyRead();
@@ -571,7 +582,6 @@ export class ChatsStore {
     this.epoch++;
     this.historyEpoch++;
     this.historyRead.set(null);
-    this.historyEstablished = false;
     this.serverSequence = null;
     this.watchSeed.set(null);
     this.clearWatch();
@@ -600,18 +610,13 @@ export class ChatsStore {
     this.readInFlight.clear();
     this.advanced.clear();
     this.startRetry = null;
-    this.refreshScheduled = this.revalidateHistoryPending = false;
-    this.pendingRefresh = this.pendingHistory = null;
-    for (const flag of [
-      this.starting,
-    ])
-      flag.set(false);
-    for (const error of [
-      this.historyError,
-      this.startError,
-      this.actionError,
-    ])
-      error.set(null);
+    this.revalidateHistoryPending = false;
+    this.pendingRefresh.set(null);
+    this.pendingHistory = null;
+    this.starting.set(false);
+    this.historyError.set(null);
+    this.startError.set(null);
+    this.actionError.set(null);
   }
 
   private revalidateHistoryPending = false;
@@ -623,35 +628,15 @@ export class ChatsStore {
   }
 
   private queueRefresh(requests: boolean, history: HistoryRefresh, live: boolean, retry: boolean): void {
-    const pending = this.pendingRefresh;
-    const previousHistory = pending?.history ?? null;
-    this.pendingRefresh = {
-      requests: requests || !!pending?.requests,
-      history: previousHistory === null ? history
-        : history === null || previousHistory === history ? previousHistory : true,
-      live: live || !!pending?.live,
-      retry: retry || !!pending?.retry,
-    };
-    this.scheduleRefresh();
-  }
-
-  private scheduleRefresh(): void {
-    if (this.refreshScheduled || this.historyRead()?.mode === 'refresh' || !this.pendingRefresh || this.loadingInbox() || this.loadingRequests()) return;
-    const epoch = this.epoch;
-    this.refreshScheduled = true;
-    queueMicrotask(() => {
-      if (epoch !== this.epoch) return;
-      this.refreshScheduled = false;
-      if (this.historyRead()?.mode === 'refresh' || this.loadingInbox() || this.loadingRequests()) return;
-      const pending = this.pendingRefresh;
-      this.pendingRefresh = null;
-      if (pending) this.refresh({
-        includeRequests: pending.requests,
-        includeHistory: pending.history !== null,
-        deltaConversationId: typeof pending.history === 'string' ? pending.history : null,
-        announceIncoming: pending.live,
-        retryTransient: pending.retry,
-      });
+    this.pendingRefresh.update(pending => {
+      const previousHistory = pending?.history ?? null;
+      return {
+        requests: requests || !!pending?.requests,
+        history: previousHistory === null ? history
+          : history === null || previousHistory === history ? previousHistory : true,
+        live: live || !!pending?.live,
+        retry: retry || !!pending?.retry,
+      };
     });
   }
 
@@ -765,9 +750,9 @@ export class ChatsStore {
   applyLiveUpdates(account: string, id: string, page: MessageUpdates, announce = true): boolean {
     const after = this.serverSequence;
     if (account !== this.account() || id !== this.active() || this.activeStatus() !== 'ACTIVE' ||
-        after === null || !this.historyEstablished || this.denied().has(id) ||
+        after === null || this.denied().has(id) ||
         this.loadingHistory() || this.loadingOlder() || this.revalidateHistoryPending ||
-        this.pendingHistory || this.pendingRefresh?.history === true) return false;
+        this.pendingHistory || this.pendingRefresh()?.history === true) return false;
     return this.mergeLiveWindow(id, page, after, announce);
   }
 
@@ -954,7 +939,6 @@ export class ChatsStore {
     if (!this.account() || id === this.active()) return;
     this.historyEpoch++;
     this.historyRead.set(null);
-    this.historyEstablished = false;
     this.serverSequence = null;
     this.watchSeed.set(null);
     this.clearWatch();
@@ -1090,7 +1074,6 @@ export class ChatsStore {
     if (olderLoaded) this.olderLoaded.update(value => value + 1);
     const pending = this.takePendingHistory();
     if (pending) this.fetchHistory('refresh', pending.live, pending.retry);
-    this.scheduleRefresh();
   }
 
   private fallbackHistory(read: HistoryRead): void {
@@ -1120,7 +1103,7 @@ export class ChatsStore {
     if (after !== undefined) {
       const page = result as MessageUpdates;
       if (this.history() !== read.before || this.revalidateHistoryPending || this.pendingHistory ||
-          this.pendingRefresh?.history === true ||
+          this.pendingRefresh()?.history === true ||
           !this.mergeLiveWindow(id, page, after, read.live, true)) {
         this.fallbackHistory(read);
         return;
@@ -1133,6 +1116,9 @@ export class ChatsStore {
     try {
       const page = result as HistoryPage;
       const batch = pageList(page.messages);
+      if (batch.some(message => message.conversationId !== id ||
+          !Number.isSafeInteger(message.sequence) || message.sequence <= 0))
+        throw new TypeError('Invalid history response');
       const messages = read.pages ? [...read.messages, ...batch] : batch;
       const newestServer = read.pages ? read.newestServer : Math.max(0, ...batch.map(row => row.sequence));
       const next = page.nextBeforeSequence ?? null;
@@ -1226,7 +1212,7 @@ export class ChatsStore {
         : prior;
     const updated = mergeChatMessages(retained, messages).slice(-MAX_HISTORY);
     this.history.set(updated);
-    if (announceIncoming && mode === 'refresh' && !reset && this.historyEstablished) {
+    if (announceIncoming && mode === 'refresh' && !reset && this.serverSequence !== null) {
       const account = this.account();
       const count = messages.filter(
         (entry) => entry.sequence > newest && entry.senderId !== account && !entry.deletedAt,
@@ -1238,7 +1224,6 @@ export class ChatsStore {
       this.olderCursor.set(updated.length >= MAX_HISTORY ? null : (next ?? null));
     }
     if (mode !== 'older') {
-      this.historyEstablished = true;
       this.serverSequence = Number.isSafeInteger(newestServer) && newestServer >= 0 ? newestServer : null;
       this.watchSeed.set(this.serverSequence === null ? null : { afterSequence: this.serverSequence });
     }
@@ -1306,6 +1291,8 @@ export class ChatsStore {
     this.denied.update((entries) => new Map(entries).set(id, Symbol()));
     if (this.active() === id) {
       this.clearWatch();
+      this.watchSeed.set(null);
+      this.serverSequence = null;
       this.historyRead.set(null);
       this.pendingHistory = null;
       this.reactionIntents.set(new Map());
