@@ -98,6 +98,35 @@ describe('ChatSocketService', () => {
     expect(service.messagingConversation()).toBeNull();
   });
 
+  it('emits complete scoped updates only for consecutive non-invalidating revisions', () => {
+    const socket = connect();
+    const received = vi.fn();
+    const subscription = service.messageUpdates.subscribe(received);
+    const updates = { messages: [], hasMore: false };
+    socket.frame({ type: 'revision', revision: 8, invalidateHistory: false, conversationId, updates });
+    expect(received).toHaveBeenCalledWith(expect.objectContaining({ conversationId, updates }));
+    socket.frame({ type: 'revision', revision: 10, invalidateHistory: false, conversationId, updates });
+    socket.frame({ type: 'revision', revision: 11, invalidateHistory: true, conversationId, updates });
+    expect(received).toHaveBeenCalledTimes(1);
+    subscription.unsubscribe();
+  });
+
+  it('throttles ephemeral typing without creating acknowledgement requests', () => {
+    const socket = connect();
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    try {
+      service.sendTyping(conversationId);
+      service.sendTyping(conversationId);
+      expect(socket.send).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(socket.send.mock.calls[0]![0])).toMatchObject({ operation: 'TYPING', conversationId });
+      clock.mockReturnValue(4000);
+      service.sendTyping(conversationId);
+      expect(socket.send).toHaveBeenCalledTimes(2);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it('rejects pending writes on logout rather than replaying them', async () => {
     const socket = connect();
     const result = firstValueFrom(service.command({ operation: 'SEND', conversationId, send: { clientMessageId: ticket, text: 'Hello' } }));
