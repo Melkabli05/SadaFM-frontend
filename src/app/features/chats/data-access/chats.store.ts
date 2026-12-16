@@ -195,6 +195,12 @@ export class ChatsStore {
   // A stable seed for WATCH; live appends must not re-register the subscription.
   private readonly watchSeed = signal<{ afterSequence: number } | null>(null);
   readonly watchAfter = this.watchSeed.asReadonly();
+  private watchedConversation: string | null = null;
+
+  setWatchReady(account: string, conversation: string, ready: boolean): void {
+    if (this.account() === account && this.active() === conversation)
+      this.watchedConversation = ready ? conversation : null;
+  }
   private readonly replies = signal(new Map<string, ChatReply>());
   private readonly drafts = signal(new Map<string, string>());
   private readonly voiceDrafts = signal(new Map<string, VoiceDraft>());
@@ -381,6 +387,7 @@ export class ChatsStore {
     this.historyEstablished = false;
     this.serverSequence = null;
     this.watchSeed.set(null);
+    this.watchedConversation = null;
     this.cancel$.next();
     this.account.set(id);
     this.permissionRevision.set(0);
@@ -854,6 +861,7 @@ export class ChatsStore {
     this.historyEstablished = false;
     this.serverSequence = null;
     this.watchSeed.set(null);
+    this.watchedConversation = null;
     this.historyDirty =
       this.liveHistoryPending =
       this.revalidateHistoryPending =
@@ -1003,12 +1011,16 @@ export class ChatsStore {
                 typeof row.id === 'string' && typeof row.senderId === 'string' &&
                 typeof row.clientMessageId === 'string' && typeof row.createdAt === 'string' &&
                 Number.isSafeInteger(row.sequence) && row.sequence > (rows[index - 1]?.sequence ?? after))) {
-            if (page.messages.length === 0) return false;
+            if (page.messages.length === 0) {
+              this.watchSeed.set({ afterSequence: after });
+              return false;
+            }
             const ids = new Set(before.map((row) => row.id));
             const count = page.messages.filter((row) =>
               row.senderId !== this.account() && !row.deletedAt && !ids.has(row.id)).length;
             this.history.set(mergeChatMessages(before, page.messages).slice(-MAX_HISTORY));
             this.serverSequence = page.messages.at(-1)?.sequence ?? after;
+            this.watchSeed.set({ afterSequence: this.serverSequence });
             if (this.history().length >= MAX_HISTORY) this.olderCursor.set(null);
             this.acknowledge(page.messages);
             if (live && count) this.incomingAnnouncement.update(({ revision }) => ({ count, revision: revision + 1 }));
@@ -1528,6 +1540,9 @@ export class ChatsStore {
     const active = result.status === 'ACTIVE';
     const delta = active && result.inboxUpdate && this.active() === result.conversationId
       ? result.conversationId : null;
+    // A fresh commit will arrive on the established watch and trigger one inbox reconciliation.
+    // PING revision recovery covers a lost final hint. Without WATCH, retain the old fallback.
+    if (delta && this.watchedConversation === delta) return;
     this.onSync(false, false, !active, true, delta);
   }
 
