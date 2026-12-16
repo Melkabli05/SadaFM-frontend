@@ -45,7 +45,7 @@
       <mat-icon aria-hidden="true">arrow_upward</mat-icon>
     </button>
   </div>
-} @else if (voiceOpen() || voiceDraft()) {
+} @else if (voiceActive()) {
   <app-voice-recorder
     [mayRecord]="voiceEnabled() && !disabled()"
     [sending]="voiceSending()"

@@ -820,7 +820,7 @@
                   [voiceDraft]="editMessage() ? null : store.voiceDraft()"
                   (voiceDraftChange)="changeVoiceDraft(scope, $event)"
                   (gifSearch)="gifs.search($event)"
-                  (gifSelect)="sendGif($event)"
+                  (gifSelect)="sendGif($event, threadComposer)"
                   (submitVoice)="sendVoice($event, threadComposer)"
                   [sending]="savingEdit()"
                   [submitDisabled]="offline() || !!editMessage()?.conflict"
