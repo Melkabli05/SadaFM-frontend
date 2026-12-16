@@ -10,7 +10,7 @@ import {
   Service,
   signal,
 } from '@angular/core';
-import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   catchError,
   concatMap,
@@ -36,8 +36,6 @@ interface QuietHours {
   readonly timezone: string;
 }
 
-export type MessagingContactPolicy = 'OFF' | 'MUTUALS' | 'ALLOW_REQUESTS';
-
 export interface UserPreferences {
   readonly theme: 'SYSTEM' | 'LIGHT' | 'DARK';
   readonly uiLanguage: 'en' | 'fr' | 'ar';
@@ -59,8 +57,6 @@ export interface UserPreferences {
   readonly privacy: {
     readonly allowRoomInvites: 'EVERYONE' | 'FOLLOWING' | 'NOBODY';
     readonly showOnlineStatus: boolean;
-    // Omitted by older user-service revisions during staggered releases.
-    readonly messagingContactPolicy?: MessagingContactPolicy;
   };
   readonly engagement: {
     readonly personalizationEnabled: boolean;
@@ -148,8 +144,6 @@ export class PreferencesStore {
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly api = inject(API_BASE_URL);
   private readonly url = `${this.api}/v1/users/me/preferences`;
-  private readonly legacyMessagingUrl = `${this.api}/v1/conversations/privacy`;
-  private readonly privacyPanel = signal(false);
   private readonly owner = computed(() =>
     this.browser && this.identity.isAuthenticated() ? this.identity.me()?.id : undefined,
   );
@@ -165,37 +159,6 @@ export class PreferencesStore {
     computation: ({ owner, value }, previous): UserPreferences | undefined =>
       value ?? (owner && previous && owner === previous.source.owner ? previous.value : undefined),
   });
-  // Until the server migrates this policy, use its existing endpoint only on Privacy & safety.
-  private readonly legacyMessaging = rxResource({
-    params: () =>
-      this.privacyPanel() && this.saved() && !this.saved()?.privacy.messagingContactPolicy
-        ? this.owner()
-        : undefined,
-    stream: ({ params: owner }) =>
-      this.http
-        .get<{ contactPolicy: MessagingContactPolicy }>(this.legacyMessagingUrl, {
-          transferCache: false,
-        })
-        .pipe(map(({ contactPolicy }) => ({ owner, contactPolicy }))),
-  });
-  private readonly legacyWrite = linkedSignal<string | undefined, MessagingContactPolicy | null>({
-    source: this.owner,
-    computation: () => null,
-  });
-  private readonly legacyPolicy = computed(() => {
-    const policy = this.legacyMessaging.hasValue() ? this.legacyMessaging.value() : null;
-    return policy?.owner === this.owner() ? policy?.contactPolicy : undefined;
-  });
-  readonly messagingPolicySaving = computed(
-    () => this.legacyWrite() !== null || !!this.pending().privacy?.messagingContactPolicy,
-  );
-  readonly messagingPolicyLoadError = computed(
-    () =>
-      this.privacyPanel() &&
-      !this.saved()?.privacy.messagingContactPolicy &&
-      !!this.legacyMessaging.error(),
-  );
-
   private readonly queued = linkedSignal<string | undefined, PreferencesPatch>({
     source: this.owner,
     computation: () => ({}),
@@ -223,12 +186,7 @@ export class PreferencesStore {
           ...saved,
           ...pending,
           notifications: { ...saved.notifications, ...pending.notifications },
-          privacy: {
-            ...saved.privacy,
-            messagingContactPolicy:
-              saved.privacy.messagingContactPolicy ?? this.legacyWrite() ?? this.legacyPolicy(),
-            ...pending.privacy,
-          },
+          privacy: { ...saved.privacy, ...pending.privacy },
           engagement: { ...saved.engagement, ...pending.engagement },
         }
       : undefined;
@@ -318,56 +276,6 @@ export class PreferencesStore {
 
   reload(): void {
     this.resource.reload();
-    this.legacyMessaging.reload();
-  }
-
-  setPrivacyPanel(visible: boolean): void {
-    this.privacyPanel.set(visible);
-  }
-
-  setMessagingPolicy(messagingContactPolicy: MessagingContactPolicy): void {
-    if (this.saved()?.privacy.messagingContactPolicy) {
-      this.update({ privacy: { messagingContactPolicy } });
-      return;
-    }
-    const owner = this.owner();
-    const previous = this.legacyPolicy();
-    if (
-      !owner ||
-      !previous ||
-      previous === messagingContactPolicy ||
-      !this.online() ||
-      this.legacyWrite()
-    )
-      return;
-
-    this.legacyWrite.set(messagingContactPolicy);
-    this.http
-      .put<void>(
-        this.legacyMessagingUrl,
-        { contactPolicy: messagingContactPolicy },
-        {
-          transferCache: false,
-        },
-      )
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
-          if (owner !== this.owner() || this.legacyWrite() !== messagingContactPolicy) return;
-          this.legacyMessaging.set({ owner, contactPolicy: messagingContactPolicy });
-          this.legacyWrite.set(null);
-          this.channel?.postMessage(owner);
-        },
-        error: () => {
-          if (owner !== this.owner() || this.legacyWrite() !== messagingContactPolicy) return;
-          this.legacyWrite.set(null);
-          this.toast.showAction("Couldn't save who can message you.", 'Try again', () => {
-            if (owner === this.owner() && this.legacyPolicy() === previous) {
-              this.setMessagingPolicy(messagingContactPolicy);
-            }
-          });
-        },
-      });
   }
 
   update(patch: PreferencesPatch): boolean {
