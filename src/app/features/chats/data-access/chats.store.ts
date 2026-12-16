@@ -166,6 +166,14 @@ function isCompleteLiveWindow(
   });
 }
 
+/** Java Instants can differ below JavaScript's millisecond Date precision. */
+function compareInstant(a: string, b: string): number {
+  const difference = Date.parse(a) - Date.parse(b);
+  if (difference !== 0) return difference;
+  const nanos = (value: string) => Number((value.match(/\.(\d+)Z$/)?.[1] ?? '').padEnd(9, '0'));
+  return nanos(a) - nanos(b);
+}
+
 function minimumSequence(messages: readonly ChatMessage[]): number {
   return messages.reduce((oldest, item) => Math.min(oldest, item.sequence), Infinity);
 }
@@ -931,7 +939,7 @@ export class ChatsStore {
     const current = this.history().find(row => row.id === messageId);
     if (message && current && !message.deletedAt &&
         (current.deletedAt || current.locallyDeleted ||
-          (current.editedAt && (!message.editedAt || current.editedAt > message.editedAt))))
+          (current.editedAt && (!message.editedAt || compareInstant(current.editedAt, message.editedAt) > 0))))
       return false;
 
     const removed = !message || !!message.deletedAt;
@@ -1206,7 +1214,7 @@ export class ChatsStore {
         item.id === messageId
           ? { ...item, text, editedAt }
           : item.reply?.messageId === messageId && item.reply.available
-            ? { ...item, reply: { ...item.reply, text } }
+            ? { ...item, reply: { ...item.reply, text: Array.from(text).slice(0, 160).join('') } }
             : item,
       );
     });
