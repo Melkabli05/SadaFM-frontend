@@ -15,7 +15,7 @@ import { getApp, getApps, initializeApp } from 'firebase/app';
 import type { FirebaseApp } from 'firebase/app';
 import { deleteToken, getMessaging, getToken, onMessage } from 'firebase/messaging';
 import type { MessagePayload, Messaging } from 'firebase/messaging';
-import { catchError, firstValueFrom, of, timeout } from 'rxjs';
+import { catchError, firstValueFrom, of } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { BrowserStorage } from '../../../core/services/browser-storage';
 import { GoogleAnalyticsService } from '../../../core/services/google-analytics';
@@ -791,16 +791,12 @@ export class PushNotificationsService {
       });
       if (!handoff || !current()) return;
       const { conversationId, kind, expiresAt } = handoff;
-      const detail = await firstValueFrom(
-        this.chatsApi.details(conversationId).pipe(timeout(8_000)),
-      );
+      const detail = await this.chatsApi.details(conversationId, { timeoutMs: 8000 });
       if (!current() || expiresAt <= Date.now() || detail.conversationId !== conversationId) return;
       if (detail.status === 'ACTIVE') {
         await this.router.navigate(['/chats', conversationId]);
       } else if (detail.status === 'PENDING' && kind === 'REQUEST') {
-        const request = await firstValueFrom(
-          this.chatsApi.pendingRequest(conversationId).pipe(timeout(8_000)),
-        );
+        const request = await this.chatsApi.pendingRequest(conversationId, { timeoutMs: 8000 });
         if (
           current() &&
           expiresAt > Date.now() &&
