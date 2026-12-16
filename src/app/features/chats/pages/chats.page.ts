@@ -1062,23 +1062,24 @@ export class ChatsPage {
       if (!scope || seed === null) {
         if (!watchRequested) return;
         watchRequested = false;
-        void this.stream.command<void>({ operation: 'UNWATCH' }).catch(() => undefined);
+        this.stream.command<void>({ operation: 'UNWATCH' });
         return;
       }
       watchRequested = true;
       const controller = new AbortController();
       const historyRevision = untracked(this.stream.messagingHistoryRevision);
-      void this.stream.command<MessageUpdates>({
+      this.stream.command<MessageUpdates>({
         operation: 'WATCH', conversationId: scope.conversation, afterSequence: seed.afterSequence,
-      }, controller.signal).then((updates) => {
-        if (controller.signal.aborted || historyRevision !== this.stream.messagingHistoryRevision()) return;
+      }, (result) => {
+        if (!result.ok || controller.signal.aborted || historyRevision !== this.stream.messagingHistoryRevision()) return;
+        const updates = result.value;
         if (this.store.applyLiveUpdates(scope.account, scope.conversation, updates, false)) {
           watched = scope;
           this.store.setWatchReady(scope.account, scope.conversation, true);
         } else if (updates?.hasMore && this.store.activeId() === scope.conversation) {
           this.store.onSync({ revalidateHistory: true, includeRequests: false });
         }
-      }).catch(() => undefined);
+      }, controller.signal);
       onCleanup(() => {
         controller.abort();
         watched = null;
@@ -1088,7 +1089,7 @@ export class ChatsPage {
     this.destroyRef.onDestroy(() => {
       this.store.selectReplyContext(null);
       if (this.stream.streamHealthy())
-        void this.stream.command<void>({ operation: 'UNWATCH' }).catch(() => undefined);
+        this.stream.command<void>({ operation: 'UNWATCH' });
     });
     effect(() => {
       const revision = this.stream.messagingRefresh();
@@ -1353,17 +1354,21 @@ export class ChatsPage {
         : await firstValueFrom(
             this.dialog.open<unknown, unknown, ConversationMuteDuration>(template).afterClosed(),
           );
-      if (!duration || !current() || this.offline()) return;
-      const saved = await this.store.setMute(duration);
-      if (saved && current()) {
-        this.reportNotice.set(unmute ? 'Conversation unmuted.' : 'Conversation muted.');
+      if (!duration || !current() || this.offline()) {
+        if (!this.destroyRef.destroyed) this.savingMute.set(false);
+        return;
       }
+      this.store.setMute(duration, (saved) => {
+        if (!this.destroyRef.destroyed) this.savingMute.set(false);
+        if (current()) this.reportNotice.set(saved
+          ? unmute ? 'Conversation unmuted.' : 'Conversation muted.'
+          : 'Couldn’t update conversation notifications. Try again.');
+      });
+      return;
     } catch {
-      if (current())
-        this.reportNotice.set('Couldn’t update conversation notifications. Try again.');
-    } finally {
-      if (!this.destroyRef.destroyed) this.savingMute.set(false);
+      if (current()) this.reportNotice.set('Couldn’t update conversation notifications. Try again.');
     }
+    if (!this.destroyRef.destroyed) this.savingMute.set(false);
   }
   updateConnectivity(): void {
     this.offline.set(this.doc.defaultView?.navigator.onLine === false);
@@ -1450,7 +1455,7 @@ export class ChatsPage {
     if (this.canRetryOutgoing(item)) void this.store.retry(item.clientMessageId);
   }
 
-  async start(text: string): Promise<void> {
+  start(text: string): void {
     const recipient = this.recipient(),
       account = this.store.accountId();
     if (
@@ -1464,18 +1469,13 @@ export class ChatsPage {
     )
       return;
     const original = this.draftStart();
-    const result = await this.store.start(recipient, text);
-    if (
-      result &&
-      account === this.store.accountId() &&
-      original === this.store.getRecipientDraft(recipient)
-    )
-      this.store.setRecipientDraft(recipient, '');
-    if (result && this.recipient() === recipient && this.store.accountId() === account) {
-      void this.router.navigate(['/chats', result.conversationId], {
-        queryParams: this.inboxParams(),
-      });
-    }
+    this.store.start(recipient, text, (result) => {
+      if (!result || this.destroyRef.destroyed || account !== this.store.accountId()) return;
+      if (original === this.store.getRecipientDraft(recipient)) this.store.setRecipientDraft(recipient, '');
+      if (this.recipient() === recipient) {
+        void this.router.navigate(['/chats', result.conversationId], { queryParams: this.inboxParams() });
+      }
+    });
   }
   selectInboxView(view: InboxView): void {
     if (view === this.inboxView() && !this.focused()) return;
@@ -1918,7 +1918,7 @@ export class ChatsPage {
       const reason = await firstValueFrom(
         'afterDismissed' in ref ? ref.afterDismissed() : ref.afterClosed(),
       );
-      if (reason && valid()) await this.report(id, reason);
+      if (reason && valid()) this.report(id, reason);
     } finally {
       if (this.openedReportPicker === modal) this.openedReportPicker = undefined;
     }
@@ -2212,7 +2212,7 @@ export class ChatsPage {
     }
   }
 
-  async submitComposer(text: string): Promise<void> {
+  submitComposer(text: string): void {
     const edit = this.editMessage();
     if (!edit) {
       this.send(text);
@@ -2229,41 +2229,44 @@ export class ChatsPage {
       return;
     this.savingEdit.set(true);
     this.reportNotice.set('');
-    try {
-      const target = edit.target;
-      const result = await this.api.editMessage(target.conversation, target.message, text, edit.expectedEditedAt);
+    const target = edit.target;
+    this.api.editMessage(target.conversation, target.message, text, edit.expectedEditedAt, (result) => {
+      if (!this.destroyRef.destroyed) this.savingEdit.set(false);
       if (!this.mutationScopeCurrent(target)) return;
-      if (!result?.editedAt) throw new Error('Missing edit confirmation');
+      if (!result.ok || !result.value?.editedAt) {
+        this.handleEditFailure(edit, result.ok ? null : result.error);
+        return;
+      }
       this.store.acceptMessageEdit(
         target.account,
         target.conversation,
         target.message,
         text,
         edit.expectedEditedAt,
-        result.editedAt,
+        result.value.editedAt,
       );
       if (this.editMessage()?.target === target) {
         this.editMessage.set(null);
         this.reportNotice.set('Message edited');
         this.focusTextComposer();
       }
-    } catch (error) {
-      if (!this.mutationScopeCurrent(edit.target) || this.editMessage()?.target !== edit.target)
-        return;
-      const code = mutationStatus(error);
-      if (code === 409 || code === 403 || code === 404 || code === 410) {
-        this.editMessage.update((session) => (session ? { ...session, conflict: true } : null));
-        this.store.onSync({ revalidateHistory: true });
-        this.reportNotice.set(
-          code === 409
-            ? 'This message changed. Copy your edit, then reopen the message.'
-            : 'This message can no longer be edited. You can still copy your changes.',
-        );
-      } else {
-        this.reportNotice.set('Couldn’t save your edit. Try again.');
-      }
-    } finally {
-      if (!this.destroyRef.destroyed) this.savingEdit.set(false);
+    });
+  }
+
+  private handleEditFailure(edit: NonNullable<ReturnType<typeof this.editMessage>>, error: unknown): void {
+    if (!this.mutationScopeCurrent(edit.target) || this.editMessage()?.target !== edit.target)
+      return;
+    const code = mutationStatus(error);
+    if (code === 409 || code === 403 || code === 404 || code === 410) {
+      this.editMessage.update((session) => (session ? { ...session, conflict: true } : null));
+      this.store.onSync({ revalidateHistory: true });
+      this.reportNotice.set(
+        code === 409
+          ? 'This message changed. Copy your edit, then reopen the message.'
+          : 'This message can no longer be edited. You can still copy your changes.',
+      );
+    } else {
+      this.reportNotice.set('Couldn’t save your edit. Try again.');
     }
   }
 
@@ -2274,43 +2277,49 @@ export class ChatsPage {
     if (!actions.canDeleteForMe && !actions.canDeleteForEveryone) return;
     this.deletingMessage.set(true);
     this.reportNotice.set('');
-    try {
-      const ref = this.dialog.open<
-        DeleteChatMessageDialog,
-        MessageActionCapabilities,
-        MessageDeleteScope
-      >(DeleteChatMessageDialog, {
-        data: actions,
-        autoFocus: 'first-heading',
-        maxWidth: 'min(28rem, calc(100vw - 2rem))',
-      });
-      const scope = await firstValueFrom(
-        ref.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)),
-      );
-      if (!scope || !this.mutationScopeCurrent(target)) return;
-      if (scope === 'for-me' ? !actions.canDeleteForMe : !actions.canDeleteForEveryone) return;
-      await this.api.deleteMessage(target.conversation, target.message, scope);
-      if (!this.mutationScopeCurrent(target)) return;
-      this.store.acceptMessageDeletion(target.account, target.conversation, target.message, scope);
-      if (this.editMessage()?.target.message === target.message) this.editMessage.set(null);
-      void this.liveAnnouncer.announce(
-        scope === 'for-me' ? 'Message deleted for you' : 'Message deleted for everyone',
-        'polite',
-        1800,
-      );
-      afterNextRender(
-        () => {
-          if (this.mutationScopeCurrent(target) && this.doc.activeElement === this.doc.body) {
-            this.restoreMessageActionsFocus();
-          }
-        },
-        { injector: this.renderInjector },
-      );
-    } catch {
-      if (this.mutationScopeCurrent(target))
-        this.reportNotice.set('Couldn’t delete the message. Try again.');
-    } finally {
+    const finish = () => {
       if (!this.destroyRef.destroyed) this.deletingMessage.set(false);
+    };
+    try {
+      const ref = this.dialog.open<DeleteChatMessageDialog, MessageActionCapabilities, MessageDeleteScope>(
+        DeleteChatMessageDialog, {
+          data: actions,
+          autoFocus: 'first-heading',
+          maxWidth: 'min(28rem, calc(100vw - 2rem))',
+        },
+      );
+      const scope = await firstValueFrom(ref.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)));
+      if (!scope || !this.mutationScopeCurrent(target) ||
+          (scope === 'for-me' ? !actions.canDeleteForMe : !actions.canDeleteForEveryone)) {
+        finish();
+        return;
+      }
+      this.api.deleteMessage(target.conversation, target.message, scope, (result) => {
+        finish();
+        if (!result.ok) {
+          if (this.mutationScopeCurrent(target)) this.reportNotice.set('Couldn’t delete the message. Try again.');
+          return;
+        }
+        if (!this.mutationScopeCurrent(target)) return;
+        this.store.acceptMessageDeletion(target.account, target.conversation, target.message, scope);
+        if (this.editMessage()?.target.message === target.message) this.editMessage.set(null);
+        void this.liveAnnouncer.announce(
+          scope === 'for-me' ? 'Message deleted for you' : 'Message deleted for everyone',
+          'polite',
+          1800,
+        );
+        afterNextRender(
+          () => {
+            if (this.mutationScopeCurrent(target) && this.doc.activeElement === this.doc.body) {
+              this.restoreMessageActionsFocus();
+            }
+          },
+          { injector: this.renderInjector },
+        );
+        });
+    } catch {
+      finish();
+      if (this.mutationScopeCurrent(target)) this.reportNotice.set('Couldn’t delete the message. Try again.');
     }
   }
 
@@ -2423,39 +2432,30 @@ export class ChatsPage {
     return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
   }
 
-  async decide(choice: 'accept' | 'decline'): Promise<void> {
-    const row = this.incoming(),
-      account = this.store.accountId();
+  decide(choice: 'accept' | 'decline'): void {
+    const row = this.incoming(), account = this.store.accountId();
     if (!row || this.deciding() || this.blocking()) return;
     this.deciding.set(true);
-    try {
-      if (
-        (await this.store.decide(row.conversationId, choice)) &&
-        this.id() === row.conversationId &&
-        this.store.accountId() === account
-      ) {
-        if (choice === 'decline') {
-          void this.router.navigate(['/chats'], { queryParams: { view: 'requests' } });
-        } else {
-          this.heading()?.nativeElement.focus({ preventScroll: true });
-        }
-      }
-    } finally {
+    this.store.decide(row.conversationId, choice, (saved) => {
+      if (this.destroyRef.destroyed) return;
       this.deciding.set(false);
-    }
+      if (!saved || this.id() !== row.conversationId || this.store.accountId() !== account) return;
+      if (choice === 'decline') {
+        void this.router.navigate(['/chats'], { queryParams: { view: 'requests' } });
+      } else {
+        this.heading()?.nativeElement.focus({ preventScroll: true });
+      }
+    });
   }
-  async report(messageId: string | null, reason: ReportReason): Promise<void> {
-    const id = this.id(),
-      account = this.store.accountId();
+
+  report(messageId: string | null, reason: ReportReason): void {
+    const id = this.id(), account = this.store.accountId();
     if (!id || !messageId) return;
     this.reportNotice.set('');
-    if (
-      (await this.store.report(id, messageId, reason)) &&
-      id === this.id() &&
-      account === this.store.accountId()
-    ) {
-      this.reportNotice.set('Report sent.');
-    }
+    this.store.report(id, messageId, reason, (saved) => {
+      if (saved && !this.destroyRef.destroyed && id === this.id() && account === this.store.accountId())
+        this.reportNotice.set('Report sent.');
+    });
   }
 }
 
