@@ -102,27 +102,25 @@ describe('ChatSocketService', () => {
   it('emits complete scoped updates only for consecutive non-invalidating revisions', async () => {
     const socket = await connect();
     const received = vi.fn();
-    const subscription = service.messageUpdates.subscribe(received);
+    const remove = service.onMessageUpdates(received);
     const updates = { messages: [], hasMore: false };
     socket.frame({ type: 'revision', revision: 8, invalidateHistory: false, conversationId, updates });
     expect(received).toHaveBeenCalledWith(expect.objectContaining({ conversationId, updates }));
     socket.frame({ type: 'revision', revision: 10, invalidateHistory: false, conversationId, updates });
     socket.frame({ type: 'revision', revision: 11, invalidateHistory: true, conversationId, updates });
     expect(received).toHaveBeenCalledTimes(1);
-    subscription.unsubscribe();
+    remove();
   });
 
   it('emits only valid, unexpired peer typing events', async () => {
     const socket = await connect();
-    const received = vi.fn();
-    const subscription = service.typing.subscribe(received);
     const expiresAt = Math.floor(Date.now() / 1000) + 5;
     socket.frame({ type: 'typing', conversationId, senderId: ticket, expiresAt });
-    expect(received).toHaveBeenCalledWith({ account: 'user-1', conversationId, senderId: ticket, expiresAt });
+    const typing = service.typing();
+    expect(typing).toEqual({ account: 'user-1', conversationId, senderId: ticket, expiresAt });
     socket.frame({ type: 'typing', conversationId, senderId: ticket, expiresAt: 1 });
     socket.frame({ type: 'typing', conversationId, senderId: 'invalid', expiresAt });
-    expect(received).toHaveBeenCalledTimes(1);
-    subscription.unsubscribe();
+    expect(service.typing()).toBe(typing);
   });
 
   it('throttles ephemeral typing without creating acknowledgement requests', async () => {
