@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import type { ChatGif } from '../../data-access/chats.api';
-import { gifRenditionSize } from '../../utils/gif-rendition-size';
+import { gifRenditionSize } from '../../chats.utils';
 import { ChatGifPlayback } from './chat-gif-playback';
 
 interface GifRendition {
