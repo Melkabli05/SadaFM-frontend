@@ -6,7 +6,7 @@ import { API_BASE_URL } from '../../../core/http/api-base-url.token';
 import { environment } from '../../../../environments/environment';
 import { ChatsAvailability } from '../../../core/services/chats-availability';
 import type { MessagingNoticeDto } from '../../notifications/models/notification.model';
-import type { ChatReactionEmoji, DraftPayload, MessageUpdates } from './chats.api';
+import type { ChatReactionEmoji, DraftPayload, InboxItem, MessageUpdates } from './chats.api';
 
 const PROTOCOL = 'sadafm-chat-v1';
 const COMMAND_TIMEOUT_MS = 12_000;
@@ -30,7 +30,8 @@ export type ChatCommand =
   | { operation: 'CATCH_UP'; conversationId: string; afterSequence: number }
   | { operation: 'UNWATCH' }
   | { operation: 'TYPING'; conversationId: string }
-  | { operation: 'INBOX' };
+  | { operation: 'INBOX' }
+  | { operation: 'STATE_UPDATES' };
 
 interface Ack {
   type: 'ack';
@@ -48,6 +49,19 @@ export interface LiveMessageUpdates {
   readonly updates: MessageUpdates;
 }
 
+export interface UnreadSummary {
+  readonly unreadMessages: number;
+  readonly unreadConversations: number;
+  readonly pendingRequests: number;
+  readonly unseenRequests: number;
+}
+
+export interface LiveInboxUpdate {
+  readonly revision: number;
+  readonly account: string;
+  readonly item: InboxItem;
+}
+
 export interface ChatTypingEvent {
   readonly account: string;
   readonly conversationId: string;
@@ -60,12 +74,14 @@ interface SyncState {
   readonly historyRevision: number;
   readonly live: boolean;
   readonly conversationId: string | null;
+  readonly unreadSummary?: UnreadSummary | null;
 }
 
 interface ReconcileOptions {
   readonly live: boolean;
   readonly invalidateHistory: boolean;
   readonly conversationId: string | null;
+  readonly unreadSummary?: UnreadSummary | null;
 }
 
 /** A single command outcome, never a state stream or a queued write. */
@@ -132,6 +148,21 @@ function isAck(frame: Record<string, unknown>): frame is Record<string, unknown>
     (frame['retryAfter'] == null || typeof frame['retryAfter'] === 'string');
 }
 
+function summaryFrom(value: unknown): UnreadSummary | null {
+  if (!isRecord(value) || !['unreadMessages', 'unreadConversations', 'pendingRequests', 'unseenRequests']
+    .every(key => isRevision(value[key]))) return null;
+  return value as unknown as UnreadSummary;
+}
+
+function inboxItemFrom(value: unknown, id: string): InboxItem | null {
+  if (!isRecord(value) || value['conversationId'] !== id || value['status'] !== 'ACTIVE' ||
+      !isRecord(value['participant']) || !isUuid(value['participant']['id']) ||
+      typeof value['participant']['displayName'] !== 'string' ||
+      typeof value['lastActivityAt'] !== 'string' || !Number.isFinite(Date.parse(value['lastActivityAt'])) ||
+      !isRevision(value['unreadCount'])) return null;
+  return value as unknown as InboxItem;
+}
+
 function noticeFrom(value: unknown): MessagingNoticeDto | null {
   if (!value || typeof value !== 'object') return null;
   const item = value as Partial<MessagingNoticeDto>;
@@ -158,6 +189,7 @@ export class ChatSocketService {
   readonly messagingHistoryRevision = computed(() => this.sync().historyRevision);
   readonly messagingRefreshLive = computed(() => this.sync().live);
   readonly messagingConversation = computed(() => this.sync().conversationId);
+  readonly messagingUnreadSummary = computed(() => this.sync().unreadSummary ?? null);
   private readonly events = new EventTarget();
   private readonly typingState = signal<ChatTypingEvent | null>(null);
   readonly typing = this.typingState.asReadonly();
@@ -168,6 +200,12 @@ export class ChatSocketService {
     const handler = (event: Event) => listener((event as CustomEvent<LiveMessageUpdates>).detail);
     this.events.addEventListener('messages', handler);
     return () => this.events.removeEventListener('messages', handler);
+  }
+
+  onInboxUpdate(listener: (value: LiveInboxUpdate) => void): () => void {
+    const handler = (event: Event) => listener((event as CustomEvent<LiveInboxUpdate>).detail);
+    this.events.addEventListener('inbox', handler);
+    return () => this.events.removeEventListener('inbox', handler);
   }
 
   onNotice(listener: (value: MessagingNoticeDto) => void): () => void {
@@ -278,6 +316,9 @@ export class ChatSocketService {
                 this.connectedAccount = account;
                 this.reconcile({ live: false, invalidateHistory: true, conversationId: null });
                 this.readyState.set(true);
+                if (frame['stateUpdates'] === true) {
+                  this.command({ operation: 'STATE_UPDATES' }, () => undefined);
+                }
                 pingTimer = setInterval(() => {
                   this.command<{ revision: number }>({ operation: 'PING' }, (result) => {
                     if (socket !== this.socket) return;
@@ -307,7 +348,14 @@ export class ChatSocketService {
                   live: !gap,
                   invalidateHistory: gap || invalidated,
                   conversationId: scope,
+                  unreadSummary: summaryFrom(frame['unreadSummary']),
                 });
+                const inboxItem = scope ? inboxItemFrom(frame['inboxItem'], scope) : null;
+                if (inboxItem) {
+                  this.events.dispatchEvent(new CustomEvent<LiveInboxUpdate>('inbox', {
+                    detail: { revision: this.messagingRefresh(), account, item: inboxItem },
+                  }));
+                }
                 const updates = frame['updates'];
                 if (scope && updates && typeof updates === 'object' &&
                     'messages' in updates && Array.isArray(updates.messages) &&
@@ -439,12 +487,13 @@ export class ChatSocketService {
     catch { abort(); }
   }
 
-  private reconcile({ live, invalidateHistory, conversationId }: ReconcileOptions): void {
+  private reconcile({ live, invalidateHistory, conversationId, unreadSummary = null }: ReconcileOptions): void {
     this.sync.update((state) => ({
       revision: state.revision + 1,
       historyRevision: state.historyRevision + Number(invalidateHistory),
       live,
       conversationId,
+      unreadSummary,
     }));
   }
 }
