@@ -197,6 +197,10 @@
                       >{{ stamp.label }}</time
                     >
                   }
+                  @if (isMuted(row) && preview?.kind !== 'restricted') {
+                    <mat-icon class="inbox-muted" aria-hidden="true">notifications_off</mat-icon>
+                    <span class="sr-only">Muted</span>
+                  }
                   @if (row.unreadCount && preview?.kind !== 'restricted') {
                     <app-count-badge
                       [count]="row.unreadCount"

@@ -1,11 +1,12 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { OverlayContainer } from '@angular/cdk/overlay';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import {
   computed,
   DestroyRef,
   effect,
   inject,
+  linkedSignal,
   PLATFORM_ID,
   Service,
   signal,
@@ -17,12 +18,16 @@ import {
   EMPTY,
   firstValueFrom,
   fromEvent,
-  map,
   merge,
+  retry,
   Subject,
   Subscription,
   switchMap,
+  tap,
+  throwError,
   timeout,
+  TimeoutError,
+  timer,
 } from 'rxjs';
 import { Router } from '@angular/router';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
@@ -73,6 +78,7 @@ type MessagingPreferences = UserPreferences['notifications'] & {
 const UUID = /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i;
 const HEARTBEAT_MS = 12_000;
 const SUMMARY_COALESCE_MS = 200;
+const SUMMARY_RETRY_DELAYS_MS = [1_000, 3_000] as const;
 const GROUP_WINDOW_MS = 650;
 const BANNER_DURATION_MS = 10_000;
 const SOUND_INTERVAL_MS = 8_000;
@@ -115,19 +121,12 @@ export class MessagingAttentionService {
   private readonly scope = signal<MessagingContext | null>(null);
   private readonly foreground = signal(false);
   private readonly account = computed(() => (this.scope() ? this.availability.accountId() : null));
-  private readonly summary = rxResource({
-    params: () => this.account() ?? undefined,
-    stream: ({ params }) =>
-      this.http
-        .get<UnreadSummary>(`${this.endpoint}/unread-summary`, {
-          transferCache: false,
-          cache: 'no-store',
-        })
-        .pipe(map((summary) => ({ account: params, summary }))),
-  });
-  private readonly totals = computed(() => {
-    const current = this.summary.hasValue() ? this.summary.value() : null;
-    return current && current.account === this.account() ? current.summary : null;
+  private readonly summaryRevision = signal(0);
+  // A refresh failure is not an authoritative empty inbox. Retain the last
+  // server counts within this account only, independently of resource status.
+  private readonly totals = linkedSignal<string | null, UnreadSummary | null>({
+    source: this.account,
+    computation: () => null,
   });
   readonly unreadMessages = computed(() => count(this.totals()?.unreadMessages));
   readonly unreadConversations = computed(() => count(this.totals()?.unreadConversations));
@@ -175,6 +174,39 @@ export class MessagingAttentionService {
   private readonly interacting = signal(false);
 
   constructor() {
+    rxResource({
+      params: () => {
+        const account = this.account();
+        return account ? { account, revision: this.summaryRevision() } : undefined;
+      },
+      stream: ({ params }) =>
+        this.http
+          .get<UnreadSummary>(`${this.endpoint}/unread-summary`, {
+            transferCache: false,
+            cache: 'no-store',
+          })
+          .pipe(
+            timeout({ first: 8_000 }),
+            retry({
+              count: SUMMARY_RETRY_DELAYS_MS.length,
+              delay: (error: unknown, attempt) => {
+                const retryable =
+                  error instanceof TimeoutError ||
+                  (error instanceof HttpErrorResponse &&
+                    (error.status === 0 ||
+                      error.status === 408 ||
+                      (error.status >= 500 && error.status < 600)));
+                return retryable
+                  ? timer(SUMMARY_RETRY_DELAYS_MS[attempt - 1] ?? SUMMARY_RETRY_DELAYS_MS[1])
+                  : throwError(() => error);
+              },
+            }),
+            tap((summary) => {
+              if (params.account === this.account() && params.revision === this.summaryRevision())
+                this.totals.set(summary);
+            }),
+          ),
+    });
     const window = this.browser ? this.document.defaultView : null;
     if (!window) return;
     this.clientId = globalThis.crypto?.randomUUID?.();
@@ -309,10 +341,11 @@ export class MessagingAttentionService {
   }
 
   invalidateUnread(): void {
-    if (!this.account() || this.refreshTimer !== undefined) return;
+    const account = this.account();
+    if (!account || this.refreshTimer !== undefined) return;
     this.refreshTimer = setTimeout(() => {
       this.refreshTimer = undefined;
-      this.summary.reload();
+      if (account === this.account()) this.summaryRevision.update((value) => value + 1);
     }, SUMMARY_COALESCE_MS);
   }
 

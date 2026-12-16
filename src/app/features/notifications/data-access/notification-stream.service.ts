@@ -359,10 +359,12 @@ export class NotificationStreamService {
   private acceptMessagingRevision(revision: string, live: boolean, history: boolean): boolean {
     if (typeof revision !== 'string' || !/^\d{1,19}$/.test(revision)) return false;
     const value = BigInt(revision);
-    if (this.messagingRevision !== null && value <= this.messagingRevision) return false;
+    const previous = this.messagingRevision;
+    if (previous !== null && value <= previous) return false;
+    const gap = previous !== null && value > previous + 1n;
     this.messagingRevision = value;
-    this.messagingRefreshLiveState.set(live);
-    if (history || !live) this.messagingHistoryRevisionState.update((value) => value + 1);
+    this.messagingRefreshLiveState.set(live && !gap);
+    if (history || !live || gap) this.messagingHistoryRevisionState.update((value) => value + 1);
     this.messagingRefreshState.update((current) => current + 1);
     return true;
   }

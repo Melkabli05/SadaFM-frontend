@@ -39,6 +39,7 @@ import {
   type ReportReason,
   type ChatReactionEmoji,
   type ChatReply,
+  type ConversationMute,
   type ConversationMuteDuration,
   type MessageActionCapabilities,
   type MessageDeleteScope,
@@ -407,10 +408,10 @@ export class ChatsPage {
       this.store.activeStatus() === 'ACTIVE'
     );
   });
-  readonly conversationMuted = computed(() => {
-    const detail = this.store.activeDetails();
+  isMuted(detail: Partial<ConversationMute> | null): boolean {
     return detail?.mutedIndefinitely === true || Date.parse(detail?.mutedUntil ?? '') > this.now();
-  });
+  }
+  readonly conversationMuted = computed(() => this.isMuted(this.store.activeDetails()));
   readonly blocking = signal(false);
   readonly blockTarget = computed(() => {
     const conversation = this.id();

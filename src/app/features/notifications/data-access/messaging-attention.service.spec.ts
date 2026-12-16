@@ -1,4 +1,19 @@
-import { acceptsMessagingNotice, type MessagingContext } from './messaging-attention.service';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { EMPTY } from 'rxjs';
+import { API_BASE_URL } from '../../../core/http/api-base-url.token';
+import { PreferencesStore } from '../../../core/preferences/preferences.store';
+import { ChatsAvailability } from '../../../core/services/chats-availability';
+import { ChatsApi } from '../../chats/data-access/chats.api';
+import { NotificationStreamService } from './notification-stream.service';
+import {
+  acceptsMessagingNotice,
+  MessagingAttentionService,
+  type MessagingContext,
+} from './messaging-attention.service';
 
 describe('foreground chat attention', () => {
   const other: MessagingContext = { surface: 'OTHER', voice: 'NONE' };
@@ -27,5 +42,118 @@ describe('foreground chat attention', () => {
     ).toBe(true);
     expect(acceptsMessagingNotice({ ...other, voice: 'SPEAKING' }, true, message)).toBe(false);
     expect(acceptsMessagingNotice({ ...other, voice: 'LISTENING' }, true, message)).toBe(true);
+  });
+});
+
+describe('authoritative unread attention', () => {
+  const endpoint = '/api/v1/conversations/unread-summary';
+  const context: MessagingContext = { surface: 'OTHER', voice: 'NONE' };
+  const totals = (unreadConversations: number, unseenRequests = 0) => ({
+    unreadMessages: unreadConversations * 2,
+    unreadConversations,
+    pendingRequests: unseenRequests,
+    unseenRequests,
+  });
+  const unavailable = { status: 503, statusText: 'Service Unavailable' };
+  let service: MessagingAttentionService;
+  let http: HttpTestingController;
+  const account = signal<string | null>('A');
+  const revision = signal(0);
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    account.set('A');
+    revision.set(0);
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: API_BASE_URL, useValue: '/api' },
+        { provide: ChatsApi, useValue: {} },
+        { provide: ChatsAvailability, useValue: { accountId: account } },
+        { provide: PreferencesStore, useValue: { preferences: signal(undefined) } },
+        {
+          provide: NotificationStreamService,
+          useValue: {
+            messagingRefresh: revision,
+            streamHealthy: signal(false),
+            messagingNotices: EMPTY,
+          },
+        },
+      ],
+    });
+    service = TestBed.inject(MessagingAttentionService);
+    http = TestBed.inject(HttpTestingController);
+    service.updateContext(context);
+    TestBed.tick();
+  });
+
+  afterEach(() => {
+    http.verify();
+    vi.useRealTimers();
+  });
+
+  function advance(ms: number): void {
+    vi.advanceTimersByTime(ms);
+    TestBed.tick();
+  }
+
+  it('retains the last badge on a failed invalidation and recovers without another event', () => {
+    http.expectOne(endpoint).flush(totals(2, 1));
+    expect(service.badgeCount()).toBe(3);
+    revision.set(1);
+    TestBed.tick();
+    advance(200);
+    http.expectOne(endpoint).flush({}, unavailable);
+    expect(service.badgeLabel()).toBe('Chats, 2 unread conversations, 1 new request');
+    advance(999);
+    http.expectNone(endpoint);
+    advance(1);
+    http.expectOne(endpoint).flush(totals(0));
+    expect(service.badgeLabel()).toBe('Chats');
+  });
+
+  it('stops after two retries, then permits a later refresh; does not retry auth errors', () => {
+    http.expectOne(endpoint).flush({}, unavailable);
+    advance(1000);
+    http.expectOne(endpoint).flush({}, unavailable);
+    advance(3000);
+    http.expectOne(endpoint).flush({}, unavailable);
+    advance(30000);
+    http.expectNone(endpoint);
+    service.invalidateUnread();
+    advance(200);
+    http.expectOne(endpoint).flush({}, { status: 403, statusText: 'Forbidden' });
+    advance(30000);
+    http.expectNone(endpoint);
+  });
+
+  it('does not drop an invalidation that arrives during an in-flight summary', () => {
+    const stale = http.expectOne(endpoint);
+    revision.set(1);
+    TestBed.tick();
+    advance(200);
+    expect(stale.cancelled).toBe(true);
+    http.expectOne(endpoint).flush(totals(2));
+    expect(service.badgeCount()).toBe(2);
+  });
+
+  it('cancels the failed account retry and never reuses a different account badge', () => {
+    http.expectOne(endpoint).flush(totals(7));
+    service.invalidateUnread();
+    advance(200);
+    http.expectOne(endpoint).flush({}, unavailable);
+    account.set('B');
+    TestBed.tick();
+    expect(service.badgeCount()).toBe(0);
+    http.expectOne(endpoint).flush(totals(1));
+    advance(5000);
+    http.expectNone(endpoint);
+    expect(service.badgeCount()).toBe(1);
+    account.set(null);
+    TestBed.tick();
+    expect(service.badgeCount()).toBe(0);
+    http.expectNone(endpoint);
   });
 });

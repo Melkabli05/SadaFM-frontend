@@ -203,15 +203,28 @@ describe('NotificationStreamService & SSE parser', () => {
         data: { type: 'MESSAGING_NOTICE', item: siblingNotice },
       } as MessageEvent);
       expect(messagingReceived.mock.calls).toEqual([[notice], [siblingNotice]]);
+      const beforeGap = service.messagingHistoryRevision();
+      // A follower can miss a cross-tab broadcast even when its leader's stream was contiguous.
+      listeners.get('message')?.({
+        data: { type: 'MESSAGING_REFRESH', revision: '9007199254740996', live: true },
+      } as MessageEvent);
+      expect(service.messagingRefresh()).toBe(2);
+      expect(service.messagingHistoryRevision()).toBe(beforeGap + 1);
+      expect(service.messagingRefreshLive()).toBe(false);
+      listeners.get('message')?.({
+        data: { type: 'MESSAGING_REFRESH', revision: '9007199254740997', live: true },
+      } as MessageEvent);
+      expect(service.messagingRefresh()).toBe(3);
+      expect(service.messagingRefreshLive()).toBe(true);
       current = false;
       listeners.get('message')?.({
         data: { type: 'MESSAGING_NOTICE', item: { ...notice, id: 'stale-account' } },
       } as MessageEvent);
       expect(messagingReceived).toHaveBeenCalledTimes(2);
       listeners.get('message')?.({
-        data: { type: 'MESSAGING_REFRESH', revision: '9007199254740994' },
+        data: { type: 'MESSAGING_REFRESH', revision: '9007199254740998' },
       } as MessageEvent);
-      expect(service.messagingRefresh()).toBe(1);
+      expect(service.messagingRefresh()).toBe(3);
     } finally {
       messagingSubscription.unsubscribe();
       stop();

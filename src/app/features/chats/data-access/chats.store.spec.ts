@@ -597,6 +597,72 @@ describe('ChatsStore', () => {
     await refreshing;
   });
 
+  it('retries a transient history failure without requiring another event and catches up silently', async () => {
+    await connected();
+    store.setDraft('Keep composing');
+    vi.useFakeTimers();
+    try {
+      store.onSync(true, false, false);
+      await Promise.resolve();
+      http.expectOne(conversation).flush({ items: [row] });
+      http.expectOne(url).flush(null, { status: 503, statusText: 'Unavailable' });
+      expect(store.messages().map((entry) => entry.sequence)).toEqual([2]);
+      expect(store.historyError()).toBeNull();
+
+      // An independent revision that arrives during retry must still be applied.
+      store.onSync(true, false, false);
+      await Promise.resolve();
+      http.expectNone(url);
+      await vi.advanceTimersByTimeAsync(400);
+      http.expectOne(url).flush({
+        messages: [message(2, 'existing', 'peer'), message(3, 'recovered', 'peer')],
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      http.expectOne(conversation).flush({ items: [row] });
+      http.expectOne(url).flush({
+        messages: [
+          message(2, 'existing', 'peer'),
+          message(3, 'recovered', 'peer'),
+          message(4, 'later', 'peer'),
+        ],
+      });
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(store.messages().map((entry) => entry.sequence)).toEqual([2, 3, 4]);
+      expect(store.incomingAnnouncement()).toEqual({ count: 1, revision: 1 });
+      expect(store.historyError()).toBeNull();
+      expect(store.draft()).toBe('Keep composing');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('cancels a delayed history read across a thread switch and does not retry access denials', async () => {
+    await connected();
+    vi.useFakeTimers();
+    try {
+      store.onSync(true, false, false);
+      await Promise.resolve();
+      http.expectOne(conversation).flush({ items: [row] });
+      http.expectOne(url).flush(null, { status: 503, statusText: 'Unavailable' });
+      const other = store.open('another');
+      const otherUrl = conversation + '/another/messages';
+      http.expectOne(otherUrl).flush({ messages: [] });
+      await other;
+      await vi.advanceTimersByTimeAsync(400);
+      http.expectNone(url);
+      store.onSync(true, false, false);
+      await Promise.resolve();
+      http.expectOne(conversation).flush({ items: [row] });
+      http.expectOne(otherUrl).flush(null, { status: 403, statusText: 'Forbidden' });
+      await vi.advanceTimersByTimeAsync(5000);
+      http.expectNone(otherUrl);
+      expect(store.activeStatus()).toBe('RESTRICTED');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('coalesces sync while older history loads and preserves the older cursor', async () => {
     await connected();
     const older = store.loadOlder();
@@ -822,6 +888,7 @@ describe('ChatsStore', () => {
     req.flush({ mutedUntil: until, mutedIndefinitely: false });
     expect(await saving).toBe(true);
     expect(store.activeDetails()?.mutedUntil).toBe(until);
+    expect(store.inbox()[0]).toMatchObject({ mutedUntil: until, unreadCount: 1 });
     expect(store.inbox()[0]?.unreadCount).toBe(1);
     http.expectNone(`${conversation}/room/read`);
   });

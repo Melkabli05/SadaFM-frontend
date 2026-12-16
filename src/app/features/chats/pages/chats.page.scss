@@ -117,6 +117,11 @@
 .meta {
   justify-items: end;
 }
+.inbox-muted {
+  font-size: var(--icon-s);
+  inline-size: var(--icon-s);
+  block-size: var(--icon-s);
+}
 .history {
   position: relative;
   display: flex;

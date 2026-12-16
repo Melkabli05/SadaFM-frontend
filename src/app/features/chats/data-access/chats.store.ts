@@ -9,7 +9,19 @@ import {
   type Signal,
   untracked,
 } from '@angular/core';
-import { firstValueFrom, type Observable, Subject, takeUntil } from 'rxjs';
+import {
+  defer,
+  EMPTY,
+  firstValueFrom,
+  type Observable,
+  retry,
+  Subject,
+  takeUntil,
+  throwError,
+  timeout,
+  TimeoutError,
+  timer,
+} from 'rxjs';
 import {
   ChatsApi,
   type ChatMessage,
@@ -56,6 +68,7 @@ const MAX_HISTORY = 300;
 const MAX_HISTORY_REVALIDATION_PAGES = 7;
 const MAX_PENDING = 30;
 const MAX_BACKGROUND_RECORDINGS = 8;
+const RECONCILE_RETRY_MS = [400, 1200, 3000] as const;
 const keyOf = (item: Pick<ChatMessage, 'senderId' | 'clientMessageId'>) =>
   `${item.senderId}:${item.clientMessageId}`;
 
@@ -136,6 +149,11 @@ function status(error: unknown): number {
     typeof error.status === 'number'
     ? error.status
     : -1;
+}
+
+function transientReadFailure(error: unknown): boolean {
+  const code = status(error);
+  return error instanceof TimeoutError || [0, 408, 500, 502, 503, 504].includes(code);
 }
 
 function withoutDraft<T>(drafts: Map<string, T>, id: string): Map<string, T> {
@@ -384,7 +402,11 @@ export class ChatsStore {
     this.advanced.clear();
     this.startRetry = null;
     this.refreshQueued = this.refreshing = this.dirty = this.historyDirty = false;
-    this.liveRefreshPending = this.liveHistoryPending = this.revalidateHistoryPending = false;
+    this.liveRefreshPending =
+      this.liveHistoryPending =
+      this.revalidateHistoryPending =
+      this.historyRetryPending =
+        false;
     this.requestsRefreshPending = false;
     for (const flag of [
       this.loadingInbox,
@@ -409,12 +431,39 @@ export class ChatsStore {
     return firstValueFrom(operation.pipe(takeUntil(this.cancel$)));
   }
 
+  // The SSE cursor represents transport, not application. Retry transient reads within
+  // the existing coalesced reconciliation; never retry a write, permission denial, or rate limit.
+  private reconcileRead<T>(
+    operation: Observable<T>,
+    current: () => boolean,
+    retryTransient: boolean,
+    onRetry?: () => void,
+    cancel?: Observable<void>,
+  ): Promise<T> {
+    let source = defer(() => (current() ? operation : EMPTY));
+    if (retryTransient) {
+      source = source.pipe(
+        timeout({ first: 8_000 }),
+        retry({
+          count: RECONCILE_RETRY_MS.length,
+          delay: (error, attempt) => {
+            if (!current() || !transientReadFailure(error)) return throwError(() => error);
+            onRetry?.();
+            return timer(RECONCILE_RETRY_MS[attempt - 1]!);
+          },
+        }),
+      );
+    }
+    return this.call(cancel ? source.pipe(takeUntil(cancel)) : source);
+  }
+
   private liveRefreshPending = false;
   private revalidateHistoryPending = false;
   private liveHistoryPending = false;
+  private historyRetryPending = false;
   private requestsRefreshPending = false;
 
-  async refresh(includeRequests = true): Promise<void> {
+  async refresh(includeRequests = true, retryTransient = false): Promise<void> {
     if (!this.account()) return;
     if (this.refreshing) {
       this.dirty = true;
@@ -427,9 +476,9 @@ export class ChatsStore {
     this.refreshing = true;
     try {
       await Promise.all([
-        this.fetchInbox(false),
-        includeRequests ? this.fetchRequests(false) : Promise.resolve(),
-        this.fetchHistory('refresh', announceIncoming),
+        this.fetchInbox(false, retryTransient),
+        includeRequests ? this.fetchRequests(false, retryTransient) : Promise.resolve(),
+        this.fetchHistory('refresh', announceIncoming, retryTransient),
       ]);
     } finally {
       if (epoch === this.epoch) {
@@ -518,11 +567,11 @@ export class ChatsStore {
       this.refreshQueued = false;
       const includeRequests = this.requestsRefreshPending;
       this.requestsRefreshPending = false;
-      void this.refresh(includeRequests);
+      void this.refresh(includeRequests, true);
     });
   }
 
-  private async fetchInbox(appendPage: boolean): Promise<void> {
+  private async fetchInbox(appendPage: boolean, retryTransient = false): Promise<void> {
     if (!this.account() || this.loadingInbox()) return;
     const cursor = appendPage ? this.inboxCursor() : null;
     if (appendPage && !cursor) return;
@@ -531,14 +580,16 @@ export class ChatsStore {
     this.loadingInbox.set(true);
     this.inboxError.set(null);
     try {
-      const page = await this.call(
-        this.api
-          .inbox(
-            cursor?.nextBeforeActivityAt ?? undefined,
-            cursor?.nextBeforeConversationId ?? undefined,
-            this.inboxFilter(),
-          )
-          .pipe(takeUntil(this.cancelInbox$)),
+      const page = await this.reconcileRead(
+        this.api.inbox(
+          cursor?.nextBeforeActivityAt ?? undefined,
+          cursor?.nextBeforeConversationId ?? undefined,
+          this.inboxFilter(),
+        ),
+        () => epoch === this.epoch && generation === this.inboxGeneration,
+        retryTransient,
+        undefined,
+        this.cancelInbox$,
       );
       if (epoch !== this.epoch || generation !== this.inboxGeneration) return;
       const items = pageList(page.items);
@@ -570,7 +621,7 @@ export class ChatsStore {
     }
   }
 
-  private async fetchRequests(appendPage: boolean): Promise<void> {
+  private async fetchRequests(appendPage: boolean, retryTransient = false): Promise<void> {
     if (!this.account() || this.loadingRequests()) return;
     const cursor = appendPage ? this.requestsCursor() : null;
     if (appendPage && !cursor) return;
@@ -578,11 +629,13 @@ export class ChatsStore {
     this.loadingRequests.set(true);
     this.requestsError.set(null);
     try {
-      const page = await this.call(
+      const page = await this.reconcileRead(
         this.api.pending(
           cursor?.nextExpiresAt ?? undefined,
           cursor?.nextConversationId ?? undefined,
         ),
+        () => epoch === this.epoch,
+        retryTransient,
       );
       if (epoch !== this.epoch) return;
       const items = pageList(page.items);
@@ -656,6 +709,10 @@ export class ChatsStore {
     const detail = this.activeDetails();
     if (!detail) return false;
     this.detailValue.set({ ...detail, ...mute });
+    const withMute = (items: InboxItem[]) =>
+      items.map((item) => (item.conversationId === id ? { ...item, ...mute } : item));
+    this.inboxItems.update(withMute);
+    this.recentInboxValue.update(withMute);
     return true;
   }
 
@@ -735,7 +792,11 @@ export class ChatsStore {
     if (!this.account() || id === this.active()) return;
     this.historyEpoch++;
     this.historyEstablished = false;
-    this.historyDirty = this.liveHistoryPending = this.revalidateHistoryPending = false;
+    this.historyDirty =
+      this.liveHistoryPending =
+      this.revalidateHistoryPending =
+      this.historyRetryPending =
+        false;
     this.active.set(id);
     this.detailValue.set(null);
     this.selectedRequest.set(null);
@@ -834,6 +895,7 @@ export class ChatsStore {
   private async fetchHistory(
     mode: 'initial' | 'refresh' | 'older',
     live = false,
+    retryTransient = false,
   ): Promise<boolean> {
     const id = this.active();
     if (!id) return false;
@@ -841,6 +903,7 @@ export class ChatsStore {
       if (mode === 'refresh') {
         this.historyDirty = true;
         this.liveHistoryPending ||= live;
+        this.historyRetryPending ||= retryTransient;
       }
       return false;
     }
@@ -849,6 +912,11 @@ export class ChatsStore {
     if (mode === 'older' && cursor === null) return false;
     const epoch = this.historyEpoch;
     const denial = this.denied().get(id);
+    const historyCurrent = () => epoch === this.historyEpoch && this.denied().get(id) === denial;
+    let announceIncoming = live;
+    const silentRecovery = () => {
+      announceIncoming = false;
+    };
     const busy = mode === 'older' ? this.loadingOlder : this.loadingHistory;
     const before = new Map(this.history().map((item) => [item.id, item]));
     const oldestAtStart = this.history()[0]?.sequence ?? null;
@@ -857,8 +925,11 @@ export class ChatsStore {
     busy.set(true);
     this.historyError.set(null);
     try {
-      const page = await this.call(
+      const page = await this.reconcileRead(
         this.api.history(id, mode === 'older' ? (cursor ?? undefined) : undefined),
+        historyCurrent,
+        retryTransient,
+        silentRecovery,
       );
       const all = pageList(page.messages).slice();
       let next = page.nextBeforeSequence;
@@ -873,7 +944,12 @@ export class ChatsStore {
         pages++
       ) {
         if (epoch !== this.historyEpoch || this.denied().get(id) !== denial) return false;
-        const older = await this.call(this.api.history(id, next));
+        const older = await this.reconcileRead(
+          this.api.history(id, next),
+          historyCurrent,
+          retryTransient,
+          silentRecovery,
+        );
         all.push(...pageList(older.messages));
         const following = older.nextBeforeSequence;
         if (following != null && following >= next) break;
@@ -939,7 +1015,7 @@ export class ChatsStore {
           (expand && oldestAtStart !== null && next != null && oldest > oldestAtStart));
       const updated = (reset ? mergeChatMessages([], messages) : stitched).slice(-MAX_HISTORY);
       this.history.set(updated);
-      if (live && mode === 'refresh' && !reset && this.historyEstablished) {
+      if (announceIncoming && mode === 'refresh' && !reset && this.historyEstablished) {
         const account = this.account();
         const count = messages.filter(
           (entry) => entry.sequence > newest && entry.senderId !== account && !entry.deletedAt,
@@ -955,6 +1031,8 @@ export class ChatsStore {
       return mode === 'older' && messages.length > 0;
     } catch (error) {
       if (epoch !== this.historyEpoch || this.denied().get(id) !== denial) return false;
+      // Do not lose an older edit/delete invalidation if an expanded page still failed.
+      if (expand && transientReadFailure(error)) this.revalidateHistoryPending = true;
       this.historyError.set(safeError(error, 'Couldn’t load messages. Try again.'));
       if ([403, 404].includes(status(error))) this.denyConversation(id);
     } finally {
@@ -962,8 +1040,9 @@ export class ChatsStore {
         busy.set(false);
         if (this.historyDirty) {
           const pendingLive = this.liveHistoryPending;
-          this.liveHistoryPending = false;
-          void this.fetchHistory('refresh', pendingLive);
+          const retryPending = this.historyRetryPending;
+          this.liveHistoryPending = this.historyRetryPending = false;
+          void this.fetchHistory('refresh', pendingLive, retryPending);
         }
       }
     }

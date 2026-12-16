@@ -36,7 +36,7 @@ export interface InboxFilter {
   query?: string;
 }
 
-export interface InboxItem {
+export interface InboxItem extends Partial<ConversationMute> {
   conversationId: string;
   status: ConversationStatus;
   participant: Participant;
