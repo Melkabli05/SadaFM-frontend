@@ -714,17 +714,17 @@
                       <div class="message-meta">
                         @switch (msg.delivery) {
                           @case ('pending') {
-                            <span role="status">Sending…</span>
+                            <span>Sending…</span>
                           }
                           @case ('uploading') {
-                            <span role="status">Uploading voice note…</span>
+                            <span>Uploading voice note…</span>
                           }
                           @case ('unknown')
                           @case ('failed') {
                             <span [class.failed-preview]="msg.delivery === 'failed'">
                               {{
                                 msg.delivery === 'unknown'
-                                  ? 'Delivery not confirmed'
+                                  ? 'Checking delivery'
                                   : 'Message not sent'
                               }}
                             </span>
@@ -755,8 +755,10 @@
                         @if (msg.editedAt && !deleted) {
                           <span>Edited</span>
                         }
-                        @if (own && !deleted) {
-                          <mat-icon class="sent-icon" aria-hidden="true">check</mat-icon>
+                        @if (sentIndicatorKey() === msg.key) {
+                          <mat-icon class="sent-icon" aria-hidden="true" title="Sent"
+                            >check</mat-icon
+                          >
                           <span class="sr-only">Sent</span>
                         }
                       </span>

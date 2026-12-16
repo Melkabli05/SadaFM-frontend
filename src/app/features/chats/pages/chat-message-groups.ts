@@ -6,6 +6,21 @@ export function isTombstone(message: ChatItem): boolean {
   return !!message.deletedAt || !!message.locallyDeleted;
 }
 
+/** Sent means a server-confirmed commit, not recipient delivery or reading. */
+export function latestSentIndicator(
+  messages: readonly ChatItem[],
+  account: string | null,
+): string | null {
+  if (!account) return null;
+  for (let index = messages.length - 1; index >= 0; index--) {
+    const message = messages[index];
+    if (message?.senderId === account && !isTombstone(message)) {
+      return message.delivery === 'sent' ? message.key : null;
+    }
+  }
+  return null;
+}
+
 export function groupMessages(messages: readonly ChatItem[], firstUnread: string | null = null) {
   const dates = messages.map((message) => new Date(message.createdAt));
   const days = dates.map((date) => date.toDateString());
@@ -25,6 +40,8 @@ export function groupMessages(messages: readonly ChatItem[], firstUnread: string
     )
       return false;
     if (tombstones[a] !== tombstones[b] || first.senderId !== second.senderId) return false;
+    // Uncommitted/failed bubbles keep their own progress and actions.
+    if (!tombstones[a] && (first.delivery !== 'sent' || second.delivery !== 'sent')) return false;
     const gap = +secondDate - +firstDate;
     return gap >= 0 && (tombstones[a] || gap <= GROUP_GAP_MS);
   };

@@ -15,7 +15,7 @@ describe('describeChatUpdate', () => {
       'Voice message sent',
     );
     expect(describeChatUpdate(0, undefined, { kind: 'TEXT', status: 'unknown' })).toBe(
-      'Delivery not confirmed',
+      'Checking delivery',
     );
   });
 });

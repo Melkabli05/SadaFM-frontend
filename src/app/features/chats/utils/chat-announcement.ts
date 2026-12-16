@@ -24,7 +24,7 @@ export function describeChatUpdate(
         ? 'Voice message not sent. Retry available'
         : 'Message not sent. Retry available';
   } else if (delivery?.status === 'unknown') {
-    deliveryText = 'Delivery not confirmed';
+    deliveryText = 'Checking delivery';
   } else if (delivery?.kind === 'VOICE') {
     deliveryText = 'Voice message sent';
   }

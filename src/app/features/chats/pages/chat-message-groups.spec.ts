@@ -1,5 +1,5 @@
 import type { ChatItem } from '../data-access/chats.store';
-import { groupMessages } from './chat-message-groups';
+import { groupMessages, latestSentIndicator } from './chat-message-groups';
 
 function message(key: string, senderId: string, createdAt: string): ChatItem {
   return {
@@ -106,6 +106,29 @@ describe('groupMessages', () => {
       [1, 5],
     ]);
     expect(compact[0]?.tombstone?.latest.createdAt).toBe(entries[1]?.createdAt);
+  });
+
+  it('keeps unconfirmed and failed outgoing messages separate from committed bubbles', () => {
+    const sent = message('1', 'A', '2026-07-12T08:00:00');
+    const pending = { ...message('2', 'A', '2026-07-12T08:00:30'), delivery: 'pending' as const };
+    const failed = { ...message('3', 'A', '2026-07-12T08:01:00'), delivery: 'failed' as const };
+    expect(groupMessages([sent, pending, failed]).map((row) => row.connectsBefore)).toEqual([
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  it('marks just the latest active outgoing commit and never upgrades a pending or failed send', () => {
+    const older = message('1', 'A', '2026-07-12T08:00:00');
+    const latest = message('2', 'A', '2026-07-12T08:00:30');
+    const received = message('3', 'B', '2026-07-12T08:01:00');
+    const deleted = { ...message('4', 'A', '2026-07-12T08:02:00'), deletedAt: received.createdAt };
+    expect(latestSentIndicator([older, latest, received, deleted], 'A')).toBe('2');
+    for (const delivery of ['pending', 'uploading', 'unknown', 'failed'] as const) {
+      expect(latestSentIndicator([older, { ...latest, delivery }, received], 'A')).toBeNull();
+    }
+    expect(latestSentIndicator([older, latest, received], null)).toBeNull();
   });
 
   it('keeps text and media together unless the unread boundary separates them', () => {
