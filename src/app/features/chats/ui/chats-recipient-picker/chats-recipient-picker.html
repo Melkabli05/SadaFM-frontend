@@ -1,0 +1,102 @@
+<app-dialog-header title="New message" [showClose]="true" />
+<mat-dialog-content class="recipient-picker">
+  <app-search-field
+    ariaLabel="Search people by name or username"
+    placeholder="Search people"
+    [value]="query()"
+    [maxLength]="80"
+    (valueChange)="query.set($event)"
+    (arrowDown)="focusResults($event)"
+  />
+
+  <div class="picker-results">
+    @if (!term()) {
+      @if (recent().length) {
+        <h3 class="picker-group-title">Recent chats</h3>
+        <ng-container
+          *ngTemplateOutlet="
+            recipientList;
+            context: { $implicit: recent(), label: 'Recent chats', recent: true }
+          "
+        />
+      }
+      @if (followed().length) {
+        <h3 class="picker-group-title">People you follow</h3>
+        <ng-container
+          *ngTemplateOutlet="
+            recipientList;
+            context: { $implicit: followed(), label: 'People you follow' }
+          "
+        />
+      } @else if (loadingSuggestions() && !recent().length) {
+        <div class="picker-loading" role="status">
+          <mat-spinner diameter="22" aria-hidden="true" />
+          <span>Loading suggestions…</span>
+        </div>
+      } @else if (suggestionsFailed()) {
+        <div class="picker-status">
+          <span role="status">Couldn't load people you follow.</span>
+          <button matButton type="button" (click)="retrySuggestions()">Try again</button>
+        </div>
+      } @else if (!recent().length) {
+        <p class="picker-hint">Search by name or username to start a conversation.</p>
+      }
+    } @else if (!canSearch()) {
+      <p class="picker-hint">Enter at least 2 characters.</p>
+    } @else if (loading()) {
+      <div class="picker-loading" role="status">
+        <mat-spinner diameter="22" aria-hidden="true" />
+        <span>Searching people…</span>
+      </div>
+    } @else if (failed()) {
+      <app-empty-state
+        icon="wifi_off"
+        title="Couldn't search people"
+        variant="error"
+        [headingLevel]="3"
+      >
+        <button matButton type="button" (click)="retry()">Try again</button>
+      </app-empty-state>
+    } @else if (recipients().length === 0) {
+      <app-empty-state
+        icon="search"
+        title="No matching people"
+        message="Try another name or username."
+        [headingLevel]="3"
+      />
+    } @else {
+      <ng-container
+        *ngTemplateOutlet="
+          recipientList;
+          context: { $implicit: recipients(), label: 'People found' }
+        "
+      />
+    }
+  </div>
+</mat-dialog-content>
+
+<ng-template #recipientList let-people let-label="label" let-recent="recent">
+  <ul class="recipient-list" [class.recipient-list--recent]="recent" [attr.aria-label]="label">
+    @for (person of people; track person.id) {
+      <li>
+        <button
+          #resultButton
+          class="recipient-row"
+          matButton
+          type="button"
+          (click)="select(person)"
+        >
+          <span class="recipient-content">
+            <app-user-avatar [src]="person.avatarUrl" [name]="person.displayName" size="md" />
+            <span class="recipient-label">
+              <strong dir="auto">{{ person.displayName }}</strong>
+              @if (person.username) {
+                <span dir="auto">{{ person.username }}</span>
+              }
+            </span>
+          </span>
+        </button>
+      </li>
+    }
+  </ul>
+</ng-template>
