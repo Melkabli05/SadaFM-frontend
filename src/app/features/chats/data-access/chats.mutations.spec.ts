@@ -95,15 +95,17 @@ describe('private chat mutations', () => {
       editedAt: serverTimestamp,
     });
     await expect(actions).resolves.toMatchObject({ canEdit: true });
-    const edited = api.editMessage('thread', 'm1', 'Revised', serverTimestamp);
+    const edited = vi.fn();
+    api.editMessage('thread', 'm1', 'Revised', serverTimestamp, edited);
     const update = commands.expectOne('EDIT');
     expect(update.command).toEqual({ operation: 'EDIT', conversationId: 'thread', messageId: 'm1', edit: { text: 'Revised', expectedEditedAt: serverTimestamp } });
     update.flush({ editedAt: serverTimestamp });
-    await expect(edited).resolves.toEqual({ editedAt: serverTimestamp });
+    expect(edited).toHaveBeenCalledExactlyOnceWith({ ok: true, value: { editedAt: serverTimestamp } });
     for (const scope of ['for-me', 'for-everyone'] as const) {
-      const deleted = api.deleteMessage('thread', 'm1', scope);
+      const deleted = vi.fn();
+      api.deleteMessage('thread', 'm1', scope, deleted);
       commands.expectOne(scope === 'for-me' ? 'DELETE_FOR_ME' : 'DELETE_FOR_EVERYONE').flush(undefined);
-      await deleted;
+      expect(deleted).toHaveBeenCalledExactlyOnceWith({ ok: true, value: undefined });
     }
   });
 
