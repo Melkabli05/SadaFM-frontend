@@ -254,12 +254,6 @@ function safeError(error: unknown, fallback: string): string {
       return 'This conversation changed. Refresh and try again.';
     case 429:
       return 'Too many attempts. Try again in a bit.';
-    case 408:
-    case 500:
-    case 502:
-    case 503:
-    case 504:
-      return 'Messaging is temporarily unavailable. Try again.';
     default:
       return fallback;
   }
