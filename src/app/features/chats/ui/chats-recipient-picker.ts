@@ -1,8 +1,10 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
   debounced,
   effect,
@@ -52,7 +54,7 @@ export function openChatsRecipientPicker(
       maxWidth: compact ? '100%' : '92vw',
       maxHeight: compact ? '90dvh' : '82dvh',
       autoFocus: compact ? 'dialog' : 'input[type="search"]',
-      ...(compact ? { panelClass: 'spd-sheet-panel', position: { bottom: '0px' } } : {}),
+      ...(compact ? { panelClass: ['spd-sheet-panel', 'chat-recipient-sheet'], position: { bottom: '0px' } } : {}),
     })
     .afterClosed();
 }
@@ -141,6 +143,39 @@ export class ChatsRecipientPicker {
   constructor() {
     effect(() => {
       if (!this.sameAccount()) this.dialogRef.close();
+    });
+
+    const document = inject(DOCUMENT);
+    const viewport = document.defaultView?.visualViewport;
+    if (!viewport) return;
+
+    const destroy = inject(DestroyRef);
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    afterNextRender(() => {
+      const pane = host.closest<HTMLElement>('.chat-recipient-sheet');
+      if (!pane) return;
+      const resize = () => {
+        // On some mobile browsers the keyboard shrinks only the visual viewport.
+        // Leave pinch zoom to the browser.
+        if (viewport.scale !== 1) {
+          pane.style.removeProperty('--recipient-visible-height');
+          pane.style.removeProperty('--recipient-keyboard-inset');
+          return;
+        }
+        const bottom = Math.max(
+          0,
+          Math.round(document.documentElement.clientHeight - viewport.height - viewport.offsetTop),
+        );
+        pane.style.setProperty('--recipient-visible-height', `${Math.round(viewport.height)}px`);
+        pane.style.setProperty('--recipient-keyboard-inset', `${bottom}px`);
+      };
+      resize();
+      viewport.addEventListener('resize', resize, { passive: true });
+      viewport.addEventListener('scroll', resize, { passive: true });
+      destroy.onDestroy(() => {
+        viewport.removeEventListener('resize', resize);
+        viewport.removeEventListener('scroll', resize);
+      });
     });
   }
 

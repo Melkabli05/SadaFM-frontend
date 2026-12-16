@@ -12,6 +12,7 @@
   block-size: 100%;
   min-block-size: 0;
   overflow: hidden;
+  container: chat-workspace / size;
 }
 .inbox,
 .thread {
@@ -36,7 +37,9 @@
 }
 .inbox-header {
   flex: none;
-  margin: 0 var(--sp-s) var(--sp-m);
+  margin: 0 var(--sp-s) var(--sp-s);
+  --page-header-wrap: wrap;
+  --page-header-gap: var(--sp-xs) var(--sp-s);
 }
 .thread-header h2 {
   margin: 0;
@@ -516,8 +519,7 @@ button[mat-icon-button] {
   display: grid;
   align-items: center;
   gap: var(--sp-s);
-  margin: 0 var(--sp-s) var(--sp-s);
-  flex: none;
+  margin-block-end: var(--sp-s);
 }
 .inbox-header [headerActions] {
   min-block-size: var(--touch-min);
@@ -527,7 +529,7 @@ button[mat-icon-button] {
   align-items: center;
   gap: var(--sp-s);
   padding-inline: var(--sp-m);
-  margin: 0 var(--sp-s) var(--sp-xs);
+  margin-block-end: var(--sp-xs);
   min-block-size: var(--touch-min);
   border-radius: var(--r-l);
   background: var(--mat-sys-surface-container);

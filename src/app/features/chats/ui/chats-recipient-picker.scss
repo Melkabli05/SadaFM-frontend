@@ -92,9 +92,14 @@ app-search-field {
 }
 
 @media (max-width: 47.99rem) {
+  :host {
+    display: flex;
+    flex-direction: column;
+    max-block-size: var(--recipient-sheet-max-block, 90dvh);
+  }
+
   .recipient-picker {
-    // Let short content breathe without forcing tall layouts on short screens.
-    min-block-size: min(20rem, 40dvh);
+    min-block-size: 0;
     overscroll-behavior: contain;
   }
 

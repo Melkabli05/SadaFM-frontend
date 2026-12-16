@@ -196,9 +196,11 @@
   }
 
   .app.chats-active.mobile-chat-inbox .main {
+    padding-block-start: max(var(--page-pad-y), env(safe-area-inset-top, 0px));
     padding-block-end: calc(var(--mobile-tabbar-offset) + env(safe-area-inset-bottom, 0px));
-    padding-inline: max(var(--sp-s), env(safe-area-inset-left, 0px))
-      max(var(--sp-s), env(safe-area-inset-right, 0px));
+    // Notch insets are physical even when the conversation is RTL.
+    padding-left: max(var(--sp-s), env(safe-area-inset-left, 0px));
+    padding-right: max(var(--sp-s), env(safe-area-inset-right, 0px));
   }
 
   .chat-bottom-stack {
@@ -215,7 +217,7 @@
 
   @media (orientation: landscape) and (height < 420px) {
     .app.chats-active.mobile-chat-inbox .main {
-      padding-block-start: var(--sp-xs);
+      padding-block-start: max(var(--sp-xs), env(safe-area-inset-top, 0px));
     }
 
     .chat-bottom-stack:has(app-inroom-banner) {
@@ -230,9 +232,11 @@
   }
 
   .app.chats-active.chat-focused .main {
-    padding-block: 0 max(var(--sp-s), env(safe-area-inset-bottom, 0px));
-    padding-inline: max(var(--sp-s), env(safe-area-inset-left, 0px))
-      max(var(--sp-s), env(safe-area-inset-right, 0px));
+    padding-block: env(safe-area-inset-top, 0px)
+      max(var(--sp-s), env(safe-area-inset-bottom, 0px));
+    // Notch insets are physical even when the conversation is RTL.
+    padding-left: max(var(--sp-s), env(safe-area-inset-left, 0px));
+    padding-right: max(var(--sp-s), env(safe-area-inset-right, 0px));
   }
 }
 @media (min-width: 48rem) {

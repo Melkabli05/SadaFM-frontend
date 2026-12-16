@@ -14,12 +14,49 @@
   .row .meta {
     font-weight: 400;
   }
-  @media (orientation: landscape) and (height < 420px) {
-    @media (width >= 520px) {
-      .inbox-controls:has(.inbox-search) {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-    }
+  .thread-profile {
+    gap: var(--sp-xs);
+  }
+  .thread-profile-copy {
+    // Let long names wrap between words before breaking a word at the mobile edge.
+    overflow-wrap: break-word;
+  }
+}
+@media (width <= 359px) {
+  .thread-header {
+    padding-inline: var(--sp-xxs);
+    gap: var(--sp-xxs);
+  }
+  .thread-header .thread-avatar {
+    inline-size: 36px;
+    block-size: 36px;
+  }
+  .history,
+  .composer {
+    padding-inline: var(--sp-s);
+  }
+  .starter-panel,
+  .thread-room-player {
+    margin-inline: var(--sp-s);
+  }
+}
+@container chat-workspace (width < 800px) and (height < 420px) {
+  // A virtual keyboard can shrink the usable panel without resizing the layout viewport.
+  .composer {
+    padding-block: var(--sp-xxs);
+  }
+  .inbox-header {
+    margin-block-end: var(--sp-xxs);
+  }
+  .thread-profile-copy :is(bdi, .thread-language) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+@container chat-workspace (520px <= width < 800px) and (height < 420px) {
+  .inbox-controls:has(.inbox-search) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

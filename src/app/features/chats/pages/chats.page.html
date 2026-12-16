@@ -26,47 +26,48 @@
           </button>
         }
       </app-page-header>
-      @if (media()?.inboxFilters && !requestsView()) {
-        <div class="inbox-controls">
-          <app-search-field
-            class="inbox-search search-field--pill"
-            [value]="inboxSearch()"
-            placeholder="Search chats"
-            ariaLabel="Search chats by name"
-            (valueChange)="inboxSearch.set($event)"
-          />
-          <app-segmented-control
-            class="inbox-views"
-            ariaLabel="Chat views"
-            [options]="inboxViews()"
-            [value]="inboxView()"
-            [slidingIndicator]="true"
-            (valueChange)="selectInboxView($event)"
-          />
-        </div>
-      }
-      @if (!requestsView() && pendingRequestCount(); as count) {
-        <a
-          class="requests-entry"
-          routerLink="/chats"
-          [queryParams]="{ view: 'requests' }"
-          [attr.aria-label]="'Message requests: ' + count + ' pending'"
-        >
-          <mat-icon class="request-entry-icon" aria-hidden="true">mail_outline</mat-icon>
-          <strong>Requests · {{ count }}</strong>
-          <mat-icon class="request-chevron" aria-hidden="true">chevron_right</mat-icon>
-        </a>
-      }
-      @if (!focused() && store.actionError()) {
-        <p class="notice" role="alert">{{ store.actionError() }}</p>
-      }
       <div
         class="inbox-scroll"
         #inboxScroll
         (scroll)="onInboxScroll(inboxScroll)"
         tabindex="0"
+        role="region"
         aria-label="Conversation list"
       >
+        @if (media()?.inboxFilters && !requestsView()) {
+          <div class="inbox-controls">
+            <app-search-field
+              class="inbox-search search-field--pill"
+              [value]="inboxSearch()"
+              placeholder="Search chats"
+              ariaLabel="Search chats by name"
+              (valueChange)="inboxSearch.set($event)"
+            />
+            <app-segmented-control
+              class="inbox-views"
+              ariaLabel="Chat views"
+              [options]="inboxViews()"
+              [value]="inboxView()"
+              [slidingIndicator]="true"
+              (valueChange)="selectInboxView($event)"
+            />
+          </div>
+        }
+        @if (!requestsView() && pendingRequestCount(); as count) {
+          <a
+            class="requests-entry"
+            routerLink="/chats"
+            [queryParams]="{ view: 'requests' }"
+            [attr.aria-label]="'Message requests: ' + count + ' pending'"
+          >
+            <mat-icon class="request-entry-icon" aria-hidden="true">mail_outline</mat-icon>
+            <strong>Requests · {{ count }}</strong>
+            <mat-icon class="request-chevron" aria-hidden="true">chevron_right</mat-icon>
+          </a>
+        }
+        @if (!focused() && store.actionError()) {
+          <p class="notice" role="alert">{{ store.actionError() }}</p>
+        }
         @if (requestsView()) {
           @if (store.loadingRequests() && !visibleRequests().length) {
             <mat-progress-bar mode="indeterminate" aria-label="Loading requests" />

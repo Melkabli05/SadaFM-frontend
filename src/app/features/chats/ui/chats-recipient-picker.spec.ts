@@ -57,7 +57,7 @@ describe('ChatsRecipientPicker', () => {
       ChatsRecipientPicker,
       expect.objectContaining({
         autoFocus: 'dialog',
-        panelClass: 'spd-sheet-panel',
+        panelClass: ['spd-sheet-panel', 'chat-recipient-sheet'],
         position: { bottom: '0px' },
       }),
     );
@@ -69,6 +69,41 @@ describe('ChatsRecipientPicker', () => {
         width: 'min(460px, 92vw)',
       }),
     );
+  });
+
+  it('keeps the mobile sheet above a keyboard that only changes the visual viewport', () => {
+    const viewport = Object.assign(new EventTarget(), { height: 800, offsetTop: 0, scale: 1 });
+    vi.stubGlobal('visualViewport', viewport);
+    const height = vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(800);
+    const pane = document.createElement('div');
+    pane.className = 'chat-recipient-sheet';
+    document.body.append(pane);
+    try {
+      const fixture = TestBed.createComponent(ChatsRecipientPicker);
+      pane.append(fixture.nativeElement);
+      fixture.detectChanges();
+      TestBed.tick();
+      expect(pane.style.getPropertyValue('--recipient-keyboard-inset')).toBe('0px');
+
+      viewport.height = 300;
+      viewport.offsetTop = 40;
+      viewport.dispatchEvent(new Event('resize'));
+      expect(pane.style.getPropertyValue('--recipient-visible-height')).toBe('300px');
+      expect(pane.style.getPropertyValue('--recipient-keyboard-inset')).toBe('460px');
+
+      viewport.scale = 2;
+      viewport.dispatchEvent(new Event('resize'));
+      expect(pane.style.getPropertyValue('--recipient-keyboard-inset')).toBe('');
+
+      fixture.destroy();
+      viewport.scale = 1;
+      viewport.dispatchEvent(new Event('resize'));
+      expect(pane.style.getPropertyValue('--recipient-keyboard-inset')).toBe('');
+    } finally {
+      pane.remove();
+      height.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 
   it('closes on a direct account switch while authentication stays true', () => {

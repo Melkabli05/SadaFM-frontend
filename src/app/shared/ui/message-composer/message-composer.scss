@@ -46,10 +46,6 @@
   box-shadow: inset 0 0 0 2px var(--focus-ring);
 }
 
-.composer.is-tonal textarea {
-  max-block-size: 5.5rem;
-}
-
 .composer:not(.is-tonal):has(textarea:focus) {
   border-color: var(--focus-ring);
 }
@@ -73,6 +69,19 @@
   font: inherit;
   font-size: 1rem;
   line-height: 1.375;
+}
+
+.composer.is-tonal textarea {
+  max-block-size: 5.5rem;
+}
+
+@container chat-workspace (width < 800px) and (height < 420px) {
+  .composer.is-tonal textarea {
+    // CDK autosize applies inline row bounds. Override only in a short Chats viewport.
+    min-block-size: var(--touch-min) !important;
+    max-block-size: clamp(var(--touch-min), 28cqh, 3.5rem) !important;
+    padding-block: var(--sp-xs);
+  }
 }
 
 .composer textarea.is-autosized {

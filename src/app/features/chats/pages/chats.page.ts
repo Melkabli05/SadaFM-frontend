@@ -886,7 +886,9 @@ export class ChatsPage {
         return;
       // Restore only on entry or view changes, not when new messages reorder the inbox.
       this.restoredInboxKey = signature;
-      pane.scrollTop = this.store.inboxPosition(key);
+      if (!pane.querySelector('.inbox-search:focus-within')) {
+        pane.scrollTop = this.store.inboxPosition(key);
+      }
       const prior = this.router.lastSuccessfulNavigation()?.previousNavigation?.finalUrl;
       const segments = prior?.root.children['primary']?.segments;
       if (segments?.length === 2 && segments[0]?.path === 'chats') {
