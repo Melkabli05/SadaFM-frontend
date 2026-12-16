@@ -112,6 +112,19 @@ describe('ChatSocketService', () => {
     subscription.unsubscribe();
   });
 
+  it('emits only valid, unexpired peer typing events', async () => {
+    const socket = await connect();
+    const received = vi.fn();
+    const subscription = service.typing.subscribe(received);
+    const expiresAt = Math.floor(Date.now() / 1000) + 5;
+    socket.frame({ type: 'typing', conversationId, senderId: ticket, expiresAt });
+    expect(received).toHaveBeenCalledWith({ account: 'user-1', conversationId, senderId: ticket, expiresAt });
+    socket.frame({ type: 'typing', conversationId, senderId: ticket, expiresAt: 1 });
+    socket.frame({ type: 'typing', conversationId, senderId: 'invalid', expiresAt });
+    expect(received).toHaveBeenCalledTimes(1);
+    subscription.unsubscribe();
+  });
+
   it('throttles ephemeral typing without creating acknowledgement requests', async () => {
     const socket = await connect();
     const clock = vi.spyOn(performance, 'now').mockReturnValue(1000);
