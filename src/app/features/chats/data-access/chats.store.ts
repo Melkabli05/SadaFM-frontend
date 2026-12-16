@@ -286,6 +286,7 @@ export class ChatsStore {
   readonly sendPermissionsChanged = this.permissionRevision.asReadonly();
   private readonly inboxFilterValue = signal<InboxFilter>({});
   private inboxGeneration = 0;
+  private lastInboxRevision: number | null = null;
   private readonly outbox = signal(new Map<string, ChatItem>());
   // A stale inbox refresh must not override an explicit read denial or confirmed block.
   private readonly denied = signal(new Map<string, symbol>());
@@ -651,6 +652,7 @@ export class ChatsStore {
     this.detailValue.set(null);
     this.inboxFilterValue.set({});
     this.inboxGeneration++;
+    this.lastInboxRevision = null;
     this.outbox.set(new Map());
     this.denied.set(new Map());
     this.knownStatus.set(null);
@@ -692,6 +694,18 @@ export class ChatsStore {
   private cancelLiveInboxSync(): void {
     clearTimeout(this.liveInboxTimer);
     this.liveInboxTimer = undefined;
+  }
+
+  /** Reconcile once if the global socket advanced while the chat route was absent. */
+  resumeInbox(revision: number): void {
+    if (!this.account()) return;
+    if (this.lastInboxRevision !== null && this.lastInboxRevision !== revision)
+      this.onSync({ includeRequests: false, includeHistory: false });
+    this.lastInboxRevision = revision;
+  }
+
+  noteInboxRevision(revision: number): void {
+    this.lastInboxRevision = revision;
   }
 
   /** Coalesce ordinary inbox-only hints; history and permission recovery remain immediate. */
