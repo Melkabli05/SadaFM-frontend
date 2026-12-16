@@ -247,7 +247,9 @@ export class ChatsApi {
     (signal ? source.pipe(takeUntil(fromEvent(signal, 'abort'))) : source).subscribe({
       next: (value) => finish({ ok: true, value }),
       error: (error: unknown) => finish({
-        ok: false, error: error instanceof HttpErrorResponse ? error : new HttpErrorResponse({ error }),
+        ok: false, error: error instanceof HttpErrorResponse ? error :
+          error instanceof Error && error.cause instanceof HttpErrorResponse ? error.cause :
+          new HttpErrorResponse({ error }),
       }),
       complete: cancelled,
     });
@@ -365,7 +367,21 @@ export class ChatsApi {
   }
 
   send(id: string, payload: DraftPayload, complete: (result: CommandResult<MessageResult>) => void, signal?: AbortSignal): void {
-    this.socket.command<MessageResult>({ operation: 'SEND', conversationId: id, send: payload }, complete, signal);
+    this.socket.command<MessageResult>({ operation: 'SEND', conversationId: id, send: payload }, result => {
+      if (result.ok || signal?.aborted || ![0, 408, 500, 502, 503, 504].includes(result.error.status)) {
+        complete(result);
+        return;
+      }
+      // The first attempt may have committed. Keep the original client message ID,
+      // and use the same authorized, idempotent server command once.
+      this.execute(this.http.post<MessageResult>(`${this.conversation(id)}/messages`, payload, {
+        transferCache: false, cache: 'no-store', timeout: READ_TIMEOUT_MS,
+      }), recovered => {
+        // During a rolling upgrade the recovery endpoint may not yet be deployed.
+        // Do not turn an ambiguous socket result into a definitive missing message.
+        complete(!recovered.ok && [404, 405].includes(recovered.error.status) ? result : recovered);
+      }, signal);
+    }, signal);
   }
 
   react(id: string, messageId: string, emoji: ChatReactionEmoji | null,

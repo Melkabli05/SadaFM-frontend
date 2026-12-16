@@ -467,7 +467,7 @@ describe('ChatsStore', () => {
 
     store.setDraft('New draft');
     expect(preview()).toEqual({ kind: 'draft', text: 'New draft' });
-    post.flush(null, { status: 503, statusText: 'Unavailable' });
+    post.flush(null, { status: 429, statusText: 'Too Many Requests' });
     await settleResources();
     expect(preview()).toEqual({ kind: 'failed' });
     expect(store.inbox()).toEqual([server]);
@@ -484,7 +484,7 @@ describe('ChatsStore', () => {
     const post = http.expectOne({ method: 'POST', url: url + '/gif' });
     expect(post.request.body.providerId).toBe('gif-example-slug');
     expect(post.request.body.url).toBeUndefined();
-    post.flush(null, { status: 503, statusText: 'Unavailable' });
+    post.flush(null, { status: 429, statusText: 'Too Many Requests' });
     await settleResources();
     expect(store.messages().at(-1)?.delivery).toBe('failed');
     const retry = vi.fn();
@@ -493,7 +493,7 @@ describe('ChatsStore', () => {
     const second = http.expectOne({ method: 'POST', url: url + '/gif' });
     expect(second.request.body).toEqual(post.request.body);
     expect(store.draft()).toBe('Keep this');
-    second.flush(null, { status: 503, statusText: 'Unavailable' });
+    second.flush(null, { status: 429, statusText: 'Too Many Requests' });
     expect(retry).toHaveBeenCalledExactlyOnceWith(false);
   });
 
@@ -539,7 +539,7 @@ describe('ChatsStore', () => {
     expect(body.get('durationMs')).toBe('1500');
     expect(body.get('waveform')).toBe('[0.2,1,0.5]');
     expect((body.get('file') as File).type).toBe('audio/webm');
-    post.flush(null, { status: 503, statusText: 'Unavailable' });
+    post.flush(null, { status: 429, statusText: 'Too Many Requests' });
     await settleResources();
     expect(store.messages().at(-1)?.delivery).toBe('failed');
 
@@ -1280,8 +1280,8 @@ describe('ChatsStore', () => {
     expect(firstPayload.clientMessageId).not.toBe(secondPayload.clientMessageId);
     expect(store.messages().filter((m) => m.delivery === 'pending')).toHaveLength(2);
     firstPost.flush('private error', {
-      status: 503,
-      statusText: 'Unavailable',
+      status: 429,
+      statusText: 'Too Many Requests',
     });
     expect(first).toHaveBeenCalledExactlyOnceWith(false);
     store.setDraft('Unsaved words');
@@ -1308,6 +1308,55 @@ describe('ChatsStore', () => {
     http.expectNone(requests);
     TestBed.tick();
     http.expectOne(url).flush({ messages: [], nextBeforeSequence: null });
+  });
+
+  it('confirms a recovered text send using the original optimistic message ID', async () => {
+    await connected();
+    store.setDraft('Text');
+    const complete = vi.fn();
+    store.send(undefined, complete);
+    const command = commands.expectOne('SEND');
+    const payload = command.command.send as DraftPayload;
+    command.flush(null, { status: 503, statusText: 'Unavailable' });
+    const recovery = http.expectOne({ method: 'POST', url });
+    expect(recovery.request.body).toEqual(payload);
+    expect(store.messages().at(-1)?.delivery).toBe('pending');
+    expect(complete).not.toHaveBeenCalled();
+    recovery.flush({ conversationId: 'room', status: 'ACTIVE', message: message(3, payload.clientMessageId) });
+    expect(complete).toHaveBeenCalledExactlyOnceWith(true);
+    expect(store.messages().filter(row => row.clientMessageId === payload.clientMessageId)).toHaveLength(1);
+    expect(store.messages().at(-1)?.delivery).toBe('sent');
+    await settleResources();
+    inbox();
+    TestBed.tick();
+    http.expectOne({ method: 'GET', url }).flush({
+      messages: [message(2, 'existing', 'peer'), message(3, payload.clientMessageId)],
+      nextBeforeSequence: null,
+    });
+    await settleResources();
+  });
+
+  it('retains an uncertain text send when both transports fail and reconciles committed history', async () => {
+    await connected();
+    store.setDraft('Text');
+    const complete = vi.fn();
+    store.send(undefined, complete);
+    const command = commands.expectOne('SEND');
+    const payload = command.command.send as DraftPayload;
+    command.flush(null, { status: 503, statusText: 'Unavailable' });
+    http.expectOne({ method: 'POST', url }).flush(null, { status: 503, statusText: 'Unavailable' });
+    expect(complete).toHaveBeenCalledExactlyOnceWith(false);
+    expect(store.messages().at(-1)?.delivery).toBe('unknown');
+    await settleResources();
+    lists();
+    TestBed.tick();
+    http.expectOne({ method: 'GET', url }).flush({
+      messages: [message(2, 'existing', 'peer'), message(3, payload.clientMessageId)],
+      nextBeforeSequence: null,
+    });
+    await settleResources();
+    expect(store.messages().filter(row => row.clientMessageId === payload.clientMessageId)).toHaveLength(1);
+    expect(store.messages().at(-1)?.delivery).toBe('sent');
   });
 
   it('keeps a newer history edit when the original send response arrives late', async () => {
