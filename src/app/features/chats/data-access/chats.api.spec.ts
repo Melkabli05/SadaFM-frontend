@@ -1,10 +1,10 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
-import { ChatSocketService } from './chat-socket.service';
-import { ChatsApi } from './chats.api';
+import { ChatSocketService, type CommandResult } from './chat-socket.service';
+import { ChatsApi, type MessageResult } from './chats.api';
 
 describe('ChatsApi dependency initialization', () => {
   afterEach(() => {
@@ -65,8 +65,46 @@ describe('ChatsApi dependency initialization', () => {
     expect(command).toHaveBeenCalledTimes(2);
     expect(command).toHaveBeenCalledWith(
       { operation: 'SEND', conversationId: 'conversation-1', send: payload },
-      complete,
+      expect.any(Function),
       undefined,
     );
   });
+  it.each([0, 408, 500, 502, 503, 504])('recovers a transient SEND failure (%i) once with the same payload', (status) => {
+    const command = vi.fn((_command: unknown, finish: (result: CommandResult<MessageResult>) => void) =>
+      finish({ ok: false, error: new HttpErrorResponse({ status }) }));
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(),
+        { provide: API_BASE_URL, useValue: '/api' },
+        { provide: ChatSocketService, useValue: { command } }],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const complete = vi.fn();
+    const payload = { clientMessageId: 'message-1', text: 'Hello', replyToMessageId: 'reply-1' };
+    TestBed.inject(ChatsApi).send('conversation-1', payload, complete);
+    const fallback = http.expectOne({ method: 'POST', url: '/api/v1/conversations/conversation-1/messages' });
+    expect(fallback.request.body).toEqual(payload);
+    expect(fallback.request.transferCache).toBe(false);
+    expect(complete).not.toHaveBeenCalled();
+    const response = { conversationId: 'conversation-1', status: 'ACTIVE', message: { clientMessageId: payload.clientMessageId } };
+    fallback.flush(response);
+    expect(complete).toHaveBeenCalledExactlyOnceWith({ ok: true, value: response });
+    expect(command).toHaveBeenCalledTimes(1);
+    http.expectNone('/api/v1/conversations/conversation-1/messages');
+  });
+
+  it.each([400, 401, 403, 404, 409, 429])('does not retry a definitive SEND rejection (%i)', (status) => {
+    const error = new HttpErrorResponse({ status });
+    const command = vi.fn((_command: unknown, finish: (result: CommandResult<MessageResult>) => void) =>
+      finish({ ok: false, error }));
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(),
+        { provide: API_BASE_URL, useValue: '/api' },
+        { provide: ChatSocketService, useValue: { command } }],
+    });
+    const complete = vi.fn();
+    TestBed.inject(ChatsApi).send('conversation-1', { clientMessageId: 'message-1', text: 'Hello' }, complete);
+    expect(complete).toHaveBeenCalledExactlyOnceWith({ ok: false, error });
+    TestBed.inject(HttpTestingController).expectNone('/api/v1/conversations/conversation-1/messages');
+  });
+
 });
