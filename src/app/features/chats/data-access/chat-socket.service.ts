@@ -113,6 +113,7 @@ export class ChatSocketService {
   private socket: WebSocket | null = null;
   private connectedAccount: string | null = null;
   private serverRevision: number | null = null;
+  private lastTypingAt = -Infinity;
 
   constructor() {
     effect((onCleanup) => {
@@ -277,10 +278,26 @@ export class ChatSocketService {
         window.removeEventListener('pagehide', suspend);
         suspend();
         this.serverRevision = null;
+        this.lastTypingAt = -Infinity;
         this.seen.clear();
         this.sync.set({ revision: 0, historyRevision: 0, live: false, conversationId: null });
       });
     });
+  }
+
+  /** The server deliberately does not acknowledge ephemeral typing commands. */
+  sendTyping(conversationId: string): void {
+    const now = performance.now();
+    const socket = this.socket;
+    if (!this.readyState() || !socket || socket.readyState !== WebSocket.OPEN ||
+        this.connectedAccount !== this.availability.accountId() ||
+        !UUID.test(conversationId) || now - this.lastTypingAt < 3000) return;
+    try {
+      socket.send(JSON.stringify({ operation: 'TYPING', requestId: crypto.randomUUID(), conversationId }));
+      this.lastTypingAt = now;
+    } catch {
+      // Typing is ephemeral; never queue or retry it.
+    }
   }
 
   /** A timeout is an ambiguous outcome, never an instruction to replay a write. */
