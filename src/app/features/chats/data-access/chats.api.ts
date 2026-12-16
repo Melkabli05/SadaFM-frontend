@@ -161,6 +161,11 @@ export interface HistoryPage {
   nextBeforeSequence: number | null;
 }
 
+export interface MessageUpdates {
+  readonly messages: readonly ChatMessage[];
+  readonly hasMore: boolean;
+}
+
 export interface DraftPayload {
   readonly clientMessageId: string;
   readonly text: string;
@@ -220,7 +225,7 @@ export class ChatsApi {
   }
 
   historyAfter(id: string, afterSequence: number) {
-    return this.http.get<{ messages: HistoryPage['messages']; hasMore: boolean }>(
+    return this.http.get<MessageUpdates>(
       `${this.conversation(id)}/messages/after`,
       { transferCache: false, params: { afterSequence } },
     );
