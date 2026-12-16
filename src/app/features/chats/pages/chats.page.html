@@ -558,7 +558,11 @@
                           <ng-container [ngTemplateOutlet]="quotedMessage" />
                           <div class="bubble media-bubble" [class.gif-bubble]="msg.gif">
                             @if (msg.gif; as gif) {
-                              <app-chat-gif-media [gif]="gif" />
+                              @defer (on viewport) {
+                                <app-chat-gif-media [gif]="gif" />
+                              } @placeholder {
+                                <span class="media-placeholder">GIF</span>
+                              }
                             } @else {
                               <span>GIF</span>
                             }
@@ -571,13 +575,17 @@
                         ) {
                           <div class="bubble media-bubble voice-bubble">
                             <ng-container [ngTemplateOutlet]="quotedMessage" />
-                            <app-chat-voice-note
-                              [conversationId]="msg.conversationId"
-                              [messageId]="msg.id"
-                              [recording]="msg.recording"
-                              [durationMs]="msg.voice.durationMs"
-                              [waveform]="msg.voice.waveform || []"
-                            />
+                            @defer (on viewport) {
+                              <app-chat-voice-note
+                                [conversationId]="msg.conversationId"
+                                [messageId]="msg.id"
+                                [recording]="msg.recording"
+                                [durationMs]="msg.voice.durationMs"
+                                [waveform]="msg.voice.waveform || []"
+                              />
+                            } @placeholder {
+                              <span class="media-placeholder">Voice message</span>
+                            }
                             @if (msg.delivery === 'uploading') {
                               <mat-progress-bar
                                 mode="indeterminate"
