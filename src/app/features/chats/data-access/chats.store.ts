@@ -201,6 +201,7 @@ export class ChatsStore {
   // A stale inbox refresh must not override an explicit read denial or confirmed block.
   private readonly denied = signal(new Map<string, symbol>());
   private readonly history = signal<ChatItem[]>([]);
+  private readonly confirmedKeys = computed(() => new Set(this.history().map((item) => item.key)));
   private readonly visibleReactionMessages = computed(() => {
     const rows = new Map<string, ChatItem>();
     for (const row of this.history()) {
@@ -335,7 +336,7 @@ export class ChatsStore {
     const pending = [...outbox.values()].filter((item) => item.conversationId === active);
     if (!pending.length) return confirmed;
 
-    const seen = new Set(history.map((item) => item.key));
+    const seen = this.confirmedKeys();
     return [...confirmed, ...pending.filter((item) => !seen.has(item.key))];
   });
 
