@@ -571,3 +571,16 @@ button[mat-icon-button] {
 .destructive {
   color: var(--mat-sys-error);
 }
+
+.delivery-recovery {
+  justify-content: flex-end;
+  max-inline-size: 100%;
+  margin-inline: 0;
+  overflow-wrap: anywhere;
+}
+.delivery-recovery > span {
+  min-inline-size: 0;
+}
+.delivery-recovery button {
+  min-block-size: var(--touch-min);
+}
