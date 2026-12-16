@@ -195,19 +195,21 @@ export class ChatsApi {
     return this.http.get<InboxPage>(this.conversations, { transferCache: false, params });
   }
 
+  detailsRequest(id: string) {
+    return { url: this.conversation(id), transferCache: false };
+  }
+
   details(id: string) {
-    return this.http.get<ConversationDetails>(this.conversation(id), { transferCache: false });
+    const { url, ...options } = this.detailsRequest(id);
+    return this.http.get<ConversationDetails>(url, options);
   }
 
   setMute(id: string, duration: ConversationMuteDuration) {
     return this.http.put<ConversationMute>(`${this.conversation(id)}/mute`, { duration });
   }
 
-  existingWith(recipientId: string) {
-    return this.http.get<ConversationDetails>(
-      `${this.conversations}/with/${encodeURIComponent(recipientId)}`,
-      { transferCache: false },
-    );
+  existingWithRequest(recipientId: string) {
+    return { url: `${this.conversations}/with/${encodeURIComponent(recipientId)}`, transferCache: false };
   }
 
   pending(afterExpiresAt?: string, afterConversationId?: string) {
@@ -231,11 +233,14 @@ export class ChatsApi {
     );
   }
 
+  messageActionsRequest(conversationId: string, messageId: string) {
+    return { url: `${this.message(conversationId, messageId)}/actions`,
+      transferCache: false, cache: 'no-store' as const };
+  }
+
   messageActions(conversationId: string, messageId: string) {
-    return this.http.get<MessageActionCapabilities>(
-      `${this.message(conversationId, messageId)}/actions`,
-      { transferCache: false, cache: 'no-store' },
-    );
+    const { url, ...options } = this.messageActionsRequest(conversationId, messageId);
+    return this.http.get<MessageActionCapabilities>(url, options);
   }
 
   editMessage(
@@ -330,10 +335,8 @@ export class ChatsApi {
     }, signal);
   }
 
-  pendingRequest(id: string) {
-    return this.http.get<PendingRequest>(`${this.requests}/${encodeURIComponent(id)}`, {
-      transferCache: false,
-    });
+  pendingRequestUrl(id: string) {
+    return { url: `${this.requests}/${encodeURIComponent(id)}`, transferCache: false };
   }
 
   markRequestSeen(id: string) {
