@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom, fromEvent, map, retry, takeUntil, throwError, timeout, timer, type Observable } from 'rxjs';
-import { inject, Service } from '@angular/core';
+import { inject, Injector, Service } from '@angular/core';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
 import { ChatSocketService, type CommandResult } from './chat-socket.service';
 
@@ -193,7 +193,12 @@ const RETRY_DELAYS_MS = [400, 1_200, 3_000] as const;
 @Service()
 export class ChatsApi {
   private readonly http = inject(HttpClient);
-  private readonly socket = inject(ChatSocketService);
+  private readonly injector = inject(Injector);
+
+  // HTTP-only callers must not initialize the authenticated socket during identity bootstrap.
+  private get socket(): ChatSocketService {
+    return this.injector.get(ChatSocketService);
+  }
   private readonly base = `${inject(API_BASE_URL)}/v1`;
   private readonly conversations = `${this.base}/conversations`;
   private readonly requests = `${this.base}/message-requests`;
