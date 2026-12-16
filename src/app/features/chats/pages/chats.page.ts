@@ -273,6 +273,10 @@ export class ChatsPage {
   private readonly activeThreadScope = computed(() =>
     this.store.activeStatus() === 'ACTIVE' ? this.storeThreadScope() : undefined,
   );
+  readonly peerTyping = linkedSignal({
+    source: this.activeThreadScope,
+    computation: (): number | null => null,
+  });
   private readonly replyJump = linkedSignal({
     source: this.activeThreadScope,
     computation: (): ReplyJump | undefined => undefined,
@@ -631,6 +635,19 @@ export class ChatsPage {
       const before = requestPanelWasVisible;
       requestPanelWasVisible = visible;
       if (visible && !before) untracked(() => void this.store.reloadRequests());
+    });
+    this.stream.typing.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((event) => {
+      const scope = this.activeThreadScope();
+      if (scope?.account === event.account && scope.conversation === event.conversationId &&
+          this.threadParticipant()?.id === event.senderId)
+        this.peerTyping.set(event.expiresAt);
+    });
+    effect((onCleanup) => {
+      const expiresAt = this.peerTyping();
+      if (expiresAt === null) return;
+      const timer = setTimeout(() => this.peerTyping.set(null),
+        Math.max(0, Math.min(5000, expiresAt * 1000 - Date.now())));
+      onCleanup(() => clearTimeout(timer));
     });
     // Consume every live append before the coalesced signal effect handles the inbox.
     let appliedRevision = 0;
