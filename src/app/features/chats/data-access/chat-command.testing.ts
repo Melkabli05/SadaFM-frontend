@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, type Subscriber } from 'rxjs';
-import type { ChatCommand } from './chat-socket.service';
+import type { ChatCommand } from './chats.api';
 
 /** Test the store's actual socket commands independently of browser networking. */
 export class ChatCommandTestTransport {
