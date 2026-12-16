@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom, fromEvent, map, retry, takeUntil, throwError, timeout, timer, type Observable } from 'rxjs';
 import { inject, Service } from '@angular/core';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
-import { ChatSocketService } from './chat-socket.service';
+import { ChatSocketService, type CommandResult } from './chat-socket.service';
 
 export const MESSAGE_MAX_LENGTH = 4000;
 export type ConversationStatus = 'ACTIVE' | 'PENDING' | 'CLOSED' | 'RESTRICTED';
@@ -282,19 +282,21 @@ export class ChatsApi {
     messageId: string,
     text: string,
     expectedEditedAt: string | null,
+    complete: (result: CommandResult<{ readonly editedAt: string }>) => void,
     signal?: AbortSignal,
-  ) {
-    return this.socket.command<{ readonly editedAt: string }>({
+  ): void {
+    this.socket.command<{ readonly editedAt: string }>({
       operation: 'EDIT', conversationId, messageId, edit: { text, expectedEditedAt },
-    }, signal);
+    }, complete, signal);
   }
 
-  deleteMessage(conversationId: string, messageId: string, scope: MessageDeleteScope, signal?: AbortSignal) {
-    return this.socket.command<void>({
+  deleteMessage(conversationId: string, messageId: string, scope: MessageDeleteScope,
+    complete: (result: CommandResult<void>) => void, signal?: AbortSignal): void {
+    this.socket.command<void>({
       operation: scope === 'for-me' ? 'DELETE_FOR_ME' : 'DELETE_FOR_EVERYONE',
       conversationId,
       messageId,
-    }, signal);
+    }, complete, signal);
   }
 
   private message(conversationId: string, messageId: string): string {
@@ -305,14 +307,15 @@ export class ChatsApi {
     return { url: `${this.message(id, messageId)}/context`, transferCache: false };
   }
 
-  send(id: string, payload: DraftPayload, signal?: AbortSignal) {
-    return this.socket.command<MessageResult>({ operation: 'SEND', conversationId: id, send: payload }, signal);
+  send(id: string, payload: DraftPayload, complete: (result: CommandResult<MessageResult>) => void, signal?: AbortSignal): void {
+    this.socket.command<MessageResult>({ operation: 'SEND', conversationId: id, send: payload }, complete, signal);
   }
 
-  react(id: string, messageId: string, emoji: ChatReactionEmoji | null, signal?: AbortSignal) {
-    return this.socket.command<{ reactions?: ChatReaction[] }>(emoji
+  react(id: string, messageId: string, emoji: ChatReactionEmoji | null,
+    complete: (result: CommandResult<{ reactions?: ChatReaction[] }>) => void, signal?: AbortSignal): void {
+    this.socket.command<{ reactions?: ChatReaction[] }>(emoji
       ? { operation: 'REACT', conversationId: id, messageId, reaction: { emoji } }
-      : { operation: 'UNREACT', conversationId: id, messageId }, signal);
+      : { operation: 'UNREACT', conversationId: id, messageId }, complete, signal);
   }
 
   mediaCapabilitiesRequest() {
@@ -357,14 +360,16 @@ export class ChatsApi {
     ), { signal });
   }
 
-  start(recipientId: string, payload: DraftPayload, signal?: AbortSignal) {
-    return this.socket.command<MessageResult>({ operation: 'START', start: { recipientId, ...payload } }, signal);
+  start(recipientId: string, payload: DraftPayload, complete: (result: CommandResult<MessageResult>) => void, signal?: AbortSignal): void {
+    this.socket.command<MessageResult>({ operation: 'START', start: { recipientId, ...payload } }, complete, signal);
   }
 
-  advanceRead(id: string, throughSequence: number, signal?: AbortSignal) {
-    return this.socket.command<{ lastReadSequence: number; unreadCount?: number }>({
+  advanceRead(id: string, throughSequence: number,
+    complete: (result: CommandResult<{ lastReadSequence: number; unreadCount?: number }>) => void,
+    signal?: AbortSignal): void {
+    this.socket.command<{ lastReadSequence: number; unreadCount?: number }>({
       operation: 'READ', conversationId: id, read: { throughSequence },
-    }, signal);
+    }, complete, signal);
   }
 
   pendingRequestUrl(id: string) {
