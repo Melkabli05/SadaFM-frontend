@@ -1,6 +1,8 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { ChatSocketService } from './chat-socket.service';
+import { ChatCommandTestTransport } from './chat-command.testing';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
 import { ChatsApi, type ChatMessage } from './chats.api';
 import { ChatsStore } from './chats.store';
@@ -29,6 +31,7 @@ describe('private chat mutations', () => {
   let api: ChatsApi;
   let store: ChatsStore;
   let http: HttpTestingController;
+  let commands: ChatCommandTestTransport;
 
   function finishLists() {
     http.expectOne({ method: 'GET', url: collection }).flush({ items: [] });
@@ -52,10 +55,12 @@ describe('private chat mutations', () => {
   }
 
   beforeEach(() => {
+    commands = new ChatCommandTestTransport();
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        { provide: ChatSocketService, useValue: commands },
         { provide: API_BASE_URL, useValue: '/api' },
       ],
     });
@@ -64,9 +69,12 @@ describe('private chat mutations', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => http.verify({ ignoreCancelled: true }));
+  afterEach(() => {
+    commands.verify();
+    http.verify({ ignoreCancelled: true });
+  });
 
-  it('uses the real capabilities, exact edit token and personal/shared delete endpoints', () => {
+  it('uses REST capabilities and socket edit and personal/shared delete commands', () => {
     api.messageActions('thread', 'm1').subscribe();
     http.expectOne({ method: 'GET', url: `${url}/m1/actions` }).flush({
       canEdit: true,
@@ -75,14 +83,12 @@ describe('private chat mutations', () => {
       editedAt: serverTimestamp,
     });
     api.editMessage('thread', 'm1', 'Revised', serverTimestamp).subscribe();
-    const update = http.expectOne({ method: 'PATCH', url: `${url}/m1` });
-    expect(update.request.body).toEqual({ text: 'Revised', expectedEditedAt: serverTimestamp });
+    const update = commands.expectOne('EDIT');
+    expect(update.command).toEqual({ operation: 'EDIT', conversationId: 'thread', messageId: 'm1', edit: { text: 'Revised', expectedEditedAt: serverTimestamp } });
     update.flush({ editedAt: serverTimestamp });
     for (const scope of ['for-me', 'for-everyone'] as const) {
       api.deleteMessage('thread', 'm1', scope).subscribe();
-      http
-        .expectOne({ method: 'DELETE', url: `${url}/m1/${scope}` })
-        .flush(null, { status: 204, statusText: 'No Content' });
+      commands.expectOne(scope === 'for-me' ? 'DELETE_FOR_ME' : 'DELETE_FOR_EVERYONE').flush(undefined);
     }
   });
 
