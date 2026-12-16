@@ -1072,7 +1072,7 @@ export class ChatsStore {
     try {
       const page = result as HistoryPage;
       const batch = pageList(page.messages);
-      const messages = [...read.messages, ...batch];
+      const messages = read.pages ? [...read.messages, ...batch] : batch;
       const newestServer = read.pages ? read.newestServer : Math.max(0, ...batch.map(row => row.sequence));
       const next = page.nextBeforeSequence ?? null;
       const oldestAtStart = read.before[0]?.sequence ?? null;
@@ -1114,91 +1114,91 @@ export class ChatsStore {
     const id = read.query.conversationId;
     const oldestAtStart = before[0]?.sequence ?? null;
     let oldest = minimumSequence(messages);
-  const prior = this.history();
-  // Only a concurrent local edit, delete, reaction or commit needs snapshot comparison.
-  const snapshot = prior === before ? null : new Map(before.map((item) => [item.id, item]));
-  if (snapshot) {
-    const current = new Map(prior.map((item) => [item.id, item]));
-    messages = messages.flatMap((message) => {
-      const original = snapshot.get(message.id);
-      if (!original) return [message];
-      const latest = current.get(message.id);
-      if (!latest) return [];
-      if (latest.locallyDeleted && !message.deletedAt) {
+    const prior = this.history();
+    // Only a concurrent local edit, delete, reaction or commit needs snapshot comparison.
+    const snapshot = prior === before ? null : new Map(before.map((item) => [item.id, item]));
+    if (snapshot) {
+      const current = new Map(prior.map((item) => [item.id, item]));
+      messages = messages.flatMap((message) => {
+        const original = snapshot.get(message.id);
+        if (!original) return [message];
+        const latest = current.get(message.id);
+        if (!latest) return [];
+        if (latest.locallyDeleted && !message.deletedAt) {
+          return [
+            {
+              ...message,
+              locallyDeleted: true as const,
+              text: null,
+              gif: null,
+              voice: null,
+              reply: null,
+              reactions: [],
+            },
+          ];
+        }
+        if (message.deletedAt) return [message];
         return [
           {
             ...message,
-            locallyDeleted: true as const,
-            text: null,
-            gif: null,
-            voice: null,
-            reply: null,
-            reactions: [],
+            ...(latest.editedAt !== original.editedAt && {
+              text: latest.text,
+              editedAt: latest.editedAt,
+            }),
+            ...(latest.reactions !== original.reactions && { reactions: latest.reactions }),
+            ...(latest.reply !== original.reply && { reply: latest.reply }),
           },
         ];
-      }
-      if (message.deletedAt) return [message];
-      return [
-        {
-          ...message,
-          ...(latest.editedAt !== original.editedAt && {
-            text: latest.text,
-            editedAt: latest.editedAt,
-          }),
-          ...(latest.reactions !== original.reactions && { reactions: latest.reactions }),
-          ...(latest.reply !== original.reply && { reply: latest.reply }),
-        },
-      ];
-    });
-    oldest = minimumSequence(messages);
-  }
-  if (denial !== undefined) {
-    this.denied.update((entries) => {
-      const updated = new Map(entries);
-      updated.delete(id);
-      return updated;
-    });
-  }
-  // A missed reconnect window can leave an unknown gap. Avoid showing non-contiguous history.
-  const newest = prior.at(-1)?.sequence ?? 0;
-  // The optimistic tail does not prove that an intervening server page was loaded.
-  const gapBoundary = read.after ?? newest;
-  const reset =
-    mode === 'refresh' &&
-    prior.length > 0 &&
-    (messages.length === 0 ||
-      oldest > gapBoundary + 1 ||
-      (expand && oldestAtStart !== null && next != null && oldest > oldestAtStart));
-  // The fetched window replaces overlapping rows, including holes from private deletion.
-  // Keep older pages outside its scope and commits that arrived after this read began.
-  const retained = reset
-    ? []
-    : mode === 'refresh'
-      ? prior.filter(
-          (item) =>
-            (next != null && (item.sequence ?? 0) < oldest) ||
-            (snapshot !== null && !snapshot.has(item.id)),
-        )
-      : prior;
-  const updated = mergeChatMessages(retained, messages).slice(-MAX_HISTORY);
-  this.history.set(updated);
-  if (announceIncoming && mode === 'refresh' && !reset && this.historyEstablished) {
-    const account = this.account();
-    const count = messages.filter(
-      (entry) => entry.sequence > newest && entry.senderId !== account && !entry.deletedAt,
-    ).length;
-    if (count)
-      this.incomingAnnouncement.update(({ revision }) => ({ count, revision: revision + 1 }));
-  }
-  if (mode !== 'refresh' || cursor === null || reset || expand) {
-    this.olderCursor.set(updated.length >= MAX_HISTORY ? null : (next ?? null));
-  }
-  if (mode !== 'older') {
-    this.historyEstablished = true;
-    this.serverSequence = Number.isSafeInteger(newestServer) && newestServer >= 0 ? newestServer : null;
-    this.watchSeed.set(this.serverSequence === null ? null : { afterSequence: this.serverSequence });
-  }
-  this.acknowledge(messages);
+      });
+      oldest = minimumSequence(messages);
+    }
+    if (denial !== undefined) {
+      this.denied.update((entries) => {
+        const updated = new Map(entries);
+        updated.delete(id);
+        return updated;
+      });
+    }
+    // A missed reconnect window can leave an unknown gap. Avoid showing non-contiguous history.
+    const newest = prior.at(-1)?.sequence ?? 0;
+    // The optimistic tail does not prove that an intervening server page was loaded.
+    const gapBoundary = read.after ?? newest;
+    const reset =
+      mode === 'refresh' &&
+      prior.length > 0 &&
+      (messages.length === 0 ||
+        oldest > gapBoundary + 1 ||
+        (expand && oldestAtStart !== null && next != null && oldest > oldestAtStart));
+    // The fetched window replaces overlapping rows, including holes from private deletion.
+    // Keep older pages outside its scope and commits that arrived after this read began.
+    const retained = reset
+      ? []
+      : mode === 'refresh'
+        ? prior.filter(
+            (item) =>
+              (next != null && (item.sequence ?? 0) < oldest) ||
+              (snapshot !== null && !snapshot.has(item.id)),
+          )
+        : prior;
+    const updated = mergeChatMessages(retained, messages).slice(-MAX_HISTORY);
+    this.history.set(updated);
+    if (announceIncoming && mode === 'refresh' && !reset && this.historyEstablished) {
+      const account = this.account();
+      const count = messages.filter(
+        (entry) => entry.sequence > newest && entry.senderId !== account && !entry.deletedAt,
+      ).length;
+      if (count)
+        this.incomingAnnouncement.update(({ revision }) => ({ count, revision: revision + 1 }));
+    }
+    if (mode !== 'refresh' || cursor === null || reset || expand) {
+      this.olderCursor.set(updated.length >= MAX_HISTORY ? null : (next ?? null));
+    }
+    if (mode !== 'older') {
+      this.historyEstablished = true;
+      this.serverSequence = Number.isSafeInteger(newestServer) && newestServer >= 0 ? newestServer : null;
+      this.watchSeed.set(this.serverSequence === null ? null : { afterSequence: this.serverSequence });
+    }
+    this.acknowledge(messages);
   }
 
   setDraft(text: string): void {
@@ -1262,6 +1262,7 @@ export class ChatsStore {
     this.denied.update((entries) => new Map(entries).set(id, Symbol()));
     if (this.active() === id) {
       this.historyRead.set(null);
+      this.pendingHistory = null;
       this.reactionIntents.set(new Map());
       this.history.set([]);
       this.olderCursor.set(null);
