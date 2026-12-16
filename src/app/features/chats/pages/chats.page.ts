@@ -1077,13 +1077,20 @@ export class ChatsPage {
             allRevisionsApplied &&
             isActiveScope &&
             this.store.watchedConversationId() === scopedConversationId;
-          this.store.onSync({
-            announceIncoming: live,
-            revalidateHistory: refreshHistory,
-            includeRequests: !scopedConversationId && (needsDetails || this.requestsVisible()),
-            includeHistory: !historyApplied && (!scopedConversationId || isActiveScope),
-            deltaConversationId: !historyApplied && isActiveScope ? scopedConversationId : null,
-          });
+          const includeRequests =
+            !scopedConversationId && (needsDetails || this.requestsVisible());
+          const includeHistory = !historyApplied && (!scopedConversationId || isActiveScope);
+          if (live && !needsDetails && !includeRequests && !includeHistory) {
+            this.store.scheduleLiveInboxSync();
+          } else {
+            this.store.onSync({
+              announceIncoming: live,
+              revalidateHistory: refreshHistory,
+              includeRequests,
+              includeHistory,
+              deltaConversationId: !historyApplied && isActiveScope ? scopedConversationId : null,
+            });
+          }
           if (needsDetails) this.scheduleDetailsRefresh();
         });
       }
