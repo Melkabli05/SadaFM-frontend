@@ -15,6 +15,7 @@ import {
   effect,
   inject,
   linkedSignal,
+  resource,
   signal,
   untracked,
   viewChild,
@@ -283,9 +284,9 @@ export class ChatsPage {
     source: this.activeThreadScope,
     computation: (): ReplyJump | undefined => undefined,
   });
-  private readonly replyLookup = rxResource({
+  private readonly replyLookup = resource({
     params: this.replyJump,
-    stream: ({ params }) => this.store.loadReplyContext(params.messageId),
+    loader: ({ params, abortSignal }) => this.store.loadReplyContext(params.messageId, abortSignal),
   });
   readonly replyContext = linkedSignal({
     source: this.activeThreadScope,
