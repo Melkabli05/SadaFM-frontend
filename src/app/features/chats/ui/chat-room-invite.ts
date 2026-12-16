@@ -16,16 +16,13 @@ type InviteState = 'idle' | 'sending' | 'sent' | 'failed';
       [disabled]="state() === 'sending'"
       [attr.aria-label]="'Room invitation for ' + participantName()"
       [attr.aria-busy]="state() === 'sending'"
-      [title]="state() === 'sent' ? 'Invite sent' : 'Invite to current room'">
-      <mat-icon aria-hidden="true">{{ state() === 'sent' ? 'check' : state() === 'sending' ? 'hourglass_top' : 'person_add' }}</mat-icon>
+      [title]="state() === 'sent' ? 'Invite sent' : state() === 'failed' ? 'Retry room invitation' : 'Invite to current room'">
+      <mat-icon aria-hidden="true">{{ state() === 'sent' ? 'check' : state() === 'sending' ? 'hourglass_top' : state() === 'failed' ? 'error_outline' : 'person_add' }}</mat-icon>
     </button>
     <mat-menu #inviteMenu="matMenu">
       <button mat-menu-item type="button" [disabled]="state() === 'sent' || disabled()" (click)="invite()">
         <mat-icon aria-hidden="true">headphones</mat-icon>
-        <span>{{ state() === 'sent' ? 'Invite sent' : state() === 'failed' ? 'Retry invitation' : 'Invite to my room' }}</span>
-      </button>
-      <button mat-menu-item type="button" disabled>
-        <span dir="auto">{{ roomTitle() }}</span>
+        <span>{{ state() === 'sent' ? 'Invite sent' : state() === 'failed' ? 'Retry invitation to ' + roomTitle() : 'Invite to ' + roomTitle() }}</span>
       </button>
     </mat-menu>
     <span class="sr-only" role="status" aria-atomic="true">{{ announcement() }}</span>
