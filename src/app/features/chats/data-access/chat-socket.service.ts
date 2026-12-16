@@ -5,7 +5,7 @@ import { firstValueFrom, fromEvent, takeUntil, timeout } from 'rxjs';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
 import { ChatsAvailability } from '../../../core/services/chats-availability';
 import type { MessagingNoticeDto } from '../../notifications/models/notification.model';
-import type { MessageUpdates } from './chats.api';
+import type { ChatReactionEmoji, DraftPayload, MessageUpdates } from './chats.api';
 
 const PROTOCOL = 'sadafm-chat-v1';
 const COMMAND_TIMEOUT_MS = 12_000;
@@ -15,11 +15,11 @@ const MAX_FRAME_LENGTH = 2 * 1024 * 1024;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type ChatCommand =
-  | { operation: 'START'; start: { recipientId: string; clientMessageId: string; text: string; replyToMessageId?: string } }
-  | { operation: 'SEND'; conversationId: string; send: { clientMessageId: string; text: string; replyToMessageId?: string } }
+  | { operation: 'START'; start: DraftPayload & { recipientId: string } }
+  | { operation: 'SEND'; conversationId: string; send: DraftPayload }
   | { operation: 'READ'; conversationId: string; read: { throughSequence: number } }
   | { operation: 'EDIT'; conversationId: string; messageId: string; edit: { text: string; expectedEditedAt: string | null } }
-  | { operation: 'REACT'; conversationId: string; messageId: string; reaction: { emoji: string } }
+  | { operation: 'REACT'; conversationId: string; messageId: string; reaction: { emoji: ChatReactionEmoji } }
   | { operation: 'UNREACT' | 'DELETE_FOR_ME' | 'DELETE_FOR_EVERYONE'; conversationId: string; messageId: string }
   | { operation: 'ACTIVITY'; activity: { clientId: string; foreground: boolean; surface: 'CHAT' | 'INBOX' | 'OTHER'; conversationId?: string; voice: 'NONE' | 'LISTENING' | 'SPEAKING' } }
   | { operation: 'PING' }
@@ -82,11 +82,37 @@ function isRevision(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isUuid(value: unknown): value is string {
+  return typeof value === 'string' && UUID.test(value);
+}
+
+function parseFrame(data: string): Record<string, unknown> | null {
+  try {
+    const value: unknown = JSON.parse(data);
+    return isRecord(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function isAck(frame: Record<string, unknown>): frame is Record<string, unknown> & Ack {
+  return frame['type'] === 'ack' &&
+    isUuid(frame['requestId']) &&
+    typeof frame['status'] === 'number' &&
+    Number.isInteger(frame['status']) &&
+    frame['status'] >= 100 && frame['status'] <= 599 &&
+    (frame['problem'] == null || typeof frame['problem'] === 'string') &&
+    (frame['retryAfter'] == null || typeof frame['retryAfter'] === 'string');
+}
+
 function noticeFrom(value: unknown): MessagingNoticeDto | null {
   if (!value || typeof value !== 'object') return null;
   const item = value as Partial<MessagingNoticeDto>;
-  if (typeof item.id !== 'string' || !UUID.test(item.id) || typeof item.messageId !== 'string' || !UUID.test(item.messageId) ||
-      typeof item.conversationId !== 'string' || !UUID.test(item.conversationId) ||
+  if (!isUuid(item.id) || !isUuid(item.messageId) || !isUuid(item.conversationId) ||
       (item.kind !== 'MESSAGE' && item.kind !== 'REQUEST') ||
       (item.mediaType !== 'TEXT' && item.mediaType !== 'GIF' && item.mediaType !== 'VOICE') ||
       typeof item.previewAllowed !== 'boolean' || typeof item.soundAllowed !== 'boolean') return null;
@@ -198,7 +224,7 @@ export class ChatSocketService {
         if (ticketRequest !== request) return;
         ticketRequest = undefined;
         if (stopped || account !== this.availability.accountId()) return;
-        if (typeof ticket !== 'string' || !UUID.test(ticket)) { retry(); return; }
+        if (!isUuid(ticket)) { retry(); return; }
         let socket: WebSocket;
         try {
           socket = new WebSocket(chatSocketUrl(this.base, window.location.origin), [PROTOCOL, `ticket.${ticket}`]);
@@ -214,12 +240,8 @@ export class ChatSocketService {
             reconnect();
             return;
           }
-          let frame: Record<string, unknown>;
-          try {
-            const value: unknown = JSON.parse(event.data);
-            if (!value || typeof value !== 'object') return;
-            frame = value as Record<string, unknown>;
-          } catch { return; }
+          const frame = parseFrame(event.data);
+          if (!frame) return;
 
           if (frame['type'] === 'ready' && !this.readyState() && isRevision(frame['revision'])) {
             if (socket.protocol !== PROTOCOL) { reconnect(); return; }
@@ -242,9 +264,8 @@ export class ChatSocketService {
             return;
           }
           if (!this.readyState()) return;
-          if (frame['type'] === 'ack' && typeof frame['requestId'] === 'string' &&
-              Number.isInteger(frame['status'])) {
-            this.pending.get(frame['requestId'])?.resolve(frame as unknown as Ack);
+          if (isAck(frame)) {
+            this.pending.get(frame.requestId)?.resolve(frame);
           } else if (frame['type'] === 'revision' && isRevision(frame['revision'])) {
             const revision = frame['revision'];
             const prior = this.serverRevision;
@@ -253,7 +274,7 @@ export class ChatSocketService {
             const invalidated = frame['invalidateHistory'] !== false;
             this.serverRevision = revision;
             const id = frame['conversationId'];
-            const scope = !gap && !invalidated && typeof id === 'string' && UUID.test(id) ? id : null;
+            const scope = !gap && !invalidated && isUuid(id) ? id : null;
             this.reconcile(!gap, gap || invalidated, scope);
             const updates = frame['updates'];
             if (scope && updates && typeof updates === 'object' &&
@@ -266,8 +287,7 @@ export class ChatSocketService {
             }
           } else if (frame['type'] === 'typing') {
             const { conversationId, senderId, expiresAt } = frame;
-            if (typeof conversationId === 'string' && UUID.test(conversationId) &&
-                typeof senderId === 'string' && UUID.test(senderId) && senderId !== account &&
+            if (isUuid(conversationId) && isUuid(senderId) && senderId !== account &&
                 typeof expiresAt === 'number' && Number.isSafeInteger(expiresAt) &&
                 expiresAt * 1000 > Date.now()) {
               this.typingState.set({ account, conversationId, senderId, expiresAt });
