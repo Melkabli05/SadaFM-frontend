@@ -6,6 +6,7 @@ import { ChatSocketService } from './chat-socket.service';
 import { ChatCommandTestTransport } from './chat-command.testing';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
 import type { ChatMessage, DraftPayload, InboxItem } from './chats.api';
+import type { GifItem } from '../../../shared/models/gif.model';
 import { ChatsStore, mergeChatMessages } from './chats.store';
 
 const conversation = '/api/v1/conversations';
@@ -25,6 +26,11 @@ const row: InboxItem = {
   lastMessagePreview: null,
   lastActivityAt: '2026-12-15T20:01:00Z',
   unreadCount: 1,
+};
+const gifDraft: GifItem = {
+  id: 'wave', providerId: 'wave', title: 'Wave',
+  previewUrl: 'https://static.klipy.com/wave.gif',
+  url: 'https://static.klipy.com/wave.gif',
 };
 function message(sequence: number, clientMessageId: string, senderId = 'me'): ChatMessage {
   return {
@@ -479,7 +485,9 @@ describe('ChatsStore', () => {
   it('retries the same GIF provider ID without clearing a text draft', async () => {
     await connected();
     store.setDraft('Keep this');
+    store.setGifDraft(gifDraft);
     expect(store.enqueueGif('gif-example-slug')).toBe(true);
+    expect(store.gifDraft()).toBeNull();
     TestBed.tick();
     const post = http.expectOne({ method: 'POST', url: url + '/gif' });
     expect(post.request.body.providerId).toBe('gif-example-slug');
@@ -506,7 +514,9 @@ describe('ChatsStore', () => {
     const source = store.messages()[0];
     if (!source) throw new Error('Missing reply fixture');
     expect(store.selectReply(source)).toBe(true);
+    store.setGifDraft(gifDraft);
     expect(store.enqueueGif('another-gif')).toBe(false);
+    expect(store.gifDraft()).toBe(gifDraft);
     expect(store.draft()).toBe('Keep this text');
     expect(store.replyDraft()?.messageId).toBe(source.id);
     TestBed.tick();
@@ -619,6 +629,30 @@ describe('ChatsStore', () => {
     expect(store.messages().at(-1)?.recording).toBeUndefined();
   });
 
+  it('preserves a selected GIF across chat navigation and clears it on account switch', async () => {
+    await connected();
+    store.setGifDraft(gifDraft);
+    expect(store.inboxPreviews().get('room')).toEqual({ kind: 'draft', text: 'GIF' });
+    store.open(null);
+    await settleResources();
+    expect(store.gifDraft()).toBeNull();
+    store.open('room');
+    TestBed.tick();
+    http.expectOne(url).flush({ messages: [] });
+    await settleResources();
+    expect(store.gifDraft()).toBe(gifDraft);
+    store.setAccount(null);
+    expect(store.gifDraft()).toBeNull();
+    store.setAccount('another');
+    lists();
+    await settleResources();
+    store.open('room');
+    TestBed.tick();
+    http.expectOne(url).flush({ messages: [] });
+    await settleResources();
+    expect(store.gifDraft()).toBeNull();
+  });
+
   it('keeps completed recording previews per chat and releases them and uploads on account switch', async () => {
     await connected();
     const preview = {
@@ -645,6 +679,26 @@ describe('ChatsStore', () => {
     expect(store.messages()).toEqual([]);
     lists();
     await settleResources();
+  });
+
+  it('scopes a first-message failure to its recipient and preserves both drafts', async () => {
+    await connected();
+    store.setRecipientDraft('alice', 'Hello Alice');
+    store.setRecipientDraft('bob', 'Hello Bob');
+    const complete = vi.fn();
+    store.start('alice', 'Hello Alice', complete);
+    expect(store.startingRecipient()).toBe('alice');
+    expect(store.starting()).toBe(true);
+    const other = vi.fn();
+    store.start('bob', 'Hello Bob', other);
+    expect(other).toHaveBeenCalledExactlyOnceWith(null);
+    commands.expectOne('START').flush(null, { status: 400, statusText: 'Bad Request' });
+    expect(store.startingRecipient()).toBeNull();
+    expect(store.starting()).toBe(false);
+    expect(store.startError()).toEqual({ recipientId: 'alice', message: expect.any(String) });
+    expect(store.getRecipientDraft('alice')).toBe('Hello Alice');
+    expect(store.getRecipientDraft('bob')).toBe('Hello Bob');
+    expect(complete).toHaveBeenCalledExactlyOnceWith(null);
   });
 
   it('keeps new-message drafts per recipient and clears them on account switch', async () => {
