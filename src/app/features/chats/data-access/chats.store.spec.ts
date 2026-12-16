@@ -640,6 +640,26 @@ describe('ChatsStore', () => {
     expect(store.incomingAnnouncement()).toEqual({ count: 1, revision: 1 });
   });
 
+  it('refreshes only the inbox for another chat without dropping a queued active refresh', async () => {
+    await connected();
+    store.onSync(true, false, false, false);
+    await Promise.resolve();
+    const inbox = http.expectOne(conversation);
+    http.expectNone(url);
+    http.expectNone(requests);
+
+    store.onSync(true, false, false);
+    store.onSync(true, false, false, false);
+    await Promise.resolve();
+    inbox.flush({ items: [row] });
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    http.expectOne(conversation).flush({ items: [row] });
+    http.expectNone(requests);
+    http.expectOne(url).flush({ messages: [message(3, 'live', 'peer')] });
+    await Promise.resolve();
+    expect(store.incomingAnnouncement()).toEqual({ count: 1, revision: 1 });
+  });
+
   it('refreshes request data alone when the user returns to the inbox', async () => {
     await connected();
     const refreshing = store.reloadRequests();

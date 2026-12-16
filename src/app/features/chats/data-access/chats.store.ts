@@ -398,7 +398,7 @@ export class ChatsStore {
       this.revalidateHistoryPending =
       this.historyRetryPending =
         false;
-    this.requestsRefreshPending = false;
+    this.requestsRefreshPending = this.historyRefreshPending = false;
     for (const flag of [
       this.loadingInbox,
       this.loadingRequests,
@@ -453,12 +453,14 @@ export class ChatsStore {
   private liveHistoryPending = false;
   private historyRetryPending = false;
   private requestsRefreshPending = false;
+  private historyRefreshPending = false;
 
-  async refresh(includeRequests = true, retryTransient = false): Promise<void> {
+  async refresh(includeRequests = true, retryTransient = false, includeHistory = true): Promise<void> {
     if (!this.account()) return;
     if (this.refreshing) {
       this.dirty = true;
       this.requestsRefreshPending ||= includeRequests;
+      this.historyRefreshPending ||= includeHistory;
       return;
     }
     const epoch = this.epoch;
@@ -469,7 +471,7 @@ export class ChatsStore {
       await Promise.all([
         this.fetchInbox(false, retryTransient),
         includeRequests ? this.fetchRequests(false, retryTransient) : Promise.resolve(),
-        this.fetchHistory('refresh', announceIncoming, retryTransient),
+        includeHistory ? this.fetchHistory('refresh', announceIncoming, retryTransient) : Promise.resolve(),
       ]);
     } finally {
       if (epoch === this.epoch) {
@@ -477,7 +479,7 @@ export class ChatsStore {
         if (this.dirty) {
           this.dirty = false;
           // Preserve the queued scope instead of turning a narrow refresh into a full reload.
-          this.onSync(false, false, false);
+          this.onSync(false, false, false, false);
         }
       }
     }
@@ -545,11 +547,12 @@ export class ChatsStore {
     this.reactionIntents.update((intents) => withoutDraft(intents, messageId));
   }
 
-  onSync(live = false, refreshHistory = false, includeRequests = true): void {
+  onSync(live = false, refreshHistory = false, includeRequests = true, includeHistory = true): void {
     if (!this.account()) return;
-    this.liveRefreshPending ||= live;
+    this.liveRefreshPending ||= live && includeHistory;
     this.revalidateHistoryPending ||= refreshHistory;
     this.requestsRefreshPending ||= includeRequests;
+    this.historyRefreshPending ||= includeHistory;
     if (this.refreshQueued) return;
     const epoch = this.epoch;
     this.refreshQueued = true;
@@ -557,8 +560,9 @@ export class ChatsStore {
       if (epoch !== this.epoch) return;
       this.refreshQueued = false;
       const includeRequests = this.requestsRefreshPending;
-      this.requestsRefreshPending = false;
-      void this.refresh(includeRequests, true);
+      const includeHistory = this.historyRefreshPending;
+      this.requestsRefreshPending = this.historyRefreshPending = false;
+      void this.refresh(includeRequests, true, includeHistory);
     });
   }
 

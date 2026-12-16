@@ -37,6 +37,20 @@ describe('NotificationStreamService & SSE parser', () => {
     expect(parseSseFrames(':ping\r\r', true).heartbeat).toBe(true);
   });
 
+  it('parses only an unambiguous canonical conversation scope', () => {
+    const conversationId = '9a1cf65b-7916-4619-a3db-c8c011f01cf3';
+    const frame = 'event: messaging.refresh\ndata: 4\n\n';
+    expect(parseSseFrames(`:live chat ${conversationId}\n${frame}`).events).toEqual([
+      { id: null, event: 'messaging.refresh', data: '4', live: true, conversationId },
+    ]);
+    expect(parseSseFrames(`:live chat wrong\n${frame}`).events).toEqual([
+      { id: null, event: 'messaging.refresh', data: '4' },
+    ]);
+    expect(parseSseFrames(`:live chat ${conversationId}\n:live chat ${conversationId}\n${frame}`).events).toEqual([
+      { id: null, event: 'messaging.refresh', data: '4' },
+    ]);
+  });
+
   it('keeps reconciliation quiet and recognizes only live messaging refresh hints', () => {
     const { events } = parseSseFrames(
       'event: messaging.refresh\ndata: 3\n\n:live\nevent: messaging.refresh\ndata: 4\n\n:live history\nevent: messaging.refresh\ndata: 5\n\n',
@@ -204,18 +218,21 @@ describe('NotificationStreamService & SSE parser', () => {
       } as MessageEvent);
       expect(messagingReceived.mock.calls).toEqual([[notice], [siblingNotice]]);
       const beforeGap = service.messagingHistoryRevision();
+      const conversationId = '9a1cf65b-7916-4619-a3db-c8c011f01cf3';
       // A follower can miss a cross-tab broadcast even when its leader's stream was contiguous.
       listeners.get('message')?.({
-        data: { type: 'MESSAGING_REFRESH', revision: '9007199254740996', live: true },
+        data: { type: 'MESSAGING_REFRESH', revision: '9007199254740996', live: true, conversationId },
       } as MessageEvent);
       expect(service.messagingRefresh()).toBe(2);
+      expect(service.messagingConversation()).toBeNull();
       expect(service.messagingHistoryRevision()).toBe(beforeGap + 1);
       expect(service.messagingRefreshLive()).toBe(false);
       listeners.get('message')?.({
-        data: { type: 'MESSAGING_REFRESH', revision: '9007199254740997', live: true },
+        data: { type: 'MESSAGING_REFRESH', revision: '9007199254740997', live: true, conversationId },
       } as MessageEvent);
       expect(service.messagingRefresh()).toBe(3);
       expect(service.messagingRefreshLive()).toBe(true);
+      expect(service.messagingConversation()).toBe(conversationId);
       current = false;
       listeners.get('message')?.({
         data: { type: 'MESSAGING_NOTICE', item: { ...notice, id: 'stale-account' } },
@@ -332,7 +349,7 @@ describe('SSE wire health and recovery', () => {
   });
 
   it('falls back from a readable HTTP 200 with a wrong MIME type and waits for a verified handshake', async () => {
-    Object.assign(environment, { notificationsStreamUrl: 'https://proxy.invalid/stream' });
+    Object.assign(environment, { notificationsStreamUrl: 'https://proxy.invalid/stream?region=eu' });
     const proxyHtml = wire('text/html');
     proxyHtml.write('<html>Proxy login</html>');
     const sse = wire('TEXT/EVENT-STREAM; charset=utf-8');
@@ -352,8 +369,8 @@ describe('SSE wire health and recovery', () => {
       expect(events.onOpen).not.toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(2_600);
       expect(fetch.mock.calls.map(([url]) => url)).toEqual([
-        'https://proxy.invalid/stream',
-        '/api/v1/notifications/stream',
+        'https://proxy.invalid/stream?region=eu&messagingScope=true',
+        '/api/v1/notifications/stream?messagingScope=true',
       ]);
       expect(client.streamEstablished()).toBe(true);
       expect(client.streamHealthy()).toBe(false);

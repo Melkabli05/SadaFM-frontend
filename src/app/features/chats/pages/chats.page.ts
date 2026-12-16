@@ -631,8 +631,11 @@ export class ChatsPage {
       if (visible && !before) untracked(() => void this.store.reloadRequests());
     });
     let lastHistoryRevision = 0;
+    let lastRefresh = 0;
     effect(() => {
       const revision = this.stream.messagingRefresh();
+      const single = lastRefresh > 0 && revision === lastRefresh + 1;
+      lastRefresh = revision;
       const historyRevision = this.stream.messagingHistoryRevision?.() ?? 0;
       const refreshHistory = historyRevision !== lastHistoryRevision;
       lastHistoryRevision = historyRevision;
@@ -642,7 +645,12 @@ export class ChatsPage {
           const needsDetails = !live || refreshHistory || this.store.activeStatus() !== 'ACTIVE';
           // Ordinary live frames aren't permission changes. A restriction uses a history
           // invalidation, and a silent reconciliation or pending thread still rechecks.
-          this.store.onSync(live, refreshHistory, needsDetails || this.requestsVisible());
+          const scoped = single && !needsDetails && this.stream.messagingConversation?.();
+          this.store.onSync(
+            live, refreshHistory,
+            !scoped && (needsDetails || this.requestsVisible()),
+            !scoped || this.store.activeId() === scoped,
+          );
           if (needsDetails) this.scheduleDetailsRefresh();
         });
       }
