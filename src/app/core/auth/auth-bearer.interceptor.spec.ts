@@ -11,10 +11,14 @@ import { SessionExpiryHandler } from '../http/session-expiry';
 import { authBearerInterceptor } from './auth-bearer.interceptor';
 
 describe('authenticated HTTP requests', () => {
-  const token = vi.fn(() => from(['test-token']));
+  const tokenResponse = { access_token: 'test-token', token_type: 'DPoP' };
+  const token = vi.fn((_options?: { cacheMode?: string }) => from([tokenResponse]));
+  const proof = vi.fn(() => from(['proof-1']));
+  const requestFor = (url: string) => vi.waitFor(() => TestBed.inject(HttpTestingController).expectOne(url));
 
   beforeEach(() => {
-    token.mockReset().mockReturnValue(from(['test-token']));
+    token.mockReset().mockReturnValue(from([tokenResponse]));
+    proof.mockReset().mockReturnValue(from(['proof-1']));
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(
@@ -26,6 +30,7 @@ describe('authenticated HTTP requests', () => {
           useValue: {
             isAuthenticated$: from([true]),
             getAccessTokenSilently: token,
+            generateDpopProof: proof,
             logout: () => from([undefined]),
           },
         },
@@ -34,12 +39,12 @@ describe('authenticated HTTP requests', () => {
   });
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
-  it('authenticates the room feed and releases the request on unsubscribe', () => {
+  it('authenticates the room feed and releases the request on unsubscribe', async () => {
     const stream = TestBed.inject(RoomsApi)
       .roomFeed({ activity: vi.fn(), disconnected: vi.fn() })
       .subscribe();
-    const request = TestBed.inject(HttpTestingController).expectOne('/api/v1/voice-rooms/feed');
-    expect(request.request.headers.get('Authorization')).toBe('Bearer test-token');
+    const request = await requestFor('/api/v1/voice-rooms/feed');
+    expect(request.request.headers.get('Authorization')).toBe('DPoP test-token');
     expect(request.request.headers.get('Accept')).toBe('text/event-stream');
     stream.unsubscribe();
     expect(request.cancelled).toBe(true);
@@ -48,20 +53,23 @@ describe('authenticated HTTP requests', () => {
   it('delivers a failed authenticated write exactly once', async () => {
     const url = '/api/v1/voice-rooms';
     const result = lastValueFrom(TestBed.inject(HttpClient).post(url, { title: 'Practice' }));
-    const request = TestBed.inject(HttpTestingController).expectOne(url);
-    expect(request.request.headers.get('Authorization')).toBe('Bearer test-token');
+    const request = await requestFor(url);
+    expect(request.request.headers.get('Authorization')).toBe('DPoP test-token');
     request.flush({ detail: 'Room limit reached' }, { status: 409, statusText: 'Conflict' });
     await expect(result).rejects.toMatchObject({ status: 409 });
   });
 
-  it('triggers session expiry when a bearer-authenticated request returns 401', async () => {
+  it('triggers session expiry only after a refreshed DPoP token is rejected', async () => {
     const sessionExpiry = TestBed.inject(SessionExpiryHandler);
     const handleSpy = vi.spyOn(sessionExpiry, 'handle');
     const result = lastValueFrom(TestBed.inject(HttpClient).get('/api/v1/users/me'));
-    const request = TestBed.inject(HttpTestingController).expectOne('/api/v1/users/me');
-    expect(request.request.headers.get('Authorization')).toBe('Bearer test-token');
+    const rejected = expect(result).rejects.toMatchObject({ status: 401 });
+    const request = await requestFor('/api/v1/users/me');
+    expect(request.request.headers.get('Authorization')).toBe('DPoP test-token');
     request.flush(null, { status: 401, statusText: 'Unauthorized' });
-    await expect(result).rejects.toMatchObject({ status: 401 });
+    const retry = await requestFor('/api/v1/users/me');
+    retry.flush(null, { status: 401, statusText: 'Unauthorized' });
+    await rejected;
     expect(handleSpy).toHaveBeenCalledTimes(1);
   });
 
@@ -83,23 +91,31 @@ describe('authenticated HTTP requests', () => {
     expect(token).not.toHaveBeenCalled();
   });
 
-  it('attaches Bearer auth without DPoP headers for notification endpoints', async () => {
-    const auth = TestBed.inject(AuthService) as unknown as {
-      generateDpopProof?: (params: { url: string; method: string; accessToken: string }) => unknown;
-    };
-    const proofFn = vi.fn(() => from(['dpop-proof-jwt']));
-    auth.generateDpopProof = proofFn;
-
-    const result = lastValueFrom(
-      TestBed.inject(HttpClient).get('/api/v1/notifications?size=20'),
-    );
-    const request = TestBed.inject(HttpTestingController).expectOne(
-      '/api/v1/notifications?size=20',
-    );
-    expect(request.request.headers.get('Authorization')).toBe('Bearer test-token');
-    expect(request.request.headers.has('DPoP')).toBe(false);
-    expect(proofFn).not.toHaveBeenCalled();
-    request.flush({ content: [] });
+  it('attaches a fresh DPoP proof and bypasses the service worker for private messaging', async () => {
+    const url = '/api/v1/conversations/example';
+    const result = lastValueFrom(TestBed.inject(HttpClient).get(url));
+    const request = await requestFor(url);
+    expect(request.request.headers.get('Authorization')).toBe('DPoP test-token');
+    expect(request.request.headers.get('DPoP')).toBe('proof-1');
+    expect(request.request.headers.get('ngsw-bypass')).toBe('true');
+    expect(request.request.transferCache).toBe(false);
+    expect(request.request.cache).toBe('no-store');
+    request.flush({});
     await result;
+  });
+
+  it('renews a rejected socket proof before forcing an Auth0 token refresh', async () => {
+    proof.mockReturnValueOnce(from(['proof-1'])).mockReturnValueOnce(from(['proof-2']));
+    const url = '/api/v1/conversations/socket-ticket';
+    const result = lastValueFrom(TestBed.inject(HttpClient).post(url, null));
+    const first = await requestFor(url);
+    expect(first.request.headers.get('DPoP')).toBe('proof-1');
+    first.flush(null, { status: 401, statusText: 'Unauthorized' });
+    const retry = await requestFor(url);
+    expect(retry.request.headers.get('DPoP')).toBe('proof-2');
+    expect(token).toHaveBeenCalledTimes(2);
+    expect(token.mock.calls.every(([options]) => options?.cacheMode !== 'off')).toBe(true);
+    retry.flush({ ticket: 'ticket' });
+    await expect(result).resolves.toEqual({ ticket: 'ticket' });
   });
 });
