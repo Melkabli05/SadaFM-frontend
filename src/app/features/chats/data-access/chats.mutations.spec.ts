@@ -34,6 +34,7 @@ describe('private chat mutations', () => {
   let commands: ChatCommandTestTransport;
 
   function finishLists() {
+    TestBed.tick();
     http.expectOne({ method: 'GET', url: collection }).flush({ items: [] });
     http.expectOne({ method: 'GET', url: requests }).flush({ items: [] });
   }
