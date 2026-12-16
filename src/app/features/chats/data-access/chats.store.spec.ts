@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { ApplicationRef } from '@angular/core';
 import { ChatSocketService } from './chat-socket.service';
 import { ChatCommandTestTransport } from './chat-command.testing';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
@@ -45,6 +46,7 @@ describe('ChatsStore', () => {
   let commands: ChatCommandTestTransport;
 
   function inbox(items = [row]) {
+    TestBed.tick();
     http.expectOne(conversation).flush({
       items,
       nextBeforeActivityAt: null,
@@ -54,6 +56,7 @@ describe('ChatsStore', () => {
 
   function lists(items = [row]) {
     inbox(items);
+    TestBed.tick();
     http.expectOne(requests).flush({ items: [], nextExpiresAt: null, nextConversationId: null });
   }
 
@@ -258,7 +261,9 @@ describe('ChatsStore', () => {
 
   it('treats omitted empty collections and cursors as empty chats, requests and history', async () => {
     store.setAccount('me');
+    TestBed.tick();
     http.expectOne(conversation).flush({});
+    TestBed.tick();
     http.expectOne(requests).flush({});
     await Promise.resolve();
     expect(store.inbox()).toEqual([]);
@@ -278,7 +283,9 @@ describe('ChatsStore', () => {
 
   it('keeps chats usable when the pending requests response has a malformed list', async () => {
     store.setAccount('me');
+    TestBed.tick();
     http.expectOne(conversation).flush({ items: [row] });
+    TestBed.tick();
     http.expectOne(requests).flush({ items: 'unexpected' });
     await Promise.resolve();
     expect(store.inbox()).toEqual([row]);
@@ -502,22 +509,51 @@ describe('ChatsStore', () => {
 
   it('does not add duplicate conversation rows from an overlapping inbox page', async () => {
     store.setAccount('me');
+    TestBed.tick();
     http.expectOne(conversation).flush({
       items: [row],
       nextBeforeActivityAt: row.lastActivityAt,
       nextBeforeConversationId: row.conversationId,
     });
+    TestBed.tick();
     http.expectOne(requests).flush({ items: [] });
     await Promise.resolve();
-    const page = store.loadMoreInbox();
+    store.loadMoreInbox();
     const second = { ...row, conversationId: 'next' };
+    TestBed.tick();
     http
       .expectOne((req) => req.url === conversation)
       .flush({
         items: [row, second, second],
       });
-    await page;
+    await TestBed.inject(ApplicationRef).whenStable();
     expect(store.inbox()).toEqual([row, second]);
+  });
+
+  it('keeps the accumulated inbox when a later page fails and retries the same cursor', async () => {
+    store.setAccount('me');
+    TestBed.tick();
+    http.expectOne(conversation).flush({
+      items: [row], nextBeforeActivityAt: row.lastActivityAt, nextBeforeConversationId: row.conversationId,
+    });
+    http.expectOne(requests).flush({ items: [] });
+    await TestBed.inject(ApplicationRef).whenStable();
+    store.loadMoreInbox();
+    TestBed.tick();
+    http.expectOne((req) => req.url === conversation && req.params.get('beforeConversationId') === row.conversationId)
+      .flush(null, { status: 503, statusText: 'Unavailable' });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(store.inbox()).toEqual([row]);
+    expect(store.inboxError()).not.toBeNull();
+    expect(store.hasMoreInbox()).toBe(true);
+    store.loadMoreInbox();
+    TestBed.tick();
+    const next = { ...row, conversationId: 'next' };
+    http.expectOne((req) => req.url === conversation && req.params.get('beforeConversationId') === row.conversationId)
+      .flush({ items: [next] });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(store.inbox()).toEqual([row, next]);
+    expect(store.inboxError()).toBeNull();
   });
 
   it('keeps inbox search and scroll scoped to the signed-in account and view', async () => {
@@ -537,10 +573,12 @@ describe('ChatsStore', () => {
     await connected();
     expect(store.recentInbox()).toEqual([row]);
     store.setInboxFilter({ query: 'First' });
+    TestBed.tick();
     const first = http.expectOne(
       (req) => req.url === conversation && req.params.get('query') === 'First',
     );
     store.setInboxFilter({ query: 'Peer', unreadOnly: true });
+    TestBed.tick();
     const second = http.expectOne(
       (req) => req.url === conversation && req.params.get('query') === 'Peer',
     );
@@ -551,7 +589,7 @@ describe('ChatsStore', () => {
       nextBeforeActivityAt: null,
       nextBeforeConversationId: null,
     });
-    await Promise.resolve();
+    await TestBed.inject(ApplicationRef).whenStable();
     expect(store.inbox()).toEqual([]);
     expect(store.recentInbox()).toEqual([row]);
   });
@@ -559,7 +597,9 @@ describe('ChatsStore', () => {
   it('immediately hides a blocked request and disables the open conversation', async () => {
     await connected();
     const refresh = store.refresh();
+    TestBed.tick();
     http.expectOne(conversation).flush({ items: [row] });
+    TestBed.tick();
     http.expectOne(requests).flush({
       items: [
         {
@@ -583,7 +623,9 @@ describe('ChatsStore', () => {
     await expect(store.send('Not sent')).resolves.toBe(false);
 
     await Promise.resolve();
+    TestBed.tick();
     http.expectOne(conversation).flush({ items: [] });
+    TestBed.tick();
     http.expectOne(requests).flush({ items: [] });
     http.expectOne(url).flush(null, { status: 403, statusText: 'Forbidden' });
   });
@@ -657,6 +699,7 @@ describe('ChatsStore', () => {
     await connected();
     store.onSync(true, false, false);
     await Promise.resolve();
+    TestBed.tick();
     const inbox = http.expectOne(conversation);
     const history = http.expectOne(url);
     http.expectNone(requests);
@@ -675,6 +718,7 @@ describe('ChatsStore', () => {
     await connected();
     store.onSync(true, false, false, false);
     await Promise.resolve();
+    TestBed.tick();
     const inbox = http.expectOne(conversation);
     http.expectNone(url);
     http.expectNone(requests);
@@ -684,6 +728,7 @@ describe('ChatsStore', () => {
     await Promise.resolve();
     inbox.flush({ items: [row] });
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    TestBed.tick();
     http.expectOne(conversation).flush({ items: [row] });
     http.expectNone(requests);
     http.expectOne(url).flush({ messages: [message(3, 'live', 'peer')] });
@@ -753,6 +798,7 @@ describe('ChatsStore', () => {
     store.onSync(true, false, false, true, 'room');
     store.onSync(true, false, false, true, 'room');
     await Promise.resolve();
+    TestBed.tick();
     http.expectOne(conversation).flush({ items: [row] });
     http.expectNone(requests);
     http.expectNone(url);
@@ -773,6 +819,7 @@ describe('ChatsStore', () => {
       inboxUpdate: { lastActivityAt: saved.createdAt, unreadCount: 0 } });
     await sending;
     await Promise.resolve();
+    TestBed.tick();
     http.expectOne(conversation).flush({ items: [row] });
     http.expectNone(requests);
     http.expectNone(url);
@@ -835,11 +882,13 @@ describe('ChatsStore', () => {
 
   it('refreshes request data alone when the user returns to the inbox', async () => {
     await connected();
-    const refreshing = store.reloadRequests();
+    store.reloadRequests();
+    TestBed.tick();
     http.expectNone(conversation);
     http.expectNone(url);
+    TestBed.tick();
     http.expectOne(requests).flush({ items: [] });
-    await refreshing;
+    await TestBed.inject(ApplicationRef).whenStable();
   });
 
   it('retries a transient history failure without requiring another event and catches up silently', async () => {
@@ -849,6 +898,7 @@ describe('ChatsStore', () => {
     try {
       store.onSync(true, false, false);
       await Promise.resolve();
+      TestBed.tick();
       http.expectOne(conversation).flush({ items: [row] });
       http.expectOne(url).flush(null, { status: 503, statusText: 'Unavailable' });
       expect(store.messages().map((entry) => entry.sequence)).toEqual([2]);
@@ -863,6 +913,7 @@ describe('ChatsStore', () => {
         messages: [message(2, 'existing', 'peer'), message(3, 'recovered', 'peer')],
       });
       await vi.advanceTimersByTimeAsync(0);
+      TestBed.tick();
       http.expectOne(conversation).flush({ items: [row] });
       http.expectOne(url).flush({
         messages: [
@@ -888,6 +939,7 @@ describe('ChatsStore', () => {
     try {
       store.onSync(true, false, false);
       await Promise.resolve();
+      TestBed.tick();
       http.expectOne(conversation).flush({ items: [row] });
       http.expectOne(url).flush(null, { status: 503, statusText: 'Unavailable' });
       const other = store.open('another');
@@ -898,6 +950,7 @@ describe('ChatsStore', () => {
       http.expectNone(url);
       store.onSync(true, false, false);
       await Promise.resolve();
+      TestBed.tick();
       http.expectOne(conversation).flush({ items: [row] });
       http.expectOne(otherUrl).flush(null, { status: 403, statusText: 'Forbidden' });
       await vi.advanceTimersByTimeAsync(5000);
@@ -1077,7 +1130,9 @@ describe('ChatsStore', () => {
 
   it('only acknowledges a pending request when its own thread is reviewed', async () => {
     store.setAccount('me');
+    TestBed.tick();
     http.expectOne(conversation).flush({ items: [] });
+    TestBed.tick();
     http.expectOne(requests).flush({
       items: [
         {
@@ -1233,6 +1288,7 @@ describe('ChatsStore', () => {
   it('removes a cleared unread-only row without discarding its normal cached preview', async () => {
     await connected();
     store.setInboxFilter({ unreadOnly: true });
+    TestBed.tick();
     http
       .expectOne((req) => req.url === conversation && req.params.get('unreadOnly') === 'true')
       .flush({ items: [row] });
@@ -1259,6 +1315,7 @@ describe('ChatsStore', () => {
     read.flush({ lastReadSequence: 2, unreadCount: 0 });
     await Promise.resolve();
     expect(store.inbox()[0]?.unreadCount).toBe(2);
+    TestBed.tick();
     http.expectOne(conversation).flush({ items: [newer] });
     await reading;
     expect(store.inbox()[0]?.unreadCount).toBe(2);
@@ -1317,6 +1374,7 @@ describe('ChatsStore', () => {
     expect(request.command.read).toEqual({ throughSequence: 2 });
     request.flush({ lastReadSequence: 2 });
     await Promise.resolve();
+    TestBed.tick();
     http.expectOne(conversation).flush({
       items: [{ ...row, unreadCount: 0 }],
       nextBeforeActivityAt: null,
