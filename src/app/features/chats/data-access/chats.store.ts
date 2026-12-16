@@ -224,11 +224,16 @@ export class ChatsStore {
   // A stable seed for WATCH; live appends must not re-register the subscription.
   private readonly watchSeed = signal<{ afterSequence: number } | null>(null);
   readonly watchAfter = this.watchSeed.asReadonly();
-  private watchedConversation: string | null = null;
+  private readonly watchReady = signal<string | null>(null);
+  readonly watchedConversationId = this.watchReady.asReadonly();
 
   setWatchReady(account: string, conversation: string, ready: boolean): void {
     if (this.account() === account && this.active() === conversation)
-      this.watchedConversation = ready ? conversation : null;
+      this.watchReady.set(ready ? conversation : null);
+  }
+
+  clearWatch(): void {
+    this.watchReady.set(null);
   }
   private readonly replies = signal(new Map<string, ChatReply>());
   private readonly drafts = signal(new Map<string, string>());
@@ -569,7 +574,7 @@ export class ChatsStore {
     this.historyEstablished = false;
     this.serverSequence = null;
     this.watchSeed.set(null);
-    this.watchedConversation = null;
+    this.clearWatch();
     this.accountRequests.abort();
     this.accountRequests = new AbortController();
     this.account.set(id);
@@ -952,7 +957,7 @@ export class ChatsStore {
     this.historyEstablished = false;
     this.serverSequence = null;
     this.watchSeed.set(null);
-    this.watchedConversation = null;
+    this.clearWatch();
     this.pendingHistory = null;
     this.revalidateHistoryPending = false;
     this.active.set(id);
@@ -1300,6 +1305,7 @@ export class ChatsStore {
   private denyConversation(id: string): void {
     this.denied.update((entries) => new Map(entries).set(id, Symbol()));
     if (this.active() === id) {
+      this.clearWatch();
       this.historyRead.set(null);
       this.pendingHistory = null;
       this.reactionIntents.set(new Map());
@@ -1514,13 +1520,18 @@ export class ChatsStore {
       if (epoch !== this.epoch) { complete(false); return; }
       // A newer history window may already have confirmed this send.
       if (!this.outbox().has(item.key)) { complete(true); return; }
-      if (result.ok) {
+      if (result.ok && result.value?.conversationId === item.conversationId &&
+          result.value.message?.conversationId === item.conversationId &&
+          result.value.message.clientMessageId === item.clientMessageId &&
+          result.value.message.senderId === item.senderId &&
+          Number.isSafeInteger(result.value.message.sequence)) {
         this.acceptDelivery(result.value);
         complete(true);
         return;
       }
-      const error = result.error;
-      const code = status(error);
+      // A malformed success acknowledgement is an ambiguous commit, not a failed send.
+      const error = result.ok ? null : result.error;
+      const code = result.ok ? 0 : status(error);
       const uncertain = code === 0 || code === 502 || code === 504;
       this.putOutbox({ ...item, delivery: uncertain ? 'unknown' : 'failed' });
       // A refused write doesn't establish that the account may no longer read this chat.
@@ -1577,7 +1588,7 @@ export class ChatsStore {
       ? result.conversationId : null;
     // A fresh commit will arrive on the established watch and trigger one inbox reconciliation.
     // PING revision recovery covers a lost final hint. Without WATCH, retain the old fallback.
-    if (delta && this.watchedConversation === delta) return;
+    if (delta && this.watchedConversationId() === delta) return;
     this.onSync({ includeRequests: !active, deltaConversationId: delta });
   }
 
@@ -1730,7 +1741,8 @@ export class ChatsStore {
     this.api.advanceRead(id, throughSequence, (result) => {
       if (epoch !== this.epoch) return;
       try {
-        if (!result.ok) return;
+        if (!result.ok || !Number.isSafeInteger(result.value?.lastReadSequence) ||
+            result.value.lastReadSequence < 0) return;
         const { lastReadSequence, unreadCount } = result.value;
         if (lastReadSequence < (this.advanced.get(id) ?? 0)) return;
       this.rememberReadCursor(id, lastReadSequence);
