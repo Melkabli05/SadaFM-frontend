@@ -1211,7 +1211,8 @@ export class GoogleAnalyticsService {
    * are silent by design — analytics must never break the app.
    */
   private postCollect(params: string): void {
-    fetch('https://www.google-analytics.com/g/collect?' + params, {
+    // Let the browser send telemetry directly; Angular's worker may synthesize a 504.
+    fetch('https://www.google-analytics.com/g/collect?ngsw-bypass=true&' + params, {
       method: 'POST',
       mode: 'no-cors',
       keepalive: true,
