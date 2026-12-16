@@ -803,6 +803,20 @@ describe('ChatsStore', () => {
     http.expectNone(requests);
   });
 
+  it('patches a settled inbox and skips an already reconciled inbox refresh', async () => {
+    await connected();
+    const update = { ...row, unreadCount: 3, lastMessagePreview: 'Live message' };
+    expect(store.applyLiveInboxItem('me', update)).toBe(true);
+    expect(store.inbox()[0]).toEqual(update);
+    expect(store.recentInbox()[0]).toEqual(update);
+    expect(store.applyLiveInboxItem('other', update)).toBe(false);
+    store.onSync({ includeInbox: false, includeRequests: false, includeHistory: false });
+    await settleResources();
+    http.expectNone(conversation);
+    http.expectNone(requests);
+    http.expectNone(url);
+  });
+
   it('applies a complete watched append without an HTTP history read, deduplicating overlap', async () => {
     await connected();
     const peer = message(3, 'live-peer', 'peer');
