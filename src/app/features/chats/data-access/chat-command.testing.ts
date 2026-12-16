@@ -1,19 +1,30 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, type Subscriber } from 'rxjs';
 import type { ChatCommand } from './chat-socket.service';
 
 /** Test the store's actual socket commands independently of browser networking. */
 export class ChatCommandTestTransport {
-  private readonly requests: { command: ChatCommand; subscriber: Subscriber<unknown> }[] = [];
+  private readonly requests: {
+    command: ChatCommand;
+    resolve: (value: unknown) => void;
+    reject: (reason: unknown) => void;
+  }[] = [];
 
-  command<T>(command: ChatCommand): Observable<T> {
-    return new Observable<T>((subscriber) => {
-      const request = { command, subscriber: subscriber as Subscriber<unknown> };
-      this.requests.push(request);
-      return () => {
+  command<T>(command: ChatCommand, signal?: AbortSignal): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      const cleanup = () => {
+        signal?.removeEventListener('abort', abort);
         const index = this.requests.indexOf(request);
         if (index >= 0) this.requests.splice(index, 1);
       };
+      const abort = () => request.reject(new HttpErrorResponse({ status: 0 }));
+      const request = {
+        command,
+        resolve: (value: unknown) => { cleanup(); resolve(value as T); },
+        reject: (reason: unknown) => { cleanup(); reject(reason); },
+      };
+      if (signal?.aborted) { abort(); return; }
+      signal?.addEventListener('abort', abort, { once: true });
+      this.requests.push(request);
     });
   }
 
@@ -27,10 +38,9 @@ export class ChatCommandTestTransport {
       command: request.command as Extract<ChatCommand, { operation: O }>,
       flush(body: unknown, options?: { status: number; statusText: string }) {
         if (options && options.status >= 400) {
-          request.subscriber.error(new HttpErrorResponse({ ...options, error: body }));
+          request.reject(new HttpErrorResponse({ ...options, error: body }));
         } else {
-          request.subscriber.next(body);
-          request.subscriber.complete();
+          request.resolve(body);
         }
       },
     };
