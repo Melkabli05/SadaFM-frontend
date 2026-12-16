@@ -199,6 +199,14 @@ export type HistoryQuery = {
   | { readonly afterSequence: number; readonly beforeSequence?: never }
 );
 
+/** Common result for initial snapshots, history pages and forward catch-up. */
+export interface HistoryReadResult {
+  readonly query: HistoryQuery;
+  readonly page: HistoryPage | MessageUpdates;
+  readonly recovered: boolean;
+  readonly details?: ConversationDetails;
+}
+
 const READ_TIMEOUT_MS = 8_000;
 const RETRY_DELAYS_MS = [400, 1_200, 3_000] as const;
 
@@ -288,7 +296,7 @@ export class ChatsApi {
   }
 
   // Angular rxResource owns subscription, cancellation and read status.
-  historyPage(query: HistoryQuery) {
+  historyPage(query: HistoryQuery): Observable<HistoryReadResult> {
     const { conversationId, beforeSequence, afterSequence } = query;
     if (query.threadSnapshot && beforeSequence === undefined && afterSequence === undefined) {
       return this.http.get<ThreadSnapshot>(`${this.conversation(conversationId)}/thread`, {
