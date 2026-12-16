@@ -1883,26 +1883,17 @@ export class ChatsStore {
             result.value.lastReadSequence < 0) return;
         const { lastReadSequence, unreadCount } = result.value;
         if (lastReadSequence < (this.advanced.get(id) ?? 0)) return;
-      this.rememberReadCursor(id, lastReadSequence);
-      // A newer inbox snapshot or search may include activity that this receipt did not see.
-      if (
-        unreadCount !== undefined &&
-        Number.isSafeInteger(unreadCount) &&
-        unreadCount >= 0 &&
-        !this.loadingInbox() &&
-        inboxGeneration === this.inboxGeneration &&
-        this.inbox() === inbox &&
-        this.recentInbox() === recent &&
-        !this.denied().has(id)
-      ) {
-        this.inboxItems.set(
-          this.withUnreadCount(inbox, id, unreadCount, this.inboxFilter().unreadOnly),
-        );
-        this.recentInboxValue.set(this.withUnreadCount(recent, id, unreadCount));
-      } else {
-        // Old backends omit the count. Keep the existing authoritative fallback.
-        this.fetchInbox(false);
-      }
+        this.applyLiveRead(account, id, lastReadSequence);
+        // A newer inbox snapshot or search may include activity that this receipt did not see.
+        const countKnown = unreadCount !== undefined && Number.isSafeInteger(unreadCount) && unreadCount >= 0;
+        if (countKnown && !this.loadingInbox() && inboxGeneration === this.inboxGeneration &&
+            this.inbox() === inbox && this.recentInbox() === recent && !this.denied().has(id)) {
+          this.inboxItems.set(this.withUnreadCount(inbox, id, unreadCount, this.inboxFilter().unreadOnly));
+          this.recentInboxValue.set(this.withUnreadCount(recent, id, unreadCount));
+        } else if (!countKnown || this.inbox().find(row => row.conversationId === id)?.unreadCount !== unreadCount) {
+          // A live read revision may have applied the same count before its acknowledgement.
+          this.fetchInbox(false);
+        }
       } finally {
         if (epoch === this.epoch) {
           this.readInFlight.delete(id);
