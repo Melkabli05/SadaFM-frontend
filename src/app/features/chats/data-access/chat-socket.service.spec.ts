@@ -98,6 +98,18 @@ describe('ChatSocketService', () => {
     expect(service.messagingConversation()).toBeNull();
   });
 
+  it('ignores malformed acknowledgements and settles only a valid matching response', async () => {
+    const socket = await connect();
+    const result = service.command({ operation: 'PING' });
+    const frame = JSON.parse(socket.send.mock.calls[0]![0]);
+    socket.frame({ type: 'ack', requestId: frame.requestId, status: '200', body: { revision: 99 } });
+    socket.frame({ type: 'ack', requestId: frame.requestId, status: 200, retryAfter: 5 });
+    socket.frame({ type: 'ack', requestId: frame.requestId, status: 700 });
+    socket.frame({ type: 'ack', requestId: ticket, status: 200, body: { revision: 99 } });
+    socket.frame({ type: 'ack', requestId: frame.requestId, status: 200, body: { revision: 8 } });
+    await expect(result).resolves.toEqual({ revision: 8 });
+  });
+
   it('emits complete scoped updates only for consecutive non-invalidating revisions', async () => {
     const socket = await connect();
     const received = vi.fn();
