@@ -1052,50 +1052,9 @@ export class ChatsPage {
     effect(() => {
       if (this.store.accountId()) untracked(() => this.store.resumeInbox(this.stream.messagingRefresh()));
     });
-    // Each frame is handled once, without a second signal-driven refresh pipeline.
     this.destroyRef.onDestroy(this.stream.onRevision(event => {
-      if (event.account !== this.store.accountId()) return;
-      this.store.noteInboxRevision(this.stream.messagingRefresh());
-
-      const activeId = this.store.activeId();
-      const scope = event.live && !event.invalidateHistory ? event.conversationId : null;
-      const activeScope = scope !== null && activeId === scope;
-      const needsDetails = !!activeId && (!scope ||
-        (activeScope && this.store.activeStatus() !== 'ACTIVE'));
-
-      if (event.invalidateHistory) this.store.clearWatch();
-
-      const item = event.inboxState?.item;
-      const inboxApplied = !!scope && !!item &&
-        this.store.applyLiveInbox(event.account, scope, item, event.inboxState?.lastReadSequence);
-      const readApplied = !!scope && event.readOnly === true &&
-        event.inboxState?.lastReadSequence !== undefined &&
-        this.store.applyLiveRead(event.account, scope, event.inboxState.lastReadSequence);
-      const historyApplied = activeScope && (readApplied || (!!event.updates &&
-        this.store.watchedConversationId() === scope &&
-        this.store.applyLiveUpdates(event.account, scope, event.updates)));
-
-      if (activeScope && !historyApplied) {
-        this.store.setWatchReady(event.account, scope, false);
-      }
-
-      const includeInbox = !inboxApplied;
-      const includeRequests = !scope && this.requestsView();
-      const includeHistory = !!activeId && (!scope || activeScope) && !historyApplied;
-
-      if (includeInbox && !includeRequests && !includeHistory && !needsDetails && scope) {
-        this.store.scheduleLiveInboxSync();
-      } else if (includeInbox || includeRequests || includeHistory) {
-        this.store.onSync({
-          includeInbox,
-          includeRequests,
-          includeHistory,
-          announceIncoming: event.live,
-          revalidateHistory: event.invalidateHistory,
-          deltaConversationId: activeScope ? scope : null,
-        });
-      }
-      if (needsDetails) this.scheduleDetailsRefresh();
+      if (this.store.applyRevision(event, this.stream.messagingRefresh()))
+        this.scheduleDetailsRefresh();
     }));
 
     this.bindThreadWatch();
@@ -2284,6 +2243,7 @@ export class ChatsPage {
         text,
         edit.expectedEditedAt,
         result.value.editedAt,
+        this.stream.mutationUpdates(),
       );
       if (this.editMessage()?.target === target) {
         this.editMessage.set(null);
@@ -2341,7 +2301,7 @@ export class ChatsPage {
           return;
         }
         if (!this.mutationScopeCurrent(target)) return;
-        this.store.acceptMessageDeletion(target.account, target.conversation, target.message, scope);
+        this.store.acceptMessageDeletion(target.account, target.conversation, target.message, scope, this.stream.mutationUpdates());
         if (this.editMessage()?.target.message === target.message) this.editMessage.set(null);
         void this.liveAnnouncer.announce(
           scope === 'for-me' ? 'Message deleted for you' : 'Message deleted for everyone',
