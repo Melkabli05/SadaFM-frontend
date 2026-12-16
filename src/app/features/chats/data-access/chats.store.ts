@@ -44,6 +44,7 @@ import type { VoiceDraft } from '../../../shared/ui/voice-message/voice-recorder
 type HistoryRefresh = string | true | null;
 
 interface RefreshOptions {
+  readonly includeInbox?: boolean;
   readonly includeRequests?: boolean;
   readonly includeHistory?: boolean;
   readonly deltaConversationId?: string | null;
@@ -56,6 +57,7 @@ interface SyncOptions extends Omit<RefreshOptions, 'retryTransient'> {
 }
 
 interface PendingRefresh {
+  readonly inbox: boolean;
   readonly requests: boolean;
   readonly history: HistoryRefresh;
   readonly live: boolean;
@@ -597,6 +599,7 @@ export class ChatsStore {
       untracked(() => {
         this.pendingRefresh.set(null);
         this.refresh({
+          includeInbox: pending.inbox,
           includeRequests: pending.requests,
           includeHistory: pending.history !== null,
           deltaConversationId: typeof pending.history === 'string' ? pending.history : null,
@@ -672,10 +675,11 @@ export class ChatsStore {
     return pending;
   }
 
-  private queueRefresh({ requests, history, live, retry }: PendingRefresh): void {
+  private queueRefresh({ inbox, requests, history, live, retry }: PendingRefresh): void {
     this.pendingRefresh.update(pending => {
       const previousHistory = pending?.history ?? null;
       return {
+        inbox: inbox || !!pending?.inbox,
         requests: requests || !!pending?.requests,
         history: previousHistory === null ? history
           : history === null || previousHistory === history ? previousHistory : true,
@@ -702,6 +706,7 @@ export class ChatsStore {
   }
 
   refresh({
+    includeInbox = true,
     includeRequests = true,
     includeHistory = true,
     deltaConversationId = null,
@@ -712,6 +717,7 @@ export class ChatsStore {
     this.cancelLiveInboxSync();
     if (this.historyRead()?.mode === 'refresh' || this.loadingInbox() || this.loadingRequests()) {
       this.queueRefresh({
+        inbox: includeInbox,
         requests: includeRequests,
         history: includeHistory ? deltaConversationId ?? true : null,
         live: announceIncoming,
@@ -719,7 +725,7 @@ export class ChatsStore {
       });
       return;
     }
-    this.fetchInbox(false);
+    if (includeInbox) this.fetchInbox(false);
     if (includeRequests) this.fetchRequests(false);
     if (includeHistory) {
       this.fetchHistory({
@@ -805,6 +811,7 @@ export class ChatsStore {
   onSync({
     announceIncoming = false,
     revalidateHistory = false,
+    includeInbox = true,
     includeRequests = true,
     includeHistory = true,
     deltaConversationId = null,
@@ -813,11 +820,35 @@ export class ChatsStore {
     this.cancelLiveInboxSync();
     this.revalidateHistoryPending ||= revalidateHistory;
     this.queueRefresh({
+      inbox: includeInbox,
       requests: includeRequests,
       history: includeHistory ? deltaConversationId ?? true : null,
       live: announceIncoming && includeHistory,
       retry: true,
     });
+  }
+
+  /** Apply a complete server projection to an already loaded unfiltered inbox.
+   * Search results and unfinished page reads retain authoritative REST recovery. */
+  applyLiveInbox(account: string, id: string, item: InboxItem): boolean {
+    const filter = this.inboxFilter();
+    if (account !== this.account() || item.conversationId !== id ||
+        this.denied().has(id) || filter.query || filter.unreadOnly ||
+        this.loadingInbox() || !this.inboxPage() || this.pendingRefresh()?.inbox ||
+        this.liveInboxTimer !== undefined) return false;
+
+    const upsert = (items: InboxItem[]) => {
+      const current = items.find(row => row.conversationId === id);
+      if (current && Date.parse(current.lastActivityAt) > Date.parse(item.lastActivityAt)) return items;
+      return [item, ...items.filter(row => row.conversationId !== id)]
+        .sort((a, b) => Date.parse(b.lastActivityAt) - Date.parse(a.lastActivityAt) ||
+          b.conversationId.localeCompare(a.conversationId))
+        .slice(0, MAX_LIST);
+    };
+    this.inboxItems.update(upsert);
+    this.recentInboxValue.update(upsert);
+    if (this.knownStatus()?.id === id) this.knownStatus.set(null);
+    return true;
   }
 
   /** Apply only complete viewer-authorized append windows. Never replace newer local mutations
