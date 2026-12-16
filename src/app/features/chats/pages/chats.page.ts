@@ -40,6 +40,8 @@ import {
   type ChatReactionEmoji,
   type ChatReply,
   type ConversationMute,
+  type ConversationDetails,
+  type PendingRequest,
   type ConversationMuteDuration,
   type MessageActionCapabilities,
   type MessageUpdates,
@@ -386,22 +388,15 @@ export class ChatsPage {
       this.store.activeRequest();
     return picked && !this.relations.isBlocked(picked.requesterId) ? picked : undefined;
   });
-  private readonly directRequest = rxResource({
-    params: () => {
-      const scope = this.storeThreadScope();
-      return scope &&
-        this.requestsView() &&
-        this.store.activeDetails()?.status === 'PENDING' &&
-        this.store.activeStatus() === 'PENDING' &&
-        !this.visibleRequests().some((item) => item.conversationId === scope.conversation)
-        ? scope
-        : undefined;
-    },
-    stream: ({ params }) =>
-      this.api.pendingRequest(params.conversation).pipe(
-        map((request) => ({ account: params.account, request })),
-        catchError(() => of(null)),
-      ),
+  private readonly directRequest = httpResource<PendingRequest>(() => {
+    const scope = this.storeThreadScope();
+    return scope &&
+      this.requestsView() &&
+      this.store.activeDetails()?.status === 'PENDING' &&
+      this.store.activeStatus() === 'PENDING' &&
+      !this.visibleRequests().some((item) => item.conversationId === scope.conversation)
+      ? this.api.pendingRequestUrl(scope.conversation)
+      : undefined;
   });
   private readonly users = inject(UsersApi);
   private readonly requesterBatch = computed(
@@ -531,43 +526,26 @@ export class ChatsPage {
     this.store.accountId() ? this.api.mediaCapabilitiesRequest() : undefined,
   );
   readonly media = computed(() => this.capabilityResource.hasValue() ? this.capabilityResource.value() : null);
-  private readonly lookupRecipient = rxResource({
-    params: () => {
-      const account = this.store.accountId(),
-        recipient = this.recipient();
-      return this.media()?.conversationLookup &&
-        account === this.availability.accountId() &&
-        recipient &&
-        !this.id()
-        ? { account, recipient }
-        : undefined;
-    },
-    stream: ({ params }) =>
-      this.api.existingWith(params.recipient).pipe(
-        map((details) => ({ kind: 'found' as const, details })),
-        catchError((error: { status?: number }) =>
-          of({ kind: error.status === 404 ? ('new' as const) : ('error' as const) }),
-        ),
-      ),
+  private readonly lookupRecipient = httpResource<ConversationDetails>(() => {
+    const account = this.store.accountId();
+    const recipient = this.recipient();
+    return this.media()?.conversationLookup &&
+      account && account === this.availability.accountId() && recipient && !this.id()
+      ? this.api.existingWithRequest(recipient)
+      : undefined;
   });
   readonly recipientLookup = computed(() => {
     if (this.capabilityResource.isLoading()) return 'loading';
     if (!this.media()?.conversationLookup) return 'new';
-    return this.lookupRecipient.value()?.kind ?? 'loading';
+    if (this.lookupRecipient.hasValue()) return 'found';
+    const error = this.lookupRecipient.error();
+    return error ? mutationStatus(error) === 404 ? 'new' : 'error' : 'loading';
   });
-  private readonly details = rxResource({
-    params: () => (this.media()?.conversationLookup ? this.threadScope() : undefined),
-    stream: ({ params }) =>
-      this.api.details(params.conversation).pipe(
-        map((detail) => ({ account: params.account, detail })),
-        catchError((error: { status?: number }) =>
-          of({
-            account: params.account,
-            conversation: params.conversation,
-            denied: error.status === 401 || error.status === 403 || error.status === 404,
-          }),
-        ),
-      ),
+  private readonly details = httpResource<ConversationDetails>(() => {
+    const scope = this.threadScope();
+    return this.media()?.conversationLookup && scope
+      ? this.api.detailsRequest(scope.conversation)
+      : undefined;
   });
   readonly roomMicInUse = computed(() => {
     const status = this.app.voiceRoomConnection().status;
@@ -584,16 +562,11 @@ export class ChatsPage {
   readonly deletingMessage = signal(false);
   readonly composerText = computed(() => this.editMessage()?.text ?? this.store.draft());
   private readonly mutationTarget = signal<MutationTarget | null>(null);
-  private readonly mutationActions = rxResource({
-    params: () => {
-      const target = this.mutationTarget();
-      return target && this.mutationScopeCurrent(target) ? target : undefined;
-    },
-    stream: ({ params }) =>
-      this.api.messageActions(params.conversation, params.message).pipe(
-        map((actions) => ({ target: params, actions })),
-        catchError(() => of({ target: params, actions: null })),
-      ),
+  private readonly mutationActions = httpResource<MessageActionCapabilities>(() => {
+    const target = this.mutationTarget();
+    return target && this.mutationScopeCurrent(target)
+      ? this.api.messageActionsRequest(target.conversation, target.message)
+      : undefined;
   });
   readonly voiceLimits = computed(() => {
     const capabilities = this.media();
@@ -626,8 +599,12 @@ export class ChatsPage {
   constructor() {
     this.store.bindAccount(this.availability.accountId);
     effect(() => {
-      const loaded = this.directRequest.value();
-      if (loaded) untracked(() => this.store.adoptPendingRequest(loaded.account, loaded.request));
+      const scope = this.storeThreadScope();
+      if (scope && this.directRequest.hasValue()) {
+        const request = this.directRequest.value();
+        if (request?.conversationId === scope.conversation)
+          untracked(() => this.store.adoptPendingRequest(scope.account, request));
+      }
     });
     let requestPanelWasVisible = true;
     effect(() => {
@@ -921,11 +898,11 @@ export class ChatsPage {
       untracked(() => this.store.setInboxFilter(filter));
     });
     effect(() => {
-      const match = this.lookupRecipient.value();
-      if (this.recipient() && !this.id() && match?.kind === 'found') {
+      const match = this.lookupRecipient.hasValue() ? this.lookupRecipient.value() : undefined;
+      if (this.recipient() && !this.id() && match?.conversationId) {
         untracked(
           () =>
-            void this.router.navigate(['/chats', match.details.conversationId], {
+            void this.router.navigate(['/chats', match.conversationId], {
               replaceUrl: true,
               queryParams: this.inboxParams(),
             }),
@@ -933,37 +910,28 @@ export class ChatsPage {
       }
     });
     effect(() => {
-      const result = this.details.value();
-      const thread = this.store.activeId(),
-        account = this.store.accountId();
+      const scope = this.threadScope();
+      const thread = this.store.activeId();
+      const account = this.store.accountId();
       if (!thread || !account) {
         this.unreadSnapshot.set(null);
-      } else if (
-        result &&
-        'denied' in result &&
-        result.denied &&
-        result.conversation === thread &&
-        result.account === account
-      ) {
-        untracked(() => this.store.invalidateSendPermission(account, thread));
-      } else if (
-        result &&
-        'detail' in result &&
-        result.detail.conversationId === thread &&
-        result.account === account
-      ) {
-        untracked(() => {
-          this.store.adoptDetails(account, result.detail);
-          const prior = this.unreadSnapshot();
-          if (prior?.thread !== thread || prior.account !== account) {
-            this.unreadSnapshot.set({
-              thread,
-              account,
-              cursor: result.detail.lastReadSequence ?? null,
-            });
-          }
-        });
+        return;
       }
+      if (scope?.conversation !== thread || scope.account !== account) return;
+      const error = this.details.error();
+      if (error && [401, 403, 404].includes(mutationStatus(error))) {
+        untracked(() => this.store.invalidateSendPermission(account, thread));
+        return;
+      }
+      const detail = this.details.hasValue() ? this.details.value() : undefined;
+      if (detail?.conversationId !== thread) return;
+      untracked(() => {
+        this.store.adoptDetails(account, detail);
+        const prior = this.unreadSnapshot();
+        if (prior?.thread !== thread || prior.account !== account) {
+          this.unreadSnapshot.set({ thread, account, cursor: detail.lastReadSequence ?? null });
+        }
+      });
     });
     afterRenderEffect(() => {
       const account = this.store.accountId();
@@ -2172,9 +2140,9 @@ export class ChatsPage {
 
   private readMessageActions(message: ChatItem) {
     if (!this.mutationActions.hasValue() || !this.canOfferMutation(message)) return null;
-    const value = this.mutationActions.value();
-    return value?.target.message === message.id && this.mutationScopeCurrent(value.target)
-      ? value
+    const target = this.mutationTarget();
+    return target && target.message === message.id && this.mutationScopeCurrent(target)
+      ? { target, actions: this.mutationActions.value() }
       : null;
   }
 
