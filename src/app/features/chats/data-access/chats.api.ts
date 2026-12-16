@@ -243,18 +243,19 @@ export class ChatsApi {
     messageId: string,
     text: string,
     expectedEditedAt: string | null,
+    signal?: AbortSignal,
   ) {
     return this.socket.command<{ readonly editedAt: string }>({
       operation: 'EDIT', conversationId, messageId, edit: { text, expectedEditedAt },
-    });
+    }, signal);
   }
 
-  deleteMessage(conversationId: string, messageId: string, scope: MessageDeleteScope) {
+  deleteMessage(conversationId: string, messageId: string, scope: MessageDeleteScope, signal?: AbortSignal) {
     return this.socket.command<void>({
       operation: scope === 'for-me' ? 'DELETE_FOR_ME' : 'DELETE_FOR_EVERYONE',
       conversationId,
       messageId,
-    });
+    }, signal);
   }
 
   private message(conversationId: string, messageId: string): string {
@@ -268,14 +269,14 @@ export class ChatsApi {
     );
   }
 
-  send(id: string, payload: DraftPayload) {
-    return this.socket.command<MessageResult>({ operation: 'SEND', conversationId: id, send: payload });
+  send(id: string, payload: DraftPayload, signal?: AbortSignal) {
+    return this.socket.command<MessageResult>({ operation: 'SEND', conversationId: id, send: payload }, signal);
   }
 
-  react(id: string, messageId: string, emoji: ChatReactionEmoji | null) {
+  react(id: string, messageId: string, emoji: ChatReactionEmoji | null, signal?: AbortSignal) {
     return this.socket.command<{ reactions?: ChatReaction[] }>(emoji
       ? { operation: 'REACT', conversationId: id, messageId, reaction: { emoji } }
-      : { operation: 'UNREACT', conversationId: id, messageId });
+      : { operation: 'UNREACT', conversationId: id, messageId }, signal);
   }
 
   mediaCapabilitiesRequest() {
@@ -319,14 +320,14 @@ export class ChatsApi {
     );
   }
 
-  start(recipientId: string, payload: DraftPayload) {
-    return this.socket.command<MessageResult>({ operation: 'START', start: { recipientId, ...payload } });
+  start(recipientId: string, payload: DraftPayload, signal?: AbortSignal) {
+    return this.socket.command<MessageResult>({ operation: 'START', start: { recipientId, ...payload }, signal);
   }
 
-  advanceRead(id: string, throughSequence: number) {
+  advanceRead(id: string, throughSequence: number, signal?: AbortSignal) {
     return this.socket.command<{ lastReadSequence: number; unreadCount?: number }>({
       operation: 'READ', conversationId: id, read: { throughSequence },
-    });
+    }, signal);
   }
 
   pendingRequest(id: string) {
