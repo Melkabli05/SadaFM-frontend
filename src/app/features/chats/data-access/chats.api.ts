@@ -216,6 +216,13 @@ export class ChatsApi {
     });
   }
 
+  historyAfter(id: string, afterSequence: number) {
+    return this.http.get<{ messages: HistoryPage['messages']; hasMore: boolean }>(
+      `${this.conversation(id)}/messages/after`,
+      { transferCache: false, params: { afterSequence } },
+    );
+  }
+
   messageActions(conversationId: string, messageId: string) {
     return this.http.get<MessageActionCapabilities>(
       `${this.message(conversationId, messageId)}/actions`,

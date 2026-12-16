@@ -660,6 +660,56 @@ describe('ChatsStore', () => {
     expect(store.incomingAnnouncement()).toEqual({ count: 1, revision: 1 });
   });
 
+  it('uses the server cursor, not a newer optimistic acknowledgement', async () => {
+    await connected();
+    const scheduled = vi.spyOn(store, 'onSync').mockImplementation(() => undefined);
+    store.setDraft('Text');
+    const sending = store.send();
+    const post = http.expectOne({ method: 'POST', url });
+    const saved = message(4, (post.request.body as DraftPayload).clientMessageId);
+    post.flush({ conversationId: 'room', status: 'ACTIVE', message: saved });
+    expect(await sending).toBe(true);
+    expect(store.messages().at(-1)?.sequence).toBe(4);
+    scheduled.mockRestore();
+
+    store.onSync(true, false, false, true, 'room');
+    await Promise.resolve();
+    inbox();
+    http.expectOne(url + '/after?afterSequence=2').flush({
+      messages: [message(3, 'older-peer', 'peer'), saved], hasMore: false,
+    });
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    expect(store.messages().map((row) => row.sequence)).toEqual([2, 3, 4]);
+    expect(store.incomingAnnouncement().count).toBe(1);
+  });
+
+  it('falls back on an overflowing delta without retaining a gap behind a newer acknowledgement', async () => {
+    await connected();
+    const scheduled = vi.spyOn(store, 'onSync').mockImplementation(() => undefined);
+    store.setDraft('Text');
+    const sending = store.send();
+    const post = http.expectOne({ method: 'POST', url });
+    const saved = message(40, (post.request.body as DraftPayload).clientMessageId);
+    post.flush({ conversationId: 'room', status: 'ACTIVE', message: saved });
+    expect(await sending).toBe(true);
+    scheduled.mockRestore();
+
+    store.onSync(true, false, false, true, 'room');
+    await Promise.resolve();
+    inbox();
+    http.expectOne(url + '/after?afterSequence=2').flush({
+      messages: [message(99, 'overflow', 'peer')], hasMore: true,
+    });
+    await Promise.resolve();
+    http.expectOne(url).flush({ messages: [message(39, 'latest', 'peer'), saved], nextBeforeSequence: 39 });
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    expect(store.messages().map((row) => row.sequence)).toEqual([39, 40]);
+    store.onSync(true, false, false, true, 'room');
+    await Promise.resolve();
+    inbox();
+    http.expectOne(url + '/after?afterSequence=40').flush({ messages: [], hasMore: false });
+  });
+
   it('refreshes request data alone when the user returns to the inbox', async () => {
     await connected();
     const refreshing = store.reloadRequests();

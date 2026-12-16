@@ -650,6 +650,7 @@ export class ChatsPage {
             live, refreshHistory,
             !scoped && (needsDetails || this.requestsVisible()),
             !scoped || this.store.activeId() === scoped,
+            scoped && this.store.activeId() === scoped ? scoped : null,
           );
           if (needsDetails) this.scheduleDetailsRefresh();
         });
