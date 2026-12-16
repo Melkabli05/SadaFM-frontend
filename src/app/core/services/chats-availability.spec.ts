@@ -10,7 +10,6 @@ describe('ChatsAvailability', () => {
   const account = signal<string | null>('a');
   const authenticated = signal(true);
   const original = environment.messagingEnabled;
-  const path = '/api/v1/conversations/privacy';
   let http: HttpTestingController;
 
   function setUp(enabled: boolean) {
@@ -32,43 +31,24 @@ describe('ChatsAvailability', () => {
   });
 
   afterEach(() => {
-    http.verify({ ignoreCancelled: true });
+    http.verify();
     Object.assign(environment, { messagingEnabled: original });
   });
 
-  it('does not contact the backend with the frontend gate off', () => {
+  it('keeps the deployment feature flag without an HTTP request', () => {
     const service = setUp(false);
-    TestBed.tick();
-    http.expectNone(path);
     expect(service.available()).toBe(false);
   });
 
-  it('hides Chats when the backend feature is off or eligibility is denied', async () => {
+  it('makes messaging immediately available to every signed-in account', () => {
     const service = setUp(true);
-    TestBed.tick();
-    http.expectOne(path).flush('', { status: 404, statusText: 'Not Found' });
-    await Promise.resolve();
-    expect(service.available()).toBe(false);
-
-    service.retry();
-    TestBed.tick();
-    http.expectOne(path).flush({ eligible: false });
-    expect(service.available()).toBe(false);
-  });
-
-  it('immediately hides the prior account and verifies eligibility for the new account', async () => {
-    const service = setUp(true);
-    TestBed.tick();
-    http.expectOne(path).flush({ eligible: true });
-    await Promise.resolve();
     expect(service.accountId()).toBe('a');
+    expect(service.available()).toBe(true);
+    expect(service.readSnapshots()).toBe(true);
     account.set('b');
-    expect(service.accountId()).toBeNull();
-    TestBed.tick();
-    const request = http.expectOne(path);
+    expect(service.accountId()).toBe('b');
     authenticated.set(false);
-    TestBed.tick();
-    expect(request.cancelled).toBe(true);
     expect(service.available()).toBe(false);
+    expect(service.readSnapshots()).toBe(false);
   });
 });

@@ -247,7 +247,7 @@ function safeError(error: unknown, fallback: string): string {
     case 401:
       return 'Sign in to continue.';
     case 403:
-      return 'Messaging isn’t available for this account or conversation.';
+      return 'You can’t send messages in this conversation.';
     case 404:
       return 'This conversation or messaging feature isn’t available.';
     case 409:

@@ -1,10 +1,7 @@
-@if (availability.checking()) {
-  <mat-progress-bar mode="indeterminate" aria-label="Checking messaging access" />
-} @else if (!availability.available()) {
+@if (!availability.available()) {
   <div class="notice">
     <h1>Chats</h1>
-    <p>Messaging isn’t available for this account right now.</p>
-    <button mat-button type="button" (click)="availability.retry()">Try again</button>
+    <p>Sign in to access your conversations.</p>
     <a mat-button routerLink="/people">Back to People</a>
   </div>
 } @else {
@@ -982,7 +979,7 @@
                 (submitMessage)="start($event)"
               />
             } @else {
-              <p class="notice">Messaging isn’t available for this account.</p>
+              <p class="notice">This conversation is not available.</p>
             }
             @if (store.startError()) {
               <p role="alert" class="notice">{{ store.startError() }}</p>
