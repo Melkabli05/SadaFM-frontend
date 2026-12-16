@@ -34,14 +34,7 @@ import { ChatsAvailability } from '../../../core/services/chats-availability';
 import { PrivateChatAttention } from '../../../core/services/private-chat-attention';
 import { ChatsApi } from '../../chats/data-access/chats.api';
 import type { MessagingNoticeDto } from '../models/notification.model';
-import { ChatSocketService } from '../../chats/data-access/chat-socket.service';
-
-interface UnreadSummary {
-  readonly unreadMessages: number;
-  readonly unreadConversations: number;
-  readonly pendingRequests: number;
-  readonly unseenRequests: number;
-}
+import { ChatSocketService, type UnreadSummary } from '../../chats/data-access/chat-socket.service';
 
 export interface MessagingContext {
   readonly surface: 'CHAT' | 'INBOX' | 'OTHER';
@@ -117,6 +110,7 @@ export class MessagingAttentionService {
   private readonly foreground = signal(false);
   private readonly account = computed(() => (this.scope() ? this.availability.accountId() : null));
   private readonly summaryRevision = signal(0);
+  private readonly summaryRequested = linkedSignal({ source: this.account, computation: () => true });
   // A refresh failure is not an authoritative empty inbox. Retain the last
   // server counts within this account only, independently of resource status.
   private readonly totals = linkedSignal<string | null, UnreadSummary | null>({
@@ -168,7 +162,7 @@ export class MessagingAttentionService {
     rxResource({
       params: () => {
         const account = this.account();
-        return account ? { account, revision: this.summaryRevision() } : undefined;
+        return account && this.summaryRequested() ? { account, revision: this.summaryRevision() } : undefined;
       },
       stream: ({ params }) =>
         this.http
@@ -193,7 +187,7 @@ export class MessagingAttentionService {
               },
             }),
             tap((summary) => {
-              if (params.account === this.account() && params.revision === this.summaryRevision())
+              if (this.summaryRequested() && params.account === this.account() && params.revision === this.summaryRevision())
                 this.totals.set(summary);
             }),
           ),
@@ -248,10 +242,18 @@ export class MessagingAttentionService {
       const account = this.account();
       const revision = this.stream.messagingRefresh();
       const healthy = this.stream.streamHealthy();
+      const summary = this.stream.messagingUnreadSummary();
       const changed = revision !== previousRevision || (healthy && !wasHealthy);
       if (changed) {
         untracked(() => {
-          if (account && account === previousAccount) this.invalidateUnread();
+          if (account && account === previousAccount) {
+            if (summary) {
+              clearTimeout(this.refreshTimer);
+              this.refreshTimer = undefined;
+              this.summaryRequested.set(false);
+              this.totals.set(summary);
+            } else this.invalidateUnread();
+          }
           this.revalidateBanner();
         });
       }
@@ -330,7 +332,10 @@ export class MessagingAttentionService {
     if (!account || this.refreshTimer !== undefined) return;
     this.refreshTimer = setTimeout(() => {
       this.refreshTimer = undefined;
-      if (account === this.account()) this.summaryRevision.update((value) => value + 1);
+      if (account === this.account()) {
+        this.summaryRequested.set(true);
+        this.summaryRevision.update((value) => value + 1);
+      }
     }, SUMMARY_COALESCE_MS);
   }
 
