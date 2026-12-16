@@ -462,7 +462,9 @@ export class ChatsStore {
 
   private queueHistory(includeHistory: boolean, delta: string | null): void {
     if (includeHistory) {
-      this.historyRefreshPending = delta && this.historyRefreshPending === null ? delta : true;
+      this.historyRefreshPending = delta && (this.historyRefreshPending === null || this.historyRefreshPending === delta)
+        ? delta
+        : true;
     }
   }
 
@@ -1466,8 +1468,12 @@ export class ChatsStore {
       });
     }
     this.acknowledge([result.message]);
-    // A send in an active conversation cannot add or resolve a pending request.
-    this.onSync(false, false, result.status !== 'ACTIVE');
+    // Fresh sends provide a scoped inbox update; reconcile from the last server cursor,
+    // not the optimistic acknowledgement. Legacy/retry responses retain full reconciliation.
+    const active = result.status === 'ACTIVE';
+    const delta = active && result.inboxUpdate && this.active() === result.conversationId
+      ? result.conversationId : null;
+    this.onSync(false, false, !active, true, delta);
   }
 
   async start(recipientId: string, value: string): Promise<MessageResult | null> {
