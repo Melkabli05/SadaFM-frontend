@@ -433,7 +433,7 @@ export class ChatsPage {
       this.store.activeDetails()?.participant ??
       this.conversation()?.participant ??
       this.recipientProfile() ??
-      (this.incoming() ? this.requesterProfiles().get(this.incoming()!.requesterId) : undefined),
+      this.requesterProfiles().get(this.incoming()?.requesterId ?? ''),
   );
   readonly muteOptions: readonly { value: ConversationMuteDuration; label: string }[] = [
     { value: 'ONE_HOUR', label: '1 hour' },
@@ -698,7 +698,7 @@ export class ChatsPage {
           const needsDetails = !live || refreshHistory || this.store.activeStatus() !== 'ACTIVE';
           // Ordinary live frames aren't permission changes. A restriction uses a history
           // invalidation, and a silent reconciliation or pending thread still rechecks.
-          const scoped = single && !needsDetails && this.stream.messagingConversation();
+          const scoped = single && !needsDetails ? this.stream.messagingConversation() : null;
           const historyApplied = single && !needsDetails && scoped === this.store.activeId() &&
             watched?.conversation === scoped && appliedRevision === revision;
           const activeScope = scoped !== null && this.store.activeId() === scoped;
@@ -979,7 +979,8 @@ export class ChatsPage {
       if (current !== this.previous || account !== this.previousTimelineAccount) {
         this.previous = current;
         this.previousTimelineAccount = account;
-        this.restoreDistance = this.id() ? this.store.readingPosition(this.id()!) : undefined;
+        const conversationId = this.id();
+        this.restoreDistance = conversationId ? this.store.readingPosition(conversationId) : undefined;
         this.docking = this.restoreDistance === undefined;
         this.priorTimeline = [];
         this.animatedIncomingRevision = incomingRevision;
