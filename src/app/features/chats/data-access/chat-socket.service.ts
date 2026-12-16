@@ -335,7 +335,9 @@ export class ChatSocketService {
                 this.serverRevision = frame['revision'];
                 this.connectedAccount = account;
                 this.directMutationState.set(frame['mutationUpdates'] === true);
-                this.reconcile({ account, live: false, invalidateHistory: true, conversationId: null });
+                this.reconcile({ account, live: false, invalidateHistory: true, conversationId: null,
+                  inboxState: inboxStateFrom(frame['inboxState'], frame['revision']),
+                });
                 this.readyState.set(true);
                 pingTimer = setInterval(() => {
                   this.command<{ revision: number }>({ operation: 'PING' }, (result) => {
