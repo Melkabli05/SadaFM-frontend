@@ -613,7 +613,15 @@ export class ChatsPage {
   private lastDetailsRefresh = 0;
 
   constructor() {
-    this.store.bindAccount(this.availability.accountId);
+    this.store.bindAccount(this.availability.accountId, this.availability.readSnapshots);
+    effect(() => {
+      const account = this.store.accountId();
+      const snapshot = this.store.inboxBootstrap();
+      const healthy = this.stream.streamHealthy();
+      if (account && snapshot && healthy) {
+        untracked(() => this.stream.adoptUnreadSnapshot(account, snapshot.revision, snapshot.unreadSummary));
+      }
+    });
     effect(() => {
       const scope = this.storeThreadScope();
       if (scope && this.directRequest.hasValue()) {
