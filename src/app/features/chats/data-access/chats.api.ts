@@ -299,11 +299,8 @@ export class ChatsApi {
     return `${this.conversation(conversationId)}/messages/${encodeURIComponent(messageId)}`;
   }
 
-  replyContext(id: string, messageId: string, signal?: AbortSignal) {
-    return this.request(this.http.get<ChatReplyContext>(
-      `${this.conversation(id)}/messages/${encodeURIComponent(messageId)}/context`,
-      { transferCache: false },
-    ), { signal });
+  replyContextRequest(id: string, messageId: string) {
+    return { url: `${this.message(id, messageId)}/context`, transferCache: false };
   }
 
   send(id: string, payload: DraftPayload, signal?: AbortSignal) {
