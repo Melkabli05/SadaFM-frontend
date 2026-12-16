@@ -1040,9 +1040,14 @@ export class ChatsPage {
   }
 
   private bindRealtimeUpdates(): void {
+    // On route entry only, recover revisions missed while the route was absent.
+    effect(() => {
+      if (this.store.accountId()) untracked(() => this.store.resumeInbox(this.stream.messagingRefresh()));
+    });
     // Each frame is handled once, without a second signal-driven refresh pipeline.
     this.destroyRef.onDestroy(this.stream.onRevision(event => {
       if (event.account !== this.store.accountId()) return;
+      this.store.noteInboxRevision(this.stream.messagingRefresh());
 
       const activeId = this.store.activeId();
       const scope = event.live && !event.invalidateHistory ? event.conversationId : null;
@@ -1130,6 +1135,7 @@ export class ChatsPage {
     });
     this.destroyRef.onDestroy(() => {
       this.store.selectReplyContext(null);
+      this.store.open(null);
       this.store.clearWatch();
       if (this.stream.streamHealthy())
         this.stream.command<void>({ operation: 'UNWATCH' });
