@@ -585,7 +585,9 @@ export class NotificationStreamService {
   ): Promise<Response> {
     const timer = setTimeout(() => controller.abort(), SSE_OPEN_TIMEOUT_MS);
     try {
-      return await fetch(url, {
+      // Streaming responses must bypass Angular's service worker, without adding a CORS header.
+      const separator = url.includes('?') ? '&' : '?';
+      return await fetch(`${url}${separator}ngsw-bypass=true`, {
         method: 'GET',
         headers,
         cache: 'no-store',
