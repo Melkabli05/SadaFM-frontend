@@ -20,10 +20,13 @@ export type ChatCommand =
   | { operation: 'READ'; conversationId: string; read: { throughSequence: number } }
   | { operation: 'EDIT'; conversationId: string; messageId: string; edit: { text: string; expectedEditedAt: string | null } }
   | { operation: 'REACT'; conversationId: string; messageId: string; reaction: { emoji: ChatReactionEmoji } }
-  | { operation: 'UNREACT' | 'DELETE_FOR_ME' | 'DELETE_FOR_EVERYONE'; conversationId: string; messageId: string }
+  | { operation: 'UNREACT'; conversationId: string; messageId: string }
+  | { operation: 'DELETE_FOR_ME'; conversationId: string; messageId: string }
+  | { operation: 'DELETE_FOR_EVERYONE'; conversationId: string; messageId: string }
   | { operation: 'ACTIVITY'; activity: { clientId: string; foreground: boolean; surface: 'CHAT' | 'INBOX' | 'OTHER'; conversationId?: string; voice: 'NONE' | 'LISTENING' | 'SPEAKING' } }
   | { operation: 'PING' }
-  | { operation: 'WATCH' | 'CATCH_UP'; conversationId: string; afterSequence: number }
+  | { operation: 'WATCH'; conversationId: string; afterSequence: number }
+  | { operation: 'CATCH_UP'; conversationId: string; afterSequence: number }
   | { operation: 'UNWATCH' }
   | { operation: 'TYPING'; conversationId: string }
   | { operation: 'INBOX' };
@@ -33,8 +36,8 @@ interface Ack {
   requestId: string;
   status: number;
   body?: unknown;
-  problem?: string;
-  retryAfter?: string;
+  problem?: string | null;
+  retryAfter?: string | null;
 }
 
 export interface LiveMessageUpdates {
