@@ -1478,6 +1478,21 @@ describe('ChatsStore', () => {
     expect(store.inbox()[0]?.unreadCount).toBe(0);
   });
 
+  it('does not reload when a read revision reaches the inbox before its acknowledgement', async () => {
+    await connected();
+    store.adoptDetails('me', { ...row, canSend: true, lastReadSequence: 0 });
+    store.markRead(2);
+    const request = commands.expectOne('READ');
+    expect(store.applyLiveInbox('me', 'room', { ...row, unreadCount: 0 }, 2)).toBe(true);
+    expect(store.applyLiveRead('me', 'room', 2)).toBe(true);
+    request.flush({ lastReadSequence: 2, unreadCount: 0 });
+    await settleResources();
+    expect(store.activeDetails()?.lastReadSequence).toBe(2);
+    expect(store.inbox()[0]?.unreadCount).toBe(0);
+    http.expectNone(conversation);
+    http.expectNone(url);
+  });
+
   it('uses the authoritative read acknowledgement without a second inbox GET', async () => {
     await connected();
     store.markRead(2);
