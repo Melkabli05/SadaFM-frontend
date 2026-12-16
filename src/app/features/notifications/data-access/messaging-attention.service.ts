@@ -148,6 +148,7 @@ export class MessagingAttentionService {
   private clientId: string | undefined;
   private leaseAccount: string | null = null;
   private refreshTimer: ReturnType<typeof setTimeout> | undefined;
+  private pendingRefreshAccount: string | null = null;
   private dismissTimer: ReturnType<typeof setTimeout> | undefined;
   private groupTimer: ReturnType<typeof setTimeout> | undefined;
   private pendingNotices: MessagingNoticeDto[] = [];
@@ -162,8 +163,7 @@ export class MessagingAttentionService {
   private lastSound = 0;
   private readonly interacting = signal(false);
 
-  constructor() {
-    rxResource({
+  private readonly summaryResource = rxResource({
       params: () => {
         const account = this.account();
         return account && !this.liveSummary() ? { account, revision: this.summaryRevision() } : undefined;
@@ -195,7 +195,9 @@ export class MessagingAttentionService {
                 this.totals.set(summary);
             }),
           ),
-    });
+  });
+
+  constructor() {
     const window = this.browser ? this.document.defaultView : null;
     if (!window) return;
     this.clientId = globalThis.crypto?.randomUUID?.();
@@ -250,13 +252,24 @@ export class MessagingAttentionService {
       const revision = this.stream.messagingRefresh();
       const healthy = this.stream.streamHealthy();
       const summary = this.liveSummary();
+      const loading = this.summaryResource.isLoading();
       const changed = revision !== previousRevision || (healthy && !wasHealthy);
       untracked(() => {
+        if (account !== previousAccount) {
+          this.pendingRefreshAccount = null;
+          clearTimeout(this.refreshTimer);
+          this.refreshTimer = undefined;
+        }
         if (summary) {
           this.totals.set(summary);
+          this.pendingRefreshAccount = null;
           clearTimeout(this.refreshTimer);
           this.refreshTimer = undefined;
         } else if (changed && account && account === previousAccount && !hadLiveSummary) {
+          this.invalidateUnread();
+        }
+        if (!loading && account && this.pendingRefreshAccount === account) {
+          this.pendingRefreshAccount = null;
           this.invalidateUnread();
         }
       });
@@ -339,9 +352,20 @@ export class MessagingAttentionService {
   invalidateUnread(): void {
     const account = this.account();
     if (!account || this.liveSummary() || this.refreshTimer !== undefined) return;
+    if (this.summaryResource.isLoading()) {
+      // Do not abort a signed request just to start the same read again.
+      // Keep one trailing invalidation to recover changes after it began.
+      this.pendingRefreshAccount = account;
+      return;
+    }
     this.refreshTimer = setTimeout(() => {
       this.refreshTimer = undefined;
-      if (account === this.account() && !this.liveSummary()) this.summaryRevision.update((value) => value + 1);
+      if (account !== this.account() || this.liveSummary()) return;
+      if (this.summaryResource.isLoading()) {
+        this.pendingRefreshAccount = account;
+      } else {
+        this.summaryRevision.update(value => value + 1);
+      }
     }, SUMMARY_COALESCE_MS);
   }
 
