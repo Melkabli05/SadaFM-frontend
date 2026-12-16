@@ -570,6 +570,33 @@ describe('ChatsStore', () => {
     expect(store.incomingAnnouncement()).toEqual({ count: 2, revision: 1 });
   });
 
+  it('skips hidden request data during ordinary live sync, but preserves an overlapping full refresh', async () => {
+    await connected();
+    store.onSync(true, false, false);
+    await Promise.resolve();
+    const inbox = http.expectOne(conversation);
+    const history = http.expectOne(url);
+    http.expectNone(requests);
+    store.onSync(false, false, true);
+    await Promise.resolve();
+    inbox.flush({ items: [row] });
+    history.flush({ messages: [message(2, 'existing', 'peer'), message(3, 'live', 'peer')] });
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    lists();
+    http.expectOne(url).flush({ messages: [message(3, 'live', 'peer')] });
+    await Promise.resolve();
+    expect(store.incomingAnnouncement()).toEqual({ count: 1, revision: 1 });
+  });
+
+  it('refreshes request data alone when the user returns to the inbox', async () => {
+    await connected();
+    const refreshing = store.reloadRequests();
+    http.expectNone(conversation);
+    http.expectNone(url);
+    http.expectOne(requests).flush({ items: [] });
+    await refreshing;
+  });
+
   it('coalesces sync while older history loads and preserves the older cursor', async () => {
     await connected();
     const older = store.loadOlder();

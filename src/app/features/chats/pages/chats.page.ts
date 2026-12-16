@@ -178,10 +178,16 @@ export class ChatsPage {
     { initialValue: this.inboxSearch() },
   );
   private readonly breakpoints = inject(BreakpointObserver);
-  private readonly actionBreakpoint = toSignal(
-    this.breakpoints.observe('(max-width: 799px), (pointer: coarse)'),
+  private readonly layoutBreakpoints = toSignal(
+    this.breakpoints.observe(['(min-width: 800px)', '(pointer: coarse)']),
   );
-  readonly useMessageActionSheet = computed(() => this.actionBreakpoint()?.matches === true);
+  private readonly desktopLayout = computed(
+    () => this.layoutBreakpoints()?.breakpoints['(min-width: 800px)'] === true,
+  );
+  readonly useMessageActionSheet = computed(
+    () =>
+      !this.desktopLayout() || this.layoutBreakpoints()?.breakpoints['(pointer: coarse)'] === true,
+  );
   readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -289,6 +295,9 @@ export class ChatsPage {
     () => this.media()?.inboxFilters === true && this.query()?.get('view') === 'unread',
   );
   readonly focused = computed(() => Boolean(this.id() || this.recipient()));
+  private readonly requestsVisible = computed(
+    () => this.requestsView() || !this.focused() || this.desktopLayout(),
+  );
   readonly inboxView = computed(() =>
     this.requestsView() ? 'requests' : this.unreadView() ? 'unread' : 'all',
   );
@@ -585,6 +594,13 @@ export class ChatsPage {
       const loaded = this.directRequest.value();
       if (loaded) untracked(() => this.store.adoptPendingRequest(loaded.account, loaded.request));
     });
+    let requestPanelWasVisible = true;
+    effect(() => {
+      const visible = this.requestsVisible();
+      const before = requestPanelWasVisible;
+      requestPanelWasVisible = visible;
+      if (visible && !before) untracked(() => void this.store.reloadRequests());
+    });
     let lastHistoryRevision = 0;
     effect(() => {
       const revision = this.stream.messagingRefresh();
@@ -593,8 +609,12 @@ export class ChatsPage {
       lastHistoryRevision = historyRevision;
       if (revision > 0 && this.availability.accountId()) {
         untracked(() => {
-          this.store.onSync(this.stream.messagingRefreshLive?.() === true, refreshHistory);
-          this.scheduleDetailsRefresh();
+          const live = this.stream.messagingRefreshLive?.() === true;
+          const needsDetails = !live || refreshHistory || this.store.activeStatus() !== 'ACTIVE';
+          // Ordinary live frames aren't permission changes. A restriction uses a history
+          // invalidation, and a silent reconciliation or pending thread still rechecks.
+          this.store.onSync(live, refreshHistory, needsDetails || this.requestsVisible());
+          if (needsDetails) this.scheduleDetailsRefresh();
         });
       }
     });

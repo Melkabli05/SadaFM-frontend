@@ -385,6 +385,7 @@ export class ChatsStore {
     this.startRetry = null;
     this.refreshQueued = this.refreshing = this.dirty = this.historyDirty = false;
     this.liveRefreshPending = this.liveHistoryPending = this.revalidateHistoryPending = false;
+    this.requestsRefreshPending = false;
     for (const flag of [
       this.loadingInbox,
       this.loadingRequests,
@@ -411,11 +412,13 @@ export class ChatsStore {
   private liveRefreshPending = false;
   private revalidateHistoryPending = false;
   private liveHistoryPending = false;
+  private requestsRefreshPending = false;
 
-  async refresh(): Promise<void> {
+  async refresh(includeRequests = true): Promise<void> {
     if (!this.account()) return;
     if (this.refreshing) {
       this.dirty = true;
+      this.requestsRefreshPending ||= includeRequests;
       return;
     }
     const epoch = this.epoch;
@@ -425,7 +428,7 @@ export class ChatsStore {
     try {
       await Promise.all([
         this.fetchInbox(false),
-        this.fetchRequests(false),
+        includeRequests ? this.fetchRequests(false) : Promise.resolve(),
         this.fetchHistory('refresh', announceIncoming),
       ]);
     } finally {
@@ -433,7 +436,8 @@ export class ChatsStore {
         this.refreshing = false;
         if (this.dirty) {
           this.dirty = false;
-          this.onSync();
+          // Preserve the queued scope instead of turning a narrow refresh into a full reload.
+          this.onSync(false, false, false);
         }
       }
     }
@@ -501,17 +505,20 @@ export class ChatsStore {
     this.reactionIntents.update((intents) => withoutDraft(intents, messageId));
   }
 
-  onSync(live = false, refreshHistory = false): void {
+  onSync(live = false, refreshHistory = false, includeRequests = true): void {
     if (!this.account()) return;
     this.liveRefreshPending ||= live;
     this.revalidateHistoryPending ||= refreshHistory;
+    this.requestsRefreshPending ||= includeRequests;
     if (this.refreshQueued) return;
     const epoch = this.epoch;
     this.refreshQueued = true;
     queueMicrotask(() => {
       if (epoch !== this.epoch) return;
       this.refreshQueued = false;
-      void this.refresh();
+      const includeRequests = this.requestsRefreshPending;
+      this.requestsRefreshPending = false;
+      void this.refresh(includeRequests);
     });
   }
 
@@ -713,6 +720,10 @@ export class ChatsStore {
   loadMoreInbox() {
     return this.fetchInbox(true);
   }
+  reloadRequests(): Promise<void> {
+    return this.fetchRequests(false);
+  }
+
   loadMoreRequests() {
     return this.fetchRequests(true);
   }

@@ -2,6 +2,7 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { AuthService } from '@auth0/auth0-angular';
 import { from } from 'rxjs';
+import { environment } from '../../../../environments/environment';
 import { vi } from 'vitest';
 import {
   computeBackoffWithJitterMs,
@@ -21,6 +22,19 @@ describe('NotificationStreamService & SSE parser', () => {
     const second = parseSseFrames(`${first.remainder}}\n\n`);
     expect(second.events).toEqual([{ id: 'evt-2', event: null, data: '{"id":"2"}' }]);
     expect(second.remainder).toBe('');
+  });
+
+  it('preserves split CRLF framing and identifies only complete heartbeat markers', () => {
+    const first = parseSseFrames(':connected\r');
+    expect(first.heartbeat).toBe(false);
+    const second = parseSseFrames(first.remainder + '\n\r');
+    expect(second.heartbeat).toBe(false);
+    expect(parseSseFrames(second.remainder + '\n').heartbeat).toBe(true);
+    const data = parseSseFrames('event: notification\r\ndata: {"id"\r');
+    const end = parseSseFrames(data.remainder + '\ndata: :"sample"}\r\n\r\n');
+    expect(end.events).toEqual([{ id: null, event: 'notification', data: '{"id"\n:"sample"}' }]);
+    expect(parseSseFrames(':non-protocol-comment\n\n').heartbeat).toBe(false);
+    expect(parseSseFrames(':ping\r\r', true).heartbeat).toBe(true);
   });
 
   it('keeps reconciliation quiet and recognizes only live messaging refresh hints', () => {
@@ -100,7 +114,10 @@ describe('NotificationStreamService & SSE parser', () => {
           else init?.signal?.addEventListener('abort', () => controller.close(), { once: true });
         },
       });
-      return new Response(stream, { status: 200 });
+      return new Response(stream, {
+        status: 200,
+        headers: { 'Content-Type': 'text/event-stream' },
+      });
     });
     Reflect.set(globalThis, 'fetch', fetchMock);
 
@@ -223,6 +240,293 @@ describe('NotificationStreamService & SSE parser', () => {
     } finally {
       stop();
       Reflect.set(globalThis, 'fetch', originalFetch);
+    }
+  });
+});
+
+describe('SSE wire health and recovery', () => {
+  const handlers = () => ({
+    onNotification: vi.fn(),
+    onMarkOneRead: vi.fn(),
+    onMarkAllRead: vi.fn(),
+    onOpen: vi.fn(),
+    onReconnect: vi.fn(),
+  });
+  const originalUrl = environment.notificationsStreamUrl;
+
+  function wire(contentType = 'text/event-stream', signal?: AbortSignal) {
+    let queue: ReadableStreamDefaultController<Uint8Array>;
+    let closed = false;
+    const finish = () => {
+      if (!closed) {
+        closed = true;
+        queue.close();
+      }
+    };
+    const cancel = vi.fn(() => {
+      closed = true;
+    });
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        queue = controller;
+      },
+      cancel,
+    });
+    signal?.addEventListener('abort', finish, { once: true });
+    const encoder = new TextEncoder();
+    return {
+      response: new Response(body, { status: 200, headers: { 'Content-Type': contentType } }),
+      write: (frame: string) => queue.enqueue(encoder.encode(frame)),
+      finish,
+      cancel,
+      signal,
+    };
+  }
+
+  function setup() {
+    const getToken = vi.fn((options?: { cacheMode?: string }) =>
+      from([
+        {
+          access_token: options?.cacheMode === 'off' ? 'fresh-token' : 'cached-token',
+          token_type: 'DPoP',
+        },
+      ]),
+    );
+    const generated = vi.fn(() => from(['signed-dpop']));
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        {
+          provide: AuthService,
+          useValue: { getAccessTokenSilently: getToken, generateDpopProof: generated },
+        },
+      ],
+    });
+    return { client: TestBed.inject(NotificationStreamService), getToken, generated };
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    Object.assign(environment, { notificationsStreamUrl: '/api/v1/notifications/stream' });
+    vi.stubGlobal('BroadcastChannel', undefined);
+  });
+
+  afterEach(() => {
+    Object.assign(environment, { notificationsStreamUrl: originalUrl });
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it('falls back from a readable HTTP 200 with a wrong MIME type and waits for a verified handshake', async () => {
+    Object.assign(environment, { notificationsStreamUrl: 'https://proxy.invalid/stream' });
+    const proxyHtml = wire('text/html');
+    proxyHtml.write('<html>Proxy login</html>');
+    const sse = wire('TEXT/EVENT-STREAM; charset=utf-8');
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(proxyHtml.response)
+      .mockResolvedValueOnce(sse.response);
+    vi.stubGlobal('fetch', fetch);
+    const { client } = setup();
+    const events = handlers();
+    const stop = client.start(events);
+    try {
+      await vi.advanceTimersByTimeAsync(1);
+      expect(client.streamEstablished()).toBe(false);
+      expect(client.streamHealthy()).toBe(false);
+      expect(proxyHtml.cancel).toHaveBeenCalledOnce();
+      expect(events.onOpen).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(2_600);
+      expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+        'https://proxy.invalid/stream',
+        '/api/v1/notifications/stream',
+      ]);
+      expect(client.streamEstablished()).toBe(true);
+      expect(client.streamHealthy()).toBe(false);
+      sse.write(':connected\r\n\r');
+      await vi.advanceTimersByTimeAsync(1);
+      expect(events.onOpen).not.toHaveBeenCalled();
+      sse.write('\n');
+      await vi.advanceTimersByTimeAsync(1);
+      expect(client.streamHealthy()).toBe(true);
+      expect(events.onOpen).toHaveBeenCalledOnce();
+      expect(events.onReconnect).not.toHaveBeenCalled();
+    } finally {
+      stop();
+      sse.finish();
+    }
+  });
+
+  it('does not let an incomplete chunk or invalid revision extend the handshake deadline', async () => {
+    let sse: ReturnType<typeof wire> | undefined;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: RequestInit) => {
+        sse = wire(undefined, init.signal ?? undefined);
+        return sse.response;
+      }),
+    );
+    const { client } = setup();
+    const events = handlers();
+    const stop = client.start(events);
+    try {
+      await vi.advanceTimersByTimeAsync(1);
+      expect(client.streamEstablished()).toBe(true);
+      await vi.advanceTimersByTimeAsync(6_000);
+      sse?.write('event: messaging.refresh\ndata: badly formed\n\n');
+      await vi.advanceTimersByTimeAsync(5_997);
+      sse?.write(':p');
+      expect(client.streamHealthy()).toBe(false);
+      await vi.advanceTimersByTimeAsync(4);
+      expect(sse?.signal?.aborted).toBe(true);
+      expect(client.streamEstablished()).toBe(false);
+      expect(events.onOpen).not.toHaveBeenCalled();
+      expect(client.messagingRefresh()).toBe(0);
+    } finally {
+      stop();
+    }
+  });
+
+  it('becomes unhealthy after its own connection drops and reconciles only after the new handshake', async () => {
+    const attempts: ReturnType<typeof wire>[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: RequestInit) => {
+        const current = wire(undefined, init.signal ?? undefined);
+        attempts.push(current);
+        return current.response;
+      }),
+    );
+    const { client } = setup();
+    const events = handlers();
+    const stop = client.start(events);
+    try {
+      await vi.advanceTimersByTimeAsync(1);
+      attempts[0]?.write(':connected\n\n');
+      await vi.advanceTimersByTimeAsync(1);
+      expect(client.streamHealthy()).toBe(true);
+      attempts[0]?.finish();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(client.streamHealthy()).toBe(false);
+      expect(client.streamEstablished()).toBe(false);
+      await vi.advanceTimersByTimeAsync(2_600);
+      expect(client.streamEstablished()).toBe(true);
+      expect(client.streamHealthy()).toBe(false);
+      expect(events.onReconnect).not.toHaveBeenCalled();
+      attempts[1]?.write(':connected\n\n');
+      await vi.advanceTimersByTimeAsync(1);
+      expect(client.streamHealthy()).toBe(true);
+      expect(events.onOpen).toHaveBeenCalledOnce();
+      expect(events.onReconnect).toHaveBeenCalledOnce();
+      expect(client.messagingRefresh()).toBe(1);
+      expect(client.messagingRefreshLive()).toBe(false);
+    } finally {
+      stop();
+    }
+  });
+
+  it('extends an established stream only for heartbeat or semantic frames', async () => {
+    let sse: ReturnType<typeof wire> | undefined;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: RequestInit) => {
+        sse = wire(undefined, init.signal ?? undefined);
+        return sse.response;
+      }),
+    );
+    const { client } = setup();
+    const stop = client.start(handlers());
+    try {
+      await vi.advanceTimersByTimeAsync(1);
+      sse?.write(':connected\n\n');
+      await vi.advanceTimersByTimeAsync(25_000);
+      sse?.write(':ping\n\n');
+      await vi.advanceTimersByTimeAsync(44_000);
+      expect(client.streamHealthy()).toBe(true);
+      sse?.write('garbage\n\n');
+      await vi.advanceTimersByTimeAsync(1_002);
+      expect(sse?.signal?.aborted).toBe(true);
+      expect(client.streamHealthy()).toBe(false);
+    } finally {
+      stop();
+    }
+  });
+
+  it('refreshes DPoP credentials after 401 and uses them only for the retried connection', async () => {
+    const sse = wire();
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockResolvedValueOnce(sse.response);
+    vi.stubGlobal('fetch', fetch);
+    const { client, getToken, generated } = setup();
+    const events = handlers();
+    const stop = client.start(events);
+    try {
+      await vi.advanceTimersByTimeAsync(1);
+      expect(getToken.mock.calls[0]?.[0]?.cacheMode).toBeUndefined();
+      expect(client.streamHealthy()).toBe(false);
+      await vi.advanceTimersByTimeAsync(2_600);
+      expect(getToken.mock.calls[1]?.[0]?.cacheMode).toBe('off');
+      expect(generated).toHaveBeenCalledTimes(2);
+      expect(fetch.mock.calls[0]?.[1].headers.Authorization).toBe('DPoP cached-token');
+      expect(fetch.mock.calls[1]?.[1].headers.Authorization).toBe('DPoP fresh-token');
+      sse.write(':connected\n\n');
+      await vi.advanceTimersByTimeAsync(1);
+      expect(events.onOpen).toHaveBeenCalledOnce();
+    } finally {
+      stop();
+      sse.finish();
+    }
+  });
+
+  it('does not start a parallel socket while a sibling heartbeat is fresh', async () => {
+    let listener: ((event: MessageEvent) => void) | undefined;
+    class FakeBroadcastChannel {
+      addEventListener(_type: string, onMessage: (event: MessageEvent) => void): void {
+        listener = onMessage;
+      }
+      postMessage(): void {
+        /* no sibling fixture recipient */
+      }
+      close(): void {
+        /* no external resources */
+      }
+    }
+    vi.stubGlobal('BroadcastChannel', FakeBroadcastChannel);
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    const previousLocks = Object.getOwnPropertyDescriptor(navigator, 'locks');
+    const lockRequest = vi.fn(() => new Promise<void>(() => undefined));
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: { request: lockRequest },
+    });
+    const sse = wire();
+    const fetch = vi.fn().mockResolvedValue(sse.response);
+    vi.stubGlobal('fetch', fetch);
+    const { client } = setup();
+    const events = handlers();
+    const stop = client.start(events, 'sample-account');
+    try {
+      listener?.(new MessageEvent('message', { data: { type: 'LEADER_HEARTBEAT' } }));
+      expect(client.streamHealthy()).toBe(true);
+      expect(client.streamEstablished()).toBe(false);
+      await vi.advanceTimersByTimeAsync(44_000);
+      expect(fetch).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(4_001);
+      expect(fetch).toHaveBeenCalledOnce();
+      expect(client.streamEstablished()).toBe(true);
+      expect(client.streamHealthy()).toBe(false);
+      sse.write(':ping\n\n');
+      await vi.advanceTimersByTimeAsync(1);
+      expect(client.streamHealthy()).toBe(true);
+      expect(events.onReconnect).toHaveBeenCalledOnce();
+    } finally {
+      stop();
+      sse.finish();
+      if (previousLocks) Object.defineProperty(navigator, 'locks', previousLocks);
+      else Reflect.deleteProperty(navigator, 'locks');
     }
   });
 });

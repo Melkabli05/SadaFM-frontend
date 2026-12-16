@@ -1,7 +1,7 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { inject, PLATFORM_ID, Service, signal } from '@angular/core';
 import { AuthService } from '@auth0/auth0-angular';
-import { firstValueFrom, Subject } from 'rxjs';
+import { firstValueFrom, Subject, timeout } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { buildAuthHeaders$ } from '../../../core/auth/dpop-headers';
 import type {
@@ -18,7 +18,11 @@ const DEFAULT_STREAM_PATH = '/api/v1/notifications/stream';
 const BASE_RETRY_MS = 2_000;
 const MAX_RETRY_MS = 30_000;
 const RESUME_RECONCILE_THRESHOLD_MS = 3_000;
+// The backend emits :connected immediately and a :ping every 25s by default.
+const SSE_OPEN_TIMEOUT_MS = 20_000;
+const SSE_HANDSHAKE_TIMEOUT_MS = 12_000;
 const SSE_IDLE_TIMEOUT_MS = 45_000;
+const SSE_MAX_REMAINDER = 128 * 1024;
 const LEADER_HEARTBEAT_INTERVAL_MS = 10_000;
 const LOCK_STARVATION_MS = 8_000;
 const NOTICES_SEEN_LIMIT = 256;
@@ -56,12 +60,23 @@ export interface ParsedSseResult {
     readonly history?: true;
   }[];
   readonly remainder: string;
+  readonly heartbeat: boolean;
 }
 
 /** Parses complete SSE frames from a text buffer while retaining incomplete trailing bytes. */
-export function parseSseFrames(buffer: string): ParsedSseResult {
-  const normalized = buffer.replace(/\r\n?/g, '\n');
-  const events: { id: string | null; event: string | null; data: string; live?: true; history?: true }[] = [];
+export function parseSseFrames(buffer: string, final = false): ParsedSseResult {
+  // Retain a trailing CR until the next chunk: it may be the first half of CRLF.
+  // Normalizing it immediately would turn a split CRLF into two line breaks.
+  const trailingCr = !final && buffer.endsWith('\r');
+  const normalized = (trailingCr ? buffer.slice(0, -1) : buffer).replace(/\r\n?/g, '\n');
+  let heartbeat = false;
+  const events: {
+    id: string | null;
+    event: string | null;
+    data: string;
+    live?: true;
+    history?: true;
+  }[] = [];
   let start = 0;
 
   while (true) {
@@ -87,12 +102,13 @@ export function parseSseFrames(buffer: string): ParsedSseResult {
         const comment = line.slice(1).trim();
         live ||= comment === 'live' || comment === 'live history';
         history ||= comment === 'live history';
+        heartbeat ||= comment === 'connected' || comment === 'ping';
         continue;
       }
       const colon = line.indexOf(':');
       const field = colon === -1 ? line : line.slice(0, colon);
       const value = colon === -1 ? '' : line.slice(colon + 1).replace(/^ /, '');
-      if (field === 'id') {
+      if (field === 'id' && !value.includes('\0')) {
         id = value;
       } else if (field === 'event') {
         event = value;
@@ -112,7 +128,7 @@ export function parseSseFrames(buffer: string): ParsedSseResult {
     }
   }
 
-  return { events, remainder: normalized.slice(start) };
+  return { events, remainder: normalized.slice(start) + (trailingCr ? '\r' : ''), heartbeat };
 }
 
 export function computeBackoffWithJitterMs(attempt: number, random = Math.random()): number {
@@ -163,6 +179,10 @@ export class NotificationStreamService {
   private readonly document = inject(DOCUMENT);
   private readonly auth = inject(AuthService, { optional: true });
 
+  // A validated streaming response can be established while no functioning
+  // SSE frame has arrived yet. Only protocol evidence makes it healthy.
+  private readonly streamEstablishedState = signal(false);
+  readonly streamEstablished = this.streamEstablishedState.asReadonly();
   private readonly streamHealthyState = signal(false);
   readonly streamHealthy = this.streamHealthyState.asReadonly();
 
@@ -191,9 +211,8 @@ export class NotificationStreamService {
   private forceTokenRefresh = false;
   private hasOpenedOnce = false;
   private sawSiblingActivity = false;
-  private streamConnected = false;
   private connectLoopStarted = false;
-  private lastLeaderHeartbeatMs = 0;
+  private lastSiblingHeartbeatMs: number | null = null;
   private lastBroadcastHeartbeatMs = 0;
   private hiddenSinceMs: number | null = null;
   private running = false;
@@ -203,7 +222,7 @@ export class NotificationStreamService {
       return () => undefined;
     }
     this.running = true;
-    handlers = { ...handlers, isCurrent };
+    handlers = { ...handlers, isCurrent: isCurrent ?? handlers.isCurrent };
     const sessionController = new AbortController();
     this.sessionController = sessionController;
 
@@ -214,7 +233,6 @@ export class NotificationStreamService {
         if (sessionController.signal.aborted || handlers.isCurrent?.() === false) return;
         const msg = event.data;
         if (!msg || typeof msg !== 'object') return;
-        this.sawSiblingActivity = true;
         if (msg.type === 'NEW_NOTIFICATION') {
           this.noteSiblingHeartbeat();
           if (msg.eventId) {
@@ -295,6 +313,7 @@ export class NotificationStreamService {
 
   stop(): void {
     this.running = false;
+    this.streamEstablishedState.set(false);
     this.streamHealthyState.set(false);
     this.clearLockWatchdog();
     this.cleanupListeners?.();
@@ -320,9 +339,8 @@ export class NotificationStreamService {
     this.forceTokenRefresh = false;
     this.hasOpenedOnce = false;
     this.sawSiblingActivity = false;
-    this.streamConnected = false;
     this.connectLoopStarted = false;
-    this.lastLeaderHeartbeatMs = 0;
+    this.lastSiblingHeartbeatMs = null;
     this.lastBroadcastHeartbeatMs = 0;
     this.hiddenSinceMs = null;
   }
@@ -366,8 +384,8 @@ export class NotificationStreamService {
         this.scheduleLockWatchdog(startDirectLoop);
         return;
       }
+      this.streamHealthyState.set(false);
       if (this.document.visibilityState === 'hidden') {
-        this.streamHealthyState.set(false);
         this.scheduleLockWatchdog(startDirectLoop);
         return;
       }
@@ -385,20 +403,21 @@ export class NotificationStreamService {
   }
 
   private noteSiblingHeartbeat(): void {
-    this.lastLeaderHeartbeatMs = Date.now();
-    this.streamHealthyState.set(true);
+    this.sawSiblingActivity = true;
+    this.lastSiblingHeartbeatMs = Date.now();
+    if (navigator.onLine !== false) this.streamHealthyState.set(true);
   }
 
   private hasFreshSiblingHeartbeat(): boolean {
     return (
-      this.lastLeaderHeartbeatMs > 0 &&
-      Date.now() - this.lastLeaderHeartbeatMs < SSE_IDLE_TIMEOUT_MS
+      navigator.onLine !== false &&
+      this.lastSiblingHeartbeatMs !== null &&
+      Date.now() - this.lastSiblingHeartbeatMs < SSE_IDLE_TIMEOUT_MS
     );
   }
 
   private emitLeaderHeartbeat(force = false): void {
     const now = Date.now();
-    this.lastLeaderHeartbeatMs = now;
     if (!force && now - this.lastBroadcastHeartbeatMs < LEADER_HEARTBEAT_INTERVAL_MS) {
       return;
     }
@@ -416,6 +435,8 @@ export class NotificationStreamService {
   private attachLifecycleListeners(handlers: StreamHandlers): void {
     const win = this.document.defaultView;
     const onOffline = (): void => {
+      this.lastSiblingHeartbeatMs = null;
+      this.streamEstablishedState.set(false);
       this.streamHealthyState.set(false);
       this.attemptController?.abort();
     };
@@ -437,7 +458,7 @@ export class NotificationStreamService {
       }
       const hiddenDuration = this.hiddenSinceMs !== null ? Date.now() - this.hiddenSinceMs : 0;
       this.hiddenSinceMs = null;
-      if (!this.streamConnected) {
+      if (!this.streamEstablishedState()) {
         this.retryAttempt = 0;
         this.retryAfterOverrideMs = null;
         this.wakeBackoff?.();
@@ -485,7 +506,7 @@ export class NotificationStreamService {
         // Reconnect below with jittered exponential backoff unless stopped.
       } finally {
         if (!sessionSignal.aborted) {
-          this.streamConnected = false;
+          this.streamEstablishedState.set(false);
           this.streamHealthyState.set(this.hasFreshSiblingHeartbeat());
         }
         sessionSignal.removeEventListener('abort', onSessionAbort);
@@ -522,12 +543,15 @@ export class NotificationStreamService {
       return false;
     }
     const signal = attemptController.signal;
+    const current = () => !signal.aborted && handlers.isCurrent?.() !== false;
     const refresh = this.forceTokenRefresh;
     this.forceTokenRefresh = false;
     const headersMap = await firstValueFrom(
-      buildAuthHeaders$(this.auth, refresh, { method: 'GET', url: streamUrl }),
+      buildAuthHeaders$(this.auth, refresh, { method: 'GET', url: streamUrl }).pipe(
+        timeout(SSE_OPEN_TIMEOUT_MS),
+      ),
     );
-    if (signal.aborted || handlers.isCurrent?.() === false) return false;
+    if (!current()) return false;
     if (!headersMap.Authorization) {
       this.forceTokenRefresh = true;
       throw new Error('Missing access token for notification stream');
@@ -540,65 +564,77 @@ export class NotificationStreamService {
       ...(this.lastEventId ? { 'Last-Event-ID': this.lastEventId } : {}),
     };
 
-    const response = await fetch(streamUrl, {
-      method: 'GET',
-      headers,
-      cache: 'no-store',
-      signal,
-    });
-    if (signal.aborted || handlers.isCurrent?.() === false) {
-      await response.body?.cancel();
+    const response = await this.openResponse(streamUrl, headers, attemptController);
+    if (!current()) {
+      void response.body?.cancel().catch(() => undefined);
       return false;
     }
-    if (!response.ok || !response.body) {
+    const mediaType = response.headers.get('Content-Type')?.split(';', 1)[0]?.trim().toLowerCase();
+    if (!response.ok || !response.body || mediaType !== 'text/event-stream') {
+      void response.body?.cancel().catch(() => undefined);
       if (response.status === 401 || response.status === 403) {
         this.forceTokenRefresh = true;
       } else if (response.status === 429) {
-        this.retryAfterOverrideMs = parseRetryAfterMs(
-          response.headers?.get?.('Retry-After') ?? null,
-        );
+        this.retryAfterOverrideMs = parseRetryAfterMs(response.headers.get('Retry-After'));
       }
-      throw new Error(`Notification SSE stream returned ${response.status}`);
+      throw new Error(`Invalid SSE response (HTTP ${response.status})`);
     }
 
-    const reconnecting = this.hasOpenedOnce || this.sawSiblingActivity;
-    this.hasOpenedOnce = true;
-    this.streamConnected = true;
-    this.streamHealthyState.set(true);
-    this.retryAttempt = 0;
-    this.retryAfterOverrideMs = null;
-    this.emitLeaderHeartbeat(true);
-
-    if (reconnecting) {
-      this.reconcileMessaging();
-      handlers.onReconnect?.();
-    } else {
-      handlers.onOpen?.();
-    }
+    this.streamEstablishedState.set(true);
+    let demonstrated = false;
+    let deadline = Date.now() + SSE_HANDSHAKE_TIMEOUT_MS;
+    const noteActivity = () => {
+      deadline = Date.now() + SSE_IDLE_TIMEOUT_MS;
+      const firstActivity = !demonstrated;
+      if (firstActivity) {
+        demonstrated = true;
+        const reconnecting = this.hasOpenedOnce || this.sawSiblingActivity;
+        this.hasOpenedOnce = true;
+        this.streamHealthyState.set(true);
+        this.retryAttempt = 0;
+        this.retryAfterOverrideMs = null;
+        if (reconnecting) {
+          this.reconcileMessaging();
+          handlers.onReconnect?.();
+        } else {
+          handlers.onOpen?.();
+        }
+      }
+      if (current()) this.emitLeaderHeartbeat(firstActivity);
+    };
 
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = '';
 
     try {
-      while (!signal.aborted) {
-        const { done, value } = await this.readChunkWithIdleTimeout(reader, attemptController);
-        if (done || signal.aborted || handlers.isCurrent?.() === false) {
-          break;
-        }
-        this.emitLeaderHeartbeat();
-        buffer += decoder.decode(value, { stream: true });
-        const parsed = parseSseFrames(buffer);
+      while (current()) {
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) throw new Error('Notification SSE heartbeat timeout');
+        const { done, value } = await this.readChunkWithIdleTimeout(
+          reader,
+          attemptController,
+          remaining,
+        );
+        if (!current()) break;
+        buffer += decoder.decode(value, { stream: !done });
+        const parsed = parseSseFrames(buffer, done);
         buffer = parsed.remainder;
+        if (buffer.length > SSE_MAX_REMAINDER)
+          throw new Error('Notification SSE frame exceeds the retained buffer limit');
+        if (parsed.heartbeat) noteActivity();
 
         for (const frame of parsed.events) {
+          if (!current()) break;
           if (frame.event === 'messaging.notice') {
             // Notices have no SSE cursor and the server never includes them in replay.
             if (frame.id) continue;
             try {
               const item = readMessagingNotice(JSON.parse(frame.data));
-              if (item && this.acceptMessagingNotice(item) && !signal.aborted) {
-                this.broadcast({ type: 'MESSAGING_NOTICE', item });
+              if (item) {
+                noteActivity();
+                if (current() && this.acceptMessagingNotice(item) && current())
+                  this.broadcast({ type: 'MESSAGING_NOTICE', item });
               }
             } catch {
               // Malformed notices cannot affect the Alerts stream.
@@ -606,7 +642,12 @@ export class NotificationStreamService {
             continue;
           }
           if (frame.event === 'messaging.refresh') {
-            if (this.acceptMessagingRevision(frame.data, frame.live === true, frame.history === true)) {
+            if (!/^\d{1,19}$/.test(frame.data)) continue;
+            noteActivity();
+            if (
+              current() &&
+              this.acceptMessagingRevision(frame.data, frame.live === true, frame.history === true)
+            ) {
               this.broadcast({
                 type: 'MESSAGING_REFRESH',
                 revision: frame.data,
@@ -616,41 +657,66 @@ export class NotificationStreamService {
             }
             continue;
           }
-          if (frame.id) {
-            this.lastEventId = frame.id;
-          }
           try {
             if (frame.event === 'relationship') {
               const rel = JSON.parse(frame.data) as RelationshipChangedDto;
               if (rel && typeof rel.userId === 'string') {
+                noteActivity();
+                if (!current()) break;
                 handlers.onRelationshipChanged?.(rel);
-                this.broadcast({ type: 'RELATIONSHIP_CHANGED', item: rel });
+                if (current()) this.broadcast({ type: 'RELATIONSHIP_CHANGED', item: rel });
               }
               continue;
             }
+            if (frame.event !== null && frame.event !== 'notification') continue;
             const payload = JSON.parse(frame.data) as NotificationDto;
             if (payload && typeof payload.id === 'string') {
+              noteActivity();
+              if (!current()) break;
+              if (frame.id !== null) this.lastEventId = frame.id || null;
               handlers.onNotification(payload, false);
-              this.broadcast({
-                type: 'NEW_NOTIFICATION',
-                item: payload,
-                ...(frame.id ? { eventId: frame.id } : {}),
-              });
+              if (current())
+                this.broadcast({
+                  type: 'NEW_NOTIFICATION',
+                  item: payload,
+                  ...(frame.id ? { eventId: frame.id } : {}),
+                });
             }
           } catch {
             // Ignore non-JSON frames (e.g. heartbeat comments).
           }
         }
+        if (done) break;
       }
     } finally {
+      attemptController.abort();
       reader.releaseLock();
     }
-    return true;
+    return demonstrated;
+  }
+
+  private async openResponse(
+    url: string,
+    headers: Record<string, string>,
+    controller: AbortController,
+  ): Promise<Response> {
+    const timer = setTimeout(() => controller.abort(), SSE_OPEN_TIMEOUT_MS);
+    try {
+      return await fetch(url, {
+        method: 'GET',
+        headers,
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   private async readChunkWithIdleTimeout(
     reader: ReadableStreamDefaultReader<Uint8Array>,
     attemptController: AbortController,
+    remaining: number,
   ): Promise<ReadableStreamReadResult<Uint8Array>> {
     let idleTimer: ReturnType<typeof setTimeout> | null = null;
     try {
@@ -660,7 +726,7 @@ export class NotificationStreamService {
           idleTimer = setTimeout(() => {
             attemptController.abort();
             reject(new Error('Notification SSE heartbeat timeout'));
-          }, SSE_IDLE_TIMEOUT_MS);
+          }, remaining);
         }),
       ]);
     } finally {
