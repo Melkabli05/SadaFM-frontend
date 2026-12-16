@@ -153,6 +153,21 @@ describe('ChatSocketService', () => {
     remove();
   });
 
+  it('recognizes scoped read events only when their cursor and projection match', async () => {
+    const socket = await connect();
+    const receive = vi.fn();
+    const remove = service.onRevision(receive);
+    const unreadSummary = { unreadMessages: 0, unreadConversations: 0, pendingRequests: 0, unseenRequests: 0 };
+    const item = { conversationId, status: 'ACTIVE', participant: { id: ticket },
+      lastActivityAt: '2026-12-16T18:00:00Z', unreadCount: 0 };
+    socket.frame({ type: 'revision', revision: 8, invalidateHistory: false, readConversationId: conversationId,
+      inboxState: { revision: 8, unreadSummary, item, lastReadSequence: 4 } });
+    expect(receive).toHaveBeenLastCalledWith(expect.objectContaining({ conversationId, readOnly: true }));
+    socket.frame({ type: 'revision', revision: 9, invalidateHistory: false, readConversationId: conversationId });
+    expect(receive).toHaveBeenLastCalledWith(expect.objectContaining({ conversationId: null, readOnly: false }));
+    remove();
+  });
+
   it('emits only valid, unexpired peer typing events', async () => {
     const socket = await connect();
     const expiresAt = Math.floor(Date.now() / 1000) + 5;
