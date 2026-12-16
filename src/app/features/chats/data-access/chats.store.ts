@@ -452,7 +452,7 @@ export class ChatsStore {
   }
 
   private call<T>(operation: Observable<T>, scope = this.accountRequests.signal): Promise<T> {
-    return firstValueFrom(operation.pipe(takeUntil(fromEvent(scope, 'abort'))));
+    return firstValueFrom(scope.aborted ? EMPTY : operation.pipe(takeUntil(fromEvent(scope, 'abort'))));
   }
 
   // Retry transient reads within
@@ -482,6 +482,12 @@ export class ChatsStore {
   }
 
   private revalidateHistoryPending = false;
+
+  private takePendingHistory() {
+    const pending = this.pendingHistory;
+    this.pendingHistory = null;
+    return pending;
+  }
 
   private queueRefresh(requests: boolean, history: HistoryRefresh, live: boolean, retry: boolean): void {
     const pending = this.pendingRefresh;
@@ -1165,8 +1171,7 @@ export class ChatsStore {
     } finally {
       if (epoch === this.historyEpoch) {
         busy.set(false);
-        const pending = this.pendingHistory;
-        this.pendingHistory = null;
+        const pending = this.takePendingHistory();
         if (pending) void this.fetchHistory('refresh', pending.live, pending.retry);
       }
     }
