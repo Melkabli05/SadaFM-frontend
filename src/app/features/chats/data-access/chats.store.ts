@@ -115,7 +115,10 @@ export function mergeChatMessages(existing: readonly ChatItem[], incoming: reado
   const sequence = (item: ChatItem) => item.sequence ?? Number.MAX_SAFE_INTEGER;
   // Live appends and in-place updates normally preserve server order.
   // Sort only when older pages or out-of-order acknowledgements require it.
-  if (ordered.some((item, index) => index > 0 && sequence(ordered[index - 1]!) > sequence(item))) {
+  if (ordered.some((item, index) => {
+    const previous = ordered[index - 1];
+    return previous !== undefined && sequence(previous) > sequence(item);
+  })) {
     ordered.sort((a, b) => sequence(a) - sequence(b));
   }
   return ordered;
@@ -772,7 +775,7 @@ export class ChatsStore {
       this.history.set(updated);
       if (updated.length >= MAX_HISTORY) this.olderCursor.set(null);
     }
-    this.serverSequence = incoming.at(-1)!.sequence;
+    this.serverSequence = incoming.at(-1)?.sequence ?? after;
     this.acknowledge(incoming);
     const count = additions.filter((message) => message.senderId !== this.account() && !message.deletedAt).length;
     if (announce && count)
@@ -1050,8 +1053,9 @@ export class ChatsStore {
     this.pendingHistory = null;
     this.historyError.set(null);
     this.historyRead.set({
-      query: { conversationId: id, beforeSequence: mode === 'older' ? cursor ?? undefined : undefined,
-        afterSequence: after ?? undefined, retry: after === null && retry },
+      query: after === null
+        ? { conversationId: id, beforeSequence: mode === 'older' ? cursor ?? undefined : undefined, retry }
+        : { conversationId: id, afterSequence: after, retry: false },
       mode, epoch: this.historyEpoch, denial, before: this.history(), cursor, after,
       live, expand, retry, messages: [], newestServer: 0, pages: 0,
     });
