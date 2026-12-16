@@ -14,11 +14,11 @@ import {
   defer,
   EMPTY,
   firstValueFrom,
+  fromEvent,
   map,
   of,
   type Observable,
   retry,
-  Subject,
   takeUntil,
   throwError,
   timeout,
@@ -182,8 +182,8 @@ function safeError(error: unknown, fallback: string): string {
 @Service()
 export class ChatsStore {
   private readonly api = inject(ChatsApi);
-  private readonly cancel$ = new Subject<void>();
-  private readonly cancelHistory$ = new Subject<void>();
+  private accountRequests = new AbortController();
+  private historyRequests = new AbortController();
   private epoch = 0;
   private historyEpoch = 0;
   private refreshQueued = false;
@@ -213,7 +213,7 @@ export class ChatsStore {
   readonly sendPermissionsChanged = this.permissionRevision.asReadonly();
   private readonly inboxFilterValue = signal<InboxFilter>({});
   private inboxGeneration = 0;
-  private readonly cancelInbox$ = new Subject<void>();
+  private inboxRequests = new AbortController();
   private readonly outbox = signal(new Map<string, ChatItem>());
   // A stale inbox refresh must not override an explicit read denial or confirmed block.
   private readonly denied = signal(new Map<string, symbol>());
@@ -383,12 +383,14 @@ export class ChatsStore {
     if (id === this.account()) return;
     this.epoch++;
     this.historyEpoch++;
-    this.cancelHistory$.next();
+    this.historyRequests.abort();
+    this.historyRequests = new AbortController();
     this.historyEstablished = false;
     this.serverSequence = null;
     this.watchSeed.set(null);
     this.watchedConversation = null;
-    this.cancel$.next();
+    this.accountRequests.abort();
+    this.accountRequests = new AbortController();
     this.account.set(id);
     this.permissionRevision.set(0);
     this.active.set(null);
@@ -408,7 +410,8 @@ export class ChatsStore {
     this.detailValue.set(null);
     this.inboxFilterValue.set({});
     this.inboxGeneration++;
-    this.cancelInbox$.next();
+    this.inboxRequests.abort();
+    this.inboxRequests = new AbortController();
     this.outbox.set(new Map());
     this.denied.set(new Map());
     this.knownStatus.set(null);
@@ -445,18 +448,18 @@ export class ChatsStore {
     if (id) void this.refresh();
   }
 
-  private call<T>(operation: Observable<T>): Promise<T> {
-    return firstValueFrom(operation.pipe(takeUntil(this.cancel$)));
+  private call<T>(operation: Observable<T>, scope = this.accountRequests.signal): Promise<T> {
+    return firstValueFrom(operation.pipe(takeUntil(fromEvent(scope, 'abort'))));
   }
 
-  // The SSE cursor represents transport, not application. Retry transient reads within
+  // Retry transient reads within
   // the existing coalesced reconciliation; never retry a write, permission denial, or rate limit.
   private reconcileRead<T>(
     operation: Observable<T>,
     current: () => boolean,
     retryTransient: boolean,
     onRetry?: () => void,
-    cancel?: Observable<void>,
+    scope = this.accountRequests.signal,
   ): Promise<T> {
     let source = defer(() => (current() ? operation : EMPTY));
     if (retryTransient) {
@@ -472,7 +475,7 @@ export class ChatsStore {
         }),
       );
     }
-    return this.call(cancel ? source.pipe(takeUntil(cancel)) : source);
+    return this.call(source, scope);
   }
 
   private liveRefreshPending = false;
@@ -655,7 +658,7 @@ export class ChatsStore {
         () => epoch === this.epoch && generation === this.inboxGeneration,
         retryTransient,
         undefined,
-        this.cancelInbox$,
+        this.inboxRequests.signal,
       );
       if (epoch !== this.epoch || generation !== this.inboxGeneration) return;
       const items = pageList(page.items);
@@ -736,7 +739,8 @@ export class ChatsStore {
       return;
     this.inboxFilterValue.set(filter);
     this.inboxGeneration++;
-    this.cancelInbox$.next();
+    this.inboxRequests.abort();
+    this.inboxRequests = new AbortController();
     this.loadingInbox.set(false);
     this.inboxCursor.set(null);
     this.inboxItems.set([]);
@@ -857,7 +861,8 @@ export class ChatsStore {
   async open(id: string | null): Promise<void> {
     if (!this.account() || id === this.active()) return;
     this.historyEpoch++;
-    this.cancelHistory$.next();
+    this.historyRequests.abort();
+    this.historyRequests = new AbortController();
     this.historyEstablished = false;
     this.serverSequence = null;
     this.watchSeed.set(null);
@@ -999,10 +1004,10 @@ export class ChatsStore {
       const attemptDelta = delta === id && !expand && denial === undefined && after !== null;
       if (attemptDelta) {
         try {
-          const page = await this.call(this.api.historyAfter(id, after).pipe(
-            timeout({ first: RECONCILE_READ_TIMEOUT_MS }),
-            takeUntil(this.cancelHistory$),
-          ));
+          const page = await this.call(
+            this.api.historyAfter(id, after).pipe(timeout({ first: RECONCILE_READ_TIMEOUT_MS })),
+            this.historyRequests.signal,
+          );
           if (!historyCurrent()) return false;
           if (page?.hasMore === false && Array.isArray(page.messages) &&
               this.history() === before && !this.revalidateHistoryPending && !this.historyDirty &&
@@ -1038,7 +1043,7 @@ export class ChatsStore {
         historyCurrent,
         retryTransient,
         silentRecovery,
-        this.cancelHistory$,
+        this.historyRequests.signal,
       );
       let messages = pageList(page.messages);
       const newestServer = Math.max(0, ...messages.map((row) => row.sequence));
@@ -1060,7 +1065,7 @@ export class ChatsStore {
           historyCurrent,
           retryTransient,
           silentRecovery,
-          this.cancelHistory$,
+          this.historyRequests.signal,
         );
         const batch = pageList(older.messages);
         if (pages === 1) messages = messages.slice();
@@ -1298,7 +1303,7 @@ export class ChatsStore {
       const epoch = this.historyEpoch;
       if (!id || !this.account() || this.activeStatus() !== 'ACTIVE') return of([]);
       return this.api.replyContext(id, messageId).pipe(
-        takeUntil(this.cancel$),
+        takeUntil(fromEvent(this.historyRequests.signal, 'abort')),
         map((result) => {
           if (
             epoch !== this.historyEpoch ||
