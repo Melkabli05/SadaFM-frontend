@@ -74,7 +74,7 @@ describe('private chat mutations', () => {
     http.verify({ ignoreCancelled: true });
   });
 
-  it('uses REST capabilities and socket edit and personal/shared delete commands', () => {
+  it('uses REST capabilities and socket edit and personal/shared delete commands', async () => {
     api.messageActions('thread', 'm1').subscribe();
     http.expectOne({ method: 'GET', url: `${url}/m1/actions` }).flush({
       canEdit: true,
@@ -82,13 +82,15 @@ describe('private chat mutations', () => {
       canDeleteForEveryone: true,
       editedAt: serverTimestamp,
     });
-    api.editMessage('thread', 'm1', 'Revised', serverTimestamp).subscribe();
+    const edited = api.editMessage('thread', 'm1', 'Revised', serverTimestamp);
     const update = commands.expectOne('EDIT');
     expect(update.command).toEqual({ operation: 'EDIT', conversationId: 'thread', messageId: 'm1', edit: { text: 'Revised', expectedEditedAt: serverTimestamp } });
     update.flush({ editedAt: serverTimestamp });
+    await expect(edited).resolves.toEqual({ editedAt: serverTimestamp });
     for (const scope of ['for-me', 'for-everyone'] as const) {
-      api.deleteMessage('thread', 'm1', scope).subscribe();
+      const deleted = api.deleteMessage('thread', 'm1', scope);
       commands.expectOne(scope === 'for-me' ? 'DELETE_FOR_ME' : 'DELETE_FOR_EVERYONE').flush(undefined);
+      await deleted;
     }
   });
 
