@@ -122,6 +122,41 @@ describe('ChatsStore', () => {
     http.expectNone(url);
   });
 
+  it('loads a bootstrap snapshot instead of a separate first inbox page', async () => {
+    store.setRequestsVisible(false);
+    store.setAccount('me', true);
+    TestBed.tick();
+    const summary = { unreadMessages: 1, unreadConversations: 1, pendingRequests: 0, unseenRequests: 0 };
+    http.expectOne(`${conversation}/bootstrap`).flush({
+      revision: 7, unreadSummary: summary,
+      conversations: { items: [row], nextBeforeActivityAt: null, nextBeforeConversationId: null },
+    });
+    await settleResources();
+    expect(store.inbox()).toEqual([row]);
+    expect(store.inboxBootstrap()?.unreadSummary).toEqual(summary);
+    http.expectNone(conversation);
+    http.expectNone(requests);
+  });
+
+  it('applies visible edits, reactions and personal hides without reloading history', async () => {
+    await connected();
+    const edited = { ...message(2, 'existing', 'peer'), kind: 'TEXT' as const, text: 'Edited',
+      editedAt: '2026-12-16T18:00:00Z' };
+    const mutation = { conversationId: 'room', messageId: edited.id, message: edited };
+    expect(store.applyLiveMutation('another', mutation)).toBe(false);
+    expect(store.applyLiveMutation('me', mutation)).toBe(true);
+    expect(store.messages()[0]?.text).toBe('Edited');
+    expect(store.applyLiveMutation('me', { ...mutation, message: { ...edited,
+      reactions: [{ emoji: '👍', count: 1, reactedByMe: false }] } })).toBe(true);
+    expect(store.messages()[0]?.reactions).toEqual([{ emoji: '👍', count: 1, reactedByMe: false }]);
+    expect(store.applyLiveMutation('me', { ...mutation, message: null })).toBe(true);
+    expect(store.messages()).toEqual([]);
+    await settleResources();
+    http.expectNone(url);
+    http.expectNone(conversation);
+    http.expectNone(requests);
+  });
+
   it('opens a snapshot-capable thread with one read and adopts its permissions', async () => {
     store.setRequestsVisible(false);
     store.setAccount('me');
