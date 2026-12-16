@@ -790,6 +790,19 @@ describe('ChatsStore', () => {
     expect(store.incomingAnnouncement()).toEqual({ count: 1, revision: 1 });
   });
 
+  it('batches ordinary live inbox hints without reading history or requests', async () => {
+    await connected();
+    store.scheduleLiveInboxSync();
+    store.scheduleLiveInboxSync();
+    await settleResources();
+    http.expectNone(conversation);
+    await new Promise<void>((resolve) => setTimeout(resolve, 270));
+    await settleResources();
+    http.expectOne(conversation).flush({ items: [row] });
+    http.expectNone(url);
+    http.expectNone(requests);
+  });
+
   it('applies a complete watched append without an HTTP history read, deduplicating overlap', async () => {
     await connected();
     const peer = message(3, 'live-peer', 'peer');
