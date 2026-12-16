@@ -214,8 +214,10 @@ export class MessagingAttentionService {
     this.destroyRef.onDestroy(() => modalObserver.disconnect());
 
     const syncForeground = () => {
-      this.foreground.set(this.isForeground());
-      if (this.foreground()) this.invalidateUnread();
+      const wasForeground = this.foreground();
+      const foreground = this.isForeground();
+      this.foreground.set(foreground);
+      if (foreground && !wasForeground) this.invalidateUnread();
     };
     syncForeground();
     const lifecycle = new AbortController();
@@ -246,10 +248,13 @@ export class MessagingAttentionService {
       const account = this.account();
       const revision = this.stream.messagingRefresh();
       const healthy = this.stream.streamHealthy();
-      this.scope();
-      if (account && account === previousAccount) this.invalidateUnread();
-      if (revision !== previousRevision || (healthy && !wasHealthy))
-        untracked(() => this.revalidateBanner());
+      const changed = revision !== previousRevision || (healthy && !wasHealthy);
+      if (changed) {
+        untracked(() => {
+          if (account && account === previousAccount) this.invalidateUnread();
+          this.revalidateBanner();
+        });
+      }
       previousRevision = revision;
       wasHealthy = healthy;
       previousAccount = account;
