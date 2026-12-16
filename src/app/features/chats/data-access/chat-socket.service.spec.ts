@@ -84,12 +84,13 @@ describe('ChatSocketService', () => {
 
   it('correlates command acknowledgements and detects revision gaps', async () => {
     const socket = await connect();
-    const result = service.command({ operation: 'READ', conversationId, read: { throughSequence: 4 } });
+    const result = vi.fn();
+    service.command({ operation: 'READ', conversationId, read: { throughSequence: 4 } }, result);
     TestBed.tick();
     const sent = JSON.parse(socket.send.mock.calls[0]![0]);
     expect(sent.operation).toBe('READ');
     socket.frame({ type: 'ack', requestId: sent.requestId, status: 200, body: { read: 4 } });
-    await expect(result).resolves.toEqual({ read: 4 });
+    expect(result).toHaveBeenCalledExactlyOnceWith({ ok: true, value: { read: 4 } });
     socket.frame({ type: 'revision', revision: 8, invalidateHistory: false, conversationId });
     expect(service.messagingConversation()).toBe(conversationId);
     const history = service.messagingHistoryRevision();
@@ -100,14 +101,15 @@ describe('ChatSocketService', () => {
 
   it('ignores malformed acknowledgements and settles only a valid matching response', async () => {
     const socket = await connect();
-    const result = service.command({ operation: 'PING' });
+    const result = vi.fn();
+    service.command({ operation: 'PING' }, result);
     const frame = JSON.parse(socket.send.mock.calls[0]![0]);
     socket.frame({ type: 'ack', requestId: frame.requestId, status: '200', body: { revision: 99 } });
     socket.frame({ type: 'ack', requestId: frame.requestId, status: 200, retryAfter: 5 });
     socket.frame({ type: 'ack', requestId: frame.requestId, status: 700 });
     socket.frame({ type: 'ack', requestId: ticket, status: 200, body: { revision: 99 } });
     socket.frame({ type: 'ack', requestId: frame.requestId, status: 200, body: { revision: 8 } });
-    await expect(result).resolves.toEqual({ revision: 8 });
+    expect(result).toHaveBeenCalledExactlyOnceWith({ ok: true, value: { revision: 8 } });
   });
 
   it('emits complete scoped updates only for consecutive non-invalidating revisions', async () => {
@@ -162,23 +164,26 @@ describe('ChatSocketService', () => {
   });
 
   it('rejects commands when disconnected and cancels a pending acknowledgement', async () => {
-    await expect(service.command({ operation: 'PING' })).rejects.toMatchObject({ status: 0 });
+    const offline = vi.fn();
+    service.command({ operation: 'PING' }, offline);
+    expect(offline).toHaveBeenCalledExactlyOnceWith({ ok: false, error: expect.objectContaining({ status: 0 }) });
     const socket = await connect();
     const abort = new AbortController();
-    const result = service.command({ operation: 'READ', conversationId, read: { throughSequence: 4 } }, abort.signal);
+    const result = vi.fn();
+    service.command({ operation: 'READ', conversationId, read: { throughSequence: 4 } }, result, abort.signal);
     abort.abort();
-    await expect(result).rejects.toMatchObject({ status: 0 });
+    expect(result).toHaveBeenCalledExactlyOnceWith({ ok: false, error: expect.objectContaining({ status: 0 }) });
     expect(socket.send).toHaveBeenCalledTimes(1);
   });
 
   it('rejects pending writes on logout rather than replaying them', async () => {
     const socket = await connect();
-    const result = service.command({ operation: 'SEND', conversationId, send: { clientMessageId: ticket, text: 'Hello' } });
-    const rejected = expect(result).rejects.toMatchObject({ status: 0 });
+    const result = vi.fn();
+    service.command({ operation: 'SEND', conversationId, send: { clientMessageId: ticket, text: 'Hello' } }, result);
     TestBed.tick();
     accountId.set(null);
     TestBed.tick();
-    await rejected;
+    expect(result).toHaveBeenCalledExactlyOnceWith({ ok: false, error: expect.objectContaining({ status: 0 }) });
     expect(socket.close).toHaveBeenCalled();
     expect(socket.send).toHaveBeenCalledTimes(1);
     expect(service.streamHealthy()).toBe(false);
