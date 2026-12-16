@@ -635,10 +635,17 @@ export class ChatsPage {
     // Consume every live append before the coalesced signal effect handles the inbox.
     let appliedRevision = 0;
     let watched: { account: string; conversation: string } | null = null;
+    let watchRequested = false;
     this.stream.messageUpdates.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((event) => {
-      if (watched?.account === event.account && watched.conversation === event.conversationId &&
-          this.store.applyLiveUpdates(event.account, event.conversationId, event.updates))
+      if (watched?.account !== event.account || watched.conversation !== event.conversationId) return;
+      if (this.store.applyLiveUpdates(event.account, event.conversationId, event.updates)) {
         appliedRevision = event.revision;
+      } else {
+        // A server cursor may advance even if our local history was busy. Do not accept later
+        // windows until recovery re-registers WATCH from our own cursor.
+        this.store.setWatchReady(event.account, event.conversationId, false);
+        watched = null;
+      }
     });
 
     // Register the active thread only once per recovered history window/socket connection.
@@ -646,18 +653,25 @@ export class ChatsPage {
       const scope = this.activeThreadScope();
       const seed = this.store.watchAfter();
       watched = null;
-      if (!this.stream.streamHealthy()) return;
+      if (!this.stream.streamHealthy()) {
+        watchRequested = false;
+        return;
+      }
       if (!scope || seed === null) {
+        if (!watchRequested) return;
+        watchRequested = false;
         const request = this.stream.command<void>({ operation: 'UNWATCH' }).subscribe({ error: () => undefined });
         onCleanup(() => request.unsubscribe());
         return;
       }
+      watchRequested = true;
       const request = this.stream.command<MessageUpdates>({
         operation: 'WATCH', conversationId: scope.conversation, afterSequence: seed.afterSequence,
       }).subscribe({
         next: (updates) => {
           if (this.store.applyLiveUpdates(scope.account, scope.conversation, updates, false)) {
             watched = scope;
+            this.store.setWatchReady(scope.account, scope.conversation, true);
           } else if (updates?.hasMore && this.store.activeId() === scope.conversation) {
             this.store.onSync(false, true, false, true);
           }
@@ -667,6 +681,7 @@ export class ChatsPage {
       });
       onCleanup(() => {
         watched = null;
+        this.store.setWatchReady(scope.account, scope.conversation, false);
         request.unsubscribe();
       });
     });
@@ -690,7 +705,8 @@ export class ChatsPage {
           // Ordinary live frames aren't permission changes. A restriction uses a history
           // invalidation, and a silent reconciliation or pending thread still rechecks.
           const scoped = single && !needsDetails && this.stream.messagingConversation();
-          const historyApplied = single && !needsDetails && appliedRevision === revision;
+          const historyApplied = single && !needsDetails && scoped === this.store.activeId() &&
+            watched?.conversation === scoped && appliedRevision === revision;
           this.store.onSync(
             live, refreshHistory,
             !scoped && (needsDetails || this.requestsVisible()),
