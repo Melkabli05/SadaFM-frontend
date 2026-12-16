@@ -917,7 +917,7 @@ describe('ChatsStore', () => {
     http.expectOne(url + '/after?afterSequence=2').flush({
       messages: [message(3, 'older-peer', 'peer'), saved], hasMore: false,
     });
-    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    await settleResources();
     expect(store.messages().map((row) => row.sequence)).toEqual([2, 3, 4]);
     expect(store.incomingAnnouncement().count).toBe(1);
   });
@@ -944,7 +944,7 @@ describe('ChatsStore', () => {
     await settleResources();
     TestBed.tick();
     http.expectOne(url).flush({ messages: [message(39, 'latest', 'peer'), saved], nextBeforeSequence: 39 });
-    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    await settleResources();
     expect(store.messages().map((row) => row.sequence)).toEqual([39, 40]);
     store.onSync({ announceIncoming: true, includeRequests: false, deltaConversationId: 'room' });
     await settleResources();
@@ -1229,8 +1229,9 @@ describe('ChatsStore', () => {
     TestBed.tick();
     const page = http.expectOne(`${url}?beforeSequence=2`);
     store.setAccount('different-account');
-    expect(page.cancelled).toBe(true);
+    expect(store.messages()).toEqual([]);
     await settleResources();
+    expect(page.cancelled).toBe(true);
     expect(store.draft()).toBe('');
     expect(store.messages()).toEqual([]);
     expect(store.inbox()).toEqual([]);
