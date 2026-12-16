@@ -30,9 +30,9 @@ export class ChatCommandTestTransport {
 
   expectOne<O extends ChatCommand['operation']>(operation: O) {
     const matches = this.requests.filter((request) => request.command.operation === operation);
-    if (matches.length !== 1)
+    const [request] = matches;
+    if (matches.length !== 1 || !request)
       throw new Error(`Expected one ${operation} command, found ${matches.length}`);
-    const request = matches[0]!;
     this.requests.splice(this.requests.indexOf(request), 1);
     return {
       command: request.command as Extract<ChatCommand, { operation: O }>,
@@ -48,7 +48,8 @@ export class ChatCommandTestTransport {
 
   expectNone(...operations: ChatCommand['operation'][]): void {
     const pending = this.requests.filter((request) => operations.includes(request.command.operation));
-    if (pending.length) throw new Error('Unexpected socket command: ' + pending[0]!.command.operation);
+    const [unexpected] = pending;
+    if (unexpected) throw new Error('Unexpected socket command: ' + unexpected.command.operation);
   }
 
   verify(): void {
