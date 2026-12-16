@@ -12,7 +12,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { rxResource } from '@angular/core/rxjs-interop';
 import {
   firstValueFrom,
   fromEvent,
@@ -159,6 +159,7 @@ export class MessagingAttentionService {
   private readonly openingState = signal(false);
   readonly opening = this.openingState.asReadonly();
   private previewRequest?: AbortController;
+  private readonly lifetime = new AbortController();
   private alertAudio: HTMLAudioElement | undefined;
   private lastSound = 0;
   private readonly interacting = signal(false);
@@ -233,6 +234,7 @@ export class MessagingAttentionService {
     }, { signal: lifecycle.signal });
     this.destroyRef.onDestroy(() => {
       lifecycle.abort();
+      this.lifetime.abort();
       this.leaseRequest?.abort();
     });
 
@@ -463,9 +465,7 @@ export class MessagingAttentionService {
     }
     this.openingState.set(true);
     try {
-      const detail = await firstValueFrom(
-        this.chatsApi.details(item.notice.conversationId).pipe(timeout(8_000)),
-      );
+      const detail = await this.chatsApi.details(item.notice.conversationId, { timeoutMs: 8000, signal: this.lifetime.signal });
       if (
         item.account !== this.account() ||
         this.router.url !== priorUrl ||
@@ -498,9 +498,7 @@ export class MessagingAttentionService {
   private revalidateBanner(): void {
     const item = this.banner();
     if (!item || item.grouped || this.opening()) return;
-    void firstValueFrom(this.chatsApi
-      .details(item.notice.conversationId)
-      .pipe(timeout(8_000), takeUntilDestroyed(this.destroyRef)))
+    void this.chatsApi.details(item.notice.conversationId, { timeoutMs: 8000, signal: this.lifetime.signal })
       .then((detail) => {
           if (this.current()?.notice.id !== item.notice.id || item.account !== this.account())
             return;
