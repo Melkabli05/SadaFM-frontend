@@ -315,7 +315,7 @@ export class ChatsApi {
   }
 
   advanceRead(id: string, throughSequence: number) {
-    return this.http.put<{ lastReadSequence: number }>(
+    return this.http.put<{ lastReadSequence: number; unreadCount?: number }>(
       `${this.conversation(id)}/read`,
       { throughSequence },
       { transferCache: false },

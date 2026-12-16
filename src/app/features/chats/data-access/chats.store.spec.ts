@@ -940,6 +940,50 @@ describe('ChatsStore', () => {
     http.expectNone(`${conversation}/room/read`);
   });
 
+  it('uses the authoritative read acknowledgement without a second inbox GET', async () => {
+    await connected();
+    const reading = store.markRead(2);
+    http.expectOne(`${conversation}/room/read`).flush({ lastReadSequence: 2, unreadCount: 0 });
+    await reading;
+    expect(store.inbox()[0]).toMatchObject({ unreadCount: 0 });
+    expect(store.recentInbox()[0]).toMatchObject({ unreadCount: 0 });
+    http.expectNone(conversation);
+  });
+
+  it('removes a cleared unread-only row without discarding its normal cached preview', async () => {
+    await connected();
+    store.setInboxFilter({ unreadOnly: true });
+    http
+      .expectOne((req) => req.url === conversation && req.params.get('unreadOnly') === 'true')
+      .flush({ items: [row] });
+    await Promise.resolve();
+    const reading = store.markRead(2);
+    http.expectOne(`${conversation}/room/read`).flush({ lastReadSequence: 2, unreadCount: 0 });
+    await reading;
+    expect(store.inbox()).toEqual([]);
+    expect(store.recentInbox()[0]).toMatchObject({ unreadCount: 0 });
+    http.expectNone((req) => req.url === conversation);
+  });
+
+  it('does not overwrite a newer inbox snapshot with an older read acknowledgement', async () => {
+    await connected();
+    const reading = store.markRead(2);
+    const read = http.expectOne(`${conversation}/room/read`);
+    const refresh = store.refresh();
+    const newer = { ...row, unreadCount: 2 };
+    lists([newer]);
+    http
+      .expectOne(url)
+      .flush({ messages: [message(2, 'existing', 'peer'), message(3, 'newest', 'peer')] });
+    await refresh;
+    read.flush({ lastReadSequence: 2, unreadCount: 0 });
+    await Promise.resolve();
+    expect(store.inbox()[0]?.unreadCount).toBe(2);
+    http.expectOne(conversation).flush({ items: [newer] });
+    await reading;
+    expect(store.inbox()[0]?.unreadCount).toBe(2);
+  });
+
   it('loads older messages using a server cursor and never marks inbox browsing read', async () => {
     await connected();
     http.expectNone(`${conversation}/room/read`);

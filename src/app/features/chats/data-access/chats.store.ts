@@ -1521,6 +1521,19 @@ export class ChatsStore {
     }
   }
 
+  private withUnreadCount(
+    items: InboxItem[],
+    id: string,
+    unreadCount: number,
+    unreadOnly = false,
+  ): InboxItem[] {
+    const row = items.find((item) => item.conversationId === id && item.status === 'ACTIVE');
+    if (!row) return items;
+    if (unreadOnly && unreadCount === 0) return items.filter((item) => item !== row);
+    if (row.unreadCount === unreadCount) return items;
+    return items.map((item) => (item === row ? { ...row, unreadCount } : item));
+  }
+
   async markRead(throughSequence: number): Promise<void> {
     const id = this.active();
     const account = this.account();
@@ -1541,12 +1554,36 @@ export class ChatsStore {
       }
       return;
     }
+    const inbox = this.inbox();
+    const recent = this.recentInbox();
+    const inboxGeneration = this.inboxGeneration;
     this.advancePending.set(id, throughSequence);
     try {
-      const { lastReadSequence } = await this.call(this.api.advanceRead(id, throughSequence));
+      const { lastReadSequence, unreadCount } = await this.call(
+        this.api.advanceRead(id, throughSequence),
+      );
       if (epoch !== this.epoch) return;
+      if (lastReadSequence < (this.advanced.get(id) ?? 0)) return;
       this.rememberReadCursor(id, lastReadSequence);
-      await this.fetchInbox(false);
+      // A newer inbox snapshot or search may include activity that this receipt did not see.
+      if (
+        unreadCount !== undefined &&
+        Number.isSafeInteger(unreadCount) &&
+        unreadCount >= 0 &&
+        !this.loadingInbox() &&
+        inboxGeneration === this.inboxGeneration &&
+        this.inbox() === inbox &&
+        this.recentInbox() === recent &&
+        !this.denied().has(id)
+      ) {
+        this.inboxItems.set(
+          this.withUnreadCount(inbox, id, unreadCount, this.inboxFilter().unreadOnly),
+        );
+        this.recentInboxValue.set(this.withUnreadCount(recent, id, unreadCount));
+      } else {
+        // Old backends omit the count. Keep the existing authoritative fallback.
+        await this.fetchInbox(false);
+      }
     } catch {
       // A failure leaves unread counts unchanged; a later visibility/reconnect can retry.
     } finally {
