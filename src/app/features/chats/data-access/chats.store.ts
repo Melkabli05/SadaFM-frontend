@@ -82,9 +82,14 @@ export function mergeChatMessages(existing: readonly ChatItem[], incoming: reado
     const key = keyOf(message);
     keyed.set(key, { ...message, key, delivery: 'sent' });
   }
-  return [...keyed.values()].sort(
-    (a, b) => (a.sequence ?? Number.MAX_SAFE_INTEGER) - (b.sequence ?? Number.MAX_SAFE_INTEGER),
-  );
+  const ordered = [...keyed.values()];
+  const sequence = (item: ChatItem) => item.sequence ?? Number.MAX_SAFE_INTEGER;
+  // Live appends and in-place updates normally preserve server order.
+  // Sort only when older pages or out-of-order acknowledgements require it.
+  if (ordered.some((item, index) => index > 0 && sequence(ordered[index - 1]!) > sequence(item))) {
+    ordered.sort((a, b) => sequence(a) - sequence(b));
+  }
+  return ordered;
 }
 
 function minimumSequence(messages: readonly ChatMessage[]): number {
@@ -201,6 +206,7 @@ export class ChatsStore {
   // A stale inbox refresh must not override an explicit read denial or confirmed block.
   private readonly denied = signal(new Map<string, symbol>());
   private readonly history = signal<ChatItem[]>([]);
+  private readonly historyKeys = computed(() => new Set(this.history().map((item) => item.key)));
   private readonly visibleReactionMessages = computed(() => {
     const rows = new Map<string, ChatItem>();
     for (const row of this.history()) {
@@ -335,7 +341,7 @@ export class ChatsStore {
     const pending = [...outbox.values()].filter((item) => item.conversationId === active);
     if (!pending.length) return confirmed;
 
-    const seen = new Set(history.map((item) => item.key));
+    const seen = this.historyKeys();
     return [...confirmed, ...pending.filter((item) => !seen.has(item.key))];
   });
 
