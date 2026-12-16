@@ -319,6 +319,7 @@ export class ChatsStore {
     source: this.inboxScope,
     computation: (): Pick<InboxPage, 'nextBeforeActivityAt' | 'nextBeforeConversationId'> | null => null,
   });
+  private readonly requestsVisible = signal(false);
   private readonly requestsAfter = linkedSignal({
     source: this.account,
     computation: (): Pick<RequestPage, 'nextExpiresAt' | 'nextConversationId'> | null => null,
@@ -347,7 +348,7 @@ export class ChatsStore {
   });
   readonly requestsResource = httpResource<RequestPage>(() => {
     const cursor = this.requestsAfter();
-    return this.account() ? this.api.pendingPageRequest(
+    return this.account() && this.requestsVisible() ? this.api.pendingPageRequest(
       cursor?.nextExpiresAt ?? undefined, cursor?.nextConversationId ?? undefined,
     ) : undefined;
   }, {
@@ -864,7 +865,7 @@ export class ChatsStore {
   }
 
   private fetchRequests(appendPage: boolean): void {
-    if (!this.account() || this.loadingRequests()) return;
+    if (!this.account() || !this.requestsVisible() || this.loadingRequests()) return;
     if (appendPage) {
       const cursor = this.requestsCursor();
       if (cursor) this.requestsAfter.set(cursor);
@@ -991,8 +992,14 @@ export class ChatsStore {
   loadMoreInbox() {
     return this.fetchInbox(true);
   }
+  setRequestsVisible(visible: boolean): void {
+    if (this.requestsVisible() === visible) return;
+    if (!visible) this.requestsAfter.set(null);
+    this.requestsVisible.set(visible);
+  }
+
   reloadRequests(): void {
-    return this.fetchRequests(false);
+    this.fetchRequests(false);
   }
 
   loadMoreRequests() {
