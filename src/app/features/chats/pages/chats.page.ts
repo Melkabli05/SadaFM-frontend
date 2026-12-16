@@ -9,6 +9,8 @@ import {
   TemplateRef,
   DestroyRef,
   afterRenderEffect,
+  afterNextRender,
+  Injector,
   computed,
   effect,
   inject,
@@ -35,7 +37,11 @@ import {
   ChatsApi,
   MESSAGE_MAX_LENGTH,
   type ReportReason,
+  type ChatReactionEmoji,
+  type ChatReply,
   type ConversationMuteDuration,
+  type MessageActionCapabilities,
+  type MessageDeleteScope,
   type Participant,
 } from '../data-access/chats.api';
 import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
@@ -49,6 +55,7 @@ import { ChatsAvailability } from '../../../core/services/chats-availability';
 import { NotificationStreamService } from '../../notifications/data-access/notification-stream.service';
 import { ChatsStore, type ChatItem } from '../data-access/chats.store';
 import { ChatGifMedia } from '../ui/chat-gif-media/chat-gif-media';
+import { DeleteChatMessageDialog } from '../ui/delete-chat-message-dialog';
 import { ChatVoiceNote } from '../ui/chat-voice-note';
 import { PrivateChatAttention } from '../../../core/services/private-chat-attention';
 import { BrowserStorage } from '../../../core/services/browser-storage';
@@ -69,7 +76,27 @@ import { KlipyGifSearch } from '../../../shared/data-access/klipy-gifs';
 import type { GifItem } from '../../../shared/models/gif.model';
 import type { VoiceDraft } from '../../../shared/ui/voice-message/voice-recorder';
 
+const CHAT_REACTION_OPTIONS = [
+  { emoji: '❤️', label: 'Heart' },
+  { emoji: '👍', label: 'Thumbs up' },
+  { emoji: '😂', label: 'Laugh' },
+  { emoji: '👏', label: 'Clap' },
+  { emoji: '😊', label: 'Smile' },
+  { emoji: '🔥', label: 'Fire' },
+] as const;
+
 type InboxView = 'all' | 'unread' | 'requests';
+interface MutationTarget {
+  readonly account: string;
+  readonly conversation: string;
+  readonly message: string;
+}
+interface EditSession {
+  readonly target: MutationTarget;
+  readonly text: string;
+  readonly expectedEditedAt: string | null;
+  readonly conflict?: boolean;
+}
 
 @Component({
   selector: 'app-chats-page',
@@ -120,6 +147,7 @@ export class ChatsPage {
   private readonly liveAnnouncer = inject(LiveAnnouncer);
   private readonly overlay = inject(OverlayContainer);
   private readonly dialog = inject(MatDialog);
+  private readonly renderInjector = inject(Injector);
   private readonly bottomSheet = inject(MatBottomSheet);
   private readonly profiles = inject(ProfilePreviewService);
   private readonly relations = inject(SocialRelationshipStore);
@@ -180,8 +208,19 @@ export class ChatsPage {
       'What language are you working on?',
     ];
   });
+  readonly replyContext = signal<{ messages: ChatItem[]; target: string } | null>(null);
+  readonly contextLoading = signal(false);
+  private contextRequest = 0;
+  private focusReplyTarget: string | null = null;
+  private returnReplyFocus: string | null = null;
+  private pendingFocusReturn: string | null = null;
+  private contextScrollPosition = 0;
+  private wasDocking = true;
+  private readonly renderedMessages = computed(
+    () => this.replyContext()?.messages ?? this.store.messages(),
+  );
   readonly messageRows = computed(() =>
-    groupMessages(this.store.messages(), this.firstUnreadMessage()),
+    groupMessages(this.renderedMessages(), this.firstUnreadMessage()),
   );
   private readonly unreadSnapshot = signal<{
     thread: string;
@@ -189,6 +228,7 @@ export class ChatsPage {
     cursor: number | null;
   } | null>(null);
   readonly firstUnreadMessage = computed(() => {
+    if (this.replyContext()) return null;
     const snapshot = this.unreadSnapshot(),
       items = this.store.messages();
     if (
@@ -359,7 +399,7 @@ export class ChatsPage {
     () =>
       this.id() === this.store.activeId() &&
       this.store.activeStatus() === 'ACTIVE' &&
-      this.store.messages().some((msg) => this.canActOnMessage(msg)),
+      this.renderedMessages().some((msg) => this.canActOnMessage(msg)),
   );
   private readonly messageActionsToggle = viewChild<MatMenuTrigger>('messageActionsToggle');
   private messageHold?: {
@@ -446,6 +486,25 @@ export class ChatsPage {
   readonly composerScope = computed(() =>
     this.canSend() ? `${this.store.accountId()}:${this.id()}` : '',
   );
+  readonly editMessage = linkedSignal({
+    source: () => this.composerScope(),
+    computation: (): EditSession | null => null,
+  });
+  readonly savingEdit = signal(false);
+  readonly deletingMessage = signal(false);
+  readonly composerText = computed(() => this.editMessage()?.text ?? this.store.draft());
+  private readonly mutationTarget = signal<MutationTarget | null>(null);
+  private readonly mutationActions = rxResource({
+    params: () => {
+      const target = this.mutationTarget();
+      return target && this.mutationScopeCurrent(target) ? target : undefined;
+    },
+    stream: ({ params }) =>
+      this.api.messageActions(params.conversation, params.message).pipe(
+        map((actions) => ({ target: params, actions })),
+        catchError(() => of({ target: params, actions: null })),
+      ),
+  });
   readonly voiceLimits = computed(() => {
     const capabilities = this.media();
     if (
@@ -476,11 +535,15 @@ export class ChatsPage {
       const loaded = this.directRequest.value();
       if (loaded) untracked(() => this.store.adoptPendingRequest(loaded.account, loaded.request));
     });
+    let lastHistoryRevision = 0;
     effect(() => {
       const revision = this.stream.messagingRefresh();
+      const historyRevision = this.stream.messagingHistoryRevision?.() ?? 0;
+      const refreshHistory = historyRevision !== lastHistoryRevision;
+      lastHistoryRevision = historyRevision;
       if (revision > 0 && this.availability.accountId()) {
         untracked(() => {
-          this.store.onSync(this.stream.messagingRefreshLive?.() === true);
+          this.store.onSync(this.stream.messagingRefreshLive?.() === true, refreshHistory);
           this.scheduleDetailsRefresh();
         });
       }
@@ -500,12 +563,22 @@ export class ChatsPage {
       this.id();
       this.reportNotice.set('');
       this.messageActionsMode.set(false);
+      this.replyContext.set(null);
+      this.contextLoading.set(false);
+      this.contextRequest++;
+      this.focusReplyTarget = this.returnReplyFocus = this.pendingFocusReturn = null;
       this.cancelMessageHold();
       this.openedMessageMenu?.trigger.closeMenu();
     });
     effect(() => {
+      if (this.store.activeStatus() !== 'ACTIVE') {
+        this.replyContext.set(null);
+        this.contextLoading.set(false);
+      }
+    });
+    effect(() => {
       const active = this.hasMessageActions();
-      const items = this.store.messages();
+      const items = this.renderedMessages();
       if (!active) this.messageActionsMode.set(false);
       const menu = this.openedMessageMenu;
       if (
@@ -721,7 +794,32 @@ export class ChatsPage {
         this.heading()?.nativeElement.focus({ preventScroll: true });
       }
       this.markReviewedRequest();
+      const around = this.replyContext();
       if (!el || !this.id()) return;
+      if (this.focusReplyTarget) {
+        const target = Array.from(el.querySelectorAll<HTMLElement>('[data-message-id]')).find(
+          (row) => row.dataset['messageId'] === this.focusReplyTarget,
+        );
+        this.focusReplyTarget = null;
+        if (target) {
+          this.docking = false;
+          target.scrollIntoView({ block: 'center', behavior: 'instant' });
+          target.focus({ preventScroll: true });
+        }
+        return;
+      }
+      if (around) return;
+      if (this.pendingFocusReturn) {
+        const key = this.pendingFocusReturn;
+        this.pendingFocusReturn = null;
+        this.docking = this.wasDocking;
+        el.scrollTop = this.contextScrollPosition;
+        const source = Array.from(el.querySelectorAll<HTMLButtonElement>('[data-quote-key]')).find(
+          (button) => button.dataset['quoteKey'] === key,
+        );
+        (source ?? el).focus({ preventScroll: true });
+        return;
+      }
       if (this.restoreDistance !== undefined && !this.store.loadingHistory() && entries.length) {
         el.scrollTop = Math.max(0, el.scrollHeight - el.clientHeight - this.restoreDistance);
         this.restoreDistance = undefined;
@@ -789,6 +887,7 @@ export class ChatsPage {
 
   onScroll(el: HTMLElement): void {
     this.cancelMessageHold();
+    if (this.replyContext()) return;
     const distance = el.scrollHeight - el.clientHeight - el.scrollTop;
     this.docking = distance <= 64;
     const id = this.id();
@@ -898,6 +997,7 @@ export class ChatsPage {
 
   private markVisible(el: HTMLElement): void {
     if (
+      this.replyContext() ||
       !this.supportBrowser ||
       !this.doc.hasFocus() ||
       this.doc.visibilityState !== 'visible' ||
@@ -988,12 +1088,14 @@ export class ChatsPage {
 
   send(text: string): void {
     if (this.offline() || !this.canSend() || !text) return;
+    this.backToLatest(false);
     this.docking = true;
     this.unseen.set(false);
     void this.store.send(text);
   }
   sendGif(gif: GifItem): void {
     if (!this.canSend() || this.offline() || !this.media()?.gif || !gif.providerId) return;
+    this.backToLatest(false);
     this.docking = true;
     this.unseen.set(false);
     void this.store.sendGif(gif.providerId, {
@@ -1019,6 +1121,7 @@ export class ChatsPage {
       this.store.actionError.set('This voice note exceeds the available size or duration limit.');
       return;
     }
+    this.backToLatest(false);
     this.docking = true;
     this.unseen.set(false);
     if (this.store.enqueueVoice(draft, limits.waveform)) composer.finishVoice();
@@ -1089,10 +1192,149 @@ export class ChatsPage {
     this.lookupRecipient.reload();
   }
 
+  canReplyTo(message: ChatItem): boolean {
+    return (
+      this.media()?.privateReplies === true &&
+      !this.editMessage() &&
+      this.canSend() &&
+      message.id !== null &&
+      message.delivery === 'sent' &&
+      !message.deletedAt &&
+      !message.locallyDeleted &&
+      this.id() === message.conversationId
+    );
+  }
+
+  beginReply(message: ChatItem): void {
+    if (!this.canReplyTo(message) || !this.store.selectReply(message)) return;
+    this.messageActionsMode.set(false);
+    this.doc.defaultView?.requestAnimationFrame(() => {
+      if (!this.destroyRef.destroyed && this.store.replyDraft()?.messageId === message.id) {
+        this.threadComposer()?.focus();
+      }
+    });
+  }
+
+  replySender(reply: ChatReply): string {
+    if (!reply.available || !reply.senderId) return 'Earlier message';
+    if (reply.senderId === this.store.accountId()) return 'You';
+    return this.threadParticipant()?.displayName || 'Other participant';
+  }
+
+  replyText(reply: ChatReply): string {
+    if (!reply.available) return 'Original message unavailable';
+    if (reply.kind === 'GIF') return 'GIF';
+    if (reply.kind === 'VOICE') return 'Voice message';
+    return reply.text?.trim() || 'Message';
+  }
+
+  async goToReply(reply: ChatReply, sourceKey: string): Promise<void> {
+    if (!reply.available || this.contextLoading() || this.store.activeStatus() !== 'ACTIVE') return;
+    const thread = this.id(),
+      account = this.store.accountId();
+    if (!thread || !account) return;
+    this.reportNotice.set('');
+    const pane = this.log()?.nativeElement;
+    const found = Array.from(pane?.querySelectorAll<HTMLElement>('[data-message-id]') ?? []).find(
+      (row) => row.dataset['messageId'] === reply.messageId,
+    );
+    if (
+      found &&
+      this.renderedMessages().some(
+        (row) => row.id === reply.messageId && !row.deletedAt && !row.locallyDeleted,
+      )
+    ) {
+      this.docking = false;
+      found.scrollIntoView({ block: 'center', behavior: 'instant' });
+      found.focus({ preventScroll: true });
+      return;
+    }
+    const request = ++this.contextRequest;
+    const current = () =>
+      !this.destroyRef.destroyed &&
+      request === this.contextRequest &&
+      thread === this.id() &&
+      account === this.store.accountId() &&
+      this.store.activeStatus() === 'ACTIVE';
+    this.contextLoading.set(true);
+    try {
+      const messages = await this.store.loadReplyContext(reply.messageId);
+      if (!current()) return;
+      if (!messages.length) {
+        this.reportNotice.set('Original message unavailable.');
+        return;
+      }
+      if (!this.replyContext()) {
+        this.contextScrollPosition = pane?.scrollTop ?? 0;
+        this.wasDocking = this.docking;
+        this.returnReplyFocus = sourceKey;
+      }
+      this.focusReplyTarget = reply.messageId;
+      this.replyContext.set({ messages, target: reply.messageId });
+    } catch (error) {
+      if (current()) {
+        this.reportNotice.set(
+          typeof error === 'object' &&
+            error &&
+            'status' in error &&
+            [403, 404].includes(Number(error.status))
+            ? 'Original message unavailable.'
+            : 'Couldn’t load the original message. Try again.',
+        );
+      }
+    } finally {
+      if (current()) this.contextLoading.set(false);
+    }
+  }
+
+  backToLatest(restoreFocus = true): void {
+    if (this.contextLoading()) {
+      this.contextRequest++;
+      this.contextLoading.set(false);
+    }
+    if (!this.replyContext()) return;
+    this.pendingFocusReturn = restoreFocus ? this.returnReplyFocus : null;
+    this.returnReplyFocus = null;
+    this.replyContext.set(null);
+  }
+
+  readonly reactionOptions = CHAT_REACTION_OPTIONS;
+
+  canReactTo(msg: ChatItem): boolean {
+    return (
+      this.media()?.messageReactions === true &&
+      this.store.activeStatus() === 'ACTIVE' &&
+      this.id() === this.store.activeId() &&
+      !!msg.id &&
+      !msg.deletedAt &&
+      !msg.locallyDeleted &&
+      msg.delivery === 'sent'
+    );
+  }
+
+  reactionLabel(emoji: ChatReactionEmoji): string {
+    return CHAT_REACTION_OPTIONS.find((option) => option.emoji === emoji)?.label ?? 'Reaction';
+  }
+
+  selectedReaction(msg: ChatItem): ChatReactionEmoji | undefined {
+    return msg.reactions?.find((reaction) => reaction.reactedByMe)?.emoji;
+  }
+
+  reactTo(msg: ChatItem, emoji: ChatReactionEmoji): void {
+    if (msg.id && this.canReactTo(msg) && !this.offline())
+      void this.store.toggleReaction(msg.id, emoji);
+  }
+
   canActOnMessage(msg: ChatItem): boolean {
     return (
       !msg.deletedAt &&
-      !!(msg.text || (msg.senderId !== this.store.accountId() && msg.delivery === 'sent' && msg.id))
+      !msg.locallyDeleted &&
+      !!(
+        this.canOfferMutation(msg) ||
+        this.canReplyTo(msg) ||
+        msg.text ||
+        (msg.senderId !== this.store.accountId() && msg.delivery === 'sent' && msg.id)
+      )
     );
   }
 
@@ -1135,8 +1377,14 @@ export class ChatsPage {
     button.click();
   }
 
-  setOpenedMessageMenu(key: string, trigger: MatMenuTrigger): void {
-    this.openedMessageMenu = { key, trigger };
+  setOpenedMessageMenu(message: ChatItem, trigger: MatMenuTrigger): void {
+    this.openedMessageMenu = { key: message.key, trigger };
+    const account = this.store.accountId();
+    this.mutationTarget.set(
+      account && message.id && this.canOfferMutation(message)
+        ? { account, conversation: message.conversationId, message: message.id }
+        : null,
+    );
   }
 
   restoreClosedMessageMenu(
@@ -1148,7 +1396,10 @@ export class ChatsPage {
   }
 
   clearOpenedMessageMenu(key: string): void {
-    if (this.openedMessageMenu?.key === key) this.openedMessageMenu = undefined;
+    if (this.openedMessageMenu?.key === key) {
+      this.openedMessageMenu = undefined;
+      this.mutationTarget.set(null);
+    }
   }
 
   startMessageHold(event: PointerEvent): void {
@@ -1215,8 +1466,209 @@ export class ChatsPage {
     if (
       this.messageHold &&
       (this.messageHold.id !== event.pointerId || messageHoldMoved(this.messageHold, event))
-    )
+    ) {
       this.cancelMessageHold();
+    }
+  }
+
+  private canOfferMutation(message: ChatItem): boolean {
+    return (
+      this.media()?.messageMutations === true &&
+      !this.offline() &&
+      !this.replyContext() &&
+      !!message.id &&
+      message.delivery === 'sent' &&
+      !message.deletedAt &&
+      !message.locallyDeleted &&
+      this.id() === message.conversationId &&
+      this.store.activeId() === message.conversationId
+    );
+  }
+
+  private mutationScopeCurrent(target: MutationTarget): boolean {
+    return (
+      !this.destroyRef.destroyed &&
+      target.account === this.store.accountId() &&
+      target.account === this.availability.accountId() &&
+      target.conversation === this.id() &&
+      target.conversation === this.store.activeId()
+    );
+  }
+
+  private readMessageActions(message: ChatItem) {
+    if (!this.mutationActions.hasValue() || !this.canOfferMutation(message)) return null;
+    const value = this.mutationActions.value();
+    return value?.target.message === message.id && this.mutationScopeCurrent(value.target)
+      ? value
+      : null;
+  }
+
+  messageActionsFor(message: ChatItem): MessageActionCapabilities | null {
+    return this.readMessageActions(message)?.actions ?? null;
+  }
+
+  messageActionsLoading(message: ChatItem): boolean {
+    return this.mutationTarget()?.message === message.id && this.mutationActions.isLoading();
+  }
+
+  canBeginEdit(message: ChatItem): boolean {
+    const composer = this.threadComposer();
+    return (
+      !!this.messageActionsFor(message)?.canEdit &&
+      this.canSend() &&
+      !this.editMessage() &&
+      !this.savingEdit() &&
+      !!message.text &&
+      (message.kind == null || message.kind === 'TEXT') &&
+      !this.store.voiceDraft() &&
+      !composer?.voiceOpen() &&
+      !composer?.selectedGif()
+    );
+  }
+
+  beginEdit(message: ChatItem): void {
+    const value = this.readMessageActions(message);
+    if (!value?.actions || !message.text || !this.canBeginEdit(message)) return;
+    const expectedEditedAt = value.actions.editedAt ?? null;
+    if (expectedEditedAt !== (message.editedAt ?? null)) {
+      this.reportNotice.set('This message changed. Open its actions again once it refreshes.');
+      this.store.onSync(false, true);
+      return;
+    }
+    this.reportNotice.set('');
+    this.editMessage.set({ target: value.target, text: message.text, expectedEditedAt });
+    this.messageActionsMode.set(false);
+    this.focusTextComposer();
+  }
+
+  private focusTextComposer(): void {
+    afterNextRender(() => this.threadComposer()?.focus(), { injector: this.renderInjector });
+  }
+
+  changeComposerText(text: string): void {
+    const edit = this.editMessage();
+    if (edit) this.editMessage.set({ ...edit, text });
+    else this.store.setDraft(text);
+  }
+
+  dismissComposerContext(): void {
+    if (this.editMessage()) {
+      if (this.savingEdit()) return;
+      this.editMessage.set(null);
+      this.reportNotice.set('');
+      this.focusTextComposer();
+    } else {
+      this.store.clearReply();
+    }
+  }
+
+  async submitComposer(text: string): Promise<void> {
+    const edit = this.editMessage();
+    if (!edit) {
+      this.send(text);
+      return;
+    }
+    if (
+      !this.canSend() ||
+      this.offline() ||
+      !text ||
+      this.savingEdit() ||
+      edit.conflict ||
+      !this.mutationScopeCurrent(edit.target)
+    )
+      return;
+    this.savingEdit.set(true);
+    this.reportNotice.set('');
+    try {
+      const target = edit.target;
+      const result = await firstValueFrom(
+        this.api
+          .editMessage(target.conversation, target.message, text, edit.expectedEditedAt)
+          .pipe(takeUntilDestroyed(this.destroyRef)),
+      );
+      if (!this.mutationScopeCurrent(target)) return;
+      if (!result?.editedAt) throw new Error('Missing edit confirmation');
+      this.store.acceptMessageEdit(
+        target.account,
+        target.conversation,
+        target.message,
+        text,
+        edit.expectedEditedAt,
+        result.editedAt,
+      );
+      if (this.editMessage()?.target === target) {
+        this.editMessage.set(null);
+        this.reportNotice.set('Message edited');
+        this.focusTextComposer();
+      }
+    } catch (error) {
+      if (!this.mutationScopeCurrent(edit.target) || this.editMessage()?.target !== edit.target)
+        return;
+      const code = mutationStatus(error);
+      if (code === 409 || code === 403 || code === 404 || code === 410) {
+        this.editMessage.update((session) => (session ? { ...session, conflict: true } : null));
+        this.store.onSync(false, true);
+        this.reportNotice.set(
+          code === 409
+            ? 'This message changed. Copy your edit, then reopen the message.'
+            : 'This message can no longer be edited. You can still copy your changes.',
+        );
+      } else {
+        this.reportNotice.set('Couldn’t save your edit. Try again.');
+      }
+    } finally {
+      if (!this.destroyRef.destroyed) this.savingEdit.set(false);
+    }
+  }
+
+  async confirmMessageDeletion(message: ChatItem): Promise<void> {
+    const selection = this.readMessageActions(message);
+    if (!selection?.actions || this.deletingMessage()) return;
+    const { actions, target } = selection;
+    if (!actions.canDeleteForMe && !actions.canDeleteForEveryone) return;
+    this.deletingMessage.set(true);
+    this.reportNotice.set('');
+    try {
+      const ref = this.dialog.open<
+        DeleteChatMessageDialog,
+        MessageActionCapabilities,
+        MessageDeleteScope
+      >(DeleteChatMessageDialog, {
+        data: actions,
+        autoFocus: 'first-heading',
+        maxWidth: 'min(28rem, calc(100vw - 2rem))',
+      });
+      const scope = await firstValueFrom(
+        ref.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)),
+      );
+      if (!scope || !this.mutationScopeCurrent(target)) return;
+      if (scope === 'for-me' ? !actions.canDeleteForMe : !actions.canDeleteForEveryone) return;
+      await firstValueFrom(
+        this.api
+          .deleteMessage(target.conversation, target.message, scope)
+          .pipe(takeUntilDestroyed(this.destroyRef)),
+      );
+      if (!this.mutationScopeCurrent(target)) return;
+      this.store.acceptMessageDeletion(target.account, target.conversation, target.message, scope);
+      if (this.editMessage()?.target.message === target.message) this.editMessage.set(null);
+      this.reportNotice.set(
+        scope === 'for-me' ? 'Message deleted for you' : 'Message deleted for everyone',
+      );
+      this.messageActionsMode.set(false);
+      afterNextRender(
+        () => {
+          if (this.mutationScopeCurrent(target) && this.doc.activeElement === this.doc.body) {
+            this.restoreMessageActionsFocus();
+          }
+        },
+        { injector: this.renderInjector },
+      );
+    } catch {
+      if (this.mutationScopeCurrent(target))
+        this.reportNotice.set('Couldn’t delete the message. Try again.');
+    } finally {
+      if (!this.destroyRef.destroyed) this.deletingMessage.set(false);
+    }
   }
 
   async copyMessage(text: string): Promise<void> {
@@ -1342,4 +1794,13 @@ export class ChatsPage {
       this.reportNotice.set('Report sent.');
     }
   }
+}
+
+function mutationStatus(error: unknown): number | undefined {
+  return typeof error === 'object' &&
+    error !== null &&
+    'status' in error &&
+    typeof error.status === 'number'
+    ? error.status
+    : undefined;
 }

@@ -528,3 +528,88 @@ button[mat-icon-button] {
   color: var(--mat-sys-on-surface-variant);
   font-size: var(--type-size-label);
 }
+
+.message-content {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.voice-message .message-content {
+  inline-size: 100%;
+}
+.quote-preview {
+  display: grid;
+  gap: var(--sp-xxs);
+  inline-size: 100%;
+  max-inline-size: 13rem;
+  margin-block-end: var(--sp-xxs);
+  padding: var(--sp-xs) var(--sp-s);
+  border: 0;
+  border-inline-start: 2px solid var(--mat-sys-outline);
+  border-radius: var(--r-s);
+  background: var(--mat-sys-surface-container-low);
+  color: var(--mat-sys-on-surface-variant);
+  font: inherit;
+  font-size: var(--type-size-label);
+  text-align: start;
+}
+.bubble .quote-preview {
+  background: var(--mat-sys-surface);
+  margin-block-end: var(--sp-xs);
+}
+.message-text {
+  display: block;
+}
+button.quote-preview {
+  border-inline-start-color: var(--mat-sys-primary);
+  cursor: pointer;
+  min-block-size: var(--touch-min);
+}
+.quote-preview strong {
+  color: var(--mat-sys-primary);
+}
+.quote-preview span,
+.quote-preview strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reply-history-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: var(--sp-s);
+  color: var(--mat-sys-on-surface-variant);
+  font-size: var(--type-size-supporting);
+}
+.message:focus-visible,
+.quote-preview:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.message-reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-xxs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--mat-sys-on-surface-variant);
+
+  li {
+    padding: var(--sp-xxs) var(--sp-xs);
+    border-radius: var(--r-full);
+    background: var(--mat-sys-surface-container);
+    font-size: var(--mat-sys-label-medium-size);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .reacted-by-me {
+    background: var(--mat-sys-primary-container);
+    color: var(--mat-sys-on-primary-container);
+  }
+}
+
+.reaction-menu-emoji {
+  margin-inline-end: var(--sp-s);
+}

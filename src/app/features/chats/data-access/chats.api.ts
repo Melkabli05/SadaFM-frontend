@@ -74,6 +74,41 @@ export interface MediaCapabilities {
   conversationLookup?: boolean;
   inboxFilters?: boolean;
   voiceWaveform?: boolean;
+  privateReplies?: boolean;
+  messageMutations?: boolean;
+  messageReactions?: boolean;
+}
+
+export interface MessageActionCapabilities {
+  readonly canEdit: boolean;
+  readonly canDeleteForMe: boolean;
+  readonly canDeleteForEveryone: boolean;
+  readonly editedAt?: string | null;
+}
+
+export type MessageDeleteScope = 'for-me' | 'for-everyone';
+
+export interface ChatReply {
+  messageId: string;
+  available: boolean;
+  senderId?: string | null;
+  kind?: 'TEXT' | 'GIF' | 'VOICE' | null;
+  text?: string | null;
+}
+
+export interface ChatReplyContext {
+  messages: ChatMessage[];
+  anchorMessageId: string;
+  olderBeforeSequence?: number | null;
+  newerAfterSequence?: number | null;
+}
+
+export type ChatReactionEmoji = '❤️' | '👍' | '😂' | '👏' | '😊' | '🔥';
+
+export interface ChatReaction {
+  emoji: ChatReactionEmoji;
+  count: number;
+  reactedByMe: boolean;
 }
 
 export interface ChatMessage {
@@ -86,6 +121,8 @@ export interface ChatMessage {
   kind?: 'TEXT' | 'GIF' | 'VOICE';
   gif?: ChatGif | null;
   voice?: ChatVoice | null;
+  reply?: ChatReply | null;
+  reactions?: readonly ChatReaction[] | null;
   createdAt: string;
   editedAt: string | null;
   deletedAt: string | null;
@@ -125,6 +162,7 @@ export interface HistoryPage {
 export interface DraftPayload {
   readonly clientMessageId: string;
   readonly text: string;
+  readonly replyToMessageId?: string;
 }
 
 @Service()
@@ -178,10 +216,51 @@ export class ChatsApi {
     });
   }
 
+  messageActions(conversationId: string, messageId: string) {
+    return this.http.get<MessageActionCapabilities>(
+      `${this.message(conversationId, messageId)}/actions`,
+      { transferCache: false, cache: 'no-store' },
+    );
+  }
+
+  editMessage(
+    conversationId: string,
+    messageId: string,
+    text: string,
+    expectedEditedAt: string | null,
+  ) {
+    return this.http.patch<{ readonly editedAt: string }>(this.message(conversationId, messageId), {
+      text,
+      expectedEditedAt,
+    });
+  }
+
+  deleteMessage(conversationId: string, messageId: string, scope: MessageDeleteScope) {
+    return this.http.delete<void>(`${this.message(conversationId, messageId)}/${scope}`);
+  }
+
+  private message(conversationId: string, messageId: string): string {
+    return `${this.conversation(conversationId)}/messages/${encodeURIComponent(messageId)}`;
+  }
+
+  replyContext(id: string, messageId: string) {
+    return this.http.get<ChatReplyContext>(
+      `${this.conversation(id)}/messages/${encodeURIComponent(messageId)}/context`,
+      { transferCache: false },
+    );
+  }
+
   send(id: string, payload: DraftPayload) {
     return this.http.post<MessageResult>(`${this.conversation(id)}/messages`, payload, {
       transferCache: false,
     });
+  }
+
+  react(id: string, messageId: string, emoji: ChatReactionEmoji | null) {
+    const url = `${this.conversation(id)}/messages/${encodeURIComponent(messageId)}/reaction`;
+    return emoji
+      ? this.http.put<{ reactions?: ChatReaction[] }>(url, { emoji }, { transferCache: false })
+      : this.http.delete<{ reactions?: ChatReaction[] }>(url, { transferCache: false });
   }
 
   mediaCapabilities() {
@@ -190,10 +269,10 @@ export class ChatsApi {
     });
   }
 
-  sendGif(id: string, clientMessageId: string, providerId: string) {
+  sendGif(id: string, clientMessageId: string, providerId: string, replyToMessageId?: string) {
     return this.http.post<MessageResult>(
       `${this.conversation(id)}/messages/gif`,
-      { clientMessageId, providerId },
+      { clientMessageId, providerId, ...(replyToMessageId ? { replyToMessageId } : {}) },
       { transferCache: false },
     );
   }
@@ -204,11 +283,13 @@ export class ChatsApi {
     recording: Blob,
     durationMs: number,
     waveform?: readonly number[],
+    replyToMessageId?: string,
   ) {
     const body = new FormData();
     body.set('clientMessageId', clientMessageId);
     body.set('durationMs', String(Math.round(durationMs)));
     if (waveform?.length) body.set('waveform', JSON.stringify(waveform));
+    if (replyToMessageId) body.set('replyToMessageId', replyToMessageId);
     const format = recording.type.toLowerCase();
     const extension = format.includes('mp4') ? 'm4a' : format.includes('ogg') ? 'ogg' : 'webm';
     body.set('file', recording, `voice-note.${extension}`);

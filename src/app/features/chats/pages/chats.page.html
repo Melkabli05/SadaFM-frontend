@@ -425,6 +425,15 @@
             @if (messageActionsMode()) {
               <p class="message-actions-hint" role="status">Choose the actions beside a message.</p>
             }
+            @if (contextLoading()) {
+              <mat-progress-bar mode="indeterminate" aria-label="Loading original message" />
+            }
+            @if (replyContext()) {
+              <div class="reply-history-controls">
+                <span>Earlier messages</span>
+                <button mat-button type="button" (click)="backToLatest()">Back to latest</button>
+              </div>
+            }
             <div
               class="history"
               #history
@@ -435,7 +444,7 @@
               aria-label="Message history"
               tabindex="0"
             >
-              @if (store.hasOlder()) {
+              @if (store.hasOlder() && !replyContext()) {
                 <button
                   mat-button
                   class="older"
@@ -464,10 +473,12 @@
                 @for (row of messageRows(); track row.message.key) {
                   @let msg = row.message;
                   @let own = msg.senderId === store.accountId();
+                  @let deleted = !!msg.deletedAt || !!msg.locallyDeleted;
                   @let canAct = hasMessageActions() && canActOnMessage(msg);
-                  @let showTimestamp = !row.connectsAfter && msg.delivery === 'sent';
+                  @let showTimestamp =
+                    (!row.connectsAfter || (!!msg.editedAt && !deleted)) && msg.delivery === 'sent';
                   @let mediaMessage =
-                    !msg.deletedAt &&
+                    !deleted &&
                     (msg.kind === 'GIF' ||
                       (msg.kind === 'VOICE' && msg.voice && (msg.id || msg.recording)));
                   @if (row.startsDay) {
@@ -490,6 +501,8 @@
                     [class.voice-message]="mediaMessage && msg.kind === 'VOICE'"
                     (pointerdown)="canAct && startMessageHold($event)"
                     [attr.data-sequence]="msg.sequence"
+                    [attr.data-message-id]="msg.id"
+                    [attr.tabindex]="msg.id ? -1 : null"
                   >
                     <span class="sr-only"
                       >{{
@@ -504,45 +517,69 @@
                       }}</time>
                     }
                     <div class="message-main">
-                      @if (!msg.deletedAt && msg.kind === 'GIF') {
-                        <div class="bubble media-bubble" [class.gif-bubble]="msg.gif">
-                          @if (msg.gif; as gif) {
-                            <app-chat-gif-media [gif]="gif" />
-                          } @else {
-                            <span>GIF</span>
+                      <div class="message-content">
+                        <ng-template #quotedMessage>
+                          @if (msg.reply; as quote) {
+                            @if (!deleted && quote.available) {
+                              <button
+                                type="button"
+                                class="quote-preview"
+                                [attr.data-quote-key]="msg.key"
+                                [attr.aria-label]="
+                                  'Go to original message from ' + replySender(quote)
+                                "
+                                (click)="goToReply(quote, msg.key)"
+                              >
+                                <strong>{{ replySender(quote) }}</strong>
+                                <span dir="auto">{{ replyText(quote) }}</span>
+                              </button>
+                            } @else if (!deleted) {
+                              <div class="quote-preview quote-unavailable">
+                                {{ replyText(quote) }}
+                              </div>
+                            }
                           }
-                        </div>
-                      } @else if (
-                        !msg.deletedAt &&
-                        msg.kind === 'VOICE' &&
-                        msg.voice &&
-                        (msg.id || msg.recording)
-                      ) {
-                        <div class="bubble media-bubble voice-bubble">
-                          <app-chat-voice-note
-                            [conversationId]="msg.conversationId"
-                            [messageId]="msg.id"
-                            [recording]="msg.recording"
-                            [durationMs]="msg.voice.durationMs"
-                            [waveform]="msg.voice.waveform || []"
-                          />
-                          @if (msg.delivery === 'uploading') {
-                            <mat-progress-bar
-                              mode="indeterminate"
-                              aria-label="Uploading voice note"
+                        </ng-template>
+                        @if (!deleted && msg.kind === 'GIF') {
+                          <ng-container [ngTemplateOutlet]="quotedMessage" />
+                          <div class="bubble media-bubble" [class.gif-bubble]="msg.gif">
+                            @if (msg.gif; as gif) {
+                              <app-chat-gif-media [gif]="gif" />
+                            } @else {
+                              <span>GIF</span>
+                            }
+                          </div>
+                        } @else if (
+                          !deleted && msg.kind === 'VOICE' && msg.voice && (msg.id || msg.recording)
+                        ) {
+                          <div class="bubble media-bubble voice-bubble">
+                            <ng-container [ngTemplateOutlet]="quotedMessage" />
+                            <app-chat-voice-note
+                              [conversationId]="msg.conversationId"
+                              [messageId]="msg.id"
+                              [recording]="msg.recording"
+                              [durationMs]="msg.voice.durationMs"
+                              [waveform]="msg.voice.waveform || []"
                             />
-                          }
-                        </div>
-                      } @else {
-                        <div class="bubble" dir="auto">
-                          <span class="message-text">{{
-                            msg.deletedAt ? 'Message deleted' : msg.text || 'Message unavailable'
-                          }}</span>
-                          @if (showTimestamp) {
-                            <ng-container [ngTemplateOutlet]="messageTimestamp" />
-                          }
-                        </div>
-                      }
+                            @if (msg.delivery === 'uploading') {
+                              <mat-progress-bar
+                                mode="indeterminate"
+                                aria-label="Uploading voice note"
+                              />
+                            }
+                          </div>
+                        } @else {
+                          <div class="bubble">
+                            <ng-container [ngTemplateOutlet]="quotedMessage" />
+                            <span class="message-text" dir="auto">{{
+                              deleted ? 'Message deleted' : msg.text || 'Message unavailable'
+                            }}</span>
+                            @if (showTimestamp) {
+                              <ng-container [ngTemplateOutlet]="messageTimestamp" />
+                            }
+                          </div>
+                        }
+                      </div>
                       @if (canAct) {
                         <button
                           mat-icon-button
@@ -550,7 +587,7 @@
                           class="media-actions"
                           #messageActionTrigger="matMenuTrigger"
                           [matMenuTriggerFor]="messageActions"
-                          (menuOpened)="setOpenedMessageMenu(msg.key, messageActionTrigger)"
+                          (menuOpened)="setOpenedMessageMenu(msg, messageActionTrigger)"
                           (menuClosed)="clearOpenedMessageMenu(msg.key)"
                           [attr.aria-label]="
                             'Message actions for ' +
@@ -571,9 +608,43 @@
                           aria-label="Message actions"
                           (closed)="restoreClosedMessageMenu($event, messageActionTrigger)"
                         >
+                          @if (canReplyTo(msg)) {
+                            <button mat-menu-item type="button" (click)="beginReply(msg)">
+                              <mat-icon aria-hidden="true">reply</mat-icon> Reply
+                            </button>
+                          }
                           @if (msg.text) {
                             <button mat-menu-item type="button" (click)="copyMessage(msg.text)">
                               <mat-icon aria-hidden="true">content_copy</mat-icon> Copy text
+                            </button>
+                          }
+                          @if (messageActionsLoading(msg)) {
+                            <button mat-menu-item type="button" disabled>
+                              Loading message options…
+                            </button>
+                          }
+                          @if (canBeginEdit(msg)) {
+                            <button mat-menu-item type="button" (click)="beginEdit(msg)">
+                              <mat-icon aria-hidden="true">edit</mat-icon> Edit message
+                            </button>
+                          }
+                          @if (messageActionsFor(msg); as options) {
+                            @if (options.canDeleteForMe || options.canDeleteForEveryone) {
+                              <button
+                                mat-menu-item
+                                type="button"
+                                class="destructive"
+                                [disabled]="deletingMessage()"
+                                (click)="confirmMessageDeletion(msg)"
+                              >
+                                <mat-icon aria-hidden="true">delete_outline</mat-icon> Delete
+                                message
+                              </button>
+                            }
+                          }
+                          @if (canReactTo(msg)) {
+                            <button mat-menu-item type="button" [matMenuTriggerFor]="reactionMenu">
+                              <mat-icon aria-hidden="true">add_reaction</mat-icon> React
                             </button>
                           }
                           @if (!own && msg.delivery === 'sent' && msg.id) {
@@ -603,6 +674,27 @@
                           }
                         </mat-menu>
                       }
+                      <mat-menu #reactionMenu="matMenu" aria-label="React to message">
+                        @let selected = selectedReaction(msg);
+                        @for (option of reactionOptions; track option.emoji) {
+                          <button
+                            mat-menu-item
+                            type="button"
+                            role="menuitemcheckbox"
+                            [attr.aria-checked]="selected === option.emoji"
+                            [disabled]="offline() || !msg.id || store.reactingTo().has(msg.id)"
+                            (click)="reactTo(msg, option.emoji)"
+                          >
+                            <span class="reaction-menu-emoji" aria-hidden="true">{{
+                              option.emoji
+                            }}</span>
+                            {{ option.label }}
+                            @if (selected === option.emoji) {
+                              <mat-icon aria-hidden="true">check</mat-icon>
+                            }
+                          </button>
+                        }
+                      </mat-menu>
                       <mat-menu #reportOptions="matMenu" aria-label="Message actions">
                         <button mat-menu-item (click)="report(msg.id, 'SPAM')">Report spam</button>
                         <button mat-menu-item (click)="report(msg.id, 'HARASSMENT')">
@@ -616,6 +708,21 @@
                         </button>
                       </mat-menu>
                     </div>
+                    @if (!deleted && msg.reactions?.length) {
+                      <ul class="message-reactions" aria-label="Message reactions">
+                        @for (reaction of msg.reactions; track reaction.emoji) {
+                          <li [class.reacted-by-me]="reaction.reactedByMe">
+                            <span class="sr-only">
+                              {{ reactionLabel(reaction.emoji) }}, {{ reaction.count }}.
+                              {{ reaction.reactedByMe ? 'Includes your reaction.' : '' }}
+                            </span>
+                            <span aria-hidden="true"
+                              >{{ reaction.emoji }} {{ reaction.count }}</span
+                            >
+                          </li>
+                        }
+                      </ul>
+                    }
                     @if (msg.delivery !== 'sent' || (mediaMessage && showTimestamp)) {
                       <div class="message-meta">
                         @switch (msg.delivery) {
@@ -661,7 +768,10 @@
                         <time [attr.datetime]="msg.createdAt">{{
                           msg.createdAt | date: 'shortTime'
                         }}</time>
-                        @if (own) {
+                        @if (msg.editedAt && !deleted) {
+                          <span>Edited</span>
+                        }
+                        @if (own && !deleted) {
                           <mat-icon class="sent-icon" aria-hidden="true">check</mat-icon>
                           <span class="sr-only">Sent</span>
                         }
@@ -671,7 +781,7 @@
                 }
               </ol>
             </div>
-            @if (unseen()) {
+            @if (unseen() && !replyContext()) {
               <button class="jump" mat-stroked-button (click)="jump(history)">
                 New messages <mat-icon>arrow_downward</mat-icon>
               </button>
@@ -684,29 +794,51 @@
                   class="composer"
                   appearance="tonal"
                   inputId="chat-draft"
-                  ariaLabel="Message"
-                  sendIcon="arrow_upward"
+                  [ariaLabel]="editMessage() ? 'Edit message' : 'Message'"
+                  [formAriaLabel]="editMessage() ? 'Edit message' : 'Message composer'"
+                  [sendAriaLabel]="editMessage() ? 'Save edit' : 'Send message'"
+                  [sendIcon]="editMessage() ? 'check' : 'arrow_upward'"
                   [autosize]="true"
                   [blockImages]="false"
                   [maxLength]="maxLength"
                   [charCountThreshold]="maxLength - 100"
-                  [value]="store.draft()"
+                  [value]="composerText()"
+                  [contextLabel]="editMessage() ? null : 'Replying to'"
+                  [contextTarget]="
+                    editMessage()
+                      ? 'Editing message'
+                      : store.replyDraft()
+                        ? replySender(store.replyDraft()!)
+                        : null
+                  "
+                  [contextDescription]="
+                    !editMessage() && store.replyDraft() ? replyText(store.replyDraft()!) : null
+                  "
+                  [contextIcon]="editMessage() ? 'edit' : 'reply'"
+                  [contextDismissAriaLabel]="editMessage() ? 'Cancel edit' : 'Cancel reply'"
+                  (contextDismiss)="dismissComposerContext()"
                   gifSelection="preview"
-                  [gifEnabled]="media()?.gif === true && !offline()"
+                  [gifEnabled]="!editMessage() && media()?.gif === true && !offline()"
                   [gifResults]="gifs.results()"
                   [gifLoading]="gifs.loading()"
                   [gifError]="gifs.error()"
-                  [voiceEnabled]="!!voiceLimits() && !roomMicInUse() && store.canKeepVoiceDraft()"
+                  [voiceEnabled]="
+                    !editMessage() &&
+                    !!voiceLimits() &&
+                    !roomMicInUse() &&
+                    store.canKeepVoiceDraft()
+                  "
                   [voiceMaxDuration]="voiceLimits()?.duration ?? 0"
                   [voiceMaxBytes]="voiceLimits()?.bytes ?? 0"
-                  [voiceDraft]="store.voiceDraft()"
+                  [voiceDraft]="editMessage() ? null : store.voiceDraft()"
                   (voiceDraftChange)="changeVoiceDraft(scope, $event)"
                   (gifSearch)="gifs.search($event)"
                   (gifSelect)="sendGif($event)"
                   (submitVoice)="sendVoice($event, threadComposer)"
-                  [submitDisabled]="offline()"
-                  (valueChange)="store.setDraft($event)"
-                  (submitMessage)="send($event)"
+                  [sending]="savingEdit()"
+                  [submitDisabled]="offline() || !!editMessage()?.conflict"
+                  (valueChange)="changeComposerText($event)"
+                  (submitMessage)="submitComposer($event)"
                 />
               }
               @if (media()?.voice && roomMicInUse() && !store.draft().trim()) {

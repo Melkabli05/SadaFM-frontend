@@ -13,6 +13,8 @@ import { firstValueFrom, type Observable, Subject, takeUntil } from 'rxjs';
 import {
   ChatsApi,
   type ChatMessage,
+  type ChatReactionEmoji,
+  type ChatReply,
   type ChatGif,
   type ConversationDetails,
   type ConversationMuteDuration,
@@ -23,6 +25,7 @@ import {
   type InboxPage,
   MESSAGE_MAX_LENGTH,
   type MessageResult,
+  type MessageDeleteScope,
   type PendingRequest,
   type ReportReason,
   type RequestPage,
@@ -38,6 +41,7 @@ export type ChatItem = Omit<ChatMessage, 'sequence' | 'id'> & {
   gifProviderId?: string;
   recording?: Blob;
   uploadWaveform?: readonly number[];
+  locallyDeleted?: true;
 };
 
 export type InboxPreview =
@@ -48,6 +52,7 @@ export type InboxPreview =
 
 const MAX_LIST = 300;
 const MAX_HISTORY = 300;
+const MAX_HISTORY_REVALIDATION_PAGES = 7;
 const MAX_PENDING = 30;
 const MAX_BACKGROUND_RECORDINGS = 8;
 const keyOf = (item: Pick<ChatMessage, 'senderId' | 'clientMessageId'>) =>
@@ -64,6 +69,28 @@ export function mergeChatMessages(existing: readonly ChatItem[], incoming: reado
   );
 }
 
+/**
+ * A newest window is authoritative from its oldest result forward, including
+ * holes created by a private deletion. If there is no older page, it covers
+ * the entire visible thread. A local commit during the query is not stale data.
+ */
+export function reconcileNewestMessages(
+  current: readonly ChatItem[],
+  incoming: readonly ChatMessage[],
+  before: ReadonlyMap<string | null, ChatItem>,
+  hasOlder: boolean,
+): ChatItem[] {
+  const oldest = incoming.reduce((min, item) => Math.min(min, item.sequence), Infinity);
+  const known = new Set(incoming.map((item) => item.id));
+  const retained = current.filter(
+    (item) =>
+      !item.id ||
+      !before.has(item.id) ||
+      known.has(item.id) ||
+      (hasOlder && (item.sequence ?? 0) < oldest),
+  );
+  return mergeChatMessages(retained, incoming);
+}
 function append<T extends { conversationId: string }>(
   current: readonly T[],
   incoming: readonly T[],
@@ -128,6 +155,7 @@ export class ChatsStore {
   private refreshing = false;
   private historyDirty = false;
   private historyEstablished = false;
+  private readonly replies = signal(new Map<string, ChatReply>());
   private readonly drafts = signal(new Map<string, string>());
   private readonly voiceDrafts = signal(new Map<string, VoiceDraft>());
   private readonly recipientDrafts = signal(new Map<string, string>());
@@ -144,6 +172,8 @@ export class ChatsStore {
   // A stale inbox refresh must not override an explicit read denial or confirmed block.
   private readonly denied = signal(new Map<string, symbol>());
   private readonly history = signal<ChatItem[]>([]);
+  private readonly pendingReactions = signal<ReadonlySet<string>>(new Set());
+  readonly reactingTo = this.pendingReactions.asReadonly();
   private readonly advancePending = new Map<string, number>();
   private readonly advanceQueued = new Map<string, number>();
   private readonly advanced = new Map<string, number>();
@@ -233,6 +263,7 @@ export class ChatsStore {
   readonly hasMoreInbox = computed(() => Boolean(this.inboxCursor()));
   readonly hasMoreRequests = computed(() => Boolean(this.requestsCursor()));
   readonly hasOlder = computed(() => this.olderCursor() !== null);
+  readonly replyDraft = computed(() => this.replies().get(this.active() ?? '') ?? null);
   readonly draft = computed(() => this.drafts().get(this.active() ?? '') ?? '');
   readonly voiceDraft = computed(() => this.voiceDrafts().get(this.active() ?? '') ?? null);
   readonly canKeepVoiceDraft = computed(
@@ -293,8 +324,10 @@ export class ChatsStore {
     this.requestItems.set([]);
     this.selectedRequest.set(null);
     this.requestSeenPending.clear();
+    this.pendingReactions.set(new Set());
     this.history.set([]);
     this.drafts.set(new Map());
+    this.replies.set(new Map());
     this.voiceDrafts.set(new Map());
     this.recipientDrafts.set(new Map());
     this.readingPositions.clear();
@@ -315,7 +348,7 @@ export class ChatsStore {
     this.advanced.clear();
     this.startRetry = null;
     this.refreshQueued = this.refreshing = this.dirty = this.historyDirty = false;
-    this.liveRefreshPending = this.liveHistoryPending = false;
+    this.liveRefreshPending = this.liveHistoryPending = this.revalidateHistoryPending = false;
     for (const flag of [
       this.loadingInbox,
       this.loadingRequests,
@@ -340,6 +373,7 @@ export class ChatsStore {
   }
 
   private liveRefreshPending = false;
+  private revalidateHistoryPending = false;
   private liveHistoryPending = false;
 
   async refresh(): Promise<void> {
@@ -369,9 +403,61 @@ export class ChatsStore {
     }
   }
 
-  onSync(live = false): void {
+  async toggleReaction(messageId: string, emoji: ChatReactionEmoji): Promise<void> {
+    const id = this.active();
+    const epoch = this.epoch;
+    const historyEpoch = this.historyEpoch;
+    const message = this.history().find((item) => item.id === messageId);
+    if (
+      !id ||
+      this.activeStatus() !== 'ACTIVE' ||
+      !message ||
+      message.deletedAt ||
+      message.locallyDeleted ||
+      this.pendingReactions().has(messageId)
+    )
+      return;
+    const denial = this.denied().get(id);
+    const current = () =>
+      this.epoch === epoch &&
+      this.historyEpoch === historyEpoch &&
+      this.active() === id &&
+      this.denied().get(id) === denial;
+    const selected = message.reactions?.find((item) => item.reactedByMe)?.emoji;
+    this.pendingReactions.update((pending) => new Set(pending).add(messageId));
+    this.actionError.set(null);
+    try {
+      const result = await this.call(
+        this.api.react(id, messageId, selected === emoji ? null : emoji),
+      );
+      if (!current()) return;
+      const reactions = pageList(result.reactions);
+      // A reaction only changes this message's summary, not its sequence or inbox/read state.
+      this.history.update((items) =>
+        items.map((item) =>
+          item.id === messageId && !item.deletedAt && !item.locallyDeleted
+            ? { ...item, reactions }
+            : item,
+        ),
+      );
+    } catch (error) {
+      if (current())
+        this.actionError.set(safeError(error, 'Couldn’t update your reaction. Try again.'));
+    } finally {
+      if (this.epoch === epoch) {
+        this.pendingReactions.update((pending) => {
+          const remaining = new Set(pending);
+          remaining.delete(messageId);
+          return remaining;
+        });
+      }
+    }
+  }
+
+  onSync(live = false, refreshHistory = false): void {
     if (!this.account()) return;
     this.liveRefreshPending ||= live;
+    this.revalidateHistoryPending ||= refreshHistory;
     if (this.refreshQueued) return;
     const epoch = this.epoch;
     this.refreshQueued = true;
@@ -591,7 +677,7 @@ export class ChatsStore {
     if (!this.account() || id === this.active()) return;
     this.historyEpoch++;
     this.historyEstablished = false;
-    this.historyDirty = this.liveHistoryPending = false;
+    this.historyDirty = this.liveHistoryPending = this.revalidateHistoryPending = false;
     this.active.set(id);
     this.detailValue.set(null);
     this.selectedRequest.set(null);
@@ -602,6 +688,87 @@ export class ChatsStore {
     this.history.set([]);
     this.olderCursor.set(null);
     if (id) await this.fetchHistory('initial');
+  }
+
+  acceptMessageEdit(
+    account: string,
+    conversationId: string,
+    messageId: string,
+    text: string,
+    expectedEditedAt: string | null,
+    editedAt: string,
+  ): void {
+    if (
+      account !== this.account() ||
+      conversationId !== this.active() ||
+      this.denied().has(conversationId)
+    )
+      return;
+    this.history.update((items) => {
+      const row = items.find((item) => item.id === messageId);
+      if (
+        !row ||
+        row.deletedAt ||
+        row.locallyDeleted ||
+        ((row.editedAt ?? null) !== expectedEditedAt && row.editedAt !== editedAt)
+      )
+        return items;
+      return items.map((item) =>
+        item.id === messageId
+          ? { ...item, text, editedAt }
+          : item.reply?.messageId === messageId && item.reply.available
+            ? { ...item, reply: { ...item.reply, text } }
+            : item,
+      );
+    });
+    this.onSync(false, true);
+  }
+
+  acceptMessageDeletion(
+    account: string,
+    conversationId: string,
+    messageId: string,
+    scope: MessageDeleteScope,
+  ): void {
+    if (
+      account !== this.account() ||
+      conversationId !== this.active() ||
+      this.denied().has(conversationId)
+    )
+      return;
+    const withoutQuote = (item: ChatItem): ChatItem =>
+      item.reply?.messageId === messageId
+        ? { ...item, reply: { messageId, available: false } }
+        : item;
+    this.history.update((items) =>
+      items.flatMap((item) => {
+        if (item.id !== messageId) return [withoutQuote(item)];
+        if (scope === 'for-me') return [];
+        // The server returns 204. Hide content immediately without inventing a server timestamp.
+        return [
+          {
+            ...item,
+            locallyDeleted: true,
+            text: null,
+            gif: null,
+            voice: null,
+            reply: null,
+            reactions: [],
+          },
+        ];
+      }),
+    );
+    this.outbox.update(
+      (items) =>
+        new Map(
+          [...items].map(([key, item]) => [
+            key,
+            item.conversationId === conversationId ? withoutQuote(item) : item,
+          ]),
+        ),
+    );
+    if (this.replyDraft()?.messageId === messageId) this.clearReply();
+    this.onSync(false, true);
   }
 
   private async fetchHistory(
@@ -623,14 +790,69 @@ export class ChatsStore {
     const epoch = this.historyEpoch;
     const denial = this.denied().get(id);
     const busy = mode === 'older' ? this.loadingOlder : this.loadingHistory;
+    const before = new Map(this.history().map((item) => [item.id, item]));
+    const oldestAtStart = this.history()[0]?.sequence ?? null;
+    const expand = mode === 'refresh' && this.revalidateHistoryPending;
+    if (expand) this.revalidateHistoryPending = false;
     busy.set(true);
     this.historyError.set(null);
     try {
       const page = await this.call(
         this.api.history(id, mode === 'older' ? (cursor ?? undefined) : undefined),
       );
+      const all = pageList(page.messages).slice();
+      let next = page.nextBeforeSequence;
+      // Only a mutation/silent reconcile revisits history windows that are already loaded.
+      for (
+        let pages = 1;
+        expand &&
+        oldestAtStart !== null &&
+        next != null &&
+        all.every((item) => item.sequence > oldestAtStart) &&
+        pages < MAX_HISTORY_REVALIDATION_PAGES;
+        pages++
+      ) {
+        if (epoch !== this.historyEpoch || this.denied().get(id) !== denial) return false;
+        const older = await this.call(this.api.history(id, next));
+        all.push(...pageList(older.messages));
+        const following = older.nextBeforeSequence;
+        if (following != null && following >= next) break;
+        next = following;
+      }
       if (epoch !== this.historyEpoch || this.denied().get(id) !== denial) return false;
-      const messages = pageList(page.messages);
+      const current = new Map(this.history().map((item) => [item.id, item]));
+      const messages = all.flatMap((message) => {
+        const original = before.get(message.id);
+        const latest = current.get(message.id);
+        if (!original) return [message];
+        if (!latest) return [];
+        // Never expose previously redacted content from a read that raced a local commit.
+        if (latest.locallyDeleted && !message.deletedAt) {
+          return [
+            {
+              ...message,
+              locallyDeleted: true as const,
+              text: null,
+              gif: null,
+              voice: null,
+              reply: null,
+              reactions: [],
+            },
+          ];
+        }
+        if (message.deletedAt) return [message];
+        return [
+          {
+            ...message,
+            ...(latest.editedAt !== original.editedAt && {
+              text: latest.text,
+              editedAt: latest.editedAt,
+            }),
+            ...(latest.reactions !== original.reactions && { reactions: latest.reactions }),
+            ...(latest.reply !== original.reply && { reply: latest.reply }),
+          },
+        ];
+      });
       if (denial !== undefined) {
         this.denied.update((entries) => {
           const updated = new Map(entries);
@@ -639,7 +861,10 @@ export class ChatsStore {
         });
       }
       const prior = this.history();
-      const stitched = mergeChatMessages(prior, messages);
+      const stitched =
+        mode === 'refresh'
+          ? reconcileNewestMessages(prior, messages, before, next != null)
+          : mergeChatMessages(prior, messages);
       // A missed reconnect window can leave an unknown gap. Avoid showing non-contiguous history.
       const oldest = messages.reduce(
         (n, item) => Math.min(n, item.sequence),
@@ -647,7 +872,11 @@ export class ChatsStore {
       );
       const newest = prior.at(-1)?.sequence ?? 0;
       const reset =
-        mode === 'refresh' && prior.length > 0 && (messages.length === 0 || oldest > newest + 1);
+        mode === 'refresh' &&
+        prior.length > 0 &&
+        (messages.length === 0 ||
+          oldest > newest + 1 ||
+          (expand && oldestAtStart !== null && next != null && oldest > oldestAtStart));
       const updated = (reset ? mergeChatMessages([], messages) : stitched).slice(-MAX_HISTORY);
       this.history.set(updated);
       if (live && mode === 'refresh' && !reset && this.historyEstablished) {
@@ -658,10 +887,8 @@ export class ChatsStore {
         if (count)
           this.incomingAnnouncement.update(({ revision }) => ({ count, revision: revision + 1 }));
       }
-      if (mode !== 'refresh' || cursor === null || reset) {
-        this.olderCursor.set(
-          updated.length >= MAX_HISTORY ? null : (page.nextBeforeSequence ?? null),
-        );
+      if (mode !== 'refresh' || cursor === null || reset || expand) {
+        this.olderCursor.set(updated.length >= MAX_HISTORY ? null : (next ?? null));
       }
       if (mode !== 'older') this.historyEstablished = true;
       this.acknowledge(messages);
@@ -733,7 +960,9 @@ export class ChatsStore {
     this.outbox.set(acknowledged);
     if (voiceConfirmed) {
       this.deliveryAnnouncement.update(({ revision }) => ({
-        kind: 'VOICE', status: 'sent', revision: revision + 1,
+        kind: 'VOICE',
+        status: 'sent',
+        revision: revision + 1,
       }));
     }
   }
@@ -746,6 +975,7 @@ export class ChatsStore {
     }
     this.removeOutbox(id);
     this.drafts.update((drafts) => withoutDraft(drafts, id));
+    this.replies.update((drafts) => withoutDraft(drafts, id));
     this.voiceDrafts.update((drafts) => withoutDraft(drafts, id));
     this.readingPositions.delete(id);
   }
@@ -754,6 +984,62 @@ export class ChatsStore {
     this.outbox.update(
       (items) => new Map([...items].filter(([, item]) => item.conversationId !== id)),
     );
+  }
+
+  selectReply(message: ChatItem): boolean {
+    const id = this.active();
+    if (
+      !id ||
+      !this.account() ||
+      this.activeStatus() !== 'ACTIVE' ||
+      message.conversationId !== id ||
+      !message.id ||
+      message.deletedAt ||
+      message.locallyDeleted ||
+      message.delivery !== 'sent'
+    )
+      return false;
+    const messageId = message.id;
+    this.replies.update((drafts) => {
+      const updated = new Map(drafts);
+      updated.delete(id);
+      updated.set(id, {
+        available: true,
+        messageId,
+        senderId: message.senderId,
+        kind: message.kind ?? 'TEXT',
+        text: message.text?.slice(0, 160) ?? null,
+      });
+      if (updated.size > 30) {
+        const oldest = updated.keys().next().value;
+        if (oldest) updated.delete(oldest);
+      }
+      return updated;
+    });
+    return true;
+  }
+
+  clearReply(): void {
+    const id = this.active();
+    if (id) this.replies.update((drafts) => withoutDraft(drafts, id));
+  }
+
+  async loadReplyContext(messageId: string): Promise<ChatItem[]> {
+    const id = this.active();
+    const epoch = this.historyEpoch;
+    if (!id || !this.account() || this.activeStatus() !== 'ACTIVE') return [];
+    const result = await this.call(this.api.replyContext(id, messageId));
+    if (
+      epoch !== this.historyEpoch ||
+      id !== this.active() ||
+      this.activeStatus() !== 'ACTIVE' ||
+      result.anchorMessageId !== messageId ||
+      !Array.isArray(result.messages) ||
+      !result.messages.some((item) => item.id === messageId && !item.deletedAt) ||
+      result.messages.some((item) => item.conversationId !== id)
+    )
+      return [];
+    return mergeChatMessages([], result.messages);
   }
 
   async send(value = this.draft()): Promise<boolean> {
@@ -844,8 +1130,10 @@ export class ChatsStore {
       return null;
     }
     const clientMessageId = globalThis.crypto.randomUUID();
+    const reply = this.replyDraft();
     const item: ChatItem = {
       ...content,
+      ...(reply ? { reply } : {}),
       id: null,
       key: keyOf({ senderId: account, clientMessageId }),
       conversationId: id,
@@ -858,6 +1146,7 @@ export class ChatsStore {
       sequence: null,
     };
     this.putOutbox(item);
+    if (reply) this.clearReply();
     return item;
   }
 
@@ -902,6 +1191,7 @@ export class ChatsStore {
   private async deliver(item: ChatItem): Promise<boolean> {
     const epoch = this.epoch;
     this.actionError.set(null);
+    const replyToMessageId = item.reply?.messageId;
     try {
       const op =
         item.recording && item.voice
@@ -911,12 +1201,19 @@ export class ChatsStore {
               item.recording,
               item.voice.durationMs,
               item.uploadWaveform,
+              replyToMessageId,
             )
           : item.gifProviderId
-            ? this.api.sendGif(item.conversationId, item.clientMessageId, item.gifProviderId)
+            ? this.api.sendGif(
+                item.conversationId,
+                item.clientMessageId,
+                item.gifProviderId,
+                replyToMessageId,
+              )
             : this.api.send(item.conversationId, {
                 clientMessageId: item.clientMessageId,
                 text: item.text ?? '',
+                ...(replyToMessageId ? { replyToMessageId } : {}),
               });
       const result = await this.call(op);
       if (epoch !== this.epoch) return false;
@@ -941,7 +1238,9 @@ export class ChatsStore {
       }
       if (!deniedWrite && this.active() === item.conversationId) {
         this.deliveryAnnouncement.update(({ revision }) => ({
-          kind: item.kind ?? 'TEXT', status: uncertain ? 'unknown' : 'failed', revision: revision + 1,
+          kind: item.kind ?? 'TEXT',
+          status: uncertain ? 'unknown' : 'failed',
+          revision: revision + 1,
         }));
       }
       if (uncertain || deniedWrite) this.onSync();

@@ -25,11 +25,12 @@ describe('NotificationStreamService & SSE parser', () => {
 
   it('keeps reconciliation quiet and recognizes only live messaging refresh hints', () => {
     const { events } = parseSseFrames(
-      'event: messaging.refresh\ndata: 3\n\n:live\nevent: messaging.refresh\ndata: 4\n\n',
+      'event: messaging.refresh\ndata: 3\n\n:live\nevent: messaging.refresh\ndata: 4\n\n:live history\nevent: messaging.refresh\ndata: 5\n\n',
     );
     expect(events).toEqual([
       { id: null, event: 'messaging.refresh', data: '3' },
       { id: null, event: 'messaging.refresh', data: '4', live: true },
+      { id: null, event: 'messaging.refresh', data: '5', live: true, history: true },
     ]);
   });
 

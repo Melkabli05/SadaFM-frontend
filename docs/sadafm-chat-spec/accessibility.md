@@ -1,7 +1,7 @@
 # Private chat accessibility checks
 
 - The conversation menu provides a visible **Message actions** entry. Selecting a message never sends anything. Hover, keyboard focus, Shift+F10, and the optional long press on non-interactive bubble space are shortcuts; native text selection and browser scrolling and zoom stay available.
-- Private replies and swipe-to-reply are not exposed because the private messaging API does not provide a reply relationship. The room-comment reply contract is separate.
+- Private replies use the authorized message menu and an optional compact quote. Swipe-to-reply remains off pending reliable touch-send and physical-device verification. The room-comment reply contract is separate.
 - Voice play, native seeking, and direct playback-speed choices do not require a gesture. Record, Stop, preview, discard and Send are separate actions.
 - GIFs start static. Play loads animation only after a deliberate action; Pause returns to a still preview or a labelled fallback. Known intrinsic dimensions are reserved before loading.
 - Chat announcements are polite and bounded. Initial history, scheduled reconciliation and reconnect do not announce a history batch. Live hints contain only an account-scoped revision; message bodies stay on the authenticated history endpoint.

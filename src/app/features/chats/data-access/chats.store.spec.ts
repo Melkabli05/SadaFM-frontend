@@ -78,6 +78,112 @@ describe('ChatsStore', () => {
 
   afterEach(() => http.verify({ ignoreCancelled: true }));
 
+  it('undoes reply selection without affecting the draft and preserves target through text retry', async () => {
+    await connected();
+    store.setDraft('Draft reply');
+    const original = store.messages()[0]!;
+    expect(store.selectReply(original)).toBe(true);
+    store.clearReply();
+    expect(store.draft()).toBe('Draft reply');
+    expect(store.selectReply(original)).toBe(true);
+    const send = store.send();
+    const req = http.expectOne({ method: 'POST', url });
+    expect(req.request.body).toMatchObject({ text: 'Draft reply', replyToMessageId: 'msg-2' });
+    expect(store.replyDraft()).toBeNull();
+    expect(store.messages().at(-1)?.reply?.messageId).toBe('msg-2');
+    const payload = req.request.body as DraftPayload;
+    req.flush(null, { status: 400, statusText: 'Bad Request' });
+    await send;
+    const retry = store.retry(payload.clientMessageId);
+    const repeated = http.expectOne({ method: 'POST', url });
+    expect(repeated.request.body).toEqual(payload);
+    repeated.flush(null, { status: 400, statusText: 'Bad Request' });
+    await retry;
+  });
+
+  it('carries the reply target with GIF and voice without touching the text draft', async () => {
+    await connected();
+    const original = store.messages()[0]!;
+    store.setDraft('Keep this');
+    store.selectReply(original);
+    const gif = store.sendGif('gif-example-slug');
+    const gifPost = http.expectOne({ method: 'POST', url: `${url}/gif` });
+    expect(gifPost.request.body.replyToMessageId).toBe('msg-2');
+    gifPost.flush(null, { status: 400, statusText: 'Bad Request' });
+    await gif;
+    store.selectReply(original);
+    expect(
+      store.enqueueVoice(
+        { recording: new Blob(['voice'], { type: 'audio/webm' }), durationMs: 1200, waveform: [] },
+        false,
+      ),
+    ).toBe(true);
+    const voicePost = http.expectOne({ method: 'POST', url: `${url}/voice` });
+    expect((voicePost.request.body as FormData).get('replyToMessageId')).toBe('msg-2');
+    expect(store.draft()).toBe('Keep this');
+    voicePost.flush(null, { status: 400, statusText: 'Bad Request' });
+    await Promise.resolve();
+  });
+
+  it('returns an exact authorized old window without mixing it into live history', async () => {
+    await connected();
+    const read = store.loadReplyContext('msg-1');
+    const context = http.expectOne({ method: 'GET', url: `${url}/msg-1/context` });
+    context.flush({ messages: [message(1, 'target', 'peer')], anchorMessageId: 'msg-1' });
+    expect((await read).map((item) => item.id)).toEqual(['msg-1']);
+    expect(store.messages().map((item) => item.id)).toEqual(['msg-2']);
+    const wrong = store.loadReplyContext('msg-1');
+    http.expectOne(`${url}/msg-1/context`).flush({
+      messages: [{ ...message(1, 'target', 'peer'), conversationId: 'different' }],
+      anchorMessageId: 'msg-1',
+    });
+    expect(await wrong).toEqual([]);
+  });
+
+  it('sets, replaces and removes one reaction from server summaries without changing order or unread', async () => {
+    await connected();
+    const before = store.inbox();
+    const target = `${url}/msg-2/reaction`;
+
+    const first = store.toggleReaction('msg-2', '👍');
+    const pending = http.expectOne({ method: 'PUT', url: target });
+    expect(pending.request.body).toEqual({ emoji: '👍' });
+    expect(store.messages()[0]?.reactions).toBeUndefined();
+    await store.toggleReaction('msg-2', '🔥');
+    http.expectNone(target);
+    pending.flush({ reactions: [{ emoji: '👍', count: 2, reactedByMe: true }] });
+    await first;
+    expect(store.messages()[0]?.reactions).toEqual([{ emoji: '👍', count: 2, reactedByMe: true }]);
+
+    const replace = store.toggleReaction('msg-2', '🔥');
+    const replacement = http.expectOne({ method: 'PUT', url: target });
+    expect(replacement.request.body).toEqual({ emoji: '🔥' });
+    replacement.flush({ reactions: [{ emoji: '🔥', count: 1, reactedByMe: true }] });
+    await replace;
+
+    const remove = store.toggleReaction('msg-2', '🔥');
+    http.expectOne({ method: 'DELETE', url: target }).flush({});
+    await remove;
+    expect(store.messages()[0]).toMatchObject({ id: 'msg-2', sequence: 2, reactions: [] });
+    expect(store.inbox()).toBe(before);
+  });
+
+  it('does not replace a confirmed reaction with history requested before it was saved', async () => {
+    await connected();
+    const refreshing = store.refresh();
+    lists();
+    const staleHistory = http.expectOne(url);
+    const mutation = store.toggleReaction('msg-2', '👏');
+    http.expectOne({ method: 'PUT', url: `${url}/msg-2/reaction` }).flush({
+      reactions: [{ emoji: '👏', count: 1, reactedByMe: true }],
+    });
+    await mutation;
+    staleHistory.flush({ messages: [message(2, 'existing', 'peer')], nextBeforeSequence: 2 });
+    await refreshing;
+
+    expect(store.messages()[0]?.reactions).toEqual([{ emoji: '👏', count: 1, reactedByMe: true }]);
+  });
+
   it('treats omitted empty collections and cursors as empty chats, requests and history', async () => {
     store.setAccount('me');
     http.expectOne(conversation).flush({});
@@ -438,7 +544,10 @@ describe('ChatsStore', () => {
       nextBeforeSequence: 1,
     });
     await older;
-    http.expectOne(url).flush({ messages: [message(3, 'newest', 'peer')] });
+    http.expectOne(url).flush({
+      messages: [message(2, 'existing', 'peer'), message(3, 'newest', 'peer')],
+      nextBeforeSequence: 2,
+    });
     await Promise.resolve();
     expect(store.messages().map((item) => item.sequence)).toEqual([1, 2, 3]);
     const next = store.loadOlder();
