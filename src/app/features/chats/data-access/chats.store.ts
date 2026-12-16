@@ -38,6 +38,7 @@ import {
   type RequestPage,
 } from './chats.api';
 
+import type { CommandResult } from './chat-socket.service';
 import type { VoiceDraft } from '../../../shared/ui/voice-message/voice-recorder';
 
 type HistoryRefresh = string | true | null;
@@ -674,7 +675,7 @@ export class ChatsStore {
     );
   }
 
-  async toggleReaction(messageId: string, emoji: ChatReactionEmoji): Promise<void> {
+  toggleReaction(messageId: string, emoji: ChatReactionEmoji): void {
     const id = this.active();
     if (!id || !this.canReactToMessage(messageId)) return;
     const historyEpoch = this.historyEpoch;
@@ -701,27 +702,36 @@ export class ChatsStore {
       activeIntent()?.token === token &&
       this.canReactToMessage(messageId);
     this.actionError.set(null);
-    try {
-      while (current()) {
-        const intent = activeIntent();
-        if (!intent) return;
-        const { desired } = intent;
-        const result = await this.api.react(id, messageId, desired, this.accountRequests.signal);
-        if (!current()) return;
-        const reactions = pageList(result.reactions);
-        this.history.update((items) =>
-          items.map((item) => (item.id === messageId ? { ...item, reactions } : item)),
-        );
-        const confirmed = reactions.find((item) => item.reactedByMe)?.emoji ?? null;
-        const latest = activeIntent()?.desired;
-        if (latest === desired || latest === confirmed) return;
-      }
-    } catch (error) {
-      if (current())
-        this.actionError.set(safeError(error, 'Couldn’t update your reaction. Try again.'));
-    } finally {
+    const finish = () => {
       if (activeIntent()?.token === token) this.clearReactionIntent(messageId);
-    }
+    };
+    const sendLatest = () => {
+      const intent = activeIntent();
+      if (!current() || !intent) { finish(); return; }
+      const { desired } = intent;
+      this.api.react(id, messageId, desired, (result) => {
+        if (!current()) { finish(); return; }
+        if (!result.ok) {
+          this.actionError.set(safeError(result.error, 'Couldn’t update your reaction. Try again.'));
+          finish();
+          return;
+        }
+        try {
+          const reactions = pageList(result.value.reactions);
+          this.history.update((items) =>
+            items.map((item) => item.id === messageId ? { ...item, reactions } : item),
+          );
+          const confirmed = reactions.find((item) => item.reactedByMe)?.emoji ?? null;
+          const latest = activeIntent()?.desired;
+          if (latest === desired || latest === confirmed) finish();
+          else sendLatest();
+        } catch (error) {
+          this.actionError.set(safeError(error, 'Couldn’t update your reaction. Try again.'));
+          finish();
+        }
+      }, this.accountRequests.signal);
+    };
+    sendLatest();
   }
 
   private clearReactionIntent(messageId: string): void {
@@ -840,24 +850,27 @@ export class ChatsStore {
     }
   }
 
-  async setMute(duration: ConversationMuteDuration): Promise<boolean> {
+  setMute(duration: ConversationMuteDuration, complete: (success: boolean) => void): void {
     const id = this.active();
     const account = this.account();
-    if (!id || !account || this.activeStatus() !== 'ACTIVE') return false;
+    if (!id || !account || this.activeStatus() !== 'ACTIVE') { complete(false); return; }
     const epoch = this.epoch;
     const threadEpoch = this.historyEpoch;
-    const mute = await this.api.setMute(id, duration, this.accountRequests.signal);
-    if (epoch !== this.epoch || threadEpoch !== this.historyEpoch || this.active() !== id) {
-      return false;
-    }
-    const detail = this.activeDetails();
-    if (!detail) return false;
-    this.detailValue.set({ ...detail, ...mute });
-    const withMute = (items: InboxItem[]) =>
-      items.map((item) => (item.conversationId === id ? { ...item, ...mute } : item));
-    this.inboxItems.update(withMute);
-    this.recentInboxValue.update(withMute);
-    return true;
+    this.api.setMute(id, duration, (result) => {
+      if (!result.ok || epoch !== this.epoch || threadEpoch !== this.historyEpoch || this.active() !== id) {
+        complete(false);
+        return;
+      }
+      const detail = this.activeDetails();
+      if (!detail) { complete(false); return; }
+      const mute = result.value;
+      this.detailValue.set({ ...detail, ...mute });
+      const withMute = (items: InboxItem[]) =>
+        items.map((item) => item.conversationId === id ? { ...item, ...mute } : item);
+      this.inboxItems.update(withMute);
+      this.recentInboxValue.update(withMute);
+      complete(true);
+    }, this.accountRequests.signal);
   }
 
   applyBlock(conversationId: string): void {
@@ -1344,7 +1357,7 @@ export class ChatsStore {
     if (id) this.replies.update((drafts) => withoutDraft(drafts, id));
   }
 
-  async send(value = this.draft()): Promise<boolean> {
+  send(value = this.draft(), complete: (success: boolean) => void = () => undefined): void {
     const id = this.active();
     const account = this.account();
     const text = value.trim();
@@ -1355,11 +1368,11 @@ export class ChatsStore {
       text.length > MESSAGE_MAX_LENGTH ||
       this.activeStatus() !== 'ACTIVE'
     )
-      return false;
+      return complete(false);
     const item = this.queueMessage({ text }, id, account);
-    if (!item) return false;
+    if (!item) return complete(false);
     this.setDraft('');
-    return this.deliver(item);
+    this.deliver(item, complete);
   }
 
   enqueueGif(providerId: string, preview?: ChatGif): boolean {
@@ -1454,7 +1467,7 @@ export class ChatsStore {
     return item;
   }
 
-  retry(clientMessageId: string): Promise<boolean> {
+  retry(clientMessageId: string, complete: (success: boolean) => void = () => undefined): void {
     const account = this.account();
     const item = account
       ? this.outbox().get(keyOf({ senderId: account, clientMessageId }))
@@ -1465,13 +1478,13 @@ export class ChatsStore {
       item.conversationId !== this.active() ||
       this.activeStatus() !== 'ACTIVE'
     )
-      return Promise.resolve(false);
+      return complete(false);
     const pending: ChatItem = {
       ...item,
       delivery: item.recording ? 'uploading' : 'pending',
     };
     this.putOutbox(pending);
-    return this.deliver(pending);
+    this.deliver(pending, complete);
   }
 
   dismissFailed(clientMessageId: string): void {
@@ -1492,43 +1505,21 @@ export class ChatsStore {
     });
   }
 
-  private async deliver(item: ChatItem): Promise<boolean> {
+  private deliver(item: ChatItem, complete: (success: boolean) => void = () => undefined): void {
     const epoch = this.epoch;
+    const signal = this.accountRequests.signal;
     this.actionError.set(null);
     const replyToMessageId = item.reply?.messageId;
-    try {
-      const op =
-        item.recording && item.voice
-          ? this.api.sendVoice(
-              item.conversationId,
-              item.clientMessageId,
-              item.recording,
-              item.voice.durationMs,
-              item.uploadWaveform,
-              replyToMessageId,
-              this.accountRequests.signal,
-            )
-          : item.gifProviderId
-            ? this.api.sendGif(
-                item.conversationId,
-                item.clientMessageId,
-                item.gifProviderId,
-                replyToMessageId,
-                this.accountRequests.signal,
-              )
-            : this.api.send(item.conversationId, {
-                clientMessageId: item.clientMessageId,
-                text: item.text ?? '',
-                ...(replyToMessageId ? { replyToMessageId } : {}),
-              }, this.accountRequests.signal);
-      const result = await op;
-      if (epoch !== this.epoch) return false;
-      // A history refresh can already have confirmed this send with newer message state.
-      if (this.outbox().has(item.key)) this.acceptDelivery(result);
-      return true;
-    } catch (error) {
-      if (epoch !== this.epoch) return false;
-      if (!this.outbox().has(item.key)) return true;
+    const finish = (result: CommandResult<MessageResult>) => {
+      if (epoch !== this.epoch) { complete(false); return; }
+      // A newer history window may already have confirmed this send.
+      if (!this.outbox().has(item.key)) { complete(true); return; }
+      if (result.ok) {
+        this.acceptDelivery(result.value);
+        complete(true);
+        return;
+      }
+      const error = result.error;
       const code = status(error);
       const uncertain = code === 0 || code === 502 || code === 504;
       this.putOutbox({ ...item, delivery: uncertain ? 'unknown' : 'failed' });
@@ -1551,7 +1542,20 @@ export class ChatsStore {
         }));
       }
       if (uncertain || deniedWrite) this.onSync();
-      return false;
+      complete(false);
+    };
+    if (item.recording && item.voice) {
+      this.api.sendVoice(item.conversationId, item.clientMessageId, item.recording,
+        item.voice.durationMs, item.uploadWaveform, replyToMessageId, finish, signal);
+    } else if (item.gifProviderId) {
+      this.api.sendGif(item.conversationId, item.clientMessageId, item.gifProviderId,
+        replyToMessageId, finish, signal);
+    } else {
+      this.api.send(item.conversationId, {
+        clientMessageId: item.clientMessageId,
+        text: item.text ?? '',
+        ...(replyToMessageId ? { replyToMessageId } : {}),
+      }, finish, signal);
     }
   }
 
@@ -1577,75 +1581,70 @@ export class ChatsStore {
     this.onSync({ includeRequests: !active, deltaConversationId: delta });
   }
 
-  async start(recipientId: string, value: string): Promise<MessageResult | null> {
+  start(recipientId: string, value: string, complete: (result: MessageResult | null) => void): void {
     const text = value.trim();
-    if (!this.account() || this.starting() || !text || text.length > MESSAGE_MAX_LENGTH)
-      return null;
+    if (!this.account() || this.starting() || !text || text.length > MESSAGE_MAX_LENGTH) {
+      complete(null);
+      return;
+    }
     const epoch = this.epoch;
     const previous = this.startRetry;
-    const payload =
-      previous?.recipientId === recipientId && previous.payload.text === text
-        ? previous.payload
-        : {
-            clientMessageId: globalThis.crypto.randomUUID(),
-            text,
-          };
+    const payload = previous?.recipientId === recipientId && previous.payload.text === text
+      ? previous.payload : { clientMessageId: globalThis.crypto.randomUUID(), text };
     this.startRetry = { recipientId, payload };
     this.starting.set(true);
     this.startError.set(null);
-    try {
-      const result = await this.api.start(recipientId, payload, this.accountRequests.signal);
-      if (epoch !== this.epoch) return null;
+    this.api.start(recipientId, payload, (result) => {
+      if (epoch !== this.epoch) { complete(null); return; }
+      this.starting.set(false);
+      if (!result.ok) {
+        this.startError.set(safeError(result.error, 'Couldn’t start a chat. Try again.'));
+        complete(null);
+        return;
+      }
       this.startRetry = null;
-      this.knownStatus.set({
-        id: result.conversationId,
-        status: result.status,
-      });
+      this.knownStatus.set({ id: result.value.conversationId, status: result.value.status });
       this.onSync();
-      return result;
-    } catch (error) {
-      if (epoch === this.epoch)
-        this.startError.set(safeError(error, 'Couldn’t start a chat. Try again.'));
-      return null;
-    } finally {
-      if (epoch === this.epoch) this.starting.set(false);
-    }
+      complete(result.value);
+    }, this.accountRequests.signal);
   }
 
-  async decide(id: string, action: 'accept' | 'decline'): Promise<boolean> {
-    const success = await this.perform(
-      () => this.api.decide(id, action, this.accountRequests.signal),
+  decide(id: string, action: 'accept' | 'decline', complete: (success: boolean) => void): void {
+    this.perform(
+      (done) => this.api.decide(id, action, done, this.accountRequests.signal),
       'Couldn’t update the request. Try again.',
+      (success) => {
+        if (success) {
+          this.requestItems.update(items => items.filter(item => item.conversationId !== id));
+          this.knownStatus.set({ id, status: action === 'accept' ? 'ACTIVE' : 'CLOSED' });
+        }
+        this.onSync();
+        complete(success);
+      },
     );
-    if (success) {
-      this.requestItems.update((items) => items.filter((item) => item.conversationId !== id));
-      this.knownStatus.set({
-        id,
-        status: action === 'accept' ? 'ACTIVE' : 'CLOSED',
-      });
-    }
-    this.onSync();
-    return success;
   }
 
-  report(conversationId: string, messageId: string, reason: ReportReason): Promise<boolean> {
-    return this.perform(
-      () => this.api.report(conversationId, messageId, reason, this.accountRequests.signal),
+  report(conversationId: string, messageId: string, reason: ReportReason, complete: (success: boolean) => void): void {
+    this.perform(
+      (done) => this.api.report(conversationId, messageId, reason, done, this.accountRequests.signal),
       'Couldn’t send the report. Try again.',
+      complete,
     );
   }
 
-  private async perform(operation: () => Promise<void>, fallback: string) {
-    if (!this.account()) return false;
+  private perform(
+    operation: (complete: (result: CommandResult<void>) => void) => void,
+    fallback: string,
+    complete: (success: boolean) => void,
+  ): void {
+    if (!this.account()) { complete(false); return; }
     const epoch = this.epoch;
     this.actionError.set(null);
-    try {
-      await operation();
-      return epoch === this.epoch;
-    } catch (error) {
-      if (epoch === this.epoch) this.actionError.set(safeError(error, fallback));
-      return false;
-    }
+    operation((result) => {
+      if (epoch !== this.epoch) { complete(false); return; }
+      if (!result.ok) this.actionError.set(safeError(result.error, fallback));
+      complete(result.ok);
+    });
   }
 
   private rememberReadCursor(id: string, cursor: number): void {
@@ -1666,7 +1665,7 @@ export class ChatsStore {
     }
   }
 
-  async markRequestSeen(id: string): Promise<void> {
+  markRequestSeen(id: string): void {
     const row =
       this.requestItems().find((item) => item.conversationId === id) ?? this.activeRequest();
     if (
@@ -1679,21 +1678,17 @@ export class ChatsStore {
       return;
     const epoch = this.epoch;
     this.requestSeenPending.add(id);
-    try {
-      await this.api.markRequestSeen(id, this.accountRequests.signal);
+    this.api.markRequestSeen(id, (result) => {
       if (epoch !== this.epoch) return;
+      this.requestSeenPending.delete(id);
+      if (!result.ok) return;
       const mark = (item: PendingRequest) =>
         item.conversationId === id
           ? { ...item, seenAt: item.seenAt ?? new Date().toISOString() }
           : item;
       this.requestItems.update((items) => items.map(mark));
       this.selectedRequest.update((item) => (item ? mark(item) : null));
-    } catch {
-      // A stale request or out-of-date service may reject this acknowledgement.
-      // Keep pending/Accept and Decline controls unchanged.
-    } finally {
-      if (epoch === this.epoch) this.requestSeenPending.delete(id);
-    }
+    }, this.accountRequests.signal);
   }
 
   private withUnreadCount(
@@ -1709,7 +1704,7 @@ export class ChatsStore {
     return items.map((item) => (item === row ? { ...row, unreadCount } : item));
   }
 
-  async markRead(throughSequence: number): Promise<void> {
+  markRead(throughSequence: number): void {
     const id = this.active();
     const account = this.account();
     if (
@@ -1732,10 +1727,12 @@ export class ChatsStore {
     const recent = this.recentInbox();
     const inboxGeneration = this.inboxGeneration;
     this.readInFlight.set(id, read);
-    try {
-      const { lastReadSequence, unreadCount } = await this.api.advanceRead(id, throughSequence, this.accountRequests.signal);
+    this.api.advanceRead(id, throughSequence, (result) => {
       if (epoch !== this.epoch) return;
-      if (lastReadSequence < (this.advanced.get(id) ?? 0)) return;
+      try {
+        if (!result.ok) return;
+        const { lastReadSequence, unreadCount } = result.value;
+        if (lastReadSequence < (this.advanced.get(id) ?? 0)) return;
       this.rememberReadCursor(id, lastReadSequence);
       // A newer inbox snapshot or search may include activity that this receipt did not see.
       if (
@@ -1756,13 +1753,12 @@ export class ChatsStore {
         // Old backends omit the count. Keep the existing authoritative fallback.
         this.fetchInbox(false);
       }
-    } catch {
-      // A failure leaves unread counts unchanged; a later visibility/reconnect can retry.
-    } finally {
-      if (epoch === this.epoch) {
-        this.readInFlight.delete(id);
-        if (read.next !== undefined && this.active() === id) void this.markRead(read.next);
+      } finally {
+        if (epoch === this.epoch) {
+          this.readInFlight.delete(id);
+          if (read.next !== undefined && this.active() === id) this.markRead(read.next);
+        }
       }
-    }
+    }, this.accountRequests.signal);
   }
 }
