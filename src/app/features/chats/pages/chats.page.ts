@@ -732,6 +732,14 @@ export class ChatsPage {
       this.dismissMessageActions();
       this.openedReportPicker?.dismiss();
     });
+    let olderLoaded = this.store.olderLoaded();
+    effect(() => {
+      const revision = this.store.olderLoaded();
+      if (revision === olderLoaded) return;
+      olderLoaded = revision;
+      if (this.doc.hasFocus() && this.doc.visibilityState === 'visible')
+        void this.liveAnnouncer.announce('Earlier messages loaded', 'polite', 1800);
+    });
     effect(() => {
       const jump = this.replyJump();
       if (!jump) return;
@@ -1194,20 +1202,7 @@ export class ChatsPage {
     this.olderTrigger =
       trigger instanceof HTMLButtonElement && this.doc.activeElement === trigger ? trigger : null;
     this.docking = false;
-    const account = this.store.accountId();
-    const conversation = this.id();
-    void this.store.loadOlder().then((loaded) => {
-      if (
-        loaded &&
-        !this.destroyRef.destroyed &&
-        account === this.store.accountId() &&
-        conversation === this.id() &&
-        this.doc.hasFocus() &&
-        this.doc.visibilityState === 'visible'
-      ) {
-        void this.liveAnnouncer.announce('Earlier messages loaded', 'polite', 1800);
-      }
-    });
+    this.store.loadOlder();
   }
   jump(el: HTMLElement): void {
     this.docking = true;
