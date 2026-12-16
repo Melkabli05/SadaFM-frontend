@@ -177,12 +177,14 @@ export class ChatSocketService {
       let retryTimer: ReturnType<typeof setTimeout> | undefined;
       let handshakeTimer: ReturnType<typeof setTimeout> | undefined;
       let pingTimer: ReturnType<typeof setInterval> | undefined;
+      let typingTimer: ReturnType<typeof setTimeout> | undefined;
       let attempt = 0;
       let ticketRequest: AbortController | undefined;
 
       const disconnect = () => {
         clearTimeout(handshakeTimer);
         clearInterval(pingTimer);
+        clearTimeout(typingTimer);
         this.readyState.set(false);
         this.typingState.set(null);
         this.connectedAccount = null;
@@ -296,7 +298,10 @@ export class ChatSocketService {
                 if (isUuid(conversationId) && isUuid(senderId) && senderId !== account &&
                     typeof expiresAt === 'number' && Number.isSafeInteger(expiresAt) &&
                     expiresAt * 1000 > Date.now()) {
+                  clearTimeout(typingTimer);
                   this.typingState.set({ account, conversationId, senderId, expiresAt });
+                  typingTimer = setTimeout(() => this.typingState.set(null),
+                    Math.max(0, Math.min(5000, expiresAt * 1000 - Date.now())));
                 }
               } else if (frame['type'] === 'notice') {
                 const notice = noticeFrom(frame['body']);
