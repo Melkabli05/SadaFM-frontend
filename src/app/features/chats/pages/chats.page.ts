@@ -12,6 +12,7 @@ import {
   afterNextRender,
   Injector,
   computed,
+  debounced,
   effect,
   inject,
   linkedSignal,
@@ -26,9 +27,9 @@ import { MatRadioModule } from '@angular/material/radio';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatBottomSheet, type MatBottomSheetRef } from '@angular/material/bottom-sheet';
-import { catchError, debounceTime, firstValueFrom, of } from 'rxjs';
+import { catchError, firstValueFrom, of } from 'rxjs';
 import { MessageComposer } from '../../../shared/ui/message-composer/message-composer';
-import { rxResource, takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
@@ -200,10 +201,7 @@ export class ChatsPage {
   private readonly now = signal(Date.now());
   readonly timestamp = (value: string) => this.formatTimestamp(value, this.now());
   readonly inboxSearch = this.store.inboxSearchText;
-  private readonly debouncedSearch = toSignal(
-    toObservable(this.inboxSearch).pipe(debounceTime(300)),
-    { initialValue: this.inboxSearch() },
-  );
+  private readonly debouncedSearch = debounced(this.inboxSearch, 300);
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly layoutBreakpoints = toSignal(
     this.breakpoints.observe(['(min-width: 800px)', '(pointer: coarse)']),
@@ -365,7 +363,7 @@ export class ChatsPage {
   private readonly inboxPositionKey = computed(() =>
     this.inboxView() === 'requests'
       ? 'requests'
-      : this.inboxView() + ':' + this.debouncedSearch().trim(),
+      : this.inboxView() + ':' + (this.debouncedSearch.value() ?? '').trim(),
   );
   readonly inboxViews = computed<readonly SegmentedOption<InboxView>[]>(() => {
     const count = this.visibleRequests().length;
@@ -893,7 +891,7 @@ export class ChatsPage {
     effect(() => {
       const supported = this.media()?.inboxFilters === true;
       const requests = this.requestsView();
-      const query = this.debouncedSearch().trim();
+      const query = (this.debouncedSearch.value() ?? '').trim();
       const unreadOnly = this.unreadView();
       const filter = supported && !requests ? { query, unreadOnly } : {};
       untracked(() => this.store.setInboxFilter(filter));
@@ -950,7 +948,7 @@ export class ChatsPage {
       if (
         !requests &&
         this.media()?.inboxFilters &&
-        ((filter.query ?? '') !== this.debouncedSearch().trim() ||
+        ((filter.query ?? '') !== (this.debouncedSearch.value() ?? '').trim() ||
           Boolean(filter.unreadOnly) !== this.unreadView())
       )
         return;
