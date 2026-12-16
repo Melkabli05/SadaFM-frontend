@@ -40,6 +40,7 @@ import {
 } from './chats.api';
 
 import type { ChatRevision, CommandResult, LiveMutation } from './chat-socket.service';
+import type { GifItem } from '../../../shared/models/gif.model';
 import type { VoiceDraft } from '../../../shared/ui/voice-message/voice-recorder';
 
 type HistoryRefresh = string | true | null;
@@ -287,6 +288,7 @@ export class ChatsStore {
   private readonly replies = signal(new Map<string, ChatReply>());
   private readonly drafts = signal(new Map<string, string>());
   private readonly voiceDrafts = signal(new Map<string, VoiceDraft>());
+  private readonly gifDrafts = signal(new Map<string, GifItem>());
   private readonly recipientDrafts = signal(new Map<string, string>());
   private readonly readingPositions = new Map<string, number>();
   private readonly inboxPositions = new Map<string, number>();
@@ -454,6 +456,8 @@ export class ChatsStore {
   readonly inboxFilter = this.inboxFilterValue.asReadonly();
   readonly inboxPreviews = computed<ReadonlyMap<string, InboxPreview>>(() => {
     const drafts = this.drafts();
+    const gifs = this.gifDrafts();
+    const voices = this.voiceDrafts();
     const denied = this.denied();
     const known = this.knownStatus();
     const failed = new Set<string>();
@@ -468,7 +472,8 @@ export class ChatsStore {
     for (const item of this.inbox()) {
       const id = item.conversationId;
       const status = known?.id === id ? known.status : item.status;
-      const draft = drafts.get(id)?.trim();
+      const draft =
+        drafts.get(id)?.trim() || (gifs.has(id) ? 'GIF' : voices.has(id) ? 'Voice note' : '');
       let preview: InboxPreview;
       if (denied.has(id) || item.status === 'RESTRICTED' || status === 'RESTRICTED')
         preview = { kind: 'restricted' };
@@ -491,7 +496,8 @@ export class ChatsStore {
     return !!read && read.mode !== 'older';
   });
   readonly loadingOlder = computed(() => this.historyRead()?.mode === 'older');
-  readonly starting = signal(false);
+  readonly startingRecipient = signal<string | null>(null);
+  readonly starting = computed(() => this.startingRecipient() !== null);
   readonly inboxError = computed(() => {
     const error = this.inboxResource.error();
     return error ? safeError(error, 'Couldn’t load chats. Try again.') : null;
@@ -501,7 +507,7 @@ export class ChatsStore {
     return error ? safeError(error, 'Couldn’t load requests. Try again.') : null;
   });
   readonly historyError = signal<string | null>(null);
-  readonly startError = signal<string | null>(null);
+  readonly startError = signal<{ recipientId: string; message: string } | null>(null);
   readonly incomingAnnouncement = signal({ count: 0, revision: 0 });
   readonly deliveryAnnouncement = signal<{
     kind: NonNullable<ChatItem['kind']>;
@@ -517,6 +523,7 @@ export class ChatsStore {
   readonly replyDraft = computed(() => this.replies().get(this.active() ?? '') ?? null);
   readonly draft = computed(() => this.drafts().get(this.active() ?? '') ?? '');
   readonly voiceDraft = computed(() => this.voiceDrafts().get(this.active() ?? '') ?? null);
+  readonly gifDraft = computed(() => this.gifDrafts().get(this.active() ?? '') ?? null);
   readonly canKeepVoiceDraft = computed(
     () => this.voiceDraft() !== null || this.voiceDrafts().size < MAX_BACKGROUND_RECORDINGS,
   );
@@ -666,6 +673,7 @@ export class ChatsStore {
     this.drafts.set(new Map());
     this.replies.set(new Map());
     this.voiceDrafts.set(new Map());
+    this.gifDrafts.set(new Map());
     this.recipientDrafts.set(new Map());
     this.readingPositions.clear();
     this.inboxPositions.clear();
@@ -684,7 +692,7 @@ export class ChatsStore {
     this.revalidateHistoryPending = false;
     this.pendingRefresh.set(null);
     this.pendingHistory = null;
-    this.starting.set(false);
+    this.startingRecipient.set(null);
     this.historyError.set(null);
     this.startError.set(null);
     this.actionError.set(null);
@@ -1499,6 +1507,22 @@ export class ChatsStore {
     });
   }
 
+  setGifDraft(draft: GifItem | null): void {
+    const id = this.active();
+    if (!id || !this.account() || (draft && this.activeStatus() !== 'ACTIVE')) return;
+    if (this.gifDraft() === draft) return;
+    this.gifDrafts.update((drafts) => {
+      const next = new Map(drafts);
+      next.delete(id);
+      if (draft) next.set(id, draft);
+      if (next.size > 30) {
+        const oldest = next.keys().next().value;
+        if (oldest) next.delete(oldest);
+      }
+      return next;
+    });
+  }
+
   setVoiceDraft(draft: VoiceDraft | null): void {
     const id = this.active();
     if (!id || !this.account() || (draft && this.activeStatus() !== 'ACTIVE')) return;
@@ -1554,6 +1578,7 @@ export class ChatsStore {
     this.drafts.update((drafts) => withoutDraft(drafts, id));
     this.replies.update((drafts) => withoutDraft(drafts, id));
     this.voiceDrafts.update((drafts) => withoutDraft(drafts, id));
+    this.gifDrafts.update((drafts) => withoutDraft(drafts, id));
     this.readingPositions.delete(id);
   }
 
@@ -1629,6 +1654,7 @@ export class ChatsStore {
       account,
     );
     if (!item) return false;
+    this.setGifDraft(null);
     void this.deliver(item);
     return true;
   }
@@ -1846,13 +1872,16 @@ export class ChatsStore {
     const payload = previous?.recipientId === recipientId && previous.payload.text === text
       ? previous.payload : { clientMessageId: globalThis.crypto.randomUUID(), text };
     this.startRetry = { recipientId, payload };
-    this.starting.set(true);
+    this.startingRecipient.set(recipientId);
     this.startError.set(null);
     this.api.start(recipientId, payload, (result) => {
       if (epoch !== this.epoch) { complete(null); return; }
-      this.starting.set(false);
+      this.startingRecipient.set(null);
       if (!result.ok) {
-        this.startError.set(safeError(result.error, 'Couldn’t start a chat. Try again.'));
+        this.startError.set({
+          recipientId,
+          message: safeError(result.error, 'Couldn’t start a chat. Try again.'),
+        });
         complete(null);
         return;
       }
