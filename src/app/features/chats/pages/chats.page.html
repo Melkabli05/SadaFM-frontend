@@ -368,16 +368,9 @@
         @if (id()) {
           @if (incoming(); as request) {
             <div class="request request-incoming" #reviewingRequest>
-              <div class="request-heading">
-                <span class="request-icon" aria-hidden="true"
-                  ><mat-icon>mail_outline</mat-icon></span
-                >
-                <div>
-                  <h3>Message request</h3>
-                  <span>Accept to reply and let them keep messaging you.</span>
-                </div>
-              </div>
+              <h3>Message request</h3>
               <p class="request-message" dir="auto">{{ request.initialMessage.text }}</p>
+              <p class="request-hint">Accept to reply and let them keep messaging you.</p>
               <div class="request-actions">
                 <button
                   mat-flat-button
@@ -386,7 +379,7 @@
                 >
                   Accept</button
                 ><button
-                  mat-stroked-button
+                  mat-button
                   [disabled]="deciding() || blocking()"
                   (click)="decide('decline')"
                 >
@@ -482,10 +475,9 @@
                   @let deleted = row.deleted;
                   @let canAct = hasMessageActions() && canActOnMessage(msg);
                   @let inFlight = msg.delivery === 'pending' || msg.delivery === 'uploading';
-                  @let showTimestamp =
-                    inFlight ||
-                    ((!row.connectsAfter || (!!msg.editedAt && !deleted)) &&
-                      msg.delivery === 'sent');
+                  @let showTimestamp = msg.delivery === 'sent' && !row.connectsAfter;
+                  @let showMetadata =
+                    inFlight || showTimestamp || (msg.delivery === 'sent' && !!msg.editedAt && !deleted);
                   @let entering = enteringMessages().has(msg.key);
                   @let tombstoneMoving =
                     row.tombstone && fadingTombstones().has(row.tombstone.latest.key);
@@ -588,7 +580,7 @@
                             } @else {
                               <span>GIF</span>
                             }
-                            @if (showTimestamp) {
+                            @if (showMetadata) {
                               <ng-container [ngTemplateOutlet]="messageTimestamp" />
                             }
                           </div>
@@ -614,7 +606,7 @@
                                 aria-label="Uploading voice note"
                               />
                             }
-                            @if (showTimestamp) {
+                            @if (showMetadata) {
                               <ng-container [ngTemplateOutlet]="messageTimestamp" />
                             }
                           </div>
@@ -624,7 +616,7 @@
                             <span class="message-text" dir="auto">{{
                               msg.text || 'Message unavailable'
                             }}</span>
-                            @if (showTimestamp) {
+                            @if (showMetadata) {
                               <ng-container [ngTemplateOutlet]="messageTimestamp" />
                             }
                           </div>
@@ -785,9 +777,11 @@
                             msg.delivery === 'uploading' ? 'Uploading voice note…' : 'Sending…'
                           }}</span>
                         } @else {
-                          <time [attr.datetime]="msg.createdAt">{{
-                            msg.createdAt | date: 'shortTime'
-                          }}</time>
+                          @if (showTimestamp) {
+                            <time [attr.datetime]="msg.createdAt">{{
+                              msg.createdAt | date: 'shortTime'
+                            }}</time>
+                          }
                           @if (msg.editedAt && !deleted) {
                             <span>Edited</span>
                           }
@@ -940,38 +934,24 @@
               </button>
             </app-empty-state>
           } @else {
-            <section class="intro-scroll" aria-label="Start a conversation">
-              <div class="intro-identity">
-                @if (threadParticipant(); as participant) {
-                  <app-user-avatar
-                    class="intro-avatar"
-                    aria-hidden="true"
-                    [src]="participant.avatarUrl"
-                    [name]="participant.displayName"
-                  />
-                  <h3 dir="auto">{{ participant.displayName }}</h3>
-                }
-                <p>Say hello to start a conversation.</p>
-              </div>
-
-              @if (showStarters()) {
-                <div class="starter-panel" role="group" aria-label="Suggested first message">
-                  <button class="starter-suggestion" type="button" (click)="useStarter()">
-                    <mat-icon aria-hidden="true">auto_awesome</mat-icon>
-                    <span dir="auto">{{ conversationStarter() }}</span>
-                  </button>
-                  <button
-                    mat-icon-button
-                    type="button"
-                    aria-label="Dismiss suggestion"
-                    (click)="dismissStarters()"
-                  >
-                    <mat-icon aria-hidden="true">close</mat-icon>
-                  </button>
-                </div>
-              }
-            </section>
+            <div class="intro-space" aria-hidden="true"></div>
             <ng-container [ngTemplateOutlet]="threadRoomPlayer" />
+            @if (showStarters()) {
+              <div class="starter-panel" role="group" aria-label="Suggested first message">
+                <button class="starter-suggestion" type="button" (click)="useStarter()">
+                  <mat-icon aria-hidden="true">auto_awesome</mat-icon>
+                  <span dir="auto">{{ conversationStarter() }}</span>
+                </button>
+                <button
+                  mat-icon-button
+                  type="button"
+                  aria-label="Dismiss suggestion"
+                  (click)="dismissStarters()"
+                >
+                  <mat-icon aria-hidden="true">close</mat-icon>
+                </button>
+              </div>
+            }
             @if (availability.available()) {
               <app-message-composer
                 #startComposer

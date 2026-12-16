@@ -127,6 +127,12 @@
     color var(--motion-effects) var(--motion-standard-easing);
 }
 
+.is-tonal .send-btn:not(:disabled),
+.gif-preview--tonal .send-btn:not(:disabled) {
+  background: var(--mat-sys-primary);
+  color: var(--mat-sys-on-primary);
+}
+
 .send-btn.is-record {
   border-radius: var(--r-full);
   background: var(--mat-sys-primary);
@@ -155,6 +161,11 @@
   font-size: 0.8125rem;
   line-height: 1.3;
   animation: composer-context-enter var(--motion-spatial) var(--motion-standard-easing);
+}
+
+.reply-banner--reply {
+  border-inline-start: var(--sp-xxs) solid var(--selected-bg);
+  padding-inline-start: var(--sp-s);
 }
 
 @keyframes composer-context-enter {
@@ -239,6 +250,14 @@
   padding: var(--sp-xs);
   gap: var(--sp-xs);
   border-radius: var(--r-xl);
+}
+
+.gif-preview--tonal {
+  padding-inline-end: 0;
+}
+
+.composer-voice--tonal {
+  --voice-recorder-inline-end: 0px;
 }
 
 .gif-preview .reply-banner-copy {

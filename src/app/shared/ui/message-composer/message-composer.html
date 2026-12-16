@@ -1,5 +1,5 @@
 @if (contextTarget(); as target) {
-  <div class="reply-banner">
+  <div class="reply-banner" [class.reply-banner--reply]="contextIcon() === 'reply'">
     <mat-icon aria-hidden="true">{{ contextIcon() }}</mat-icon>
     <span class="reply-banner-copy">
       <span class="reply-banner-label">
@@ -25,7 +25,7 @@
 }
 
 @if (selectedGif(); as selection) {
-  <div class="reply-banner gif-preview">
+  <div class="reply-banner gif-preview" [class.gif-preview--tonal]="appearance() === 'tonal'">
     @if (selection.stillUrl; as still) {
       <img [src]="still" alt="" referrerpolicy="no-referrer" />
     }
@@ -47,6 +47,7 @@
   </div>
 } @else if (voiceOpen() || voiceDraft()) {
   <app-voice-recorder
+    [class.composer-voice--tonal]="appearance() === 'tonal'"
     [mayRecord]="voiceEnabled() && !disabled()"
     [sending]="voiceSending()"
     [maySend]="(voiceSendAllowed() ?? voiceEnabled()) && !disabled() && !submitDisabled()"

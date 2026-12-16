@@ -92,7 +92,7 @@ export function isVoiceRecordingSupported(): boolean {
           <button
             #stopOrRetry
             type="button"
-            class="primary"
+            class="primary is-stop"
             aria-label="Stop recording"
             [disabled]="state() === 'stopping'"
             (click)="stop()"
@@ -128,6 +128,7 @@ export function isVoiceRecordingSupported(): boolean {
       align-items: center;
       gap: var(--sp-xs);
       padding: var(--sp-xs);
+      padding-inline-end: var(--voice-recorder-inline-end, var(--sp-xs));
       border-radius: var(--r-l-max, var(--r-xl));
       background: var(--mat-sys-surface-container);
       color: var(--mat-sys-on-surface);
@@ -137,6 +138,12 @@ export function isVoiceRecordingSupported(): boolean {
         .recorder {
           opacity: 0;
         }
+        .primary.is-stop {
+          border-radius: var(--r-full);
+        }
+      }
+      .primary.is-stop {
+        transition: border-radius var(--motion-standard) var(--motion-standard-easing);
       }
       .recorder {
         transition:

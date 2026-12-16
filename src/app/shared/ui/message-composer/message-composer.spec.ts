@@ -85,14 +85,19 @@ describe('MessageComposer', () => {
     try {
       const fixture = TestBed.createComponent(MessageComposer);
       fixture.componentRef.setInput('voiceEnabled', true);
+      fixture.componentRef.setInput('appearance', 'tonal');
       fixture.detectChanges();
       const primary = () => fixture.nativeElement.querySelector('.send-btn') as HTMLButtonElement;
       expect(request).not.toHaveBeenCalled();
-      expect(primary().ariaLabel).toBe('Record voice note');
+      const anchoredPrimary = primary();
+      expect(anchoredPrimary.ariaLabel).toBe('Record voice note');
+      expect(anchoredPrimary.classList.contains('is-record')).toBe(true);
 
       fixture.componentInstance.value.set('Hi');
       fixture.detectChanges();
+      expect(primary()).toBe(anchoredPrimary);
       expect(primary().ariaLabel).toBe('Send message');
+      expect(primary().classList.contains('is-record')).toBe(false);
       fixture.componentInstance.value.set('');
       fixture.componentRef.setInput('voiceEnabled', false);
       fixture.detectChanges();
@@ -103,7 +108,8 @@ describe('MessageComposer', () => {
       fixture.detectChanges();
       primary().click();
       fixture.detectChanges();
-      expect(fixture.nativeElement.querySelector('app-voice-recorder')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('app-voice-recorder.composer-voice--tonal'))
+        .not.toBeNull();
       expect(request).toHaveBeenCalledTimes(1);
       fixture.destroy();
     } finally {
@@ -374,6 +380,10 @@ describe('MessageComposer', () => {
     const banner = fixture.nativeElement.querySelector('.reply-banner') as HTMLElement;
     expect(banner.textContent).toContain('Replying to');
     expect(banner.textContent).toContain('Sofia');
+    expect(banner.classList.contains('reply-banner--reply')).toBe(true);
+    fixture.componentRef.setInput('contextIcon', 'edit');
+    fixture.detectChanges();
+    expect(banner.classList.contains('reply-banner--reply')).toBe(false);
 
     const closeBtn = banner.querySelector('.reply-banner-close') as HTMLButtonElement;
     closeBtn.click();

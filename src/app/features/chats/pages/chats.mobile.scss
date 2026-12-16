@@ -10,13 +10,9 @@
   .row .summary strong {
     white-space: normal;
     overflow-wrap: anywhere;
-    font-weight: 500;
   }
   .row .meta {
     font-weight: 400;
-  }
-  .row.unread-row .meta time {
-    color: var(--mat-sys-primary);
   }
   @media (orientation: landscape) and (height < 420px) {
     @media (width >= 520px) {
