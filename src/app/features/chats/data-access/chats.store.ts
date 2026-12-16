@@ -714,13 +714,16 @@ export class ChatsStore {
     if (account !== this.account() || id !== this.active() || this.activeStatus() !== 'ACTIVE' ||
         after === null || !this.historyEstablished || this.denied().has(id) ||
         this.loadingHistory() || this.loadingOlder() || this.revalidateHistoryPending ||
-        this.pendingHistory || this.pendingRefresh?.history === true ||
-        page?.hasMore !== false || !Array.isArray(page.messages)) return false;
+        this.pendingHistory || this.pendingRefresh?.history === true) return false;
+    return this.mergeLiveWindow(id, page, after, announce);
+  }
 
+  private mergeLiveWindow(id: string, page: MessageUpdates, after: number, announce: boolean, strict = false): boolean {
+    if (page?.hasMore !== false || !Array.isArray(page.messages)) return false;
     if (!page.messages.every((row, index, rows) => row?.conversationId === id &&
         typeof row.id === 'string' && typeof row.senderId === 'string' &&
         typeof row.clientMessageId === 'string' && typeof row.createdAt === 'string' &&
-        Number.isSafeInteger(row.sequence) && row.sequence > (rows[index - 1]?.sequence ?? 0)))
+        Number.isSafeInteger(row.sequence) && row.sequence > (rows[index - 1]?.sequence ?? (strict ? after : 0))))
       return false;
     const incoming = page.messages.filter((message) => message.sequence > after);
     if (!incoming.length) return true;
@@ -736,7 +739,7 @@ export class ChatsStore {
     }
     this.serverSequence = incoming.at(-1)!.sequence;
     this.acknowledge(incoming);
-    const count = additions.filter((message) => message.senderId !== account && !message.deletedAt).length;
+    const count = additions.filter((message) => message.senderId !== this.account() && !message.deletedAt).length;
     if (announce && count)
       this.incomingAnnouncement.update(({ revision }) => ({ count, revision: revision + 1 }));
     return true;
@@ -1059,8 +1062,9 @@ export class ChatsStore {
     const after = read.query.afterSequence;
     if (after !== undefined) {
       const page = result as MessageUpdates;
-      if (page?.hasMore !== false || !Array.isArray(page.messages) || this.history() !== read.before ||
-          !this.applyLiveUpdatesForRead(read, page, after)) {
+      if (this.history() !== read.before || this.revalidateHistoryPending || this.pendingHistory ||
+          this.pendingRefresh?.history === true ||
+          !this.mergeLiveWindow(id, page, after, read.live, true)) {
         this.fallbackHistory(read);
         return;
       }
@@ -1090,23 +1094,6 @@ export class ChatsStore {
     } catch (error) {
       this.failHistoryRead(read, error);
     }
-  }
-
-  private applyLiveUpdatesForRead(read: HistoryRead, page: MessageUpdates, after: number): boolean {
-    if (this.revalidateHistoryPending || this.pendingHistory || this.pendingRefresh?.history === true ||
-        !page.messages.every((row, index, rows) => row?.conversationId === read.query.conversationId &&
-          typeof row.id === 'string' && typeof row.senderId === 'string' &&
-          typeof row.clientMessageId === 'string' && typeof row.createdAt === 'string' &&
-          Number.isSafeInteger(row.sequence) && row.sequence > (rows[index - 1]?.sequence ?? after))) return false;
-    if (!page.messages.length) return true;
-    const ids = this.historyKeys();
-    const count = page.messages.filter(row => row.senderId !== this.account() && !row.deletedAt && !ids.has(keyOf(row))).length;
-    this.history.set(mergeChatMessages(read.before, page.messages).slice(-MAX_HISTORY));
-    this.serverSequence = page.messages.at(-1)!.sequence;
-    if (this.history().length >= MAX_HISTORY) this.olderCursor.set(null);
-    this.acknowledge(page.messages);
-    if (read.live && count) this.incomingAnnouncement.update(({ revision }) => ({ count, revision: revision + 1 }));
-    return true;
   }
 
   private commitHistoryPage(read: HistoryRead, messages: ChatMessage[], newestServer: number, next: number | null, announceIncoming: boolean): void {
