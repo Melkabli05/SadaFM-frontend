@@ -3,6 +3,7 @@ import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http
 import { computed, effect, inject, Service, signal } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
 import {
+  catchError,
   defer,
   filter,
   firstValueFrom,
@@ -10,6 +11,7 @@ import {
   Subject,
   switchMap,
   take,
+  throwError,
   timeout,
 } from 'rxjs';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
@@ -200,7 +202,8 @@ export class ChatsApi {
     }
     if (filter.unreadOnly) params['unreadOnly'] = 'true';
     if (filter.query) params['query'] = filter.query;
-    return this.http.get<InboxPage>(this.conversations, { transferCache: false, params });
+    const page = this.http.get<InboxPage>(this.conversations, { transferCache: false, params });
+    return Object.keys(params).length ? page : this.liveRead({ operation: 'INBOX' }, page);
   }
 
   details(id: string) {
@@ -233,10 +236,22 @@ export class ChatsApi {
   }
 
   historyAfter(id: string, afterSequence: number) {
-    return this.http.get<{ messages: HistoryPage['messages']; hasMore: boolean }>(
+    const page = this.http.get<{ messages: HistoryPage['messages']; hasMore: boolean }>(
       `${this.conversation(id)}/messages/after`,
       { transferCache: false, params: { afterSequence } },
     );
+    return this.liveRead({ operation: 'CATCH_UP', conversationId: id, afterSequence }, page);
+  }
+
+  /** Prefer the authenticated socket for supported reads; HTTP is a safe transport fallback. */
+  private liveRead<T>(command: ChatCommand, fallback: Observable<T>): Observable<T> {
+    return defer(() => this.socket.streamHealthy()
+      ? this.socket.command<T>(command).pipe(
+          catchError((error: unknown) => error instanceof HttpErrorResponse && error.status === 0
+            ? fallback
+            : throwError(() => error)),
+        )
+      : fallback);
   }
 
   messageActions(conversationId: string, messageId: string) {
@@ -382,7 +397,8 @@ export type ChatCommand =
   | { operation: 'UNREACT' | 'DELETE_FOR_ME' | 'DELETE_FOR_EVERYONE'; conversationId: string; messageId: string }
   | { operation: 'ACTIVITY'; activity: { clientId: string; foreground: boolean; surface: 'CHAT' | 'INBOX' | 'OTHER'; conversationId?: string; voice: 'NONE' | 'LISTENING' | 'SPEAKING' } }
   | { operation: 'PING' }
-  | { operation: 'WATCH' | 'CATCH_UP'; conversationId: string; afterSequence: number }
+  | { operation: 'WATCH'; conversationId: string; afterSequence: number }
+  | { operation: 'CATCH_UP'; conversationId: string; afterSequence: number }
   | { operation: 'UNWATCH' }
   | { operation: 'TYPING'; conversationId: string }
   | { operation: 'INBOX' };
