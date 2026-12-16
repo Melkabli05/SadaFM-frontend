@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import type { ChatCommand } from './chat-socket.service';
+import type { ChatCommand, CommandResult } from './chat-socket.service';
 
 /** Test the store's actual socket commands independently of browser networking. */
 export class ChatCommandTestTransport {
@@ -9,23 +9,25 @@ export class ChatCommandTestTransport {
     reject: (reason: unknown) => void;
   }[] = [];
 
-  command<T>(command: ChatCommand, signal?: AbortSignal): Promise<T> {
-    return new Promise<T>((resolve, reject) => {
-      const cleanup = () => {
-        signal?.removeEventListener('abort', abort);
-        const index = this.requests.indexOf(request);
-        if (index >= 0) this.requests.splice(index, 1);
-      };
-      const abort = () => request.reject(new HttpErrorResponse({ status: 0 }));
-      const request = {
-        command,
-        resolve: (value: unknown) => { cleanup(); resolve(value as T); },
-        reject: (reason: unknown) => { cleanup(); reject(reason); },
-      };
-      if (signal?.aborted) { abort(); return; }
-      signal?.addEventListener('abort', abort, { once: true });
-      this.requests.push(request);
-    });
+  command<T>(command: ChatCommand, complete: (result: CommandResult<T>) => void = () => undefined, signal?: AbortSignal): void {
+    let settled = false;
+    const finish = (result: CommandResult<T>) => {
+      if (settled) return;
+      settled = true;
+      signal?.removeEventListener('abort', abort);
+      const index = this.requests.indexOf(request);
+      if (index >= 0) this.requests.splice(index, 1);
+      complete(result);
+    };
+    const abort = () => request.reject(new HttpErrorResponse({ status: 0 }));
+    const request = {
+      command,
+      resolve: (value: unknown) => finish({ ok: true, value: value as T }),
+      reject: (error: unknown) => finish({ ok: false, error: error as HttpErrorResponse }),
+    };
+    if (signal?.aborted) { abort(); return; }
+    signal?.addEventListener('abort', abort, { once: true });
+    this.requests.push(request);
   }
 
   expectOne<O extends ChatCommand['operation']>(operation: O) {
