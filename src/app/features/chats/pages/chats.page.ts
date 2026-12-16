@@ -653,11 +653,14 @@ export class ChatsPage {
     });
     // Consume every live append before the coalesced signal effect handles the inbox.
     let appliedRevision = 0;
+    let lastHistoryRevision = 0;
+    let lastRefresh = 0;
     let watched: { account: string; conversation: string } | null = null;
     let watchRequested = false;
     this.destroyRef.onDestroy(this.stream.onMessageUpdates((event) => {
       if (watched?.account !== event.account || watched.conversation !== event.conversationId) return;
-      if (this.store.applyLiveUpdates(event.account, event.conversationId, event.updates)) {
+      if (this.stream.messagingHistoryRevision() === lastHistoryRevision &&
+          this.store.applyLiveUpdates(event.account, event.conversationId, event.updates)) {
         appliedRevision = event.revision;
       } else {
         // A server cursor may advance even if our local history was busy. Do not accept later
@@ -684,10 +687,11 @@ export class ChatsPage {
       }
       watchRequested = true;
       const controller = new AbortController();
+      const historyRevision = untracked(this.stream.messagingHistoryRevision);
       void firstValueFrom(this.stream.command<MessageUpdates>({
         operation: 'WATCH', conversationId: scope.conversation, afterSequence: seed.afterSequence,
       }).pipe(takeUntil(fromEvent(controller.signal, 'abort')))).then((updates) => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || historyRevision !== this.stream.messagingHistoryRevision()) return;
         if (this.store.applyLiveUpdates(scope.account, scope.conversation, updates, false)) {
           watched = scope;
           this.store.setWatchReady(scope.account, scope.conversation, true);
@@ -705,8 +709,6 @@ export class ChatsPage {
       if (this.stream.streamHealthy())
         void firstValueFrom(this.stream.command<void>({ operation: 'UNWATCH' })).catch(() => undefined);
     });
-    let lastHistoryRevision = 0;
-    let lastRefresh = 0;
     effect(() => {
       const revision = this.stream.messagingRefresh();
       const single = lastRefresh > 0 && revision === lastRefresh + 1;
@@ -716,6 +718,10 @@ export class ChatsPage {
       lastHistoryRevision = historyRevision;
       if (revision > 0 && this.availability.accountId()) {
         untracked(() => {
+          if (refreshHistory && watched) {
+            this.store.setWatchReady(watched.account, watched.conversation, false);
+            watched = null;
+          }
           const live = this.stream.messagingRefreshLive();
           const needsDetails = !live || refreshHistory || this.store.activeStatus() !== 'ACTIVE';
           // Ordinary live frames aren't permission changes. A restriction uses a history
