@@ -749,11 +749,9 @@
                       </ul>
                     }
                     @if (msg.delivery === 'unknown' || msg.delivery === 'failed') {
-                      <div class="message-meta">
+                      <div class="message-meta delivery-recovery">
                         <span [class.failed-preview]="msg.delivery === 'failed'">
-                          {{
-                            msg.delivery === 'unknown' ? 'Checking delivery' : 'Message not sent'
-                          }}
+                          {{ msg.deliveryError ?? (msg.delivery === 'unknown' ? 'Delivery not confirmed' : 'Message not sent') }}
                         </span>
                         <button
                           mat-button
