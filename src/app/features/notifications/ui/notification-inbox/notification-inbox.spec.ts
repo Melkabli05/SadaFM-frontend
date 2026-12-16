@@ -9,6 +9,7 @@ import { NotificationsStore } from '../../store/notifications.store';
 import { resolveNotificationAction } from '../../utils/notification-action';
 import { matchesNotificationFilter } from '../../utils/notification.utils';
 import { NotificationInbox } from './notification-inbox';
+import { ChatsAvailability } from '../../../../core/services/chats-availability';
 
 const SAMPLE_ITEMS: readonly NotificationDto[] = [
   {
@@ -65,6 +66,7 @@ describe('NotificationInbox', () => {
         provideZonelessChangeDetection(),
         { provide: MatDialog, useValue: { open: dialogOpen } },
         { provide: Router, useValue: { navigate: routerNavigate } },
+        { provide: ChatsAvailability, useValue: { available: signal(true), accountId: signal('me') } },
         {
           provide: NotificationsStore,
           useValue: {
@@ -312,4 +314,15 @@ describe('NotificationInbox', () => {
     fixture.detectChanges();
     expect(segments[1]?.querySelector('.segmented-count')).toBeNull();
   });
+  it('opens the actor conversation directly from an actionable alert', async () => {
+    const fixture = TestBed.createComponent(NotificationInbox);
+    const item = { ...SAMPLE_ITEMS[0]!, type: 'ROOM_DIRECT_INVITE' as const };
+    await fixture.componentInstance.onMessageActor(item);
+    expect(routerNavigate).toHaveBeenCalledWith(['/chats'], {
+      queryParams: { recipientId: item.actorId },
+      info: { chatRecipient: { id: item.actorId, displayName: item.actorName, avatarUrl: item.actorAvatar } },
+    });
+    expect(markRead).toHaveBeenCalledWith(item.id);
+  });
+
 });
