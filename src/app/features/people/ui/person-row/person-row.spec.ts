@@ -1,5 +1,6 @@
 import { provideZonelessChangeDetection } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
+import { provideRouter } from "@angular/router";
 import { vi } from "vitest";
 import { DiscoveredUserResponse } from "../../../../core/auth/auth.models";
 import { PersonRow } from "./person-row";
@@ -18,7 +19,7 @@ describe("PersonRow", () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [PersonRow],
-      providers: [provideZonelessChangeDetection()],
+      providers: [provideZonelessChangeDetection(), provideRouter([])],
     }).compileComponents();
   });
 
@@ -122,4 +123,18 @@ describe("PersonRow", () => {
       fixture.nativeElement.querySelector(".user-actions .user-more-button"),
     ).toBeTruthy();
   });
+  it.each(["card", "row"] as const)("opens a chat directly from the %s layout", (layout) => {
+    const fixture = TestBed.createComponent(PersonRow);
+    fixture.componentRef.setInput("person", samplePerson);
+    fixture.componentRef.setInput("layout", layout);
+    fixture.componentRef.setInput("showMessage", true);
+    fixture.detectChanges();
+    const link: HTMLAnchorElement = fixture.nativeElement.querySelector('a[href*="/chats"]');
+    expect(link).toBeTruthy();
+    expect(link.getAttribute("href")).toContain("recipientId=p1");
+    expect(fixture.componentInstance.chatInfo()).toEqual({
+      chatRecipient: { id: "p1", displayName: "Amira", avatarUrl: null, nativeLanguage: "ar" },
+    });
+  });
+
 });
