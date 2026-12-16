@@ -34,6 +34,7 @@ import { MatMenuModule, type MatMenuTrigger } from '@angular/material/menu';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   ChatsApi,
+  ChatSocketService,
   MESSAGE_MAX_LENGTH,
   type ReportReason,
   type ChatReactionEmoji,
@@ -61,7 +62,6 @@ import { CountBadge } from '../../../shared/ui/count-badge/count-badge';
 import { UserAvatar } from '../../../shared/ui/user-avatar/user-avatar';
 import { UsersApi } from '../../../core/auth/users-api';
 import { ChatsAvailability } from '../../../core/services/chats-availability';
-import { ChatSocketService } from '../data-access/chat-socket.service';
 import { ChatsStore, type ChatItem } from '../data-access/chats.store';
 import { ChatGifPlayback } from '../ui/chat-gif-media/chat-gif-playback';
 import { ChatGifMedia } from '../ui/chat-gif-media/chat-gif-media';
