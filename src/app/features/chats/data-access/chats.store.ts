@@ -76,6 +76,20 @@ export type ChatItem = Omit<ChatMessage, 'sequence' | 'id'> & {
 
 type HistoryMode = 'initial' | 'refresh' | 'older';
 
+interface HistoryOptions {
+  readonly mode: HistoryMode;
+  readonly live?: boolean;
+  readonly retry?: boolean;
+  readonly deltaConversationId?: string | null;
+}
+
+interface LiveWindowOptions {
+  readonly conversationId: string;
+  readonly afterSequence: number;
+  readonly announce: boolean;
+  readonly strict?: boolean;
+}
+
 interface HistoryRead {
   query: HistoryQuery;
   mode: HistoryMode;
@@ -123,6 +137,28 @@ export function mergeChatMessages(existing: readonly ChatItem[], incoming: reado
     ordered.sort((a, b) => sequence(a) - sequence(b));
   }
   return ordered;
+}
+
+/** Validate ordering and scope before advancing the authoritative server cursor. */
+function isCompleteLiveWindow(
+  page: MessageUpdates,
+  conversationId: string,
+  minimumExclusiveSequence: number,
+): boolean {
+  if (page?.hasMore !== false || !Array.isArray(page.messages)) return false;
+
+  return page.messages.every((row, index, rows) => {
+    const previousSequence = rows[index - 1]?.sequence ?? minimumExclusiveSequence;
+    return (
+      row?.conversationId === conversationId &&
+      typeof row.id === 'string' &&
+      typeof row.senderId === 'string' &&
+      typeof row.clientMessageId === 'string' &&
+      typeof row.createdAt === 'string' &&
+      Number.isSafeInteger(row.sequence) &&
+      row.sequence > previousSequence
+    );
+  });
 }
 
 function minimumSequence(messages: readonly ChatMessage[]): number {
@@ -627,7 +663,7 @@ export class ChatsStore {
     return pending;
   }
 
-  private queueRefresh(requests: boolean, history: HistoryRefresh, live: boolean, retry: boolean): void {
+  private queueRefresh({ requests, history, live, retry }: PendingRefresh): void {
     this.pendingRefresh.update(pending => {
       const previousHistory = pending?.history ?? null;
       return {
@@ -649,12 +685,24 @@ export class ChatsStore {
   }: RefreshOptions = {}): void {
     if (!this.account()) return;
     if (this.historyRead()?.mode === 'refresh' || this.loadingInbox() || this.loadingRequests()) {
-      this.queueRefresh(includeRequests, includeHistory ? deltaConversationId ?? true : null, announceIncoming, retryTransient);
+      this.queueRefresh({
+        requests: includeRequests,
+        history: includeHistory ? deltaConversationId ?? true : null,
+        live: announceIncoming,
+        retry: retryTransient,
+      });
       return;
     }
     this.fetchInbox(false);
     if (includeRequests) this.fetchRequests(false);
-    if (includeHistory) this.fetchHistory('refresh', announceIncoming, retryTransient, deltaConversationId);
+    if (includeHistory) {
+      this.fetchHistory({
+        mode: 'refresh',
+        live: announceIncoming,
+        retry: retryTransient,
+        deltaConversationId,
+      });
+    }
   }
 
   canReactToMessage(messageId: string): boolean {
@@ -737,12 +785,12 @@ export class ChatsStore {
   }: SyncOptions = {}): void {
     if (!this.account()) return;
     this.revalidateHistoryPending ||= revalidateHistory;
-    this.queueRefresh(
-      includeRequests,
-      includeHistory ? deltaConversationId ?? true : null,
-      announceIncoming && includeHistory,
-      true,
-    );
+    this.queueRefresh({
+      requests: includeRequests,
+      history: includeHistory ? deltaConversationId ?? true : null,
+      live: announceIncoming && includeHistory,
+      retry: true,
+    });
   }
 
   /** Apply only complete viewer-authorized append windows. Never replace newer local mutations
@@ -753,17 +801,15 @@ export class ChatsStore {
         after === null || this.denied().has(id) ||
         this.loadingHistory() || this.loadingOlder() || this.revalidateHistoryPending ||
         this.pendingHistory || this.pendingRefresh()?.history === true) return false;
-    return this.mergeLiveWindow(id, page, after, announce);
+    return this.mergeLiveWindow(page, { conversationId: id, afterSequence: after, announce });
   }
 
-  private mergeLiveWindow(id: string, page: MessageUpdates, after: number, announce: boolean, strict = false): boolean {
-    if (page?.hasMore !== false || !Array.isArray(page.messages)) return false;
-    if (!page.messages.every((row, index, rows) => row?.conversationId === id &&
-        typeof row.id === 'string' && typeof row.senderId === 'string' &&
-        typeof row.clientMessageId === 'string' && typeof row.createdAt === 'string' &&
-        Number.isSafeInteger(row.sequence) && row.sequence > (rows[index - 1]?.sequence ?? (strict ? after : 0))))
-      return false;
-    const incoming = page.messages.filter((message) => message.sequence > after);
+  private mergeLiveWindow(
+    page: MessageUpdates,
+    { conversationId, afterSequence, announce, strict = false }: LiveWindowOptions,
+  ): boolean {
+    if (!isCompleteLiveWindow(page, conversationId, strict ? afterSequence : 0)) return false;
+    const incoming = page.messages.filter((message) => message.sequence > afterSequence);
     if (!incoming.length) return true;
     const history = this.history();
     const existing = this.historyKeys();
@@ -775,7 +821,7 @@ export class ChatsStore {
       this.history.set(updated);
       if (updated.length >= MAX_HISTORY) this.olderCursor.set(null);
     }
-    this.serverSequence = incoming.at(-1)?.sequence ?? after;
+    this.serverSequence = incoming.at(-1)?.sequence ?? afterSequence;
     this.acknowledge(incoming);
     const count = additions.filter((message) => message.senderId !== this.account() && !message.deletedAt).length;
     if (announce && count)
@@ -932,7 +978,7 @@ export class ChatsStore {
     return this.fetchRequests(true);
   }
   loadOlder() {
-    return this.fetchHistory('older');
+    return this.fetchHistory({ mode: 'older' });
   }
 
   open(id: string | null): void {
@@ -951,7 +997,7 @@ export class ChatsStore {
     this.historyError.set(null);
     this.reactionIntents.set(new Map());
     this.olderCursor.set(null);
-    if (id) this.fetchHistory('initial');
+    if (id) this.fetchHistory({ mode: 'initial' });
   }
 
   acceptMessageEdit(
@@ -1036,7 +1082,12 @@ export class ChatsStore {
     this.onSync({ revalidateHistory: true });
   }
 
-  private fetchHistory(mode: HistoryMode, live = false, retry = false, delta: string | null = null): void {
+  private fetchHistory({
+    mode,
+    live = false,
+    retry = false,
+    deltaConversationId = null,
+  }: HistoryOptions): void {
     const id = this.active();
     if (!id) return;
     if (this.historyRead()) {
@@ -1051,7 +1102,7 @@ export class ChatsStore {
     const denial = this.denied().get(id);
     const expand = mode === 'refresh' && this.revalidateHistoryPending;
     if (expand) this.revalidateHistoryPending = false;
-    const after = delta === id && !expand && denial === undefined ? this.serverSequence : null;
+    const after = deltaConversationId === id && !expand && denial === undefined ? this.serverSequence : null;
     this.pendingHistory = null;
     this.historyError.set(null);
     this.historyRead.set({
@@ -1073,7 +1124,7 @@ export class ChatsStore {
     this.historyRead.set(null);
     if (olderLoaded) this.olderLoaded.update(value => value + 1);
     const pending = this.takePendingHistory();
-    if (pending) this.fetchHistory('refresh', pending.live, pending.retry);
+    if (pending) this.fetchHistory({ mode: 'refresh', ...pending });
   }
 
   private fallbackHistory(read: HistoryRead): void {
@@ -1104,7 +1155,12 @@ export class ChatsStore {
       const page = result as MessageUpdates;
       if (this.history() !== read.before || this.revalidateHistoryPending || this.pendingHistory ||
           this.pendingRefresh()?.history === true ||
-          !this.mergeLiveWindow(id, page, after, read.live, true)) {
+          !this.mergeLiveWindow(page, {
+            conversationId: id,
+            afterSequence: after,
+            announce: read.live,
+            strict: true,
+          })) {
         this.fallbackHistory(read);
         return;
       }
