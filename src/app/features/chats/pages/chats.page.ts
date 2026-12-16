@@ -1035,18 +1035,18 @@ export class ChatsPage {
     let appliedRevision = 0;
     let lastHistoryRevision = 0;
     let lastRefresh = 0;
-    let watched: { account: string; conversation: string } | null = null;
     let watchRequested = false;
     this.destroyRef.onDestroy(this.stream.onMessageUpdates((event) => {
-      if (watched?.account !== event.account || watched.conversation !== event.conversationId) return;
+      if (this.store.accountId() !== event.account || this.store.watchedConversationId() !== event.conversationId) return;
       if (this.stream.messagingHistoryRevision() === lastHistoryRevision &&
           this.store.applyLiveUpdates(event.account, event.conversationId, event.updates)) {
-        appliedRevision = event.revision;
+        // Only a contiguous batch can bypass history reconciliation.
+        if (event.revision === Math.max(lastRefresh, appliedRevision) + 1)
+          appliedRevision = event.revision;
       } else {
         // A server cursor may advance even if our local history was busy. Do not accept later
         // windows until recovery re-registers WATCH from our own cursor.
         this.store.setWatchReady(event.account, event.conversationId, false);
-        watched = null;
       }
     }));
 
@@ -1054,7 +1054,7 @@ export class ChatsPage {
     effect((onCleanup) => {
       const scope = this.activeThreadScope();
       const seed = this.store.watchAfter();
-      watched = null;
+      this.store.clearWatch();
       if (!this.stream.streamHealthy()) {
         watchRequested = false;
         return;
@@ -1074,7 +1074,6 @@ export class ChatsPage {
         if (!result.ok || controller.signal.aborted || historyRevision !== this.stream.messagingHistoryRevision()) return;
         const updates = result.value;
         if (this.store.applyLiveUpdates(scope.account, scope.conversation, updates, false)) {
-          watched = scope;
           this.store.setWatchReady(scope.account, scope.conversation, true);
         } else if (updates?.hasMore && this.store.activeId() === scope.conversation) {
           this.store.onSync({ revalidateHistory: true, includeRequests: false });
@@ -1082,35 +1081,34 @@ export class ChatsPage {
       }, controller.signal);
       onCleanup(() => {
         controller.abort();
-        watched = null;
         this.store.setWatchReady(scope.account, scope.conversation, false);
       });
     });
     this.destroyRef.onDestroy(() => {
       this.store.selectReplyContext(null);
+      this.store.clearWatch();
       if (this.stream.streamHealthy())
         this.stream.command<void>({ operation: 'UNWATCH' });
     });
     effect(() => {
       const revision = this.stream.messagingRefresh();
       const single = lastRefresh > 0 && revision === lastRefresh + 1;
+      const allApplied = lastRefresh > 0 && revision > lastRefresh && appliedRevision === revision;
+      if (revision <= lastRefresh) appliedRevision = revision;
       lastRefresh = revision;
       const historyRevision = this.stream.messagingHistoryRevision();
       const refreshHistory = historyRevision !== lastHistoryRevision;
       lastHistoryRevision = historyRevision;
       if (revision > 0 && this.availability.accountId()) {
         untracked(() => {
-          if (refreshHistory && watched) {
-            this.store.setWatchReady(watched.account, watched.conversation, false);
-            watched = null;
-          }
+          if (refreshHistory) this.store.clearWatch();
           const live = this.stream.messagingRefreshLive();
           const needsDetails = !live || refreshHistory || this.store.activeStatus() !== 'ACTIVE';
           // Ordinary live frames aren't permission changes. A restriction uses a history
           // invalidation, and a silent reconciliation or pending thread still rechecks.
-          const scoped = single && !needsDetails ? this.stream.messagingConversation() : null;
-          const historyApplied = single && !needsDetails && scoped === this.store.activeId() &&
-            watched?.conversation === scoped && appliedRevision === revision;
+          const scoped = (single || allApplied) && !needsDetails ? this.stream.messagingConversation() : null;
+          const historyApplied = allApplied && scoped !== null && scoped === this.store.activeId() &&
+            this.store.watchedConversationId() === scoped;
           const activeScope = scoped !== null && this.store.activeId() === scoped;
           this.store.onSync({
             announceIncoming: live,
@@ -2253,7 +2251,7 @@ export class ChatsPage {
     });
   }
 
-  private handleEditFailure(edit: NonNullable<ReturnType<typeof this.editMessage>>, error: unknown): void {
+  private handleEditFailure(edit: EditSession, error: unknown): void {
     if (!this.mutationScopeCurrent(edit.target) || this.editMessage()?.target !== edit.target)
       return;
     const code = mutationStatus(error);
