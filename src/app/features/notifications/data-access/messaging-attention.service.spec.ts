@@ -98,6 +98,17 @@ describe('authoritative unread attention', () => {
     TestBed.tick();
   }
 
+  it('does not refresh authoritative totals when only the chat context changes', () => {
+    http.expectOne(endpoint).flush(totals(2, 1));
+    service.updateContext({ surface: 'INBOX', voice: 'NONE' });
+    TestBed.tick();
+    service.updateContext({ surface: 'CHAT', conversationId: 'room', voice: 'NONE' });
+    TestBed.tick();
+    advance(200);
+    http.expectNone(endpoint);
+    expect(service.badgeCount()).toBe(3);
+  });
+
   it('retains the last badge on a failed invalidation and recovers without another event', () => {
     http.expectOne(endpoint).flush(totals(2, 1));
     expect(service.badgeCount()).toBe(3);
