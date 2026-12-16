@@ -71,6 +71,7 @@ export type ChatItem = Omit<ChatMessage, 'sequence' | 'id'> & {
   sequence: number | null;
   key: string;
   delivery: 'pending' | 'uploading' | 'unknown' | 'failed' | 'sent';
+  deliveryError?: string;
   gifProviderId?: string;
   recording?: Blob;
   uploadWaveform?: readonly number[];
@@ -1721,6 +1722,7 @@ export class ChatsStore {
       return complete(false);
     const pending: ChatItem = {
       ...item,
+      deliveryError: undefined,
       delivery: item.recording ? 'uploading' : 'pending',
     };
     this.putOutbox(pending);
@@ -1767,7 +1769,11 @@ export class ChatsStore {
       const error = result.ok ? null : result.error;
       const code = result.ok ? 0 : status(error);
       const uncertain = [0, 408, 500, 502, 503, 504].includes(code);
-      this.putOutbox({ ...item, delivery: uncertain ? 'unknown' : 'failed' });
+      this.putOutbox({
+        ...item,
+        delivery: uncertain ? 'unknown' : 'failed',
+        deliveryError: uncertain ? 'Delivery not confirmed' : safeError(error, 'Message not sent'),
+      });
       // A refused write doesn't establish that the account may no longer read this chat.
       // Keep local bytes/text and reconcile against the history endpoint.
       const deniedWrite = code === 401 || code === 403 || (!item.gifProviderId && code === 404);
@@ -1780,9 +1786,6 @@ export class ChatsStore {
         this.permissionRevision.update((revision) => revision + 1);
       }
       if (!deniedWrite && this.active() === item.conversationId) {
-        this.actionError.set(uncertain
-          ? 'Delivery could not be confirmed. Retry safely if needed.'
-          : safeError(error, 'Message not sent. Try again.'));
         this.deliveryAnnouncement.update(({ revision }) => ({
           kind: item.kind ?? 'TEXT',
           status: uncertain ? 'unknown' : 'failed',
