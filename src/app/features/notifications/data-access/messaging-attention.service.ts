@@ -309,11 +309,11 @@ export class MessagingAttentionService {
     if (account !== this.availability.accountId()) return;
     const request = new AbortController();
     this.leaseRequest = request;
-    void this.stream.command<void>({
+    this.stream.command<void>({
       operation: 'ACTIVITY', activity: { clientId, ...context, foreground },
-    }, request.signal)
-      .catch(() => undefined)
-      .finally(() => { if (this.leaseRequest === request) this.leaseRequest = undefined; });
+    }, () => {
+      if (this.leaseRequest === request) this.leaseRequest = undefined;
+    }, request.signal);
   }
 
   updateContext(context: MessagingContext | null): void {
