@@ -27,7 +27,7 @@ const SETTINGS_CATEGORIES = [
   {
     id: 'privacy',
     title: 'Privacy & safety',
-    summary: 'Messages, room invites and blocked people',
+    summary: 'Room invites and blocked people',
     icon: 'shield',
   },
   {
