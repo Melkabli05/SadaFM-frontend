@@ -71,8 +71,8 @@ function isRevision(value: unknown): value is number {
 function noticeFrom(value: unknown): MessagingNoticeDto | null {
   if (!value || typeof value !== 'object') return null;
   const item = value as Partial<MessagingNoticeDto>;
-  if (!item.id || !UUID.test(item.id) || !item.messageId || !UUID.test(item.messageId) ||
-      !item.conversationId || !UUID.test(item.conversationId) ||
+  if (typeof item.id !== 'string' || !UUID.test(item.id) || typeof item.messageId !== 'string' || !UUID.test(item.messageId) ||
+      typeof item.conversationId !== 'string' || !UUID.test(item.conversationId) ||
       (item.kind !== 'MESSAGE' && item.kind !== 'REQUEST') ||
       (item.mediaType !== 'TEXT' && item.mediaType !== 'GIF' && item.mediaType !== 'VOICE') ||
       typeof item.previewAllowed !== 'boolean' || typeof item.soundAllowed !== 'boolean') return null;
@@ -153,10 +153,11 @@ export class ChatSocketService {
           `${this.base}/v1/conversations/socket-ticket`, null,
           { transferCache: false, cache: 'no-store' },
         ).pipe(timeout({ first: COMMAND_TIMEOUT_MS })).subscribe({
-          next: ({ ticket }) => {
+          next: (response) => {
+            const ticket = response?.ticket;
             ticketRequest = undefined;
             if (stopped || account !== this.availability.accountId()) return;
-            if (!UUID.test(ticket)) { retry(); return; }
+            if (typeof ticket !== 'string' || !UUID.test(ticket)) { retry(); return; }
             let socket: WebSocket;
             try {
               socket = new WebSocket(chatSocketUrl(this.base, window.location.origin), [PROTOCOL, `ticket.${ticket}`]);
@@ -191,7 +192,7 @@ export class ChatSocketService {
                   void firstValueFrom(this.command<{ revision: number }>({ operation: 'PING' }))
                     .then((body) => {
                       if (socket === this.socket && isRevision(body?.revision) &&
-                          body.revision !== this.serverRevision) {
+                          body.revision > (this.serverRevision ?? -1)) {
                         this.serverRevision = body.revision;
                         this.reconcile(false, true, null);
                       }
