@@ -1,3 +1,4 @@
+import { httpResource } from '@angular/common/http';
 import {
   computed,
   DestroyRef,
@@ -13,6 +14,7 @@ import {
 import {
   ChatsApi,
   type ChatMessage,
+  type ChatReplyContext,
   type ChatReaction,
   type ChatReactionEmoji,
   type ChatReply,
@@ -330,6 +332,37 @@ export class ChatsStore {
       ? known?.status
       : (this.activeDetails()?.status ?? this.activeConversation()?.status);
   });
+  // An isolated, viewer-authorized reply window never becomes part of the live history.
+  private readonly replyContextTarget = linkedSignal({
+    source: () => ({ account: this.account(), conversation: this.active(), status: this.activeStatus() }),
+    computation: (): string | null => null,
+  });
+  private readonly replyContextResource = httpResource<ChatReplyContext>(() => {
+    const id = this.active();
+    const messageId = this.replyContextTarget();
+    return id && messageId && this.account() && this.activeStatus() === 'ACTIVE'
+      ? this.api.replyContextRequest(id, messageId)
+      : undefined;
+  });
+  readonly replyContextLoading = this.replyContextResource.isLoading;
+  readonly replyContextError = this.replyContextResource.error;
+  readonly replyContextMessages = computed(() => {
+    const id = this.active();
+    const messageId = this.replyContextTarget();
+    if (!id || !messageId || this.activeStatus() !== 'ACTIVE' || !this.replyContextResource.hasValue())
+      return undefined;
+    const result = this.replyContextResource.value();
+    if (result.anchorMessageId !== messageId ||
+        !Array.isArray(result.messages) ||
+        !result.messages.some((item) => item.id === messageId && !item.deletedAt) ||
+        result.messages.some((item) => item.conversationId !== id)) return [];
+    return mergeChatMessages([], result.messages);
+  });
+
+  selectReplyContext(messageId: string | null): void {
+    this.replyContextTarget.set(messageId);
+  }
+
   readonly messages = computed(() => {
     const history = this.history();
     const intents = this.reactionIntents();
@@ -1227,23 +1260,6 @@ export class ChatsStore {
   clearReply(): void {
     const id = this.active();
     if (id) this.replies.update((drafts) => withoutDraft(drafts, id));
-  }
-
-  async loadReplyContext(messageId: string, signal?: AbortSignal): Promise<ChatItem[]> {
-    const id = this.active();
-    const epoch = this.historyEpoch;
-    if (!id || !this.account() || this.activeStatus() !== 'ACTIVE') return [];
-    const scope = this.historyRequests.signal;
-    const result = await this.api.replyContext(id, messageId, signal ? AbortSignal.any([scope, signal]) : scope);
-    if (
-      epoch !== this.historyEpoch ||
-      this.activeStatus() !== 'ACTIVE' ||
-      result.anchorMessageId !== messageId ||
-      !Array.isArray(result.messages) ||
-      !result.messages.some((item) => item.id === messageId && !item.deletedAt) ||
-      result.messages.some((item) => item.conversationId !== id)
-    ) return [];
-    return mergeChatMessages([], result.messages);
   }
 
   async send(value = this.draft()): Promise<boolean> {
