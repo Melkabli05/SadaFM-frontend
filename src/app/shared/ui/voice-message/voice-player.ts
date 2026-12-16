@@ -168,14 +168,16 @@ function spokenTime(seconds: number): string {
       color: var(--mat-sys-on-primary-container);
       transition:
         border-radius var(--motion-standard) var(--motion-standard-easing),
-        background-color var(--motion-effects) var(--motion-standard-easing),
-        transform var(--motion-effects) var(--motion-standard-easing);
+        background-color var(--motion-effects) var(--motion-standard-easing);
+    }
+    .play mat-icon {
+      transition: scale var(--motion-fast) var(--motion-standard-easing);
     }
     .play.playing {
       border-radius: var(--shape-m);
     }
-    .play:active:not([aria-disabled='true']) {
-      transform: scale(0.94);
+    .play:active:not([aria-disabled='true']) mat-icon {
+      scale: 0.9;
     }
     .play[aria-disabled='true'] {
       cursor: default;

@@ -236,7 +236,7 @@
 @keyframes chat-message-arrive {
   from {
     opacity: 0;
-    transform: translateY(3px);
+    transform: translateY(var(--sp-xxs));
   }
   to {
     opacity: 1;

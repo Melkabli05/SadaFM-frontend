@@ -5,6 +5,26 @@
   background: var(--mat-sys-surface);
 }
 
+@media (width < 800px) and (prefers-reduced-motion: no-preference) {
+  .thread-header-enter {
+    --thread-entry-offset: var(--sp-s);
+    animation: thread-header-enter var(--motion-spatial) var(--motion-standard-easing) both;
+  }
+
+  :host-context([dir='rtl']) .thread-header-enter {
+    --thread-entry-offset: calc(-1 * var(--sp-s));
+  }
+}
+
+@keyframes thread-header-enter {
+  from {
+    translate: var(--thread-entry-offset) 0;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+
 .thread-header h2 {
   font-size: 1.125rem;
   font-weight: 500;
@@ -90,6 +110,13 @@
   color: var(--mat-sys-on-surface-variant);
   font-size: var(--type-size-label);
   line-height: 1.33;
+}
+
+// A short outgoing message shares the same footer before and after confirmation.
+.own-timestamp {
+  min-inline-size: min(4.5rem, 40vi);
+  min-block-size: 1.33em;
+  font-variant-numeric: tabular-nums;
 }
 
 .gif-bubble .bubble-timestamp {
@@ -432,4 +459,21 @@ button.quote-preview {
 .quote-preview:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .jump-enter {
+    animation: jump-reveal var(--motion-effects) var(--motion-standard-easing) both;
+  }
+}
+
+@keyframes jump-reveal {
+  from {
+    opacity: 0;
+    translate: 0 var(--sp-xxs);
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
 }

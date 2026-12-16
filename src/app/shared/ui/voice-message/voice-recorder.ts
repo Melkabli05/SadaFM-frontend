@@ -132,6 +132,24 @@ export function isVoiceRecordingSupported(): boolean {
       background: var(--mat-sys-surface-container);
       color: var(--mat-sys-on-surface);
     }
+    @media (prefers-reduced-motion: no-preference) {
+      @starting-style {
+        .recorder {
+          opacity: 0;
+        }
+      }
+      .recorder {
+        transition:
+          opacity var(--motion-standard) var(--motion-standard-easing),
+          background-color var(--motion-effects) var(--motion-standard-easing);
+      }
+      button mat-icon {
+        transition: scale var(--motion-fast) var(--motion-standard-easing);
+      }
+      button:active:not(:disabled) mat-icon {
+        scale: 0.9;
+      }
+    }
     .preview {
       background: var(--mat-sys-surface-container-high);
     }

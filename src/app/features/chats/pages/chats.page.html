@@ -252,7 +252,7 @@
     </aside>
     <section class="thread" aria-label="Conversation">
       @if (focused()) {
-        <header class="thread-header">
+        <header class="thread-header" animate.enter="thread-header-enter">
           <a
             mat-icon-button
             class="back"
@@ -410,7 +410,8 @@
               class="history"
               #history
               (scroll)="onScroll(history)"
-              (animationend)="finishMessageEntrance($event)"
+              (animationend)="finishMessageMotion($event)"
+              (animationcancel)="finishMessageMotion($event)"
               role="region"
               aria-label="Message history"
               tabindex="0"
@@ -458,8 +459,14 @@
                   @let own = msg.senderId === store.accountId();
                   @let deleted = row.deleted;
                   @let canAct = hasMessageActions() && canActOnMessage(msg);
+                  @let inFlight = msg.delivery === 'pending' || msg.delivery === 'uploading';
                   @let showTimestamp =
-                    (!row.connectsAfter || (!!msg.editedAt && !deleted)) && msg.delivery === 'sent';
+                    inFlight ||
+                    ((!row.connectsAfter || (!!msg.editedAt && !deleted)) &&
+                      msg.delivery === 'sent');
+                  @let entering = enteringMessages().has(msg.key);
+                  @let tombstoneMoving =
+                    row.tombstone && fadingTombstones().has(row.tombstone.latest.key);
                   @let mediaMessage =
                     !deleted &&
                     (msg.kind === 'GIF' ||
@@ -479,12 +486,13 @@
                     [class.mine]="own"
                     [class.connects-before]="row.connectsBefore"
                     [class.connects-after]="row.connectsAfter"
-                    [class.entering]="enteringMessage() === msg.key"
+                    [class.entering]="entering"
+                    [attr.data-motion-key]="
+                      entering ? msg.key : tombstoneMoving ? row.tombstone?.latest?.key : null
+                    "
                     [class.tombstone-row]="deleted"
                     [hidden]="deleted && !row.tombstone"
-                    [class.tombstone-changing]="
-                      row.tombstone && fadingTombstones().has(row.tombstone.latest.key)
-                    "
+                    [class.tombstone-changing]="tombstoneMoving"
                     [class.actions-selected]="selectedMessageActions() === msg.key"
                     [class.swipe-reply]="canAct && canReplyTo(msg)"
                     [class.has-actions]="canAct"
@@ -718,56 +726,49 @@
                         }
                       </ul>
                     }
-                    @if (msg.delivery !== 'sent') {
+                    @if (msg.delivery === 'unknown' || msg.delivery === 'failed') {
                       <div class="message-meta">
-                        @switch (msg.delivery) {
-                          @case ('pending') {
-                            <span>Sending…</span>
-                          }
-                          @case ('uploading') {
-                            <span>Uploading voice note…</span>
-                          }
-                          @case ('unknown')
-                          @case ('failed') {
-                            <span [class.failed-preview]="msg.delivery === 'failed'">
-                              {{
-                                msg.delivery === 'unknown'
-                                  ? 'Checking delivery'
-                                  : 'Message not sent'
-                              }}
-                            </span>
-                            <button
-                              mat-button
-                              type="button"
-                              [disabled]="!canRetryOutgoing(msg)"
-                              (click)="retryOutgoing(msg)"
-                            >
-                              Retry
-                            </button>
-                            <button
-                              mat-button
-                              type="button"
-                              (click)="store.dismissFailed(msg.clientMessageId)"
-                            >
-                              Discard
-                            </button>
-                          }
-                        }
+                        <span [class.failed-preview]="msg.delivery === 'failed'">
+                          {{
+                            msg.delivery === 'unknown' ? 'Checking delivery' : 'Message not sent'
+                          }}
+                        </span>
+                        <button
+                          mat-button
+                          type="button"
+                          [disabled]="!canRetryOutgoing(msg)"
+                          (click)="retryOutgoing(msg)"
+                        >
+                          Retry
+                        </button>
+                        <button
+                          mat-button
+                          type="button"
+                          (click)="store.dismissFailed(msg.clientMessageId)"
+                        >
+                          Discard
+                        </button>
                       </div>
                     }
                     <ng-template #messageTimestamp>
-                      <span class="bubble-timestamp">
-                        <time [attr.datetime]="msg.createdAt">{{
-                          msg.createdAt | date: 'shortTime'
-                        }}</time>
-                        @if (msg.editedAt && !deleted) {
-                          <span>Edited</span>
-                        }
-                        @if (sentIndicatorKey() === msg.key) {
-                          <mat-icon class="sent-icon" aria-hidden="true" title="Sent"
-                            >check</mat-icon
-                          >
-                          <span class="sr-only">Sent</span>
+                      <span class="bubble-timestamp" [class.own-timestamp]="own">
+                        @if (inFlight) {
+                          <span>{{
+                            msg.delivery === 'uploading' ? 'Uploading voice note…' : 'Sending…'
+                          }}</span>
+                        } @else {
+                          <time [attr.datetime]="msg.createdAt">{{
+                            msg.createdAt | date: 'shortTime'
+                          }}</time>
+                          @if (msg.editedAt && !deleted) {
+                            <span>Edited</span>
+                          }
+                          @if (sentIndicatorKey() === msg.key) {
+                            <mat-icon class="sent-icon" aria-hidden="true" title="Sent"
+                              >check</mat-icon
+                            >
+                            <span class="sr-only">Sent</span>
+                          }
                         }
                       </span>
                     </ng-template>
@@ -776,8 +777,13 @@
               </ol>
             </div>
             @if (unseen() && !replyContext()) {
-              <button class="jump" mat-stroked-button (click)="jump(history)">
-                New messages <mat-icon>arrow_downward</mat-icon>
+              <button
+                class="jump"
+                mat-stroked-button
+                animate.enter="jump-enter"
+                (click)="jump(history)"
+              >
+                New messages <mat-icon aria-hidden="true">arrow_downward</mat-icon>
               </button>
             }
             <ng-container [ngTemplateOutlet]="threadRoomPlayer" />

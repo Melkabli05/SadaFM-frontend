@@ -97,6 +97,7 @@ const CHAT_REACTION_OPTIONS = [
 ] as const;
 
 const COPY_FEEDBACK_MS = 1800;
+const MAX_MESSAGE_ENTRANCES = 6;
 
 type InboxView = 'all' | 'unread' | 'requests';
 interface MutationTarget {
@@ -335,7 +336,7 @@ export class ChatsPage {
       )?.key ?? null
     );
   });
-  readonly enteringMessage = signal<string | null>(null);
+  readonly enteringMessages = signal<ReadonlySet<string>>(new Set());
   readonly requestsView = computed(() => this.query()?.get('view') === 'requests');
   readonly unreadView = computed(
     () => this.media()?.inboxFilters === true && this.query()?.get('view') === 'unread',
@@ -918,7 +919,7 @@ export class ChatsPage {
         this.priorTimeline = [];
         this.animatedIncomingRevision = incomingRevision;
         this.fadingTombstones.set(new Set());
-        this.enteringMessage.set(null);
+        this.enteringMessages.set(new Set());
         this.selectedMessageActions.set(null);
         this.anchor = null;
         this.olderTrigger = null;
@@ -928,6 +929,11 @@ export class ChatsPage {
       this.markReviewedRequest();
       const around = this.replyContext();
       if (!el || !this.id()) return;
+      if (around || this.pendingFocusReturn) {
+        // Returning from an older quote should not replay arrivals from that detour.
+        this.priorTimeline = entries;
+        this.animatedIncomingRevision = incomingRevision;
+      }
       if (this.focusReplyTarget) {
         const target = Array.from(el.querySelectorAll<HTMLElement>('[data-message-id]')).find(
           (row) => row.dataset['messageId'] === this.focusReplyTarget,
@@ -975,38 +981,52 @@ export class ChatsPage {
         const newLiveMessage = incomingRevision !== this.animatedIncomingRevision;
         this.animatedIncomingRevision = incomingRevision;
         this.priorTimeline = entries;
+        const previousByKey = new Map(previous.map((item) => [item.key, item]));
         const newest = entries.at(-1);
-        const priorNewest = previous.at(-1);
-        if (
+        const reduceMotion =
+          this.doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+        if (this.docking && !reduceMotion) {
+          let through = 0;
+          for (const item of previous) through = Math.max(through, item.sequence ?? 0);
+          const arrivals = entries.filter(
+            (item) =>
+              !previousByKey.has(item.key) &&
+              !item.deletedAt &&
+              !item.locallyDeleted &&
+              (item.delivery === 'pending' ||
+                item.delivery === 'uploading' ||
+                (newLiveMessage && item.senderId !== account && (item.sequence ?? 0) > through)),
+          );
+          if (arrivals.length) {
+            this.enteringMessages.update(
+              (current) =>
+                new Set(
+                  [...current, ...arrivals.map(({ key }) => key)].slice(-MAX_MESSAGE_ENTRANCES),
+                ),
+            );
+          }
+        } else if (
+          !this.docking &&
+          previous.length &&
           newest &&
-          (priorNewest || newest.delivery !== 'sent') &&
-          newest.key !== priorNewest?.key &&
           !newest.deletedAt &&
           !newest.locallyDeleted &&
-          !previous.some(({ key }) => key === newest.key)
+          !previousByKey.has(newest.key)
         ) {
-          if (this.docking) {
-            if (
-              (newLiveMessage || newest.delivery !== 'sent') &&
-              !this.doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-            ) {
-              this.enteringMessage.set(newest.key);
-            }
-          } else {
-            this.unseen.set(true);
-          }
+          this.unseen.set(true);
         }
         if (previous.length) {
-          const active = new Set(
-            previous
-              .filter((item) => !item.deletedAt && !item.locallyDeleted)
-              .map(({ key }) => key),
-          );
-          const deleted = entries.filter(
-            (item) => (item.deletedAt || item.locallyDeleted) && active.has(item.key),
-          );
+          const deleted = entries.filter((item) => {
+            const old = previousByKey.get(item.key);
+            return (
+              (item.deletedAt || item.locallyDeleted) &&
+              old &&
+              !old.deletedAt &&
+              !old.locallyDeleted
+            );
+          });
           if (deleted.length) {
-            this.fadingTombstones.set(new Set(deleted.map(({ key }) => key)));
+            if (!reduceMotion) this.fadingTombstones.set(new Set(deleted.map(({ key }) => key)));
             const peerDeleted = deleted.filter(
               (item) => !item.locallyDeleted && item.senderId !== this.store.accountId(),
             ).length;
@@ -1085,15 +1105,22 @@ export class ChatsPage {
     if (this.docking) this.unseen.set(false);
     this.markVisible(el);
   }
-  finishMessageEntrance(event: AnimationEvent): void {
+  finishMessageMotion(event: AnimationEvent): void {
     const target = event.target;
-    if (
-      target instanceof HTMLElement &&
-      target.classList.contains('message-content') &&
-      target.closest('.message.entering')
-    ) {
-      this.enteringMessage.set(null);
-    }
+    if (!(target instanceof HTMLElement)) return;
+    const key = target.closest<HTMLElement>('.message')?.dataset['motionKey'];
+    if (!key) return;
+    const markers = target.classList.contains('message-content')
+      ? this.enteringMessages
+      : target.classList.contains('message-tombstone')
+        ? this.fadingTombstones
+        : null;
+    markers?.update((keys) => {
+      if (!keys.has(key)) return keys;
+      const updated = new Set(keys);
+      updated.delete(key);
+      return updated;
+    });
   }
 
   private readingAnchor(el: HTMLElement): { element: HTMLElement; top: number } | null {
@@ -1484,7 +1511,8 @@ export class ChatsPage {
       found.focus({ preventScroll: true });
       return;
     }
-    this.enteringMessage.set(null);
+    this.enteringMessages.set(new Set());
+    this.fadingTombstones.set(new Set());
     this.replyJump.set({ messageId: reply.messageId, sourceKey });
   }
 

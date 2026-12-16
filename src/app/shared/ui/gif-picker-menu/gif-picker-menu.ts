@@ -62,6 +62,30 @@ import { SearchField } from '../search-field/search-field';
       border-end-end-radius: 0;
     }
 
+    @media (prefers-reduced-motion: no-preference) {
+      .gif-picker {
+        animation: gif-picker-appear var(--motion-effects) var(--motion-standard-easing);
+      }
+
+      .gif-picker.is-sheet {
+        animation-name: gif-sheet-appear;
+        animation-duration: var(--motion-spatial);
+      }
+    }
+
+    @keyframes gif-picker-appear {
+      from {
+        opacity: 0;
+      }
+    }
+
+    @keyframes gif-sheet-appear {
+      from {
+        opacity: 0;
+        transform: translateY(var(--sp-m));
+      }
+    }
+
     @media (min-width: 32rem) {
       .gif-picker.is-sheet .gif-grid {
         grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -189,7 +213,9 @@ import { SearchField } from '../search-field/search-field';
   `,
 })
 export class GifPickerMenu {
-  private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('anchor');
+  private readonly trigger = viewChild.required<unknown, ElementRef<HTMLButtonElement>>('anchor', {
+    read: ElementRef,
+  });
   private readonly panel = viewChild.required<TemplateRef<unknown>>('panel');
   private readonly dialog = inject(Dialog);
   private readonly overlay = inject(Overlay);
@@ -242,6 +268,7 @@ export class GifPickerMenu {
               offsetY: 8,
             },
           ]);
+    const trigger = this.trigger().nativeElement;
     this.ref = this.dialog.open(this.panel(), {
       ariaLabel: 'Choose a GIF',
       ariaModal: true,
@@ -249,7 +276,7 @@ export class GifPickerMenu {
       backdropClass: isSheet ? 'cdk-overlay-dark-backdrop' : 'cdk-overlay-transparent-backdrop',
       maxWidth: '100dvw',
       positionStrategy,
-      restoreFocus: this.trigger().nativeElement,
+      restoreFocus: trigger,
     });
     this.isOpen.set(true);
     this.ref.closed.subscribe(() => {
