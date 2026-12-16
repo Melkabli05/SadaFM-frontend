@@ -1,6 +1,8 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { ChatSocketService } from './chat-socket.service';
+import { ChatCommandTestTransport } from './chat-command.testing';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
 import type { ChatMessage, DraftPayload, InboxItem } from './chats.api';
@@ -41,6 +43,7 @@ function message(sequence: number, clientMessageId: string, senderId = 'me'): Ch
 describe('ChatsStore', () => {
   let store: ChatsStore;
   let http: HttpTestingController;
+  let commands: ChatCommandTestTransport;
 
   function inbox(items = [row]) {
     http.expectOne(conversation).flush({
@@ -70,10 +73,12 @@ describe('ChatsStore', () => {
   }
 
   beforeEach(() => {
+    commands = new ChatCommandTestTransport();
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        { provide: ChatSocketService, useValue: commands },
         { provide: API_BASE_URL, useValue: '/api' },
       ],
     });
@@ -81,7 +86,10 @@ describe('ChatsStore', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => http.verify({ ignoreCancelled: true }));
+  afterEach(() => {
+    commands.verify();
+    http.verify({ ignoreCancelled: true });
+  });
 
   it('undoes reply selection without affecting the draft and preserves target through text retry', async () => {
     await connected();
@@ -92,16 +100,16 @@ describe('ChatsStore', () => {
     expect(store.draft()).toBe('Draft reply');
     expect(store.selectReply(original)).toBe(true);
     const send = store.send();
-    const req = http.expectOne({ method: 'POST', url });
-    expect(req.request.body).toMatchObject({ text: 'Draft reply', replyToMessageId: 'msg-2' });
+    const req = commands.expectOne('SEND');
+    expect(req.command.send).toMatchObject({ text: 'Draft reply', replyToMessageId: 'msg-2' });
     expect(store.replyDraft()).toBeNull();
     expect(store.messages().at(-1)?.reply?.messageId).toBe('msg-2');
-    const payload = req.request.body as DraftPayload;
+    const payload = req.command.send as DraftPayload;
     req.flush(null, { status: 400, statusText: 'Bad Request' });
     await send;
     const retry = store.retry(payload.clientMessageId);
-    const repeated = http.expectOne({ method: 'POST', url });
-    expect(repeated.request.body).toEqual(payload);
+    const repeated = commands.expectOne('SEND');
+    expect(repeated.command.send).toEqual(payload);
     repeated.flush(null, { status: 400, statusText: 'Bad Request' });
     await retry;
   });
@@ -157,21 +165,20 @@ describe('ChatsStore', () => {
   it('applies one optimistic reaction and serializes the latest rapid intent without changing inbox', async () => {
     await connected();
     const before = store.inbox();
-    const target = `${url}/msg-2/reaction`;
 
     const first = store.toggleReaction('msg-2', '👍');
-    const pending = http.expectOne({ method: 'PUT', url: target });
-    expect(pending.request.body).toEqual({ emoji: '👍' });
+    const pending = commands.expectOne('REACT');
+    expect(pending.command.reaction).toEqual({ emoji: '👍' });
     expect(store.messages()[0]?.reactions).toEqual([{ emoji: '👍', count: 1, reactedByMe: true }]);
 
     await store.toggleReaction('msg-2', '🔥');
     await store.toggleReaction('msg-2', '👏');
-    http.expectNone(target);
+    commands.expectNone('REACT', 'UNREACT');
     expect(store.messages()[0]?.reactions).toEqual([{ emoji: '👏', count: 1, reactedByMe: true }]);
     pending.flush({ reactions: [{ emoji: '👍', count: 2, reactedByMe: true }] });
     await Promise.resolve();
-    const latest = http.expectOne({ method: 'PUT', url: target });
-    expect(latest.request.body).toEqual({ emoji: '👏' });
+    const latest = commands.expectOne('REACT');
+    expect(latest.command.reaction).toEqual({ emoji: '👏' });
     expect(store.messages()[0]?.reactions).toEqual([
       { emoji: '👍', count: 1, reactedByMe: false },
       { emoji: '👏', count: 1, reactedByMe: true },
@@ -181,7 +188,7 @@ describe('ChatsStore', () => {
 
     const remove = store.toggleReaction('msg-2', '👏');
     expect(store.messages()[0]?.reactions).toEqual([{ emoji: '👏', count: 2, reactedByMe: false }]);
-    http.expectOne({ method: 'DELETE', url: target }).flush({});
+    commands.expectOne('UNREACT').flush({});
     await remove;
     expect(store.messages()[0]).toMatchObject({ id: 'msg-2', sequence: 2, reactions: [] });
     expect(store.inbox()).toBe(before);
@@ -190,7 +197,7 @@ describe('ChatsStore', () => {
   it('rolls back only the failed reaction and keeps newer peer totals', async () => {
     await connected();
     const pending = store.toggleReaction('msg-2', '❤️');
-    const mutation = http.expectOne({ method: 'PUT', url: `${url}/msg-2/reaction` });
+    const mutation = commands.expectOne('REACT');
     const refreshing = store.refresh();
     lists();
     http.expectOne(url).flush({
@@ -212,14 +219,13 @@ describe('ChatsStore', () => {
 
   it('does not replay a queued reaction after leaving the conversation', async () => {
     await connected();
-    const target = `${url}/msg-2/reaction`;
     const inFlight = store.toggleReaction('msg-2', '👍');
-    const mutation = http.expectOne(target);
+    const mutation = commands.expectOne('REACT');
     await store.toggleReaction('msg-2', '🔥');
     await store.open(null);
     mutation.flush({ reactions: [{ emoji: '👍', count: 1, reactedByMe: true }] });
     await inFlight;
-    http.expectNone(target);
+    commands.expectNone('REACT', 'UNREACT');
     expect(store.reactingTo().size).toBe(0);
     expect(store.messages()).toEqual([]);
   });
@@ -230,7 +236,7 @@ describe('ChatsStore', () => {
     lists();
     const staleHistory = http.expectOne(url);
     const mutation = store.toggleReaction('msg-2', '👏');
-    http.expectOne({ method: 'PUT', url: `${url}/msg-2/reaction` }).flush({
+    commands.expectOne('REACT').flush({
       reactions: [{ emoji: '👏', count: 1, reactedByMe: true }],
     });
     await mutation;
@@ -289,7 +295,7 @@ describe('ChatsStore', () => {
     store.setDraft('  First draft  ');
     expect(preview()).toEqual({ kind: 'draft', text: 'First draft' });
     const sending = store.send();
-    const post = http.expectOne({ method: 'POST', url });
+    const post = commands.expectOne('SEND');
     expect(preview()).toEqual({ kind: 'pending', source: 'send' });
 
     store.setDraft('New draft');
@@ -299,7 +305,7 @@ describe('ChatsStore', () => {
     expect(preview()).toEqual({ kind: 'failed' });
     expect(store.inbox()).toEqual([server]);
 
-    store.dismissFailed((post.request.body as DraftPayload).clientMessageId);
+    store.dismissFailed((post.command.send as DraftPayload).clientMessageId);
     expect(preview()).toEqual({ kind: 'draft', text: 'New draft' });
   });
 
@@ -679,8 +685,8 @@ describe('ChatsStore', () => {
     await connected();
     store.setDraft('Text');
     const sending = store.send();
-    const post = http.expectOne({ method: 'POST', url });
-    const saved = message(4, (post.request.body as DraftPayload).clientMessageId);
+    const post = commands.expectOne('SEND');
+    const saved = message(4, (post.command.send as DraftPayload).clientMessageId);
     post.flush({ conversationId: 'room', status: 'ACTIVE', message: saved,
       inboxUpdate: { lastActivityAt: saved.createdAt, unreadCount: 0 } });
     await sending;
@@ -700,8 +706,8 @@ describe('ChatsStore', () => {
     const scheduled = vi.spyOn(store, 'onSync').mockImplementation(() => undefined);
     store.setDraft('Text');
     const sending = store.send();
-    const post = http.expectOne({ method: 'POST', url });
-    const saved = message(4, (post.request.body as DraftPayload).clientMessageId);
+    const post = commands.expectOne('SEND');
+    const saved = message(4, (post.command.send as DraftPayload).clientMessageId);
     post.flush({ conversationId: 'room', status: 'ACTIVE', message: saved });
     expect(await sending).toBe(true);
     expect(store.messages().at(-1)?.sequence).toBe(4);
@@ -723,8 +729,8 @@ describe('ChatsStore', () => {
     const scheduled = vi.spyOn(store, 'onSync').mockImplementation(() => undefined);
     store.setDraft('Text');
     const sending = store.send();
-    const post = http.expectOne({ method: 'POST', url });
-    const saved = message(40, (post.request.body as DraftPayload).clientMessageId);
+    const post = commands.expectOne('SEND');
+    const saved = message(40, (post.command.send as DraftPayload).clientMessageId);
     post.flush({ conversationId: 'room', status: 'ACTIVE', message: saved });
     expect(await sending).toBe(true);
     scheduled.mockRestore();
@@ -903,12 +909,12 @@ describe('ChatsStore', () => {
     await connected();
     store.setDraft('First');
     const first = store.send();
-    const firstPost = http.expectOne({ method: 'POST', url });
-    const firstPayload = firstPost.request.body as DraftPayload;
+    const firstPost = commands.expectOne('SEND');
+    const firstPayload = firstPost.command.send as DraftPayload;
     store.setDraft('Second');
     const second = store.send();
-    const secondPost = http.expectOne({ method: 'POST', url });
-    const secondPayload = secondPost.request.body as DraftPayload;
+    const secondPost = commands.expectOne('SEND');
+    const secondPayload = secondPost.command.send as DraftPayload;
     expect(firstPayload.clientMessageId).not.toBe(secondPayload.clientMessageId);
     expect(store.messages().filter((m) => m.delivery === 'pending')).toHaveLength(2);
     firstPost.flush('private error', {
@@ -918,8 +924,8 @@ describe('ChatsStore', () => {
     expect(await first).toBe(false);
     store.setDraft('Unsaved words');
     const retry = store.retry(firstPayload.clientMessageId);
-    const retryPost = http.expectOne({ method: 'POST', url });
-    expect(retryPost.request.body).toEqual(firstPayload);
+    const retryPost = commands.expectOne('SEND');
+    expect(retryPost.command.send).toEqual(firstPayload);
     expect(store.draft()).toBe('Unsaved words');
     secondPost.flush({
       conversationId: 'room',
@@ -942,8 +948,8 @@ describe('ChatsStore', () => {
     await connected();
     store.setDraft('Text');
     const sending = store.send();
-    const post = http.expectOne({ method: 'POST', url });
-    const body = post.request.body as DraftPayload;
+    const post = commands.expectOne('SEND');
+    const body = post.command.send as DraftPayload;
     const saved = message(3, body.clientMessageId);
     const refresh = store.refresh();
     lists();
@@ -1055,7 +1061,7 @@ describe('ChatsStore', () => {
     expect(store.activeDetails()?.mutedUntil).toBe(until);
     expect(store.inbox()[0]).toMatchObject({ mutedUntil: until, unreadCount: 1 });
     expect(store.inbox()[0]?.unreadCount).toBe(1);
-    http.expectNone(`${conversation}/room/read`);
+    commands.expectNone('READ');
   });
 
   it('never applies an earlier thread’s mute response to the current thread', async () => {
@@ -1102,7 +1108,7 @@ describe('ChatsStore', () => {
     await connected();
     store.adoptDetails('me', { ...row, canSend: true, lastReadSequence: 2 });
     await store.markRead(2);
-    http.expectNone(`${conversation}/room/read`);
+    commands.expectNone('READ');
   });
 
   it('keeps only the greatest visible cursor while a read acknowledgment is pending', async () => {
@@ -1115,28 +1121,27 @@ describe('ChatsStore', () => {
     await refresh;
 
     const first = store.markRead(2);
-    const endpoint = `${conversation}/room/read`;
-    const request = http.expectOne({ method: 'PUT', url: endpoint });
-    expect(request.request.body).toEqual({ throughSequence: 2 });
+    const request = commands.expectOne('READ');
+    expect(request.command.read).toEqual({ throughSequence: 2 });
     await store.markRead(5);
     await store.markRead(3);
     await store.markRead(4);
-    http.expectNone(endpoint);
+    commands.expectNone('READ');
     request.flush({ lastReadSequence: 2, unreadCount: 3 });
     await first;
 
-    const latest = http.expectOne({ method: 'PUT', url: endpoint });
-    expect(latest.request.body).toEqual({ throughSequence: 5 });
+    const latest = commands.expectOne('READ');
+    expect(latest.command.read).toEqual({ throughSequence: 5 });
     latest.flush({ lastReadSequence: 5, unreadCount: 0 });
     await Promise.resolve();
-    http.expectNone(endpoint);
+    commands.expectNone('READ');
     expect(store.inbox()[0]?.unreadCount).toBe(0);
   });
 
   it('uses the authoritative read acknowledgement without a second inbox GET', async () => {
     await connected();
     const reading = store.markRead(2);
-    http.expectOne(`${conversation}/room/read`).flush({ lastReadSequence: 2, unreadCount: 0 });
+    commands.expectOne('READ').flush({ lastReadSequence: 2, unreadCount: 0 });
     await reading;
     expect(store.inbox()[0]).toMatchObject({ unreadCount: 0 });
     expect(store.recentInbox()[0]).toMatchObject({ unreadCount: 0 });
@@ -1151,7 +1156,7 @@ describe('ChatsStore', () => {
       .flush({ items: [row] });
     await Promise.resolve();
     const reading = store.markRead(2);
-    http.expectOne(`${conversation}/room/read`).flush({ lastReadSequence: 2, unreadCount: 0 });
+    commands.expectOne('READ').flush({ lastReadSequence: 2, unreadCount: 0 });
     await reading;
     expect(store.inbox()).toEqual([]);
     expect(store.recentInbox()[0]).toMatchObject({ unreadCount: 0 });
@@ -1161,7 +1166,7 @@ describe('ChatsStore', () => {
   it('does not overwrite a newer inbox snapshot with an older read acknowledgement', async () => {
     await connected();
     const reading = store.markRead(2);
-    const read = http.expectOne(`${conversation}/room/read`);
+    const read = commands.expectOne('READ');
     const refresh = store.refresh();
     const newer = { ...row, unreadCount: 2 };
     lists([newer]);
@@ -1216,7 +1221,7 @@ describe('ChatsStore', () => {
 
   it('loads older messages using a server cursor and never marks inbox browsing read', async () => {
     await connected();
-    http.expectNone(`${conversation}/room/read`);
+    commands.expectNone('READ');
     const older = store.loadOlder();
     http.expectOne(`${url}?beforeSequence=2`).flush({
       messages: [message(1, 'old', 'peer')],
@@ -1226,8 +1231,8 @@ describe('ChatsStore', () => {
     expect(store.hasOlder()).toBe(false);
     expect(store.messages().map((m) => m.sequence)).toEqual([1, 2]);
     const reading = store.markRead(2);
-    const request = http.expectOne(`${conversation}/room/read`);
-    expect(request.request.body).toEqual({ throughSequence: 2 });
+    const request = commands.expectOne('READ');
+    expect(request.command.read).toEqual({ throughSequence: 2 });
     request.flush({ lastReadSequence: 2 });
     await Promise.resolve();
     http.expectOne(conversation).flush({
