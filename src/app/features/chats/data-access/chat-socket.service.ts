@@ -1,8 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { computed, effect, inject, Service, signal } from '@angular/core';
-import { toObservable } from '@angular/core/rxjs-interop';
-import { defer, filter, firstValueFrom, fromEvent, Observable, switchMap, take, takeUntil, timeout } from 'rxjs';
+import { firstValueFrom, fromEvent, takeUntil, timeout } from 'rxjs';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
 import { ChatsAvailability } from '../../../core/services/chats-availability';
 import type { MessagingNoticeDto } from '../../notifications/models/notification.model';
@@ -103,7 +102,6 @@ export class ChatSocketService {
   private readonly base = inject(API_BASE_URL);
   private readonly readyState = signal(false);
   readonly streamHealthy = this.readyState.asReadonly();
-  private readonly ready$ = toObservable(this.readyState);
   private readonly sync = signal<SyncState>({
     revision: 0, historyRevision: 0, live: false, conversationId: null,
   });
@@ -232,7 +230,7 @@ export class ChatSocketService {
             this.reconcile(false, true, null);
             this.readyState.set(true);
             pingTimer = setInterval(() => {
-              void firstValueFrom(this.command<{ revision: number }>({ operation: 'PING' }))
+              void this.command<{ revision: number }>({ operation: 'PING' })
                 .then((body) => {
                   if (socket === this.socket && isRevision(body?.revision) &&
                       body.revision > (this.serverRevision ?? -1)) {
@@ -337,44 +335,43 @@ export class ChatSocketService {
     }
   }
 
-  /** A timeout is an ambiguous outcome, never an instruction to replay a write. */
-  command<T>(command: ChatCommand): Observable<T> {
-    return defer(() => {
-      const account = this.availability.accountId();
-      if (!account) throw unavailable();
-      return this.ready$.pipe(
-        filter(Boolean),
-        take(1),
-        switchMap(() => new Observable<T>((subscriber) => {
-          const socket = this.socket;
-          if (!socket || this.connectedAccount !== account || this.availability.accountId() !== account ||
-              socket.readyState !== WebSocket.OPEN || this.pending.size >= MAX_PENDING) {
-            subscriber.error(unavailable());
-            return;
-          }
-          const requestId = crypto.randomUUID();
-          this.pending.set(requestId, {
-            resolve: (ack) => {
-              if (ack.status >= 200 && ack.status < 300) {
-                subscriber.next(ack.body as T);
-                subscriber.complete();
-              } else {
-                subscriber.error(new HttpErrorResponse({
-                  status: ack.status,
-                  statusText: 'Chat command rejected',
-                  error: ack.problem ? { type: ack.problem } : null,
-                  headers: ack.retryAfter ? new HttpHeaders({ 'Retry-After': ack.retryAfter }) : undefined,
-                }));
-              }
-            },
-            reject: (error) => subscriber.error(error),
-          });
-          try { socket.send(JSON.stringify({ requestId, ...command })); }
-          catch { subscriber.error(unavailable()); }
-          return () => this.pending.delete(requestId);
-        })),
-        timeout({ first: COMMAND_TIMEOUT_MS, with: () => { throw unavailable(); } }),
-      );
+  /** A command has one acknowledgement. Never queue writes for automatic replay. */
+  command<T>(command: ChatCommand, signal?: AbortSignal): Promise<T> {
+    const socket = this.socket;
+    if (signal?.aborted || !this.readyState() || !socket ||
+        this.connectedAccount !== this.availability.accountId() ||
+        socket.readyState !== WebSocket.OPEN || this.pending.size >= MAX_PENDING)
+      return Promise.reject(unavailable());
+
+    return new Promise<T>((resolve, reject) => {
+      const requestId = crypto.randomUUID();
+      const cleanup = () => {
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', abort);
+        this.pending.delete(requestId);
+      };
+      const fail = (error: HttpErrorResponse) => {
+        cleanup();
+        reject(error);
+      };
+      const abort = () => fail(unavailable());
+      const timer = setTimeout(abort, COMMAND_TIMEOUT_MS);
+      signal?.addEventListener('abort', abort, { once: true });
+      this.pending.set(requestId, {
+        resolve: (ack) => {
+          cleanup();
+          if (ack.status >= 200 && ack.status < 300) resolve(ack.body as T);
+          else reject(new HttpErrorResponse({
+            status: ack.status,
+            statusText: 'Chat command rejected',
+            error: ack.problem ? { type: ack.problem } : null,
+            headers: ack.retryAfter ? new HttpHeaders({ 'Retry-After': ack.retryAfter }) : undefined,
+          }));
+        },
+        reject: fail,
+      });
+      try { socket.send(JSON.stringify({ requestId, ...command })); }
+      catch { abort(); }
     });
   }
 
