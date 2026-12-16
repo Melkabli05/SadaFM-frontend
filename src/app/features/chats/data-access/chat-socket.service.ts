@@ -2,7 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { computed, effect, inject, Service, signal } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
-import { defer, filter, firstValueFrom, fromEvent, Observable, Subject, switchMap, take, takeUntil, timeout } from 'rxjs';
+import { defer, filter, firstValueFrom, fromEvent, Observable, switchMap, take, takeUntil, timeout } from 'rxjs';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
 import { ChatsAvailability } from '../../../core/services/chats-availability';
 import type { MessagingNoticeDto } from '../../notifications/models/notification.model';
@@ -111,12 +111,23 @@ export class ChatSocketService {
   readonly messagingHistoryRevision = computed(() => this.sync().historyRevision);
   readonly messagingRefreshLive = computed(() => this.sync().live);
   readonly messagingConversation = computed(() => this.sync().conversationId);
-  private readonly typingEvents = new Subject<ChatTypingEvent>();
-  readonly typing = this.typingEvents.asObservable();
-  private readonly updateEvents = new Subject<LiveMessageUpdates>();
-  readonly messageUpdates = this.updateEvents.asObservable();
-  private readonly noticeEvents = new Subject<MessagingNoticeDto>();
-  readonly messagingNotices = this.noticeEvents.asObservable();
+  private readonly events = new EventTarget();
+  private readonly typingState = signal<ChatTypingEvent | null>(null);
+  readonly typing = this.typingState.asReadonly();
+
+  // Message windows and notices are lossless events, not UI state. Signal effects
+  // may coalesce multiple writes; native events deliver each frame synchronously.
+  onMessageUpdates(listener: (value: LiveMessageUpdates) => void): () => void {
+    const handler = (event: Event) => listener((event as CustomEvent<LiveMessageUpdates>).detail);
+    this.events.addEventListener('messages', handler);
+    return () => this.events.removeEventListener('messages', handler);
+  }
+
+  onNotice(listener: (value: MessagingNoticeDto) => void): () => void {
+    const handler = (event: Event) => listener((event as CustomEvent<MessagingNoticeDto>).detail);
+    this.events.addEventListener('notice', handler);
+    return () => this.events.removeEventListener('notice', handler);
+  }
   private readonly seen = new Set<string>();
   private readonly pending = new Map<string, Pending>();
   private socket: WebSocket | null = null;
@@ -141,6 +152,7 @@ export class ChatSocketService {
         clearTimeout(handshakeTimer);
         clearInterval(pingTimer);
         this.readyState.set(false);
+        this.typingState.set(null);
         this.connectedAccount = null;
         for (const pending of this.pending.values()) pending.reject(unavailable());
         this.pending.clear();
@@ -249,10 +261,10 @@ export class ChatSocketService {
             if (scope && updates && typeof updates === 'object' &&
                 'messages' in updates && Array.isArray(updates.messages) &&
                 'hasMore' in updates && typeof updates.hasMore === 'boolean') {
-              this.updateEvents.next({
-                revision: this.messagingRefresh(), account, conversationId: scope,
-                updates: updates as MessageUpdates,
-              });
+              this.events.dispatchEvent(new CustomEvent<LiveMessageUpdates>('messages', {
+                detail: { revision: this.messagingRefresh(), account, conversationId: scope,
+                  updates: updates as MessageUpdates },
+              }));
             }
           } else if (frame['type'] === 'typing') {
             const { conversationId, senderId, expiresAt } = frame;
@@ -260,7 +272,7 @@ export class ChatSocketService {
                 typeof senderId === 'string' && UUID.test(senderId) && senderId !== account &&
                 typeof expiresAt === 'number' && Number.isSafeInteger(expiresAt) &&
                 expiresAt * 1000 > Date.now()) {
-              this.typingEvents.next({ account, conversationId, senderId, expiresAt });
+              this.typingState.set({ account, conversationId, senderId, expiresAt });
             }
           } else if (frame['type'] === 'notice') {
             const notice = noticeFrom(frame['body']);
@@ -270,7 +282,7 @@ export class ChatSocketService {
               const oldest = this.seen.values().next().value;
               if (oldest !== undefined) this.seen.delete(oldest);
             }
-            this.noticeEvents.next(notice);
+            this.events.dispatchEvent(new CustomEvent<MessagingNoticeDto>('notice', { detail: notice }));
           }
         };
         socket.onclose = reconnect;
