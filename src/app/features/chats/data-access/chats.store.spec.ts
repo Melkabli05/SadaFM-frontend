@@ -102,6 +102,26 @@ describe('ChatsStore', () => {
     http.verify({ ignoreCancelled: true });
   });
 
+  it('updates loaded inbox rows in server order without a REST read', async () => {
+    store.setRequestsVisible(false);
+    store.setAccount('me');
+    const other = { ...row, conversationId: 'other', lastActivityAt: '2026-12-15T20:02:00Z' };
+    inbox([other, row]);
+    await settleResources();
+
+    const update = { ...row, lastMessagePreview: 'New message', lastActivityAt: '2026-12-15T20:03:00Z', unreadCount: 2 };
+    expect(store.applyLiveInbox('other-account', 'room', update)).toBe(false);
+    expect(store.applyLiveInbox('me', 'room', update)).toBe(true);
+    expect(store.inbox()).toEqual([update, other]);
+    expect(store.recentInbox()).toEqual([update, other]);
+    expect(store.applyLiveInbox('me', 'room', row)).toBe(true);
+    expect(store.inbox()).toEqual([update, other]);
+    await settleResources();
+    http.expectNone(conversation);
+    http.expectNone(requests);
+    http.expectNone(url);
+  });
+
   it('opens a snapshot-capable thread with one read and adopts its permissions', async () => {
     store.setRequestsVisible(false);
     store.setAccount('me');
