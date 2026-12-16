@@ -39,7 +39,7 @@ import {
   type RequestPage,
 } from './chats.api';
 
-import type { CommandResult } from './chat-socket.service';
+import type { ChatRevision, CommandResult, LiveMutation } from './chat-socket.service';
 import type { VoiceDraft } from '../../../shared/ui/voice-message/voice-recorder';
 
 type HistoryRefresh = string | true | null;
@@ -879,6 +879,51 @@ export class ChatsStore {
     return true;
   }
 
+  /** Apply one viewer-authorized mutation to loaded rows and their quote previews.
+   * Never insert a message outside the loaded history or restore a locally deleted row. */
+  applyLiveMutation(account: string, mutation: LiveMutation): boolean {
+    const { conversationId: id, messageId, message } = mutation;
+    if (account !== this.account() || id !== this.active() || this.activeStatus() !== 'ACTIVE' ||
+        this.denied().has(id) || this.loadingHistory() || this.loadingOlder() ||
+        this.revalidateHistoryPending || this.pendingHistory || this.pendingRefresh()?.history === true)
+      return false;
+    const current = this.history().find(row => row.id === messageId);
+    if (message && current && !message.deletedAt &&
+        (current.deletedAt || current.locallyDeleted ||
+          (current.editedAt && (!message.editedAt || current.editedAt > message.editedAt))))
+      return false;
+
+    const removed = !message || !!message.deletedAt;
+    const patchQuote = (reply: ChatReply | null | undefined): ChatReply | null | undefined => {
+      if (reply?.messageId !== messageId) return reply;
+      if (removed) return { messageId, available: false };
+      if (!reply.available || message?.kind !== 'TEXT') return reply;
+      return { ...reply, text: Array.from(message.text ?? '').slice(0, 160).join('') };
+    };
+    const patchRow = (row: ChatItem): ChatItem => {
+      const reply = patchQuote(row.reply);
+      return reply === row.reply ? row : { ...row, reply: reply ?? null };
+    };
+    this.history.update(rows => rows.flatMap(row => {
+      if (row.id !== messageId) return [patchRow(row)];
+      if (!message) return [];
+      return [{ ...message, key: keyOf(message), delivery: 'sent' as const }];
+    }));
+    this.outbox.update(rows => new Map([...rows].map(([key, row]) =>
+      [key, row.conversationId === id ? patchRow(row) : row])));
+    if (removed) {
+      this.clearReactionIntent(messageId);
+      if (this.replyDraft()?.messageId === messageId) this.clearReply();
+    } else {
+      const draft = this.replyDraft();
+      const reply = patchQuote(draft);
+      if (reply && reply !== draft) this.replies.update(rows => new Map(rows).set(id, reply));
+    }
+    // An open isolated reply context has its own authorization and pagination window.
+    if (this.replyContextTarget()) this.replyContextResource.reload();
+    return true;
+  }
+
   /** Apply only complete viewer-authorized append windows. Never replace newer local mutations
    * with an overlapping WATCH acknowledgement. A gap or invalidation still uses normal recovery. */
   applyLiveUpdates(account: string, id: string, page: MessageUpdates, announce = true): boolean {
@@ -1099,6 +1144,7 @@ export class ChatsStore {
     text: string,
     expectedEditedAt: string | null,
     editedAt: string,
+    realtime = false,
   ): void {
     if (
       account !== this.account() ||
@@ -1123,7 +1169,7 @@ export class ChatsStore {
             : item,
       );
     });
-    this.onSync({ revalidateHistory: true });
+    if (!realtime) this.onSync({ revalidateHistory: true });
   }
 
   acceptMessageDeletion(
@@ -1131,6 +1177,7 @@ export class ChatsStore {
     conversationId: string,
     messageId: string,
     scope: MessageDeleteScope,
+    realtime = false,
   ): void {
     if (
       account !== this.account() ||
@@ -1147,6 +1194,7 @@ export class ChatsStore {
       items.flatMap((item) => {
         if (item.id !== messageId) return [withoutQuote(item)];
         if (scope === 'for-me') return [];
+        if (item.deletedAt) return [item];
         // The server returns 204. Hide content immediately without inventing a server timestamp.
         return [
           {
@@ -1171,7 +1219,7 @@ export class ChatsStore {
         ),
     );
     if (this.replyDraft()?.messageId === messageId) this.clearReply();
-    this.onSync({ revalidateHistory: true });
+    if (!realtime) this.onSync({ revalidateHistory: true });
   }
 
   private fetchHistory({
