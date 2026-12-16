@@ -45,6 +45,13 @@ export interface LiveMessageUpdates {
   readonly updates: MessageUpdates;
 }
 
+export interface ChatTypingEvent {
+  readonly account: string;
+  readonly conversationId: string;
+  readonly senderId: string;
+  readonly expiresAt: number;
+}
+
 interface SyncState {
   revision: number;
   historyRevision: number;
@@ -104,6 +111,8 @@ export class ChatSocketService {
   readonly messagingHistoryRevision = computed(() => this.sync().historyRevision);
   readonly messagingRefreshLive = computed(() => this.sync().live);
   readonly messagingConversation = computed(() => this.sync().conversationId);
+  private readonly typingEvents = new Subject<ChatTypingEvent>();
+  readonly typing = this.typingEvents.asObservable();
   private readonly updateEvents = new Subject<LiveMessageUpdates>();
   readonly messageUpdates = this.updateEvents.asObservable();
   private readonly noticeEvents = new Subject<MessagingNoticeDto>();
@@ -244,6 +253,14 @@ export class ChatSocketService {
                 revision: this.messagingRefresh(), account, conversationId: scope,
                 updates: updates as MessageUpdates,
               });
+            }
+          } else if (frame['type'] === 'typing') {
+            const { conversationId, senderId, expiresAt } = frame;
+            if (typeof conversationId === 'string' && UUID.test(conversationId) &&
+                typeof senderId === 'string' && UUID.test(senderId) && senderId !== account &&
+                typeof expiresAt === 'number' && Number.isSafeInteger(expiresAt) &&
+                expiresAt * 1000 > Date.now()) {
+              this.typingEvents.next({ account, conversationId, senderId, expiresAt });
             }
           } else if (frame['type'] === 'notice') {
             const notice = noticeFrom(frame['body']);
