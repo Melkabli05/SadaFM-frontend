@@ -55,10 +55,16 @@ export interface ChatTypingEvent {
 }
 
 interface SyncState {
-  revision: number;
-  historyRevision: number;
-  live: boolean;
-  conversationId: string | null;
+  readonly revision: number;
+  readonly historyRevision: number;
+  readonly live: boolean;
+  readonly conversationId: string | null;
+}
+
+interface ReconcileOptions {
+  readonly live: boolean;
+  readonly invalidateHistory: boolean;
+  readonly conversationId: string | null;
 }
 
 /** A single command outcome, never a state stream or a queued write. */
@@ -256,7 +262,7 @@ export class ChatSocketService {
                 attempt = 0;
                 this.serverRevision = frame['revision'];
                 this.connectedAccount = account;
-                this.reconcile(false, true, null);
+                this.reconcile({ live: false, invalidateHistory: true, conversationId: null });
                 this.readyState.set(true);
                 pingTimer = setInterval(() => {
                   this.command<{ revision: number }>({ operation: 'PING' }, (result) => {
@@ -265,7 +271,7 @@ export class ChatSocketService {
                     const revision = result.value?.revision;
                     if (isRevision(revision) && revision > (this.serverRevision ?? -1)) {
                       this.serverRevision = revision;
-                      this.reconcile(false, true, null);
+                      this.reconcile({ live: false, invalidateHistory: true, conversationId: null });
                     }
                   });
                 }, PING_INTERVAL_MS);
@@ -283,7 +289,11 @@ export class ChatSocketService {
                 this.serverRevision = revision;
                 const id = frame['conversationId'];
                 const scope = !gap && !invalidated && isUuid(id) ? id : null;
-                this.reconcile(!gap, gap || invalidated, scope);
+                this.reconcile({
+                  live: !gap,
+                  invalidateHistory: gap || invalidated,
+                  conversationId: scope,
+                });
                 const updates = frame['updates'];
                 if (scope && updates && typeof updates === 'object' &&
                     'messages' in updates && Array.isArray(updates.messages) &&
@@ -415,10 +425,10 @@ export class ChatSocketService {
     catch { abort(); }
   }
 
-  private reconcile(live: boolean, history: boolean, conversationId: string | null): void {
+  private reconcile({ live, invalidateHistory, conversationId }: ReconcileOptions): void {
     this.sync.update((state) => ({
       revision: state.revision + 1,
-      historyRevision: state.historyRevision + Number(history),
+      historyRevision: state.historyRevision + Number(invalidateHistory),
       live,
       conversationId,
     }));
