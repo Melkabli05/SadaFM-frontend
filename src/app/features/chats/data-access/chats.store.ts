@@ -27,6 +27,7 @@ import {
   type DraftPayload,
   type InboxItem,
   type InboxPage,
+  type InboxBootstrap,
   type HistoryPage,
   type HistoryQuery,
   MESSAGE_MAX_LENGTH,
@@ -316,6 +317,7 @@ export class ChatsStore {
     id: string;
     status: ConversationStatus;
   } | null>(null);
+  private readonly snapshotReads = signal(false);
   private readonly inboxScope = computed(() => ({
     account: this.account(), filter: this.inboxFilterValue(),
   }));
@@ -336,18 +338,22 @@ export class ChatsStore {
   });
   readonly olderLoaded = signal(0);
 
-  readonly inboxResource = httpResource<InboxPage>(() => {
+  readonly inboxResource = httpResource<InboxPage & { bootstrap?: InboxBootstrap }>(() => {
     const { account, filter } = this.inboxScope();
     const cursor = this.inboxBefore();
-    return account ? this.api.inboxRequest(
+    if (!account) return undefined;
+    if (!cursor && this.snapshotReads()) return this.api.bootstrapRequest(filter);
+    return this.api.inboxRequest(
       cursor?.nextBeforeActivityAt ?? undefined,
       cursor?.nextBeforeConversationId ?? undefined,
       filter,
-    ) : undefined;
+    );
   }, {
     parse: (raw) => {
-      const page = raw as InboxPage;
-      return { ...page, items: append([], pageList(page.items)) };
+      const response = raw as InboxPage | InboxBootstrap;
+      const bootstrap = 'conversations' in response ? response : undefined;
+      const page = bootstrap?.conversations ?? response as InboxPage;
+      return { ...page, items: append([], pageList(page.items)), bootstrap };
     },
   });
   readonly requestsResource = httpResource<RequestPage>(() => {
@@ -366,6 +372,7 @@ export class ChatsStore {
     this.inboxResource.status() === 'resolved' && this.inboxResource.hasValue()
       ? this.inboxResource.value() : undefined,
   );
+  readonly inboxBootstrap = computed(() => this.inboxPage()?.bootstrap);
   private readonly requestPage = computed(() =>
     this.requestsResource.status() === 'resolved' && this.requestsResource.hasValue()
       ? this.requestsResource.value() : undefined,
@@ -567,13 +574,14 @@ export class ChatsStore {
   private bound = false;
 
   /** After the route is first loaded, keep clearing state on future account changes. */
-  bindAccount(account: Signal<string | null>): void {
+  bindAccount(account: Signal<string | null>, snapshotReads?: Signal<boolean>): void {
     if (this.bound) return;
     this.bound = true;
     effect(
       () => {
         const accountId = account();
-        untracked(() => this.setAccount(accountId));
+        const snapshots = snapshotReads?.() === true;
+        untracked(() => this.setAccount(accountId, snapshots));
       },
       { injector: this.injector },
     );
@@ -625,7 +633,8 @@ export class ChatsStore {
     });
   }
 
-  setAccount(id: string | null): void {
+  setAccount(id: string | null, snapshots = false): void {
+    this.snapshotReads.set(snapshots);
     if (id === this.account()) return;
     this.cancelLiveInboxSync();
     this.epoch++;
