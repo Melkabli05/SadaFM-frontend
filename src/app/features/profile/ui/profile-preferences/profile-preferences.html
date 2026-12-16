@@ -350,19 +350,6 @@
             }
           </fieldset>
         </details>
-      } @else if (messagingPolicyLoadError()) {
-        <section class="pp-privacy-card">
-          <h3>Who can message me?</h3>
-          <p>Couldn’t load your messaging preference.</p>
-          <button
-            matButton
-            type="button"
-            [disabled]="!preferencesOnline()"
-            (click)="preferencesRetry.emit()"
-          >
-            Try again
-          </button>
-        </section>
       }
 
       <section class="pp-privacy-card" aria-labelledby="invites-policy-label">

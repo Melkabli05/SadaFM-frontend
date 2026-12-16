@@ -184,7 +184,6 @@ export class ProfilePreferences {
   readonly preferencesOnline = input(true);
   readonly preferencesError = input(false);
   readonly messagingPolicySaving = input(false);
-  readonly messagingPolicyLoadError = input(false);
   readonly pushCapability = input<PushCapability>('unsupported');
   readonly pushEnabled = input(false);
   readonly pushBusy = input(false);
