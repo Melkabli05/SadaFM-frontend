@@ -315,8 +315,8 @@ describe('SSE wire health and recovery', () => {
       expect(events.onOpen).not.toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(2_600);
       expect(fetch.mock.calls.map(([url]) => url)).toEqual([
-        'https://proxy.invalid/stream?region=eu',
-        '/api/v1/notifications/stream',
+        'https://proxy.invalid/stream?region=eu&ngsw-bypass=true',
+        '/api/v1/notifications/stream?ngsw-bypass=true',
       ]);
       expect(client.streamEstablished()).toBe(true);
       expect(client.streamHealthy()).toBe(false);
