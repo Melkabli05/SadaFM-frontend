@@ -102,6 +102,28 @@ describe('ChatsStore', () => {
     http.verify({ ignoreCancelled: true });
   });
 
+  it('opens a snapshot-capable thread with one read and adopts its permissions', async () => {
+    store.setRequestsVisible(false);
+    store.setAccount('me');
+    inbox();
+    await settleResources();
+
+    store.open('room', true);
+    TestBed.tick();
+    const snapshot = http.expectOne(`${conversation}/room/thread`);
+    expect(snapshot.request.transferCache).toBe(false);
+    snapshot.flush({
+      details: { conversationId: 'room', participant: row.participant, status: 'ACTIVE', canSend: true, lastReadSequence: 1 },
+      history: { messages: [message(2, 'existing', 'peer')], nextBeforeSequence: null },
+    });
+    await settleResources();
+    expect(store.messages().map(item => item.id)).toEqual(['msg-2']);
+    expect(store.activeDetails()?.canSend).toBe(true);
+    http.expectNone(url);
+    http.expectNone(`${conversation}/room`);
+    http.expectNone(requests);
+  });
+
   it('loads pending requests only while the requests view is active', async () => {
     store.setRequestsVisible(false);
     store.setAccount('me');
