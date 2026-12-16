@@ -27,7 +27,7 @@ import { MatRadioModule } from '@angular/material/radio';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatBottomSheet, type MatBottomSheetRef } from '@angular/material/bottom-sheet';
-import { catchError, firstValueFrom, of } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { MessageComposer } from '../../../shared/ui/message-composer/message-composer';
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
@@ -181,6 +181,7 @@ interface EditSession {
 })
 export class ChatsPage {
   readonly store = inject(ChatsStore);
+  private readonly api = inject(ChatsApi);
   readonly availability = inject(ChatsAvailability);
   private readonly stream = inject(ChatSocketService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -422,10 +423,10 @@ export class ChatsPage {
   );
   private readonly requesterLookup = rxResource({
     params: this.requesterBatch,
-    stream: ({ params }) => this.users.getBatch(params.ids).pipe(catchError(() => of([]))),
+    stream: ({ params }) => this.users.getBatch(params.ids),
   });
   readonly requesterProfiles = computed(
-    () => new Map((this.requesterLookup.value() ?? []).map((person) => [person.id, person])),
+    () => new Map((this.requesterLookup.hasValue() ? this.requesterLookup.value() : []).map((person) => [person.id, person])),
   );
   readonly draftStart = computed(() => this.store.getRecipientDraft(this.recipient()));
   readonly threadParticipant = computed<
@@ -520,7 +521,6 @@ export class ChatsPage {
   );
   readonly gifs = inject(KlipyGifSearch);
   readonly app = inject(AppStore);
-  private readonly api = inject(ChatsApi);
   private readonly capabilityResource = httpResource<MediaCapabilities>(() =>
     this.store.accountId() ? this.api.mediaCapabilitiesRequest() : undefined,
   );
