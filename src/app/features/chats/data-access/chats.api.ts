@@ -205,6 +205,29 @@ export class ChatsApi {
     return firstValueFrom(signal ? operation.pipe(takeUntil(fromEvent(signal, 'abort'))) : operation);
   }
 
+  // A mutation has one terminal result. Resources are reserved for cancellable reads.
+  private execute<T>(
+    source: Observable<T>,
+    complete: (result: CommandResult<T>) => void,
+    signal?: AbortSignal,
+  ): void {
+    let settled = false;
+    const finish = (result: CommandResult<T>) => {
+      if (settled) return;
+      settled = true;
+      complete(result);
+    };
+    const cancelled = () => finish({ ok: false, error: new HttpErrorResponse({ status: 0 }) });
+    if (signal?.aborted) { cancelled(); return; }
+    (signal ? source.pipe(takeUntil(fromEvent(signal, 'abort'))) : source).subscribe({
+      next: (value) => finish({ ok: true, value }),
+      error: (error: unknown) => finish({
+        ok: false, error: error instanceof HttpErrorResponse ? error : new HttpErrorResponse({ error }),
+      }),
+      complete: cancelled,
+    });
+  }
+
   private conversation(id: string) {
     return `${this.conversations}/${encodeURIComponent(id)}`;
   }
@@ -229,8 +252,8 @@ export class ChatsApi {
     return this.request(this.http.get<ConversationDetails>(url, { transferCache: false }), options);
   }
 
-  setMute(id: string, duration: ConversationMuteDuration, signal?: AbortSignal) {
-    return this.request(this.http.put<ConversationMute>(`${this.conversation(id)}/mute`, { duration }), { signal });
+  setMute(id: string, duration: ConversationMuteDuration, complete: (result: CommandResult<ConversationMute>) => void, signal?: AbortSignal): void {
+    this.execute(this.http.put<ConversationMute>(`${this.conversation(id)}/mute`, { duration }), complete, signal);
   }
 
   existingWithRequest(recipientId: string) {
@@ -322,12 +345,13 @@ export class ChatsApi {
     return { url: `${this.conversations}/media-capabilities`, transferCache: false };
   }
 
-  sendGif(id: string, clientMessageId: string, providerId: string, replyToMessageId?: string, signal?: AbortSignal) {
-    return this.request(this.http.post<MessageResult>(
+  sendGif(id: string, clientMessageId: string, providerId: string, replyToMessageId: string | undefined,
+    complete: (result: CommandResult<MessageResult>) => void, signal?: AbortSignal): void {
+    this.execute(this.http.post<MessageResult>(
       `${this.conversation(id)}/messages/gif`,
       { clientMessageId, providerId, ...(replyToMessageId ? { replyToMessageId } : {}) },
       { transferCache: false },
-    ), { signal });
+    ), complete, signal);
   }
 
   sendVoice(
@@ -335,10 +359,11 @@ export class ChatsApi {
     clientMessageId: string,
     recording: Blob,
     durationMs: number,
-    waveform?: readonly number[],
-    replyToMessageId?: string,
+    waveform: readonly number[] | undefined,
+    replyToMessageId: string | undefined,
+    complete: (result: CommandResult<MessageResult>) => void,
     signal?: AbortSignal,
-  ) {
+  ): void {
     const body = new FormData();
     body.set('clientMessageId', clientMessageId);
     body.set('durationMs', String(Math.round(durationMs)));
@@ -347,10 +372,10 @@ export class ChatsApi {
     const format = recording.type.toLowerCase();
     const extension = format.includes('mp4') ? 'm4a' : format.includes('ogg') ? 'ogg' : 'webm';
     body.set('file', recording, `voice-note.${extension}`);
-    return this.request(this.http.post<MessageResult>(`${this.conversation(id)}/messages/voice`, body, {
+    this.execute(this.http.post<MessageResult>(`${this.conversation(id)}/messages/voice`, body, {
       transferCache: false,
       timeout: 60_000,
-    }), { signal });
+    }), complete, signal);
   }
 
   voice(id: string, messageId: string, signal?: AbortSignal) {
@@ -381,23 +406,24 @@ export class ChatsApi {
     return this.request(this.http.get<PendingRequest>(url, { transferCache: false }), options);
   }
 
-  markRequestSeen(id: string, signal?: AbortSignal) {
-    return this.request(this.http.put<void>(`${this.requests}/${encodeURIComponent(id)}/seen`, null), { signal });
+  markRequestSeen(id: string, complete: (result: CommandResult<void>) => void, signal?: AbortSignal): void {
+    this.execute(this.http.put<void>(`${this.requests}/${encodeURIComponent(id)}/seen`, null), complete, signal);
   }
 
-  decide(id: string, action: 'accept' | 'decline', signal?: AbortSignal) {
-    return this.request(this.http.post<void>(
+  decide(id: string, action: 'accept' | 'decline', complete: (result: CommandResult<void>) => void, signal?: AbortSignal): void {
+    this.execute(this.http.post<void>(
       `${this.requests}/${encodeURIComponent(id)}/${action}`,
       {},
       { transferCache: false },
-    ), { signal });
+    ), complete, signal);
   }
 
-  report(conversationId: string, messageId: string, reason: ReportReason, signal?: AbortSignal) {
-    return this.request(this.http.post<void>(
+  report(conversationId: string, messageId: string, reason: ReportReason,
+    complete: (result: CommandResult<void>) => void, signal?: AbortSignal): void {
+    this.execute(this.http.post<void>(
       `${this.message(conversationId, messageId)}/report`,
       { reason },
       { transferCache: false },
-    ), { signal });
+    ), complete, signal);
   }
 }
