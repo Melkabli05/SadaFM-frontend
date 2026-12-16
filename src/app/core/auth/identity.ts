@@ -296,43 +296,6 @@ export class IdentityStore {
       }
     });
     effect(() => {
-      const profile = this.me();
-      if (!profile) return;
-      const learning = profile.learningLanguages[0];
-      const props: Record<string, string> = {};
-      if (profile.nativeLanguage) props['native_language'] = profile.nativeLanguage;
-      if (learning?.languageCode) props['target_language'] = learning.languageCode;
-      if (learning?.proficiencyLevel) {
-        props['level'] = learning.proficiencyLevel.toLowerCase();
-      }
-      if (Object.keys(props).length > 0) this.analytics.setUserProperties(props);
-    });
-    // Bounded funnel user properties, derived only from auth/profile state
-    // already in this store (no PII, no ids). Transient loading/error
-    // profile states set nothing, so a slow /me never overwrites a known
-    // state with a guess. speaker_state is deliberately not set here: this
-    // store has no mic/stage signal, so it belongs to the room seam.
-    effect(() => {
-      if (this.isLoading()) return;
-      const props: Record<string, string> = {};
-      if (!this.isAuthenticated()) {
-        props['onboarding_state'] = 'unauthenticated';
-        props['activation_state'] = 'not_activated';
-      } else {
-        const provider = authFunnelProvider(readAuthUserString(this.authUser(), 'sub'));
-        if (provider !== 'unknown') props['auth_provider'] = provider;
-        if (this.needsOnboarding()) {
-          props['onboarding_state'] = 'needs_onboarding';
-          props['activation_state'] = 'profile_incomplete';
-        } else if (this.hasProfile()) {
-          props['onboarding_state'] = 'complete';
-          props['activation_state'] =
-            (this.me()?.socialStats?.followingCount ?? 0) > 0 ? 'connected' : 'profile_complete';
-        }
-      }
-      if (Object.keys(props).length > 0) this.analytics.setUserProperties(props);
-    });
-    effect(() => {
       const enabled = this.meEnabled();
       const loaded = this.me() !== null;
       const loading = this.meResource.isLoading();
@@ -427,9 +390,6 @@ export class IdentityStore {
     // the provider the user actually used — never hardcoded.
     const provider = authFunnelProvider(readAuthUserString(user, 'sub'));
     this.analytics.sendEvent(eventName, { method: provider });
-    if (provider !== 'unknown') {
-      this.analytics.setUserProperties({ auth_provider: provider });
-    }
     this.faro?.trackAuthFunnel('success', provider);
   }
 
@@ -644,11 +604,6 @@ export class IdentityStore {
             source: current ? 'existing_profile' : 'new_profile',
           });
           this.analytics.sendEvent('tutorial_complete');
-          this.analytics.setUserProperties({
-            onboarding_state: 'complete',
-            activation_state:
-              (saved.socialStats?.followingCount ?? 0) > 0 ? 'connected' : 'profile_complete',
-          });
         }
         onDone?.({ ok: true, profile: saved, ...(avatarUploadFailed ? { avatarUploadFailed } : {}) });
       },
@@ -841,7 +796,6 @@ export class IdentityStore {
   }
 
   private clearCachedState(): void {
-    this.analytics.clearUserProperties();
     this.resetMeRetry();
     this.meState.set(null);
     this.newFollowerNoticesState.set([]);

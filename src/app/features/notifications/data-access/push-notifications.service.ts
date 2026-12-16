@@ -2,7 +2,6 @@ import { isPlatformBrowser } from '@angular/common';
 import {
   computed,
   DestroyRef,
-  effect,
   inject,
   InjectionToken,
   PLATFORM_ID,
@@ -323,29 +322,6 @@ export class PushNotificationsService {
     });
     this.watchBrowserPermission();
 
-    // Bounded push_state user property, kept current from the same signals
-    // the UI reads. setUserProperties dedupes unchanged values, so this
-    // only writes on a real transition. No token or device data is sent.
-    effect(() => {
-      const cap = this.capability();
-      const pushState =
-        cap === 'unsupported'
-          ? 'unsupported'
-          : cap === 'ios-browser-tab'
-            ? 'ios_browser_tab'
-            : cap === 'denied'
-              ? 'denied'
-              : this.isSubscribed()
-                ? 'subscribed'
-                : this.optedOutState()
-                  ? 'opted_out'
-                  : cap === 'granted'
-                    ? 'granted_unsubscribed'
-                    : this.dismissedState()
-                      ? 'dismissed'
-                      : 'promptable';
-      this.analytics.setUserProperties({ push_state: pushState });
-    });
   }
 
   private hasPushSupport(): boolean {

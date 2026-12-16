@@ -8,10 +8,7 @@ import { environment } from '../../../environments/environment';
 /** Stored consent choice. Absence of a stored choice means `granted`. */
 export type AnalyticsConsent = 'granted' | 'denied';
 
-/** Coarse sign-in state attached to hits once the app reports it. */
-export type AnalyticsAuthState = 'signed_in' | 'signed_out' | 'anonymous';
-
-/** Values accepted for event parameters and user properties. */
+/** Values accepted for event parameters. */
 export type AnalyticsParamValue = string | number | boolean | null | undefined;
 
 export type AnalyticsParams = Record<string, AnalyticsParamValue>;
@@ -25,15 +22,6 @@ export interface SendEventOnceOptions {
   /** Re-arm the key after this many milliseconds. Omit to dedupe forever
    *  (within the chosen scope). */
   ttlMs?: number;
-}
-
-export interface SetUserPropertiesOptions {
-  /**
-   * When true, `props` is the complete set: stored properties that are not
-   * present in `props` are deleted, so stale values from a previous profile
-   * state cannot keep riding on hits. Default false (merge).
-   */
-  replace?: boolean;
 }
 
 /**
@@ -84,8 +72,8 @@ export interface SetUserPropertiesOptions {
  * properties are wiped — with exactly one exception: the
  * `consent_choice_made` event for the denial itself, sent as a cookieless
  * ping with a throwaway client id that is never persisted, no session id,
- * and no user properties, so the denial rate stays measurable without
- * tracking the user who denied.
+ * and no profile data, so the denial rate stays measurable without tracking
+ * the user who denied.
  *
  * Debug mode (added 2026-12-13): visiting any URL with `?ga_debug=1` turns
  * on GA4 DebugView for this tab only — the flag lives in sessionStorage
@@ -96,9 +84,8 @@ export interface SetUserPropertiesOptions {
  * Parameter hygiene (added 2026-12-13): every event name and parameter is
  * validated and sanitized centrally in sanitizeParams(), so call sites
  * cannot leak PII by accident — see that method for the exact rules. Every
- * hit also carries common context parameters (surface, client_type, and
- * auth_state once the app reports it) so events can be segmented without
- * each call site repeating them. Page locations are templated
+ * hit carries only coarse surface and client context by default. Page
+ * locations are templated
  * (/rooms/:room_id, /profile/:profile_id) and stripped of query strings,
  * so room/profile ids and tokens in URLs never reach GA4.
  *
@@ -120,9 +107,6 @@ export class GoogleAnalyticsService {
   private readonly destroyRef = inject(DestroyRef);
 
   private initialized = false;
-  // User properties (native/target language, level) persisted so they ride
-  // on every hit as up.<name> until cleared on sign-out. No PII is stored.
-  private userProperties: Record<string, string> | null = null;
   // Raw (query-stripped, untemplated) path of the last page view, used only
   // in memory to dedupe page views and re-arm scroll. The templated path is
   // what is reported to GA4; the raw path never leaves the browser.
@@ -132,7 +116,7 @@ export class GoogleAnalyticsService {
   // Cached consent choice; null = not read from storage yet. Kept in sync
   // across tabs through the `storage` event.
   private consent: AnalyticsConsent | null = null;
-  private authState: AnalyticsAuthState | null = null;
+  private collectPausedUntil = 0;
   private debugMode = false;
 
   // Keys already fired through sendEventOnce with scope 'memory'. Session
@@ -171,15 +155,12 @@ export class GoogleAnalyticsService {
   private static readonly CONSENT_KEY = 'sadafm_analytics_consent';
   private static readonly DEBUG_KEY = 'sadafm_ga_debug';
   private static readonly ONCE_KEY_PREFIX = 'sadafm_ga_once:';
-  private static readonly USER_PROPERTIES_KEY = 'sadafm_ga_up';
+  private static readonly LEGACY_USER_PROPERTIES_KEY = 'sadafm_ga_up';
+  private static readonly COLLECT_PAUSE_MS = 60_000;
   /** GA4 caps an event at 25 parameters; common context shares the budget. */
   private static readonly MAX_EVENT_PARAMS = 25;
   /** GA4 truncates event parameter values at 100 characters. */
   private static readonly MAX_PARAM_VALUE_LENGTH = 100;
-  /** GA4 caps user properties at 25 per user, values at 36 characters. */
-  private static readonly MAX_USER_PROPERTIES = 25;
-  private static readonly MAX_USER_PROPERTY_VALUE_LENGTH = 36;
-
   /** Parameter keys that must never be sent, whatever the value. */
   private static readonly PII_PARAM_KEYS: ReadonlySet<string> = new Set([
     'email', 'e_mail', 'mail', 'name', 'full_name', 'first_name', 'last_name',
@@ -222,6 +203,11 @@ export class GoogleAnalyticsService {
     if (!win) return;
 
     this.refreshDebugMode(win, win.location.search);
+    try {
+      win.localStorage.removeItem(GoogleAnalyticsService.LEGACY_USER_PROPERTIES_KEY);
+    } catch {
+      // Analytics still works if browser storage is unavailable.
+    }
     // Listeners are registered even when consent is denied: every handler
     // gates on consent before recording anything, and registering now means
     // a later setConsent(true) starts tracking without a reload.
@@ -358,7 +344,6 @@ export class GoogleAnalyticsService {
       // tracking here without sending anything ourselves.
       this.clientId = null;
       this.sessionId = null;
-      this.userProperties = {};
       this.engagementStartMs = 0;
       this.engagementAccumulatedMs = 0;
       this.lastSentPath = null;
@@ -380,8 +365,6 @@ export class GoogleAnalyticsService {
     this.lastActivityAt = 0;
     this.pageViewsInSession = 0;
     this.firstVisitPending = false;
-    this.userProperties = {};
-    this.authState = null;
     this.lastSentPath = null;
     this.scrollReportedForPath = null;
     this.engagementStartMs = 0;
@@ -389,7 +372,7 @@ export class GoogleAnalyticsService {
     try {
       for (const key of [
         'sadafm_ga_cid', 'sadafm_ga_sid', 'sadafm_ga_sct', 'sadafm_ga_last',
-        'sadafm_ga_pvc', GoogleAnalyticsService.USER_PROPERTIES_KEY,
+        'sadafm_ga_pvc', GoogleAnalyticsService.LEGACY_USER_PROPERTIES_KEY,
       ]) {
         win.localStorage.removeItem(key);
       }
@@ -417,7 +400,7 @@ export class GoogleAnalyticsService {
       '&en=consent_choice_made&gcs=G100' +
       this.paramQuery(params);
     if (this.debugMode) query += '&_dbg=1';
-    this.postCollect(query);
+    this.postCollect(query, win);
   }
 
   // --- Debug mode -----------------------------------------------------------
@@ -450,13 +433,13 @@ export class GoogleAnalyticsService {
    * Send any custom event through the same direct Measurement Protocol
    * mechanism as page views: same client id, session id and session count,
    * plus en=<eventName> and the given parameters as ep.<name> values
-   * (epn.<name> for numbers). Never sends a session_start — only page views
-   * start sessions. No-op when the measurement id is missing, consent is
+   * (epn.<name> for numbers). Starts an analytics session if needed.
+   * No-op when the measurement id is missing, consent is
    * denied, the event name is invalid/reserved, or outside a browser, and
    * never throws, so it is safe to call from any user-action handler.
    * Parameters are sanitized centrally (see sanitizeParams) and common
-   * context (surface, client_type, auth_state) is added automatically.
-   * Returns whether the hit was actually sent.
+   * context (surface, client_type) is added automatically.
+   * Returns whether delivery was attempted, not whether Google received it.
    */
   sendEvent(eventName: string, params?: AnalyticsParams): boolean {
     return this.dispatchEvent(eventName, params, false);
@@ -476,7 +459,7 @@ export class GoogleAnalyticsService {
     const win = this.document.defaultView;
     if (!measurementId || !win) return false;
     if (!internal && !this.isValidEventName(eventName)) return false;
-    if (!this.hasConsent(win)) return false;
+    if (!this.hasConsent(win) || !this.canCollect(win)) return false;
     if (!this.clientId) this.clientId = this.getOrCreateClientId(win);
 
     const session = this.resolveSession(win, false);
@@ -486,12 +469,9 @@ export class GoogleAnalyticsService {
     // the session here would otherwise suppress it in sendPageView, so
     // start the session explicitly first, exactly as sendPageView does.
     if (session.isNewSession && eventName !== 'session_start') {
-      const templatedPath = this.templatePath(win.location.pathname);
       const attribution = {
-        dl: win.location.origin + templatedPath,
-        dr: this.document.referrer?.trim()
-          ? this.stripUrlQuery(this.document.referrer.trim())
-          : undefined,
+        path: this.templatePath(win.location.pathname),
+        referrer: this.analyticsUrl(this.document.referrer, win.location.origin),
       };
       this.postEvent('session_start', session, undefined, win, attribution);
       if (this.firstVisitPending) {
@@ -553,152 +533,6 @@ export class GoogleAnalyticsService {
       }
     }
     return true;
-  }
-
-  /**
-   * Report the coarse sign-in state so it rides on every hit as the
-   * `auth_state` context parameter. Pass null to stop reporting it.
-   * Also settable through setUserProperties({ auth_state: ... }), where it
-   * is treated as context rather than a stored user property.
-   */
-  setAuthState(state: AnalyticsAuthState | null): void {
-    this.authState =
-      state === 'signed_in' || state === 'signed_out' || state === 'anonymous'
-        ? state
-        : null;
-  }
-
-  /**
-   * Set GA4 user properties: persisted in localStorage and appended as
-   * up.<name> to every subsequent hit (page views and events), which is how
-   * the collect endpoint receives them without gtag.js. Keys must be
-   * lowercase snake_case, values are truncated to GA4's 36-char limit, and
-   * at most 25 properties are kept. Numbers and booleans are stringified.
-   * Passing null, undefined or an empty string for a key DELETES that
-   * property (clearing a stale value), and { replace: true } makes `props`
-   * the complete set, deleting anything not present. PII keys (email,
-   * name, user_id, ...) are always refused. Callers must never pass PII
-   * values either.
-   */
-  setUserProperties(
-    props: Record<string, AnalyticsParamValue>,
-    options?: SetUserPropertiesOptions,
-  ): void {
-    if (!isPlatformBrowser(this.platformId)) return;
-    const win = this.document.defaultView;
-    if (!win) return;
-    // Nothing is persisted while consent is denied.
-    if (!this.hasConsent(win)) return;
-
-    const current = options?.replace ? {} : { ...this.loadUserProperties(win) };
-    if (options?.replace && !('auth_state' in props)) this.authState = null;
-    let changed = options?.replace === true;
-
-    for (const [key, value] of Object.entries(props)) {
-      if (key === 'auth_state') {
-        this.setAuthState(
-          typeof value === 'string' ? (value as AnalyticsAuthState) : null,
-        );
-        continue;
-      }
-      if (!this.isValidUserPropertyKey(key)) continue;
-      if (value === null || value === undefined || value === '') {
-        if (key in current) {
-          delete current[key];
-          changed = true;
-        }
-        continue;
-      }
-      const clean = String(value).trim().slice(
-        0,
-        GoogleAnalyticsService.MAX_USER_PROPERTY_VALUE_LENGTH,
-      );
-      if (!clean || this.looksLikeEmail(clean)) continue;
-      if (current[key] !== clean) {
-        current[key] = clean;
-        changed = true;
-      }
-    }
-
-    // GA4 keeps at most 25 user properties; drop the overflow rather than
-    // letting Google silently discard an arbitrary subset.
-    const keys = Object.keys(current);
-    if (keys.length > GoogleAnalyticsService.MAX_USER_PROPERTIES) {
-      for (const key of keys.slice(GoogleAnalyticsService.MAX_USER_PROPERTIES)) {
-        delete current[key];
-      }
-      changed = true;
-    }
-
-    if (!changed && !options?.replace) return;
-    this.userProperties = current;
-    try {
-      if (Object.keys(current).length === 0) {
-        win.localStorage.removeItem(GoogleAnalyticsService.USER_PROPERTIES_KEY);
-      } else {
-        win.localStorage.setItem(
-          GoogleAnalyticsService.USER_PROPERTIES_KEY,
-          JSON.stringify(current),
-        );
-      }
-    } catch {
-      // in-memory copy still rides on hits for this tab
-    }
-  }
-
-  /** Drop stored user properties, e.g. on sign-out, so the next user on
-   *  this browser is not attributed with the previous user's languages.
-   *  Also clears auth_state; call setAuthState('signed_out') afterwards if
-   *  the signed-out state should keep being reported. */
-  clearUserProperties(): void {
-    this.userProperties = {};
-    this.authState = null;
-    const win = this.document.defaultView;
-    if (!win) return;
-    try {
-      win.localStorage.removeItem(GoogleAnalyticsService.USER_PROPERTIES_KEY);
-    } catch {
-      // ignore
-    }
-  }
-
-  private loadUserProperties(win: Window): Record<string, string> {
-    if (this.userProperties) return this.userProperties;
-    let parsed: Record<string, string> = {};
-    try {
-      const raw = win.localStorage.getItem(GoogleAnalyticsService.USER_PROPERTIES_KEY);
-      const value: unknown = raw ? JSON.parse(raw) : null;
-      if (value && typeof value === 'object') {
-        for (const [key, entry] of Object.entries(value)) {
-          // Prune anything stale or invalid left by older builds: bad keys,
-          // PII keys, non-strings, email-shaped values, overflow past 25.
-          if (Object.keys(parsed).length >= GoogleAnalyticsService.MAX_USER_PROPERTIES) break;
-          if (!this.isValidUserPropertyKey(key)) continue;
-          if (typeof entry !== 'string' || !entry || this.looksLikeEmail(entry)) continue;
-          parsed[key] = entry.slice(0, GoogleAnalyticsService.MAX_USER_PROPERTY_VALUE_LENGTH);
-        }
-      }
-    } catch {
-      parsed = {};
-    }
-    this.userProperties = parsed;
-    return parsed;
-  }
-
-  private isValidUserPropertyKey(key: string): boolean {
-    return (
-      /^[a-z][a-z0-9_]{0,23}$/.test(key) &&
-      !GoogleAnalyticsService.PII_PARAM_KEYS.has(key) &&
-      !/^(ga_|google_|firebase_)/.test(key)
-    );
-  }
-
-  private userPropertyQuery(win: Window): string {
-    let query = '';
-    for (const [key, value] of Object.entries(this.loadUserProperties(win))) {
-      query += '&up.' + encodeURIComponent(key) + '=' + encodeURIComponent(value);
-    }
-    return query;
   }
 
   // --- Validation and sanitization ------------------------------------------
@@ -777,7 +611,7 @@ export class GoogleAnalyticsService {
       let text = String(value).trim();
       if (!text || this.looksLikeEmail(text)) continue;
       if (GoogleAnalyticsService.URL_PARAM_KEYS.has(lowerKey) || /^https?:\/\//i.test(text)) {
-        text = this.stripUrlQuery(text);
+        text = this.analyticsUrl(text, this.document.location.origin);
         if (!text) continue;
       }
       put(key, text.slice(0, GoogleAnalyticsService.MAX_PARAM_VALUE_LENGTH));
@@ -798,28 +632,24 @@ export class GoogleAnalyticsService {
     return /[^\s@]+@[^\s@]+\.[^\s@]+/.test(value);
   }
 
-  /** Origin + path only: query strings and fragments (tokens, search terms,
-   *  invite codes) never reach GA4. Unparseable values are cut at ?/#. */
-  private stripUrlQuery(value: string): string {
+  /** Keep first-party route templates and external domains, never raw URL paths. */
+  private analyticsUrl(value: string, origin: string): string {
+    if (!value) return '';
     try {
-      const url = new URL(value);
-      return url.origin + url.pathname;
+      const url = new URL(value, origin);
+      if (url.protocol !== 'https:' && url.protocol !== 'http:') return '';
+      return url.origin === origin ? origin + this.templatePath(url.pathname) : url.origin;
     } catch {
-      return value.split(/[?#]/)[0] ?? value;
+      return '';
     }
   }
 
-  /**
-   * Common context attached to every hit: which surface the user is on,
-   * whether this is the installed PWA or a browser tab, the auth state once
-   * reported, and debug_mode while DebugView is on for this tab.
-   */
+  /** Coarse surface and client context, plus the optional DebugView flag. */
   private commonContext(win: Window, pathname?: string): Record<string, string> {
     const context: Record<string, string> = {
       surface: this.surfaceForPath(pathname ?? win.location.pathname),
       client_type: this.isStandalonePwa(win) ? 'pwa' : 'web',
     };
-    if (this.authState) context['auth_state'] = this.authState;
     if (this.debugMode) context['debug_mode'] = '1';
     return context;
   }
@@ -930,11 +760,12 @@ export class GoogleAnalyticsService {
     },
     params: AnalyticsParams | undefined,
     win: Window,
-    extra?: { dl?: string; dr?: string },
+    page?: { path: string; referrer: string },
   ): boolean {
     const measurementId = environment.gaMeasurementId?.trim();
     if (!measurementId || !this.clientId) return false;
-    const clean = this.sanitizeParams(params, this.commonContext(win));
+    const path = page?.path ?? this.templatePath(win.location.pathname);
+    const clean = this.sanitizeParams(params, this.commonContext(win, path));
     let query =
       'v=2&tid=' +
       encodeURIComponent(measurementId) +
@@ -951,30 +782,19 @@ export class GoogleAnalyticsService {
     // location/title plus engaged flag and engagement time. Custom events
     // sent without dl/dt/seg are dropped from page/session reporting, so
     // banner_viewed & co. never surfaced even though the POST went out.
-    const templatedPath = this.templatePath(win.location.pathname);
-    const pageLocation = extra?.dl ?? win.location.origin + templatedPath;
-    query += '&dl=' + encodeURIComponent(pageLocation);
-    if (extra?.dr) query += '&dr=' + encodeURIComponent(extra.dr);
-    const rawTitle = this.document.title?.trim() ?? '';
-    const title =
-      templatedPath !== win.location.pathname || !rawTitle || this.looksLikeEmail(rawTitle)
-        ? templatedPath
-        : rawTitle.slice(0, GoogleAnalyticsService.MAX_PARAM_VALUE_LENGTH);
-    query += '&dt=' + encodeURIComponent(title);
+    query += '&dl=' + encodeURIComponent(win.location.origin + path);
+    if (page?.referrer) query += '&dr=' + encodeURIComponent(page.referrer);
+    query += '&dt=' + encodeURIComponent(path === '/' ? 'SadaFM' : path);
     query += '&seg=' + (session.engaged ? '1' : '0');
-    query +=
-      '&_et=' + encodeURIComponent(String(Math.round(session.engagementMs ?? 0)));
-    // user_engagement carries its foreground time as _et as well as the
-    // epn. parameter, which is how GA4 builds engaged-session time.
+    // Foreground engagement takes precedence over the time since the last hit.
     const engagementMs = clean['engagement_time_msec'];
-    if (eventName === 'user_engagement' && typeof engagementMs === 'number') {
-      query += '&_et=' + encodeURIComponent(String(Math.round(engagementMs)));
-    }
+    const elapsed = eventName === 'user_engagement' && typeof engagementMs === 'number'
+      ? engagementMs
+      : session.engagementMs ?? 0;
+    query += '&_et=' + encodeURIComponent(String(Math.round(elapsed)));
     query += this.paramQuery(clean);
-    query += this.userPropertyQuery(win);
     if (this.debugMode) query += '&_dbg=1';
-    this.postCollect(query);
-    return true;
+    return this.postCollect(query, win);
   }
 
   // --- Engagement (user_engagement) ---------------------------------------
@@ -1204,19 +1024,26 @@ export class GoogleAnalyticsService {
     return { sessionId: sid, sessionCount: sct, engaged, engagementMs, isNewSession };
   }
 
-  /**
-   * Fire-and-forget POST to /g/collect, exactly the shape the 2026-12-07
-   * probe used: no-cors so the opaque response never throws, keepalive so
-   * the hit still goes out if the user navigates away immediately. Failures
-   * are silent by design — analytics must never break the app.
-   */
-  private postCollect(params: string): void {
-    // Let the browser send telemetry directly; Angular's worker may synthesize a 504.
-    fetch('https://www.google-analytics.com/g/collect?ngsw-bypass=true&' + params, {
+  private canCollect(win: Window): boolean {
+    return win.navigator.onLine !== false && Date.now() >= this.collectPausedUntil;
+  }
+
+  /** Best effort; no retry or proxy around browser privacy controls. */
+  private postCollect(params: string, win: Window): boolean {
+    if (!this.canCollect(win)) return false;
+    // A cross-origin opaque response cannot establish delivery. Only a
+    // rejected fetch is observable; pause new hits briefly instead of
+    // repeatedly hitting a blocked or unavailable collector.
+    void fetch('https://www.google-analytics.com/g/collect?ngsw-bypass=true&' + params, {
       method: 'POST',
       mode: 'no-cors',
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
       keepalive: true,
-    }).catch(() => undefined);
+    }).catch(() => {
+      this.collectPausedUntil = Date.now() + GoogleAnalyticsService.COLLECT_PAUSE_MS;
+    });
+    return true;
   }
 
   private sendPageView(path: string): void {
@@ -1225,68 +1052,30 @@ export class GoogleAnalyticsService {
     if (!measurementId || !win) return;
     // A navigation can carry ?ga_debug=1/0; honour it before sending.
     this.refreshDebugMode(win, path);
-    if (!this.hasConsent(win)) return;
+    if (!this.hasConsent(win) || !this.canCollect(win)) return;
     if (!this.clientId) this.clientId = this.getOrCreateClientId(win);
 
-    // Dedupe on the raw query-stripped path (moving between two rooms is
-    // two page views), but report the templated path (neither room id
-    // reaches GA4). Query strings are stripped from both.
+    // Dedupe the same navigation without exposing IDs. Within the SPA,
+    // use the previous reported page rather than the initial document referrer.
     const rawPath = (path || '/').split(/[?#]/)[0] || '/';
-    if (this.lastSentPath === rawPath) return;
+    const previousPath = this.lastSentPath;
+    if (previousPath === rawPath) return;
     this.lastSentPath = rawPath;
-    const templatedPath = this.templatePath(rawPath);
-    const pageLocation = win.location.origin + templatedPath;
-    const referrer = this.document.referrer?.trim();
-    const documentReferrer = referrer ? this.stripUrlQuery(referrer) : '';
-
+    const page = {
+      path: this.templatePath(rawPath),
+      referrer: previousPath
+        ? win.location.origin + this.templatePath(previousPath)
+        : this.analyticsUrl(this.document.referrer, win.location.origin),
+    };
     const session = this.resolveSession(win);
-
-    // GA4 only counts a session when a session_start event arrives for it,
-    // so start the session explicitly before its first page view. A fresh
-    // browser reports first_visit right after it, before the page view.
-    // Both carry dl/dr (templated, query-stripped) so the session's landing
-    // page and traffic source are attributed even if the page_view is lost.
     if (session.isNewSession) {
-      const attribution = { dl: pageLocation, dr: documentReferrer || undefined };
-      this.postEvent('session_start', session, undefined, win, attribution);
+      this.postEvent('session_start', session, undefined, win, page);
       if (this.firstVisitPending) {
         this.firstVisitPending = false;
-        this.postEvent('first_visit', session, undefined, win, attribution);
+        this.postEvent('first_visit', session, undefined, win, page);
       }
     }
-
-    // The document title can embed a room or profile name; when the path
-    // was templated, report the templated path as the title instead.
-    const rawTitle = this.document.title?.trim() ?? '';
-    const title =
-      templatedPath !== rawPath || !rawTitle || this.looksLikeEmail(rawTitle)
-        ? templatedPath
-        : rawTitle.slice(0, GoogleAnalyticsService.MAX_PARAM_VALUE_LENGTH);
-
-    const context = this.sanitizeParams(undefined, this.commonContext(win, templatedPath));
-    const params =
-      'v=2&tid=' +
-      encodeURIComponent(measurementId) +
-      '&cid=' +
-      encodeURIComponent(this.clientId) +
-      '&sid=' +
-      encodeURIComponent(session.sessionId) +
-      '&sct=' +
-      encodeURIComponent(String(session.sessionCount)) +
-      '&seg=' +
-      (session.engaged ? '1' : '0') +
-      '&_et=' +
-      encodeURIComponent(String(session.engagementMs)) +
-      '&en=page_view&gcs=G111' +
-      '&dl=' +
-      encodeURIComponent(pageLocation) +
-      (documentReferrer ? '&dr=' + encodeURIComponent(documentReferrer) : '') +
-      '&dt=' +
-      encodeURIComponent(title) +
-      this.paramQuery(context) +
-      this.userPropertyQuery(win) +
-      (this.debugMode ? '&_dbg=1' : '');
-    this.postCollect(params);
+    this.postEvent('page_view', session, undefined, win, page);
 
     // Short pages can already be at 90% depth without any scrolling; check
     // once the layout has settled. The path guard makes a late check a
