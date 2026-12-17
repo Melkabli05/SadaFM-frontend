@@ -51,6 +51,7 @@ type MatButtonAppearance = 'filled' | 'tonal' | 'outlined' | 'text';
     '[class.is-compact]': "size() === 'compact'",
     '[class.is-regular]': "size() === 'regular'",
     '[class.is-full-width]': 'fullWidth()',
+    '[class.is-icon-only]': 'iconOnly()',
   },
   templateUrl: './app-button.html',
   styleUrl: './app-button.scss',
