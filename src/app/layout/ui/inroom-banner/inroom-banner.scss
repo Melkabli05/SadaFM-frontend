@@ -92,16 +92,64 @@
 }
 
 .banner-room-status {
-  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-xs);
+  min-inline-size: 0;
   color: var(--mat-sys-on-surface-variant);
   font-size: var(--mat-sys-label-small-size);
   line-height: 1.15;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .banner-room-status.is-connected {
   color: var(--positive-ink);
+}
+
+.banner-room-status-indicator {
+  flex: 0 0 auto;
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: var(--r-full);
+  background: var(--positive);
+  animation: banner-status-arrive var(--motion-spatial) var(--motion-spring-easing) both;
+}
+
+.banner-room-status-label {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@keyframes banner-status-arrive {
+  from {
+    opacity: 0.7;
+    transform: scale(0.65);
+  }
+
+  65% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .banner-room-status-indicator {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .banner-room-status-indicator {
+    border: 1px solid Canvas;
+    background: Highlight;
+    animation: none;
+  }
 }
 
 .banner-room-name {
