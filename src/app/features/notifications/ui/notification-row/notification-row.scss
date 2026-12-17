@@ -60,11 +60,6 @@
 
   &.is-invitation {
     grid-template-areas: 'avatar copy menu';
-
-    .notif-unread-dot {
-      inset-block-start: var(--sp-xs);
-      inset-inline-end: var(--sp-xs);
-    }
   }
 
   &.is-compact {
@@ -337,13 +332,6 @@
   --mat-button-tonal-horizontal-padding: 12px;
   --mat-button-tonal-label-text-size: 0.8125rem;
   --mat-button-tonal-container-shape: var(--r-full);
-}
-
-.notif-unread-dot {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-end: 0;
-  pointer-events: none;
 }
 
 .notif-more-btn {

@@ -25,7 +25,7 @@ describe('NotificationRow', () => {
     }).compileComponents();
   });
 
-  it('renders a consistent unread dot, live status cue and contextual row actions', () => {
+  it('keeps unread and live status without a corner dot', () => {
     const fixture = TestBed.createComponent(NotificationRow);
     fixture.componentRef.setInput('item', SAMPLE);
     fixture.componentRef.setInput('roomStatus', 'live');
@@ -37,7 +37,9 @@ describe('NotificationRow', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Live now');
     expect(fixture.nativeElement.textContent).not.toContain('Went live');
-    expect(fixture.nativeElement.querySelector('.notif-unread-dot')).toBeTruthy();
+    expect(fixture.nativeElement.textContent).toContain('Unread notification');
+    expect(fixture.nativeElement.querySelector('.notif-unread-dot')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.notif-row.unread')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('.notif-more-btn')).toBeTruthy();
     expect(markReadSpy).not.toHaveBeenCalled();
 
@@ -188,7 +190,7 @@ describe('NotificationRow', () => {
       expect(fixture.nativeElement.querySelector('.notif-row-aside-arrow')).toBeNull();
       expect(fixture.nativeElement.textContent).toContain('Room ended');
 
-      expect(fixture.nativeElement.querySelector('.notif-unread-dot')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('.notif-row.unread')).toBeTruthy();
       expect(fixture.nativeElement.querySelector('.notif-more-btn')).toBeTruthy();
       expect(markReadSpy).not.toHaveBeenCalled();
     }
