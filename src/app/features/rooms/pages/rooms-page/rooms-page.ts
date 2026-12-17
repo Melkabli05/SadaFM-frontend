@@ -13,10 +13,10 @@ import {
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
+import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { ActivatedRoute, Router } from '@angular/router';
 import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
 import { PageHeader } from '../../../../shared/ui/page-header/page-header';
@@ -79,7 +79,7 @@ interface RoomBannerSelection {
 @Component({
   selector: 'app-rooms-page',
   imports: [
-    MatButtonModule,
+    AppButton,
     MatIconModule,
     SkeletonLoader,
     DiscoveryBanner,
