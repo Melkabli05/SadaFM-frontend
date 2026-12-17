@@ -152,6 +152,9 @@
       buttonClass="btn-lg-pill golive-cta"
       icon="add"
       ariaLabel="Start a room"
+      tooltip="Start a room"
+      [tooltipDisabled]="!collapsed()"
+      tooltipPosition="right"
       (clicked)="closeNotifications.emit(); startRoom.emit()"
     >
       <span class="golive-cta-label">Start a room</span>
