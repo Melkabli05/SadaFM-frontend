@@ -38,6 +38,12 @@
   --rooms-live-orange-container: light-dark(#ffd5b3, #62351e);
   --rooms-on-live-orange-container: light-dark(#562607, #ffdbc4);
   --rooms-live-orange-shift: #ffd17d;
+
+  // Daily starter retains its own blue as people change the language filter.
+  --rooms-daily-blue: light-dark(#2568a1, #92ccf8);
+  --rooms-daily-blue-container: light-dark(#cee7ff, #173a56);
+  --rooms-on-daily-blue-container: light-dark(#143955, #d5edff);
+  --rooms-daily-blue-shift: #90d8ff;
   --error-solid: var(--mat-sys-error);
   --on-error-solid: var(--mat-sys-on-error);
   --focus-ring: var(--mat-sys-primary);
