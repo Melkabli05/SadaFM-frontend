@@ -1,12 +1,12 @@
 import { Component, computed, inject } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { ThemeService } from '../../core/services/theme';
+import { AppButton } from '../../shared/ui/app-button/app-button';
 
 @Component({
   selector: 'app-not-found-page',
-  imports: [RouterLink, MatButtonModule, MatIconModule],
+  imports: [RouterLink, AppButton],
   template: `
     <div class="home-shell">
       <a class="home-skip-link" href="#main-content">Skip to main content</a>
@@ -24,18 +24,17 @@ import { ThemeService } from '../../core/services/theme';
         </a>
 
         <div class="home-header-actions">
-          <button
-            matIconButton
+          <app-button
+            variant="text"
             type="button"
-            class="home-theme-btn"
-            [attr.aria-label]="themeToggleLabel()"
-            [attr.aria-pressed]="theme.isDark()"
-            (click)="theme.toggle()"
-          >
-            <mat-icon aria-hidden="true">{{
-              theme.isDark() ? 'light_mode' : 'dark_mode'
-            }}</mat-icon>
-          </button>
+            buttonClass="home-theme-btn"
+            [iconOnly]="true"
+            [ariaLabel]="themeToggleLabel()"
+            [ariaPressed]="theme.isDark()"
+            [icon]="theme.isDark() ? 'light_mode' : 'dark_mode'"
+            [tooltip]="themeToggleLabel()"
+            (clicked)="theme.toggle()"
+          />
         </div>
       </header>
 
@@ -51,10 +50,14 @@ import { ThemeService } from '../../core/services/theme';
           </p>
 
           <div class="home-actions">
-            <a matButton="filled" routerLink="/" class="btn-lg-pill home-primary-btn">
-              <mat-icon aria-hidden="true">arrow_back</mat-icon>
-              <span>Go home</span>
-            </a>
+            <app-button
+              variant="primary"
+              [routerLink]="'/'"
+              buttonClass="btn-lg-pill home-primary-btn"
+              icon="arrow_back"
+            >
+              Go home
+            </app-button>
           </div>
         </section>
       </main>
