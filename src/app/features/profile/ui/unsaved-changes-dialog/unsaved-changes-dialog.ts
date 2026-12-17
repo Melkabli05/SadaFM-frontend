@@ -1,23 +1,23 @@
 import { Component, inject } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { DialogHeader } from '../../../../shared/ui/dialog-header/dialog-header';
 
 @Component({
   selector: 'app-unsaved-changes-dialog',
-  imports: [MatDialogModule, MatButtonModule, DialogHeader],
+  imports: [MatDialogModule, AppButton, DialogHeader],
   template: `
     <app-dialog-header title="Leave without saving?" />
     <mat-dialog-content>
       <p class="dialog-notice" data-tone="warning">Leaving discards your unsaved changes.</p>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
-      <button matButton="text" type="button" (click)="close(false)" cdkFocusInitial>
+      <app-button variant="text" type="button" (clicked)="close(false)" [focusInitial]="true">
         Stay
-      </button>
-      <button matButton="tonal" type="button" (click)="close(true)">
+      </app-button>
+      <app-button variant="tonal" type="button" (clicked)="close(true)">
         Discard &amp; leave
-      </button>
+      </app-button>
     </mat-dialog-actions>
   `,
 })
