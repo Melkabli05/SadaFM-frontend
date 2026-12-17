@@ -63,7 +63,7 @@
   @include mat.chips-overrides(
     (
       container-shape-radius: var(--segmented-radius),
-      container-height: var(--segmented-height),
+      container-height: var(--chip-height),
       outline-width: 0px,
       flat-selected-outline-width: 0px,
       elevated-container-color: var(--segmented-track),
