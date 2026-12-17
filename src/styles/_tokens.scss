@@ -76,9 +76,9 @@
 
   --touch-min: 48px;
 
-  /* Keep visual control size independent from the accessible hit area. */
-  --button-height: 44px;
-  --button-height-compact: 40px;
+  /* Preserve the roomy desktop defaults; mobile overrides below tune density. */
+  --button-height: var(--touch-min);
+  --button-height-compact: 44px;
 
   /* One selected state everywhere: segmented controls, filter chips,
      sidebar and mobile tab bar all select in aqua
@@ -90,8 +90,8 @@
   /* One segmented/filter control family: app-segmented-control and
      app-filter-chip-row share height, pill radius, track, selected
      colour, label typography, count style and spacing. */
-  --segmented-height: 40px;
-  --chip-height: 36px;
+  --segmented-height: var(--button-height);
+  --chip-height: var(--button-height);
   --segmented-radius: var(--r-full);
   --segmented-track: var(--mat-sys-surface-container);
   --segmented-selected-bg: var(--selected-bg);
@@ -232,8 +232,8 @@
   :root {
     --button-height: 40px;
     --button-height-compact: 36px;
-    --segmented-height: 36px;
-    --chip-height: 32px;
+    --segmented-height: 40px;
+    --chip-height: 40px;
     --segmented-gap: var(--sp-xs);
     --card-pad: 12px;
     --section-gap: 16px;
