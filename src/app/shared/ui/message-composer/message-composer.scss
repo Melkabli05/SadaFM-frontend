@@ -28,7 +28,7 @@
 }
 
 .composer.is-tonal {
-  gap: var(--sp-s);
+  gap: var(--message-composer-tonal-gap, var(--sp-s));
   padding: 0;
   border: 0;
   background: transparent;
@@ -126,9 +126,9 @@
 .send-btn {
   @include mat.fab-overrides(
     (
-      small-container-shape: var(--r-m),
+      small-container-shape: var(--message-composer-send-shape, var(--r-m)),
       small-state-layer-color: var(--on-primary-btn),
-      small-disabled-state-container-color: var(--mat-sys-surface-container-high),
+      small-disabled-state-container-color: var(--message-composer-disabled-send-bg, var(--mat-sys-surface-container-high)),
     )
   );
   flex: none;

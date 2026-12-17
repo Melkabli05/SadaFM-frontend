@@ -26,6 +26,7 @@
 }
 
 .room-controls-group {
+  --room-reaction-control-order: 0;
   display: flex;
   flex: 1 1 0;
   flex-wrap: nowrap;
@@ -49,11 +50,18 @@
 }
 
 .ctrl-activities-btn {
-  order: 2;
+  --app-button-tonal-bg: var(--mat-sys-tertiary-container);
+  --app-button-tonal-ink: var(--mat-sys-on-tertiary-container);
 }
 
 .ctrl-mic-btn {
-  order: 1;
+  --app-button-tonal-bg: var(--mat-sys-surface-container-high);
+  --app-button-tonal-ink: var(--mat-sys-on-surface-variant);
+}
+
+.ctrl-mic-toggle {
+  flex: 0 0 auto;
+  min-inline-size: 6.25rem;
 }
 
 .ctrl-retry-audio-btn,
@@ -62,13 +70,8 @@
   white-space: nowrap;
 }
 
-.ctrl-retry-audio-btn {
-  order: 6;
-}
-
 .ctrl-join-stage-btn {
-  flex: 1 1 0;
-  order: 1;
+  flex: 0 0 auto;
 }
 
 .ctrl-leave-btn {
@@ -125,7 +128,6 @@
 
 .ctrl-hand-btn {
   min-height: 48px;
-  order: 5;
 }
 
 .ctrl-hand-btn.is-active {
@@ -192,6 +194,20 @@
 }
 
 @media (max-width: 47.99rem) {
+  .room-controls {
+    margin: 0;
+    padding: 0 var(--room-bottom-inset, var(--sp-s)) max(var(--sp-xs), env(safe-area-inset-bottom, 0px));
+  }
+
+  .room-controls-group {
+    flex-wrap: wrap;
+    gap: var(--sp-xs);
+    padding: 0;
+    background: transparent;
+    justify-content: flex-start;
+    --room-reaction-control-margin-start: auto;
+  }
+
   .ctrl-retry-audio-btn {
     width: 48px;
     padding-inline: 0;
@@ -204,6 +220,6 @@
 
 @media (max-height: 32rem) and (max-width: 47.9375rem) {
   .room-controls {
-    padding: var(--sp-xs) var(--sp-s);
+    padding-block-start: 0;
   }
 }

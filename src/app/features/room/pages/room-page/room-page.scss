@@ -187,6 +187,21 @@
 }
 
 @media (max-width: 47.99rem) {
+  .view-room {
+    --room-bottom-surface: var(--mat-sys-surface-container-low);
+    --room-bottom-inset: var(--sp-s);
+  }
+
+  .room-chat-col {
+    --message-composer-tonal-gap: var(--sp-xs);
+    --message-composer-send-shape: var(--r-full);
+    --message-composer-disabled-send-bg: transparent;
+  }
+
+  .room-dock-col {
+    background: var(--room-bottom-surface);
+  }
+
   // Keep the chat composer and dock anchored. The stage yields space first
   // and can scroll independently when its content no longer fits.
   .room-top-col {
