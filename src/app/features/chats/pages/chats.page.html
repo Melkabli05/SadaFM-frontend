@@ -270,8 +270,16 @@
               @if (loadingRows) {
                 @for (placeholder of [0, 1, 2]; track placeholder) {
                   <div class="row chat-row inbox-placeholder" aria-hidden="true">
-                    <span class="avatar"></span>
-                    <span class="summary"><span></span><span></span></span>
+                    <app-skeleton-loader
+                      variant="circle"
+                      width="var(--inbox-avatar-size)"
+                      height="var(--inbox-avatar-size)"
+                      [animated]="false"
+                    />
+                    <span class="summary">
+                      <app-skeleton-loader width="40%" height="0.8rem" [animated]="false" />
+                      <app-skeleton-loader width="65%" height="0.8rem" [animated]="false" />
+                    </span>
                   </div>
                 }
               } @else if (!store.inboxError()) {

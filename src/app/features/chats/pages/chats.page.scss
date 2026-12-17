@@ -35,6 +35,9 @@
   align-items: center;
   gap: var(--sp-xs);
 }
+.inbox {
+  --inbox-avatar-size: 44px;
+}
 .inbox-header {
   flex: none;
   margin: 0 var(--sp-s) var(--sp-xs);
@@ -82,8 +85,8 @@
 .avatar {
   display: grid;
   place-items: center;
-  inline-size: 44px;
-  block-size: 44px;
+  inline-size: var(--inbox-avatar-size);
+  block-size: var(--inbox-avatar-size);
   border-radius: 50%;
   overflow: hidden;
   background: var(--mat-sys-secondary-container);
@@ -139,24 +142,6 @@
 }
 .inbox-preview > span:not(.media-preview) {
   display: block;
-}
-.inbox-placeholder {
-  pointer-events: none;
-
-  .avatar,
-  .summary > span {
-    background: var(--mat-sys-surface-container-high);
-  }
-
-  .summary > span {
-    inline-size: 40%;
-    block-size: 0.8rem;
-    border-radius: var(--r-xs);
-
-    &:last-child {
-      inline-size: 65%;
-    }
-  }
 }
 .inbox-muted {
   font-size: var(--icon-s);

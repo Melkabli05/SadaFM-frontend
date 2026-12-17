@@ -53,6 +53,7 @@ import {
   type Participant,
 } from '../data-access/chats.api';
 import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
+import { SkeletonLoader } from '../../../shared/ui/skeleton-loader/skeleton-loader';
 import { PageHeader } from '../../../shared/ui/page-header/page-header';
 import { displayLanguageName } from '../../profile/utils/profile-format.utils';
 import { CountBadge } from '../../../shared/ui/count-badge/count-badge';
@@ -170,6 +171,7 @@ interface EditSession {
     NgTemplateOutlet,
     InRoomBanner,
     EmptyState,
+    SkeletonLoader,
     PageHeader,
     MessageComposer,
     ChatVoiceNote,

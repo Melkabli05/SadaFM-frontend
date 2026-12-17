@@ -21,7 +21,7 @@
   background: var(--skeleton-base);
 }
 
-.skeleton-bone::after {
+:host(:not(.skeleton-static)) .skeleton-bone::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -54,7 +54,7 @@
 }
 
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
-  .skeleton-bone::after {
+  :host(:not(.skeleton-static)) .skeleton-bone::after {
     content: none;
   }
 }
