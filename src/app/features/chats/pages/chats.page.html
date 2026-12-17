@@ -114,13 +114,13 @@
             }
           </div>
           @if (store.hasMoreRequests()) {
-            <button
-              mat-button
+            <app-button
+              variant="text"
               [disabled]="store.loadingRequests()"
-              (click)="store.loadMoreRequests()"
+              (clicked)="store.loadMoreRequests()"
             >
               More requests
-            </button>
+            </app-button>
           }
         } @else {
           @let loadingRows = store.loadingInbox() && !store.inbox().length;
@@ -286,9 +286,9 @@
                     title="No matching chats"
                     message="Try another name."
                   >
-                    <button matButton="outlined" type="button" (click)="inboxSearch.set('')">
+                    <app-button variant="outlined" type="button" (clicked)="inboxSearch.set('')">
                       Clear search
-                    </button>
+                    </app-button>
                   </app-empty-state>
                 } @else if (unreadView()) {
                   <app-empty-state
@@ -306,9 +306,9 @@
             }
           </div>
           @if (store.hasMoreInbox()) {
-            <button mat-button [disabled]="store.loadingInbox()" (click)="store.loadMoreInbox()">
+            <app-button variant="text" [disabled]="store.loadingInbox()" (clicked)="store.loadMoreInbox()">
               More chats
-            </button>
+            </app-button>
           }
         }
       </div>
@@ -488,7 +488,7 @@
             @if (replyContext()) {
               <div class="reply-history-controls">
                 <span>Earlier messages</span>
-                <button mat-button type="button" (click)="backToLatest()">Back to latest</button>
+                <app-button variant="text" type="button" (clicked)="backToLatest()">Back to latest</app-button>
               </div>
             }
             <div
@@ -523,7 +523,7 @@
                 @if (store.messages().length) {
                   <div class="history-recovery">
                     <p role="status">Couldn’t refresh messages.</p>
-                    <button matButton type="button" (click)="store.refresh()">Try again</button>
+                    <app-button variant="text" type="button" (clicked)="store.refresh()">Try again</app-button>
                   </div>
                 } @else {
                   <app-empty-state
@@ -532,9 +532,9 @@
                     icon="error_outline"
                     [title]="error"
                   >
-                    <button matButton="outlined" type="button" (click)="store.refresh()">
+                    <app-button variant="outlined" type="button" (clicked)="store.refresh()">
                       Try again
-                    </button>
+                    </app-button>
                   </app-empty-state>
                 }
               }
@@ -698,11 +698,15 @@
                                   <mat-icon aria-hidden="true">{{ status === 'available' ? 'sensors' : status === 'unavailable' ? 'event_busy' : 'schedule' }}</mat-icon>
                                   <span>{{ status === 'available' ? 'Live now' : status === 'unavailable' ? 'Room unavailable' : 'Availability unknown' }}</span>
                                 </div>
-                                <button matButton="tonal" type="button" class="invitation-open"
+                                <app-button
+                                  variant="tonal"
+                                  type="button"
+                                  class="invitation-open"
                                   [disabled]="offline() || status === 'unavailable'"
-                                  (click)="openInvitedRoom(invitation.roomId)">
+                                  (clicked)="openInvitedRoom(invitation.roomId)"
+                                >
                                   {{ status === 'unavailable' ? 'Unavailable' : status === 'unknown' ? 'Open room' : app.activeRoomId() === invitation.roomId ? 'Return to room' : 'Join room' }}
-                                </button>
+                                </app-button>
                               </div>
                             } @else if (msg.correction; as correction) {
                               <div class="correction-label">
@@ -868,10 +872,10 @@
                       <div class="delete-notice">
                         <span>{{ failure.retryable ? 'Couldn’t delete' : 'Message couldn’t be deleted' }}</span>
                         @if (failure.retryable) {
-                          <button matButton="text" type="button"
-                            [disabled]="!canRetryMessageDeletion()" (click)="retryMessageDeletion(failure)">
+                          <app-button variant="text" type="button"
+                            [disabled]="!canRetryMessageDeletion()" (clicked)="retryMessageDeletion(failure)">
                             Retry
-                          </button>
+                          </app-button>
                         }
                       </div>
                     }
@@ -880,21 +884,21 @@
                         <span [class.failed-preview]="msg.delivery === 'failed'">
                           {{ msg.delivery === 'unknown' ? 'Couldn’t confirm delivery' : (msg.deliveryError ?? 'Not sent') }}
                         </span>
-                        <button
-                          mat-button
+                        <app-button
+                          variant="text"
                           type="button"
                           [disabled]="!canRetryOutgoing(msg)"
-                          (click)="retryOutgoing(msg)"
+                          (clicked)="retryOutgoing(msg)"
                         >
                           Try again
-                        </button>
-                        <button
-                          mat-button
+                        </app-button>
+                        <app-button
+                          variant="text"
                           type="button"
-                          (click)="store.dismissFailed(msg.clientMessageId)"
+                          (clicked)="store.dismissFailed(msg.clientMessageId)"
                         >
                           Discard
-                        </button>
+                        </app-button>
                       </div>
                     }
                     <ng-template #messageTimestamp>
@@ -1031,9 +1035,9 @@
                   } @else if (!store.historyError()) {
                     <div class="thread-state" role="status">
                       <span>Couldn’t check whether you can send messages.</span>
-                      <button mat-button type="button" (click)="retryConversation()">
+                      <app-button variant="text" type="button" (clicked)="retryConversation()">
                         Try again
-                      </button>
+                      </app-button>
                     </div>
                   }
                 }
@@ -1052,9 +1056,9 @@
               icon="error_outline"
               title="Couldn’t check your conversation"
             >
-              <button matButton="outlined" type="button" (click)="retryRecipientLookup()">
+              <app-button variant="outlined" type="button" (clicked)="retryRecipientLookup()">
                 Try again
-              </button>
+              </app-button>
             </app-empty-state>
           } @else {
             <div class="intro-space" aria-hidden="true"></div>
