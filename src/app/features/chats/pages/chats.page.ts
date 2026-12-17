@@ -537,11 +537,16 @@ export class ChatsPage {
   private readonly invitationRoomIds = computed(() => {
     const scope = this.storeThreadScope();
     if (!scope) return [];
-    return [...new Set(this.renderedMessages().toReversed().flatMap((message) =>
-      message.conversationId === scope.conversation && message.delivery === 'sent' &&
-      !message.deletedAt && !message.locallyDeleted && message.invitation
-        ? [message.invitation.roomId] : [],
-    ))];
+    const messages = this.renderedMessages();
+    const ids = new Set<string>();
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const message = messages[i]!;
+      if (message.conversationId === scope.conversation && message.delivery === 'sent' &&
+          !message.deletedAt && !message.locallyDeleted && message.invitation) {
+        ids.add(message.invitation.roomId);
+      }
+    }
+    return [...ids];
   }, { equal: sameRoomIds });
   private readonly nearbyRooms = debounced(this.nearbyInvitationIds, 200);
   private readonly availabilityParams = computed(() => {
