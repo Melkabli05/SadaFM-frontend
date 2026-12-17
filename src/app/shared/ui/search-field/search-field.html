@@ -1,4 +1,4 @@
-<mat-form-field class="search-field-control" appearance="outline" subscriptSizing="dynamic">
+<mat-form-field class="search-field-control" [appearance]="appearance()" subscriptSizing="dynamic">
   @if (label()) {
     <mat-label>{{ label() }}</mat-label>
   }
@@ -19,11 +19,12 @@
     [attr.aria-label]="resolvedAriaLabel()"
     [placeholder]="placeholder()"
     [value]="value()"
+    [disabled]="disabled()"
     (input)="onInput($event)"
     (keydown.enter)="onEnter($event)"
     (keydown.arrowdown)="arrowDown.emit($event)"
   />
-  @if (clearable() && value()) {
+  @if (clearable() && value() && !disabled()) {
     <button matIconButton matSuffix type="button" aria-label="Clear search" (click)="clear()">
       <mat-icon aria-hidden="true">close</mat-icon>
     </button>

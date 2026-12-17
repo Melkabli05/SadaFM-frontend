@@ -7,12 +7,9 @@
     gap: var(--sp-s);
     -webkit-tap-highlight-color: transparent;
   }
-  .row .summary strong {
+  .request-row .summary strong {
     white-space: normal;
     overflow-wrap: anywhere;
-  }
-  .row .meta {
-    font-weight: 400;
   }
   .thread-profile {
     gap: var(--sp-xs);
@@ -55,8 +52,8 @@
   }
 }
 @container chat-workspace (520px <= width < 800px) and (height < 420px) {
-  .inbox-controls:has(.inbox-search) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .inbox-controls {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 }
 

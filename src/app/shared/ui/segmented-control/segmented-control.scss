@@ -102,3 +102,46 @@
     }
   }
 }
+
+:host(.segmented-control--compact) {
+  --segmented-height: var(--touch-min);
+  --segmented-radius: var(--r-xs);
+  --segmented-padding: 0;
+  --segmented-track: transparent;
+
+  .segmented-control {
+    gap: 2px;
+
+    mat-button-toggle {
+      min-inline-size: var(--touch-min);
+      background-color: var(--mat-sys-surface-container);
+      transition:
+        border-radius var(--motion-standard) var(--motion-standard-easing),
+        background-color var(--motion-fast) var(--motion-standard-easing);
+
+      &:first-child {
+        border-start-start-radius: var(--r-l);
+        border-end-start-radius: var(--r-l);
+      }
+
+      &:last-child {
+        border-start-end-radius: var(--r-l);
+        border-end-end-radius: var(--r-l);
+      }
+
+      &.mat-button-toggle-checked {
+        background-color: var(--segmented-selected-bg);
+        border-radius: var(--r-l);
+      }
+
+      &:focus-within:has(:focus-visible) {
+        outline: 2px solid var(--focus-ring);
+        outline-offset: -2px;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
+      }
+    }
+  }
+}

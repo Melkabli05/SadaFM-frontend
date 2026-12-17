@@ -31,3 +31,27 @@
     )
   );
 }
+
+:host(.search-field--tonal) {
+  @include mat.form-field-overrides(
+    (
+      container-height: var(--touch-min),
+      container-vertical-padding: var(--sp-s),
+      filled-container-color: var(--mat-sys-surface-container),
+      filled-disabled-container-color: var(--mat-sys-surface-container),
+      filled-container-shape: var(--r-l),
+      filled-active-indicator-height: 0,
+      filled-focus-active-indicator-height: 0,
+    )
+  );
+
+  .search-field-control {
+    overflow: clip;
+    border-radius: var(--r-l);
+
+    &:focus-within {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+  }
+}

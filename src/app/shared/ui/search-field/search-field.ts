@@ -46,6 +46,8 @@ export class SearchField {
   readonly value = input('');
   /** Floating Material label; omit for a placeholder-only field. */
   readonly label = input('');
+  readonly appearance = input<'outline' | 'fill'>('outline');
+  readonly disabled = input(false);
   readonly placeholder = input('');
   /** Accessible name; defaults to `label`, then to "Search". */
   readonly ariaLabel = input('');

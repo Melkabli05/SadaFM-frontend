@@ -10,6 +10,8 @@ import { SearchField } from './search-field';
     [placeholder]="placeholder"
     [ariaLabel]="ariaLabel"
     [clearable]="clearable"
+    [appearance]="appearance"
+    [disabled]="disabled()"
     [maxLength]="maxLength"
     [inputId]="inputId"
     (valueChange)="value.set($event); changes.push($event)"
@@ -25,6 +27,8 @@ class Host {
   placeholder = '';
   ariaLabel = '';
   clearable = true;
+  appearance: 'outline' | 'fill' = 'outline';
+  readonly disabled = signal(false);
   maxLength: number | null = null;
   inputId = '';
 }
@@ -48,6 +52,25 @@ describe('SearchField', () => {
     expect(input.placeholder).toBe('Search people');
     expect(input.getAttribute('aria-label')).toBe('Search connections by name');
     expect(input.getAttribute('autocomplete')).toBe('off');
+  });
+
+  it('keeps the filled search mounted and non-interactive until ready', () => {
+    const { fixture, host, input } = setup((h) => {
+      h.appearance = 'fill';
+      h.disabled.set(true);
+      h.value.set('Jilali');
+    });
+    expect(
+      fixture.nativeElement.querySelector('.mat-mdc-form-field.mat-form-field-appearance-fill'),
+    ).toBeTruthy();
+    expect(input.disabled).toBe(true);
+    expect(fixture.nativeElement.querySelector('button[aria-label="Clear search"]')).toBeNull();
+    host.disabled.set(false);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('input[type="search"]')).toBe(input);
+    expect(input.disabled).toBe(false);
+    expect(input.value).toBe('Jilali');
+    expect(fixture.nativeElement.querySelector('button[aria-label="Clear search"]')).toBeTruthy();
   });
 
   it('defaults the accessible name to "Search" without label or ariaLabel', () => {

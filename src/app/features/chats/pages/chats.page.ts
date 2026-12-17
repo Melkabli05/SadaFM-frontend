@@ -666,6 +666,11 @@ export class ChatsPage {
     this.store.accountId() ? this.api.mediaCapabilitiesRequest() : undefined,
   );
   readonly media = computed(() => this.capabilityResource.hasValue() ? this.capabilityResource.value() : null);
+  readonly showInboxControls = computed(() => {
+    const capabilities = this.media();
+    return !this.requestsView() &&
+      (capabilities ? capabilities.inboxFilters === true : this.capabilityResource.status() !== 'error');
+  });
   private readonly lookupRecipient = httpResource<ConversationDetails>(() => {
     const account = this.store.accountId();
     const recipient = this.recipient();

@@ -35,21 +35,24 @@
         role="region"
         aria-label="Conversation list"
       >
-        @if (media()?.inboxFilters && !requestsView()) {
+        @if (showInboxControls()) {
           <div class="inbox-controls">
             <app-search-field
-              class="inbox-search search-field--pill"
+              class="inbox-search search-field--tonal"
+              appearance="fill"
+              [disabled]="!media()?.inboxFilters"
               [value]="inboxSearch()"
               placeholder="Search chats"
               ariaLabel="Search chats by name"
               (valueChange)="inboxSearch.set($event)"
             />
             <app-segmented-control
-              class="inbox-views"
+              class="inbox-views segmented-control--compact"
+              [fullWidth]="false"
+              [disabled]="!media()?.inboxFilters"
               ariaLabel="Chat views"
               [options]="inboxViews()"
               [value]="inboxView()"
-              [slidingIndicator]="true"
               (valueChange)="selectInboxView($event)"
             />
           </div>
@@ -104,7 +107,7 @@
                 }
                 <span class="summary"
                   ><strong>{{ requestName(request.requesterId) }}</strong
-                  ><span dir="auto">{{ request.initialMessage.text }}</span></span
+                  ><span><bdi>{{ request.initialMessage.text }}</bdi></span></span
                 >
               </a>
             } @empty {
@@ -123,22 +126,28 @@
             </button>
           }
         } @else {
-          @if (store.loadingInbox() && !store.inbox().length) {
-            <mat-progress-bar mode="indeterminate" aria-label="Loading chats" />
+          @let loadingRows = store.loadingInbox() && !store.inbox().length;
+          @if (loadingRows) {
+            <div class="sr-only" role="status">Loading chats</div>
           }
           @if (store.inboxError()) {
-            <app-empty-state
-              variant="error"
-              [icon]="offline() ? 'wifi_off' : 'error_outline'"
-              title="Couldn’t load chats"
-              [message]="offline() ? 'You’re offline. Try again when you’re connected.' : null"
-            >
-              <button matButton="outlined" type="button" (click)="store.refresh()">
-                Try again
-              </button>
-            </app-empty-state>
+            @if (store.inbox().length) {
+              <div class="inbox-retry" role="status">
+                <span>Couldn’t refresh chats</span>
+                <button matButton="text" type="button" (click)="store.refresh()">Retry</button>
+              </div>
+            } @else {
+              <app-empty-state
+                variant="error"
+                [icon]="offline() ? 'wifi_off' : 'error_outline'"
+                [title]="offline() ? 'You’re offline' : 'Couldn’t load chats'"
+                [message]="offline() ? 'Try again when you’re connected.' : null"
+              >
+                <button matButton="outlined" type="button" (click)="store.refresh()">Retry</button>
+              </app-empty-state>
+            }
           }
-          <div class="rows">
+          <div class="rows" [attr.aria-busy]="loadingRows">
             @for (row of store.inbox(); track row.conversationId) {
               @let preview = store.inboxPreviews().get(row.conversationId);
               @let enabled =
@@ -167,7 +176,7 @@
                 }
                 <div class="swipe-reveal-content">
                   <a
-                    class="row"
+                    class="row chat-row"
                     data-swipe-reveal-trigger
                     [class.unread-row]="row.unreadCount > 0 && preview?.kind !== 'restricted'"
                     [routerLink]="['/chats', row.conversationId]"
@@ -183,76 +192,89 @@
                       [name]="row.participant.displayName"
                     />
                     <span class="summary">
-                      <strong dir="auto">{{ row.participant.displayName }}</strong>
-                      @switch (preview?.kind) {
-                        @case ('restricted') {
-                          <span>Messaging unavailable</span>
-                        }
-                        @case ('failed') {
-                          <span class="failed-preview"
-                            ><mat-icon aria-hidden="true">error_outline</mat-icon> Not sent</span
+                      <span class="inbox-row-line">
+                        <strong><bdi>{{ row.participant.displayName }}</bdi></strong>
+                        @if (inboxTimestamps().get(row.conversationId); as stamp) {
+                          <time
+                            [attr.datetime]="stamp.dateTime"
+                            [attr.aria-label]="stamp.accessibleLabel"
+                            [title]="stamp.accessibleLabel"
+                            >{{ stamp.label }}</time
                           >
                         }
-                        @case ('unknown') {
-                          <span>Couldn’t confirm delivery</span>
-                        }
-                        @case ('draft') {
-                          <span class="draft-preview"
-                            >Draft: <bdi>{{ preview?.text }}</bdi></span
-                          >
-                        }
-                        @case ('pending') {
-                          <span>{{
-                            preview?.source === 'request' ? 'Request sent' : 'Sending…'
-                          }}</span>
-                        }
-                        @case ('latest') {
-                          @if (row.lastMessageKind === 'GIF') {
-                            <span class="media-preview"
-                              ><mat-icon aria-hidden="true">gif_box</mat-icon> GIF</span
-                            >
-                          } @else if (row.lastMessageKind === 'VOICE') {
-                            <span class="media-preview">
-                              <mat-icon aria-hidden="true">graphic_eq</mat-icon> Voice note
-                              @if (row.lastMessageDurationMs; as duration) {
-                                · {{ durationLabel(duration) }}
+                      </span>
+                      <span class="inbox-row-line">
+                        <span class="inbox-preview">
+                          @switch (preview?.kind) {
+                            @case ('restricted') {
+                              <span>Messaging unavailable</span>
+                            }
+                            @case ('failed') {
+                              <span class="failed-preview"
+                                ><mat-icon aria-hidden="true">error_outline</mat-icon> Not sent</span
+                              >
+                            }
+                            @case ('unknown') {
+                              <span>Couldn’t confirm delivery</span>
+                            }
+                            @case ('draft') {
+                              <span class="draft-preview"
+                                >Draft: <bdi>{{ preview?.text }}</bdi></span
+                              >
+                            }
+                            @case ('pending') {
+                              <span>{{
+                                preview?.source === 'request' ? 'Request sent' : 'Sending…'
+                              }}</span>
+                            }
+                            @case ('latest') {
+                              @if (row.lastMessageKind === 'GIF') {
+                                <span class="media-preview"
+                                  ><mat-icon aria-hidden="true">gif_box</mat-icon> GIF</span
+                                >
+                              } @else if (row.lastMessageKind === 'VOICE') {
+                                <span class="media-preview">
+                                  <mat-icon aria-hidden="true">graphic_eq</mat-icon> Voice note
+                                  @if (row.lastMessageDurationMs; as duration) {
+                                    · {{ durationLabel(duration) }}
+                                  }
+                                </span>
+                              } @else {
+                                <span><bdi>{{ preview?.text }}</bdi></span>
                               }
-                            </span>
-                          } @else {
-                            <span dir="auto">{{ preview?.text }}</span>
+                            }
                           }
-                        }
-                      }
-                    </span>
-                    <span class="meta">
-                      @if (inboxTimestamps().get(row.conversationId); as stamp) {
-                        <time
-                          [attr.datetime]="stamp.dateTime"
-                          [attr.aria-label]="stamp.accessibleLabel"
-                          [title]="stamp.accessibleLabel"
-                          >{{ stamp.label }}</time
-                        >
-                      }
-                      @if (mutedConversations().has(row.conversationId) && preview?.kind !== 'restricted') {
-                        <mat-icon class="inbox-muted" aria-hidden="true"
-                          >notifications_off</mat-icon
-                        >
-                        <span class="sr-only">Muted</span>
-                      }
-                      @if (row.unreadCount && preview?.kind !== 'restricted') {
-                        <app-count-badge
-                          [count]="row.unreadCount"
-                          tone="primary"
-                          size="sm"
-                          [ariaLabel]="row.unreadCount + ' unread messages'"
-                        />
-                      }
+                        </span>
+                        <span class="meta">
+                          @if (mutedConversations().has(row.conversationId) && preview?.kind !== 'restricted') {
+                            <mat-icon class="inbox-muted" aria-hidden="true"
+                              >notifications_off</mat-icon
+                            >
+                            <span class="sr-only">Muted</span>
+                          }
+                          @if (row.unreadCount && preview?.kind !== 'restricted') {
+                            <app-count-badge
+                              [count]="row.unreadCount"
+                              tone="primary"
+                              size="sm"
+                              [ariaLabel]="row.unreadCount + ' unread messages'"
+                            />
+                          }
+                        </span>
+                      </span>
                     </span>
                   </a>
                 </div>
               </div>
             } @empty {
-              @if (!store.loadingInbox() && !store.inboxError()) {
+              @if (loadingRows) {
+                @for (placeholder of [0, 1, 2]; track placeholder) {
+                  <div class="row chat-row inbox-placeholder" aria-hidden="true">
+                    <span class="avatar"></span>
+                    <span class="summary"><span></span><span></span></span>
+                  </div>
+                }
+              } @else if (!store.inboxError()) {
                 @if (store.inboxFilter().query) {
                   <app-empty-state
                     icon="search"
@@ -266,18 +288,14 @@
                 } @else if (unreadView()) {
                   <app-empty-state
                     icon="done_all"
-                    title="All caught up"
-                    message="No unread conversations."
+                    title="You’re all caught up"
                   />
                 } @else {
                   <app-empty-state
                     class="first-chat"
                     icon="forum"
-                    title="Start a conversation"
-                    message="Find a language partner and say hello."
-                  >
-                    <a matButton="text" routerLink="/people">Explore people</a>
-                  </app-empty-state>
+                    title="No chats yet"
+                  />
                 }
               }
             }
