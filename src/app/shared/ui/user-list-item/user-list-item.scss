@@ -15,7 +15,7 @@
   border-radius: inherit;
   background: var(--mat-sys-surface-container-low);
   color: var(--mat-sys-on-surface);
-  transition: background-color var(--motion-fast, 140ms) ease;
+  transition: background-color var(--motion-fast) var(--motion-standard-easing);
 }
 
 :host(.is-selected) .user-row {
@@ -178,6 +178,11 @@ button.user-identity:hover .user-name {
   align-items: center;
   gap: var(--sp-xxs);
   min-inline-size: 0;
+}
+
+.user-actions app-follow-button {
+  min-inline-size: var(--user-list-follow-min, 0);
+  justify-content: flex-end;
 }
 
 /* Invite action sizing and icon live in AppButton (compact). */

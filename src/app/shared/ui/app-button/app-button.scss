@@ -14,6 +14,7 @@
   flex: 1 1 auto;
   min-inline-size: 0;
   white-space: nowrap;
+  transition: var(--app-button-transition, revert-layer);
 }
 
 :host(.is-icon-only) .app-button {
@@ -98,7 +99,7 @@
       filled-container-color: var(--mat-sys-primary),
       filled-label-text-color: var(--mat-sys-on-primary),
       filled-state-layer-color: var(--mat-sys-on-primary),
-      filled-container-shape: var(--r-full),
+      filled-container-shape: var(--app-button-shape, var(--r-full)),
     )
   );
 }
@@ -109,7 +110,7 @@
       tonal-container-color: var(--mat-sys-primary-container),
       tonal-label-text-color: var(--mat-sys-on-primary-container),
       tonal-state-layer-color: var(--mat-sys-on-primary-container),
-      tonal-container-shape: var(--r-full),
+      tonal-container-shape: var(--app-button-shape, var(--r-full)),
     )
   );
 }
@@ -154,7 +155,7 @@
     (
       tonal-container-color: var(--mat-sys-surface),
       tonal-label-text-color: var(--mat-sys-on-surface-variant),
-      tonal-container-shape: var(--r-full),
+      tonal-container-shape: var(--app-button-shape, var(--r-full)),
     )
   );
 }

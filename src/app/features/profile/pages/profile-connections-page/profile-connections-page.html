@@ -11,7 +11,8 @@
     <section class="connections-list-panel" [attr.aria-label]="pageTitle()">
       @if (!isBlocks()) {
         <app-segmented-control
-          class="connections-tabs"
+          class="connections-tabs segmented-control--compact"
+          [fullWidth]="false"
           ariaLabel="Connection lists"
           [options]="connectionTabs()"
           [value]="activeList()"
@@ -20,6 +21,8 @@
       }
 
       <app-search-field
+        class="search-field--tonal"
+        appearance="fill"
         [value]="searchQuery()"
         [placeholder]="isBlocks() ? 'Search blocked people' : 'Search people'"
         [ariaLabel]="
@@ -74,6 +77,7 @@
           @let following = isFollowing(account); @let followsMe = isFollowedBy(account);
           <li class="connection-row">
             <app-user-list-item
+              [class.connection-message-row]="chats.available() && !isBlocks()"
               [displayName]="account.displayName"
               [username]="account.username"
               [avatarUrl]="account.avatarUrl"
@@ -108,7 +112,21 @@
               [showMenu]="false"
               (openProfile)="openAccount(account)"
               (actionSelected)="isBlocks() ? unblock(account) : toggleFollowFor(account)"
-            />
+            >
+              <ng-container userSecondaryAction>
+                @if (chats.available() && !isBlocks() && !isSelf(account) && !relationships.isBlocked(account.id)) {
+                  <app-button
+                    routerLink="/chats"
+                    [queryParams]="{ recipientId: account.id }"
+                    [variant]="following ? 'primary' : 'tonal'"
+                    [lowEmphasis]="!following"
+                    [iconOnly]="true"
+                    [ariaLabel]="'Message ' + account.displayName"
+                    icon="chat_bubble_outline"
+                  />
+                }
+              </ng-container>
+            </app-user-list-item>
           </li>
         } @empty {
           <li>

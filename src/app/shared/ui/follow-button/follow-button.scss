@@ -1,6 +1,17 @@
 :host {
   display: inline-flex;
   min-inline-size: 0;
+
+  @media (prefers-reduced-motion: no-preference) {
+    --app-button-transition:
+      background-color var(--motion-fast) var(--motion-standard-easing),
+      color var(--motion-effects) var(--motion-standard-easing),
+      border-radius var(--motion-standard) var(--motion-standard-easing);
+  }
+}
+
+:host(.is-followed) {
+  --app-button-shape: var(--r-m);
 }
 
 /* Sizing, variants and the compact Following treatment live in AppButton. */

@@ -24,6 +24,7 @@ export type FollowButtonSize = 'compact' | 'regular';
   imports: [AppButton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
+    '[class.is-followed]': "state() === 'following'",
     '[class.is-compact]': "size() === 'compact'",
     '[class.is-regular]': "size() === 'regular'",
   },

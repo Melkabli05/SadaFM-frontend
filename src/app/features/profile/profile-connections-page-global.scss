@@ -314,3 +314,7 @@ app-profile-connections-page {
     scroll-margin-bottom: var(--mobile-tabbar-clearance);
   }
 }
+
+app-profile-connections-page .connection-message-row {
+  --user-list-follow-min: min(7rem, 34cqi);
+}

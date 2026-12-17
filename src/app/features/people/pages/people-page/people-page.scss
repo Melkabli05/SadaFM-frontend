@@ -17,7 +17,7 @@
 
 .people-panel-head {
   --page-header-copy-gap: var(--sp-xs);
-  margin-block-end: var(--sp-m);
+  margin-block-end: var(--sp-s);
 }
 
 .people-page-actions {
@@ -26,7 +26,7 @@
 }
 
 .people-view-nav {
-  margin-block-end: var(--sp-m);
+  margin-block-end: var(--sp-s);
 }
 
 .people-controls {
@@ -121,7 +121,7 @@
   .people-grid > app-person-row,
   app-empty-state,
   .people-load-more {
-    scroll-margin-bottom: var(--mobile-tabbar-clearance);
+    scroll-margin-block-end: var(--mobile-tabbar-clearance);
   }
 }
 

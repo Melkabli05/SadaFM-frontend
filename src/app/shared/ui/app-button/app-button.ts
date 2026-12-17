@@ -1,12 +1,11 @@
 import { NgClass, NgTemplateOutlet } from '@angular/common';
-import { A11yModule } from '@angular/cdk/a11y';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenu, MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatTooltipModule, type MatTooltipPosition } from '@angular/material/tooltip';
-import { RouterLink } from '@angular/router';
+import { MatTooltipModule, type TooltipPosition } from '@angular/material/tooltip';
+import { RouterLink, type Params } from '@angular/router';
 
 export type AppButtonVariant = 'primary' | 'tonal' | 'outlined' | 'text' | 'destructive';
 export type AppButtonSize = 'compact' | 'regular';
@@ -49,7 +48,7 @@ type MatButtonAppearance = 'filled' | 'tonal' | 'outlined' | 'text';
  */
 @Component({
   selector: 'app-button',
-  imports: [A11yModule, NgClass, NgTemplateOutlet, MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatMenuModule, MatTooltipModule, RouterLink],
+  imports: [NgClass, NgTemplateOutlet, MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatMenuModule, MatTooltipModule, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[class.is-compact]': "size() === 'compact'",
@@ -66,6 +65,8 @@ export class AppButton {
   readonly type = input<AppButtonType>('button');
   readonly href = input<string | null>(null);
   readonly routerLink = input<string | unknown[] | null>(null);
+  readonly queryParams = input<Params | null>(null);
+  readonly navigationInfo = input<unknown>(undefined);
   readonly target = input<AppButtonLinkTarget>('_self');
   readonly rel = input<string | null>(null);
   readonly iconOnly = input(false);
@@ -74,7 +75,7 @@ export class AppButton {
   readonly menu = input<MatMenu | null>(null);
   readonly tooltip = input<string | null>(null);
   readonly tooltipDisabled = input(false);
-  readonly tooltipPosition = input<MatTooltipPosition>('below');
+  readonly tooltipPosition = input<TooltipPosition>('below');
   /** Material icon name; omit for a label-only button. */
   readonly icon = input<string | null>(null);
   readonly iconPosition = input<AppButtonIconPosition>('start');

@@ -1,5 +1,6 @@
 import { Component, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
 import { vi } from 'vitest';
 import { AppButton, type AppButtonVariant } from './app-button';
 
@@ -8,6 +9,10 @@ import { AppButton, type AppButtonVariant } from './app-button';
   template: `
     <app-button
       [variant]="variant()"
+      [routerLink]="route()"
+      [queryParams]="query()"
+      [navigationInfo]="info()"
+      [iconOnly]="iconOnly()"
       [size]="size()"
       [type]="type()"
       [icon]="icon()"
@@ -29,6 +34,10 @@ import { AppButton, type AppButtonVariant } from './app-button';
 })
 class AppButtonHost {
   readonly variant = signal<AppButtonVariant>('primary');
+  readonly route = signal<string | null>(null);
+  readonly query = signal<{ recipientId: string } | null>(null);
+  readonly info = signal<{ chatRecipient: { id: string } } | undefined>(undefined);
+  readonly iconOnly = signal(false);
   readonly size = signal<'compact' | 'regular'>('regular');
   readonly type = signal<'button' | 'submit'>('button');
   readonly icon = signal<string | null>(null);
@@ -49,7 +58,7 @@ describe('AppButton', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AppButtonHost],
-      providers: [provideZonelessChangeDetection()],
+      providers: [provideZonelessChangeDetection(), provideRouter([])],
     }).compileComponents();
   });
 
@@ -72,6 +81,25 @@ describe('AppButton', () => {
     expect(button.type).toBe('button');
     expect(button.disabled).toBe(false);
     expect(fixture.nativeElement.querySelector('app-button').classList).toContain('is-regular');
+  });
+
+  it('keeps an icon action a named link and forwards its recipient and navigation context', () => {
+    const { fixture, host } = create();
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    host.route.set('/chats');
+    host.query.set({ recipientId: 'person-1' });
+    const info = { chatRecipient: { id: 'person-1' } };
+    host.info.set(info);
+    host.iconOnly.set(true);
+    host.ariaLabel.set('Message Amina');
+    fixture.detectChanges();
+
+    const link = fixture.nativeElement.querySelector('a') as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toBe('/chats?recipientId=person-1');
+    expect(link.getAttribute('aria-label')).toBe('Message Amina');
+    link.click();
+    expect(navigate).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ info }));
   });
 
   it.each([

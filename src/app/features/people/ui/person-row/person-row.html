@@ -1,124 +1,119 @@
-@let p = person(); @let exchange = languages(); @if (layout() === 'row') {
-<app-user-list-item
-  [displayName]="p.displayName"
-  [username]="p.username"
-  [avatarUrl]="p.avatarUrl"
-  [fallbackText]="initial()"
-  [avatarClass]="chipClass()"
-  [country]="country()"
-  [language]="languageSummary()"
-  [action]="p.followedByMe ? 'following' : 'follow'"
-  [busy]="busy()"
-  [showMenu]="false"
-  [openLabel]="'Open quick profile for ' + p.displayName"
-  (openProfile)="openProfile.emit(p)"
-  (actionSelected)="followToggle.emit(p)"
->
-  <ng-container userSecondaryAction>
-    @if (showMessage()) {
-      <a matIconButton routerLink="/chats" [queryParams]="{ recipientId: p.id }" [info]="chatInfo()"
-         [attr.aria-label]="'Message ' + p.displayName">
-        <mat-icon aria-hidden="true">chat_bubble_outline</mat-icon>
-      </a>
-    }
-  </ng-container>
-</app-user-list-item>
+@let p = person(); @let exchange = languages();
+@if (layout() === 'row') {
+  <app-user-list-item
+    [displayName]="p.displayName"
+    [username]="p.username"
+    [avatarUrl]="p.avatarUrl"
+    [fallbackText]="initial()"
+    [avatarClass]="chipClass()"
+    [country]="country()"
+    [language]="languageSummary()"
+    [action]="p.followedByMe ? 'following' : 'follow'"
+    [busy]="busy()"
+    class="people-person-row"
+    [showMenu]="false"
+    [openLabel]="'Open quick profile for ' + p.displayName"
+    (openProfile)="openProfile.emit(p)"
+    (actionSelected)="followToggle.emit(p)"
+  >
+    <ng-container userSecondaryAction>
+      <ng-container [ngTemplateOutlet]="messageAction" />
+    </ng-container>
+  </app-user-list-item>
 } @else {
-<div class="person-card">
-  <div class="person-identity">
-    <button
-      type="button"
-      class="person-identity-button"
-      [attr.aria-label]="'Open quick profile for ' + p.displayName"
-      (click)="openProfile.emit(p)"
-    >
-      <app-user-avatar
-        class="person-avatar"
-        [class]="chipClass()"
-        [avatarUrl]="p.avatarUrl"
-        [fallbackText]="initial()"
-        aria-hidden="true"
-      />
-      <span class="person-copy">
-        <strong dir="auto">{{ p.displayName }}</strong>
-        <span class="person-meta">
-          <bdi class="person-handle" dir="ltr">&#64;{{ p.username }}</bdi>
-          @if (country(); as countryName) {
-          <span class="person-meta-separator" aria-hidden="true">·</span>
-          <bdi class="person-country" dir="auto">{{ countryName }}</bdi>
+  <div class="person-card">
+    <div class="person-identity">
+      <button
+        type="button"
+        class="person-identity-button"
+        [attr.aria-label]="'Open quick profile for ' + p.displayName"
+        (click)="openProfile.emit(p)"
+      >
+        <app-user-avatar
+          class="person-avatar"
+          [class]="chipClass()"
+          [avatarUrl]="p.avatarUrl"
+          [fallbackText]="initial()"
+          aria-hidden="true"
+        />
+        <span class="person-copy">
+          <strong dir="auto">{{ p.displayName }}</strong>
+          <span class="person-meta">
+            <bdi class="person-handle" dir="ltr">&#64;{{ p.username }}</bdi>
+            @if (country(); as countryName) {
+              <span class="person-meta-separator" aria-hidden="true">·</span>
+              <bdi class="person-country" dir="auto">{{ countryName }}</bdi>
+            }
+          </span>
+        </span>
+      </button>
+    </div>
+
+    <section class="person-exchange" aria-label="Language exchange">
+      <div class="person-language-group person-spoken-language">
+        <span class="person-language-label">Speaks</span>
+        <span class="person-language-names" dir="auto">
+          @for (name of exchange.spoken.visible; track name; let last = $last) {
+            {{ name }}{{ last ? '' : ', ' }}
           }
         </span>
-      </span>
-    </button>
-  </div>
+        @if (exchange.spoken.more.length) {
+          <details class="person-language-more">
+            <summary>{{ exchange.spoken.more.length }} more</summary>
+            <span dir="auto">{{ exchange.spoken.more.join(', ') }}</span>
+          </details>
+        }
+      </div>
 
-  <div class="person-actions">
-    <app-follow-button
-      [state]="p.followedByMe ? 'following' : 'follow'"
-      [busy]="busy()"
-      [name]="p.displayName"
-      (clicked)="followToggle.emit(p)"
-    />
-  </div>
-
-  @if (showMessage()) {
-    <div class="person-message-action">
-      <a matButton="tonal" routerLink="/chats" [queryParams]="{ recipientId: p.id }" [info]="chatInfo()">
-        <mat-icon aria-hidden="true">chat_bubble_outline</mat-icon> Message
-      </a>
-    </div>
-  }
-
-  <section
-    class="person-exchange"
-    aria-label="Language exchange"
-  >
-    <div class="person-language-group person-spoken-language">
-      <span class="person-language-label">Speaks</span>
-      <span class="person-language-names" dir="auto">
-        @for (name of exchange.spoken.visible; track name; let last = $last) {
-        {{ name }}{{ last ? '' : ', ' }} }
-      </span>
-      @if (exchange.spoken.more.length) {
-      <details class="person-language-more">
-        <summary>{{ exchange.spoken.more.length }} more</summary>
-        <span dir="auto">{{ exchange.spoken.more.join(', ') }}</span>
-      </details>
+      @if (exchange.learning.visible.length) {
+        <div class="person-language-group person-learning-language">
+          <span class="person-language-label">Learning</span>
+          <span class="person-language-names" dir="auto">
+            @for (name of exchange.learning.visible; track name; let last = $last) {
+              {{ name }}{{ last ? '' : ', ' }}
+            }
+          </span>
+          @if (exchange.learning.more.length) {
+            <details class="person-language-more">
+              <summary>{{ exchange.learning.more.length }} more</summary>
+              <span dir="auto">{{ exchange.learning.more.join(', ') }}</span>
+            </details>
+          }
+        </div>
+      } @else if (p.matchExplanation; as match) {
+        <app-match-reasons
+          [explanation]="match"
+          [limit]="1"
+          [excludeLanguageReasons]="true"
+          [showScore]="false"
+        />
       }
-    </div>
+    </section>
 
-    @if (exchange.learning.visible.length) {
-    <div class="person-language-group person-learning-language">
-      <span class="person-language-label">Learning</span>
-      <span class="person-language-names" dir="auto">
-        @for (name of exchange.learning.visible; track name; let last = $last) {
-        {{ name }}{{ last ? '' : ', ' }} }
-      </span>
-      @if (exchange.learning.more.length) {
-      <details class="person-language-more">
-        <summary>{{ exchange.learning.more.length }} more</summary>
-        <span dir="auto">{{ exchange.learning.more.join(', ') }}</span>
-      </details>
-      }
+    <div class="person-actions">
+      <ng-container [ngTemplateOutlet]="messageAction" />
+      <app-follow-button
+        [state]="p.followedByMe ? 'following' : 'follow'"
+        [busy]="busy()"
+        [name]="p.displayName"
+        (clicked)="followToggle.emit(p)"
+      />
     </div>
-    }
-  </section>
-
-  @if (p.matchExplanation; as match) {
-  <div class="person-match-row">
-    <app-match-reasons
-      class="person-match"
-      [explanation]="match"
-      [limit]="1"
-      [excludeLanguageReasons]="true"
-      [showScore]="false"
-    />
-    <details class="person-match-info">
-      <summary>Match details</summary>
-      <bdi dir="ltr">{{ match.score }}% fit</bdi>
-    </details>
   </div>
-  }
-</div>
 }
 
+<ng-template #messageAction>
+  @if (showMessage()) {
+    <app-button
+      class="person-message-action"
+      routerLink="/chats"
+      [queryParams]="{ recipientId: p.id }"
+      [navigationInfo]="chatInfo()"
+      [variant]="p.followedByMe ? 'primary' : 'tonal'"
+      [lowEmphasis]="!p.followedByMe"
+      [iconOnly]="true"
+      [ariaLabel]="'Message ' + p.displayName"
+      icon="chat_bubble_outline"
+    />
+  }
+</ng-template>

@@ -9,6 +9,8 @@ import type {
   UserSummaryResponse,
 } from '../../../../core/auth/auth.models';
 import { IdentityStore } from '../../../../core/auth/identity';
+import { ChatsAvailability } from '../../../../core/services/chats-availability';
+import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { SocialRelationshipStore } from '../../../../core/auth/social-relationship.store';
 import { countryNameFor } from '../../../../core/utils/language-codes';
 import { normalizeSearchText } from '../../../../core/utils/picker-search.utils';
@@ -41,6 +43,7 @@ function connectionListFromQuery(value: string | null): ProfileConnectionList {
   imports: [
     NgTemplateOutlet,
     MatButtonModule,
+    AppButton,
     SegmentedControl,
     MatIconModule,
     EmptyState,
@@ -54,6 +57,7 @@ function connectionListFromQuery(value: string | null): ProfileConnectionList {
 })
 export class ProfileConnectionsPage {
   readonly store = inject(ProfileStore);
+  readonly chats = inject(ChatsAvailability);
   readonly connectionTabs = computed<readonly SegmentedOption<ProfileConnectionList>[]>(() => [
     {
       value: 'followers',

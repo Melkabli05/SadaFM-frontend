@@ -35,7 +35,7 @@ describe('ChatRoomInvite', () => {
   it('only emits when explicitly confirmed and does not emit while sending', () => {
     const { fixture, open, send } = setup();
     const preview = open();
-    const confirm = preview.querySelector<HTMLElement>('app-button[variant="primary"]')!;
+    const confirm = preview.querySelector<HTMLButtonElement>('app-button[variant="primary"] button')!;
     confirm.click();
     expect(send).toHaveBeenCalledOnce();
 
@@ -67,7 +67,7 @@ describe('ChatRoomInvite', () => {
     expect(preview.querySelector('[role="alert"]')?.textContent).toContain(
       persistent ? 'same invitation ID' : 'may create another alert',
     );
-    expect(preview.querySelector('button[matbutton="filled"]')?.textContent).toContain(
+    expect(preview.querySelector('app-button[variant="primary"] button')?.textContent).toContain(
       persistent ? 'Retry' : 'Send again',
     );
   });
@@ -75,7 +75,7 @@ describe('ChatRoomInvite', () => {
   it('blocks a stale confirmation immediately when the invitation scope changes', () => {
     const { fixture, open, send } = setup();
     const preview = open();
-    const confirm = preview.querySelector<HTMLButtonElement>('button[matbutton="filled"]')!;
+    const confirm = preview.querySelector<HTMLButtonElement>('app-button[variant="primary"] button')!;
     fixture.componentRef.setInput('scopeKey', 'other-room:peer');
     confirm.click();
     expect(send).not.toHaveBeenCalled();
