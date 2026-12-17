@@ -19,11 +19,20 @@
 }
 
 :host([data-variant='language']),
-:host([data-variant='activity']) {
+:host([data-variant='activity']),
+:host([data-color-context='language-filter']) {
   --banner-accent: var(--learning-container);
   --banner-on-accent: var(--on-learning-container);
   --banner-tone: var(--mat-sys-tertiary);
   --banner-companion: var(--spoken-container);
+}
+
+:host([data-color-context='joining']) {
+  --banner-accent: var(--spoken-container);
+  --banner-on-accent: var(--on-spoken-container);
+  --banner-companion: var(--spoken-container);
+  --banner-tone: var(--mat-sys-primary);
+  --banner-wash-strength: 74%;
 }
 
 // Keep the minimal greeting neutral, with no decorative layer.
@@ -35,7 +44,7 @@
   --banner-wash: color-mix(in oklab, var(--banner-accent) 90%, var(--banner-tone));
   --mat-card-filled-container-color: color-mix(
     in oklab,
-    var(--banner-wash) 60%,
+    var(--banner-wash) var(--banner-wash-strength, 60%),
     var(--mat-sys-surface-container-low)
   );
   --mat-card-filled-container-shape: var(--r-l-inc);

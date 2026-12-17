@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { AppButton } from '../../../../shared/ui/app-button/app-button';
@@ -30,6 +30,7 @@ export interface DiscoveryBannerState {
     role: 'region',
     'aria-label': 'Room suggestion',
     '[attr.data-variant]': 'state().variant',
+    '[attr.data-color-context]': 'colorContext()',
     '[attr.data-category]': 'state().category ?? null',
     '[attr.data-time]': 'state().timePeriod',
   },
@@ -39,5 +40,14 @@ export interface DiscoveryBannerState {
 export class DiscoveryBanner {
   readonly state = input.required<DiscoveryBannerState>();
   readonly joining = input(false);
+  readonly browsingLanguage = input(false);
   readonly action = output<void>();
+
+  protected readonly colorContext = computed(() => {
+    if (this.joining()) return 'joining';
+    const { variant } = this.state();
+    return this.browsingLanguage() && variant !== 'social' && variant !== 'greeting'
+      ? 'language-filter'
+      : null;
+  });
 }

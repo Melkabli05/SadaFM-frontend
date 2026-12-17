@@ -301,6 +301,8 @@ describe('RoomsPage', () => {
 
     const state = page.banner()?.state;
     expect(state?.language).toBe('ja');
+    expect(harness.routeNativeElement?.querySelector('app-discovery-banner')
+      ?.getAttribute('data-color-context')).toBe('language-filter');
     expect(state?.headlineLanguage).toBe('en');
     expect(state?.meta).toBe('Topic in English');
     harness.routeNativeElement?.querySelector<HTMLButtonElement>('.banner-cta')?.click();

@@ -8,6 +8,7 @@
   @if (shownBanner(); as currentBanner) {
     <app-discovery-banner
       [state]="currentBanner.state"
+      [browsingLanguage]="selectedFilter() !== 'all'"
       [joining]="currentBanner.room !== null && joiningRoomId() === currentBanner.room.id"
       (action)="onBannerAction(currentBanner)"
       (focusin)="bannerFocused.set(true)"
