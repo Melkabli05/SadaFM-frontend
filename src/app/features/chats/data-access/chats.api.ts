@@ -79,6 +79,8 @@ export interface MediaCapabilities {
   privateReplies?: boolean;
   messageMutations?: boolean;
   messageReactions?: boolean;
+  structuredCorrections?: boolean;
+  persistentRoomInvites?: boolean;
 }
 
 export interface MessageActionCapabilities {
@@ -113,6 +115,18 @@ export interface ChatReaction {
   reactedByMe: boolean;
 }
 
+/** Optional structured data alongside the compatible TEXT fallback. */
+export interface ChatCorrection {
+  readonly wording: string;
+  readonly explanation?: string | null;
+}
+
+export interface ChatRoomInvitation {
+  readonly roomId: string;
+  readonly title: string;
+  readonly targetLanguage: string;
+}
+
 export interface ChatMessage {
   id: string;
   conversationId: string;
@@ -124,6 +138,8 @@ export interface ChatMessage {
   gif?: ChatGif | null;
   voice?: ChatVoice | null;
   reply?: ChatReply | null;
+  correction?: ChatCorrection | null;
+  invitation?: ChatRoomInvitation | null;
   reactions?: readonly ChatReaction[] | null;
   createdAt: string;
   editedAt: string | null;
@@ -182,6 +198,7 @@ export interface DraftPayload {
   readonly clientMessageId: string;
   readonly text: string;
   readonly replyToMessageId?: string;
+  readonly correction?: ChatCorrection;
 }
 
 interface ReadOptions {

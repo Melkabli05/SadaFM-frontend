@@ -19,6 +19,7 @@ import {
   signal,
   untracked,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { OverlayContainer } from '@angular/cdk/overlay';
@@ -26,7 +27,7 @@ import { MatRadioModule } from '@angular/material/radio';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatBottomSheet, type MatBottomSheetRef } from '@angular/material/bottom-sheet';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, map } from 'rxjs';
 import { MessageComposer } from '../../../shared/ui/message-composer/message-composer';
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
@@ -73,6 +74,11 @@ import {
 import { ReportMessagePicker } from '../ui/message-actions/report-message';
 import { ChatVoiceNote } from '../ui/chat-voice-note';
 import { ChatRoomInvite } from '../ui/chat-room-invite';
+import { RoomsApi } from '../../rooms/data-access/rooms-api';
+import { MAX_AVAILABILITY_ROOMS } from '../../rooms/constants/rooms.constants';
+import { sameRoomIds, selectInvitationRooms, watchRoomAvailability } from '../data-access/chat-room-availability';
+import { ChatLearningDialog, correctionReplyText, type ChatLearningData, type ChatLearningKind } from '../ui/chat-learning-dialog';
+import { WordNotebookStorage } from '../../../shared/data-access/word-notebook-storage';
 import { PrivateChatAttention } from '../../../core/services/private-chat-attention';
 import { MessagingAttentionService } from '../../notifications/data-access/messaging-attention.service';
 import { BrowserStorage } from '../../../core/services/browser-storage';
@@ -201,6 +207,7 @@ export class ChatsPage {
   private readonly threadComposer = viewChild<MessageComposer>('threadComposer');
   private lastReviewedRequest = '';
   private readonly liveAnnouncer = inject(LiveAnnouncer);
+  private readonly notebook = inject(WordNotebookStorage);
   private readonly overlay = inject(OverlayContainer);
   private readonly dialog = inject(MatDialog);
   private readonly renderInjector = inject(Injector);
@@ -220,6 +227,7 @@ export class ChatsPage {
   private readonly desktopLayout = computed(
     () => this.layoutBreakpoints()?.breakpoints['(min-width: 800px)'] === true,
   );
+  readonly enterToSend = computed(() => this.layoutBreakpoints()?.breakpoints['(pointer: coarse)'] !== true);
   readonly useMessageActionSheet = computed(
     () =>
       !this.desktopLayout() || this.layoutBreakpoints()?.breakpoints['(pointer: coarse)'] === true,
@@ -469,7 +477,14 @@ export class ChatsPage {
 
     return { conversation, account, userId, name: person?.displayName || 'this user' };
   });
-  readonly starting = this.store.starting;
+  readonly starting = computed(() => {
+    const recipient = this.recipient();
+    return recipient !== null && this.store.startingRecipient() === recipient;
+  });
+  readonly startError = computed(() => {
+    const failure = this.store.startError();
+    return failure && failure.recipientId === this.recipient() ? failure.message : null;
+  });
   readonly deciding = signal(false);
   readonly reportNotice = signal('');
   readonly copyConfirmed = signal(false);
@@ -506,17 +521,70 @@ export class ChatsPage {
   private openedActions?: OpenMessageActions;
   private deferredMenuAction?: { key: string; panel: HTMLElement; run: () => void };
   private openedReportPicker?: { dismiss: () => void; valid: () => boolean };
+  private openedLearningPicker?: { dismiss: () => void; valid: () => boolean };
   readonly actionLabels = MESSAGE_ACTIONS;
   readonly isToday = (value: string) =>
     new Date(value).toDateString() === new Date(this.now()).toDateString();
   readonly unseen = signal(false);
   readonly offline = signal(this.doc.defaultView?.navigator.onLine === false);
+  private readonly roomsApi = inject(RoomsApi);
+  private readonly pageVisible = signal(this.doc.visibilityState === 'visible');
+  private readonly invitationCards = viewChildren<ElementRef<HTMLElement>>('roomInvitationCard');
+  private readonly nearbyInvitationIds = linkedSignal({
+    source: this.storeThreadScope,
+    computation: (): readonly string[] => [],
+  });
+  private readonly invitationRoomIds = computed(() => {
+    const scope = this.storeThreadScope();
+    if (!scope) return [];
+    const messages = this.renderedMessages();
+    const ids = new Set<string>();
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const message = messages[i]!;
+      if (message.conversationId === scope.conversation && message.delivery === 'sent' &&
+          !message.deletedAt && !message.locallyDeleted && message.invitation) {
+        ids.add(message.invitation.roomId);
+      }
+    }
+    return [...ids];
+  }, { equal: sameRoomIds });
+  private readonly nearbyRooms = debounced(this.nearbyInvitationIds, 200);
+  private readonly availabilityParams = computed(() => {
+    const scope = this.storeThreadScope();
+    if (!scope || !this.supportBrowser || this.offline() || !this.pageVisible() || !this.log()) return undefined;
+    const ids = selectInvitationRooms(this.invitationRoomIds(), this.nearbyRooms.value() ?? []);
+    return ids.length ? { ...scope, ids } : undefined;
+  }, { equal: (a, b) => a === b || !!a && !!b &&
+    a.account === b.account && a.conversation === b.conversation && sameRoomIds(a.ids, b.ids) });
+  private readonly invitationAvailability = rxResource({
+    params: () => this.availabilityParams(),
+    stream: ({ params }) => watchRoomAvailability(this.roomsApi, params.ids).pipe(
+      map((available) => ({ scope: params, available })),
+    ),
+  });
+  private readonly invitationStatuses = computed(() => {
+    const scope = this.availabilityParams();
+    const result = this.invitationAvailability.hasValue() ? this.invitationAvailability.value() : undefined;
+    if (!scope || result?.scope !== scope || result.available === null) return new Map<string, 'available' | 'unavailable'>();
+    const available = result.available;
+    return new Map(scope.ids.map((id) => [id, available.has(id) ? 'available' : 'unavailable'] as const));
+  });
+
   readonly maxLength = MESSAGE_MAX_LENGTH;
   readonly canSend = computed(
     () => !!this.activeThreadScope() && this.store.activeDetails()?.canSend === true,
   );
   readonly gifs = inject(KlipyGifSearch);
   readonly app = inject(AppStore);
+  readonly confirmedRoomInvitationIds = computed(() => {
+    const roomId = this.app.activeRoomId();
+    const account = this.store.accountId();
+    if (!roomId || !account) return new Set<string>();
+    return new Set(this.store.messages().filter(message =>
+      message.senderId === account && message.invitation?.roomId === roomId &&
+      message.delivery === 'sent' && !message.deletedAt && !message.locallyDeleted
+    ).map(message => message.clientMessageId));
+  });
   private readonly capabilityResource = httpResource<MediaCapabilities>(() =>
     this.store.accountId() ? this.api.mediaCapabilitiesRequest() : undefined,
   );
@@ -652,6 +720,7 @@ export class ChatsPage {
       this.deferredMenuAction = undefined;
       this.dismissMessageActions();
       this.openedReportPicker?.dismiss();
+      this.openedLearningPicker?.dismiss();
     });
     let olderLoaded = this.store.olderLoaded();
     effect(() => {
@@ -684,6 +753,9 @@ export class ChatsPage {
       if (this.openedReportPicker && !this.openedReportPicker.valid()) {
         this.openedReportPicker.dismiss();
       }
+      if (this.openedLearningPicker && !this.openedLearningPicker.valid()) {
+        this.openedLearningPicker.dismiss();
+      }
     });
     if (this.supportBrowser) {
       const clock = setInterval(() => this.now.set(Date.now()), 60_000);
@@ -704,6 +776,29 @@ export class ChatsPage {
         this.id();
         this.store.accountId();
         this.privateAudio.set(null);
+      });
+      afterRenderEffect((onCleanup) => {
+        const scope = this.storeThreadScope();
+        const ids = this.invitationRoomIds();
+        const root = this.log()?.nativeElement;
+        if (!scope || ids.length <= MAX_AVAILABILITY_ROOMS || !root ||
+          typeof IntersectionObserver === 'undefined') return;
+        const cards = this.invitationCards();
+        const visible = new Set<Element>();
+        let active = true;
+        const observer = new IntersectionObserver((entries) => {
+          if (!active || this.storeThreadScope() !== scope) return;
+          for (const entry of entries) {
+            if (entry.isIntersecting) visible.add(entry.target);
+            else visible.delete(entry.target);
+          }
+          this.nearbyInvitationIds.set([...new Set([...visible].flatMap((element) => {
+            const id = element.getAttribute('data-room-id');
+            return id ? [id] : [];
+          }))].sort());
+        }, { root, rootMargin: '300px 0px' });
+        cards.forEach((card) => observer.observe(card.nativeElement));
+        onCleanup(() => { active = false; observer.disconnect(); });
       });
       afterRenderEffect(() => {
         const audio = this.privateAudio();
@@ -749,6 +844,7 @@ export class ChatsPage {
         this.deferredMenuAction = undefined;
         this.dismissMessageActions();
         this.openedReportPicker?.dismiss();
+        this.openedLearningPicker?.dismiss();
         mediaListening.abort();
         clearTimeout(this.detailsRefreshTimer);
         clearTimeout(this.copyFeedbackTimer);
@@ -1449,6 +1545,10 @@ export class ChatsPage {
     this.followOutgoingMessage();
   }
 
+  changeGifDraft(scope: string, draft: GifItem | null): void {
+    if (scope && this.composerScope() === scope) this.store.setGifDraft(draft);
+  }
+
   changeVoiceDraft(scope: string, draft: VoiceDraft | null): void {
     if (scope && this.composerScope() === scope) this.store.setVoiceDraft(draft);
   }
@@ -1473,7 +1573,7 @@ export class ChatsPage {
       this.offline() ||
       !recipient ||
       !text ||
-      this.starting() ||
+      this.store.starting() ||
       this.recipientLookup() !== 'new' ||
       !account ||
       account !== this.availability.accountId()
@@ -1667,6 +1767,7 @@ export class ChatsPage {
   }
 
   onConversationVisibilityChange(): void {
+    this.pageVisible.set(this.doc.visibilityState === 'visible');
     this.cancelMessageHold();
     this.recheckRead();
   }
@@ -1723,10 +1824,46 @@ export class ChatsPage {
     );
   }
 
+  invitationLanguage(code: string): string {
+    return displayLanguageName(code);
+  }
+
+  reconcileRoomInvitation(conversationId: string): void {
+    if (conversationId !== this.store.activeId() || conversationId !== this.id()) return;
+    // The existing WATCH / revision stream already delivers committed messages for both members.
+    if (this.store.watchedConversationId() !== conversationId || !this.stream.streamHealthy()) {
+      this.store.onSync({ includeRequests: false, deltaConversationId: conversationId });
+    }
+  }
+
+  roomAvailability(roomId: string): 'available' | 'unavailable' | 'unknown' {
+    return this.invitationStatuses().get(roomId) ?? 'unknown';
+  }
+
+  openInvitedRoom(roomId: string): void {
+    if (!this.offline() && this.roomAvailability(roomId) !== 'unavailable') {
+      void this.router.navigate(['/room', roomId]);
+    }
+  }
+
+  private canSaveVocabulary(message: ChatItem): boolean {
+    return !!this.store.accountId() && this.id() === this.store.activeId() &&
+      message.conversationId === this.id() && message.delivery === 'sent' && !!message.id &&
+      (message.kind == null || message.kind === 'TEXT') && !message.invitation && !!message.text?.trim() &&
+      !message.deletedAt && !message.locallyDeleted;
+  }
+
+  private canSuggestCorrection(message: ChatItem): boolean {
+    return this.canSaveVocabulary(message) && !message.correction && !this.offline() &&
+      message.senderId !== this.store.accountId() && this.canReplyTo(message);
+  }
+
   actionModel(message: ChatItem): MessageActionModel {
     const actions: MessageStandardAction[] = [];
     if (this.canReplyTo(message)) actions.push('reply');
     if (message.text) actions.push('copy');
+    if (this.canSuggestCorrection(message)) actions.push('correct');
+    if (this.canSaveVocabulary(message)) actions.push('save');
     if (this.canBeginEdit(message)) actions.push('edit');
     const deletion = this.messageActionsFor(message);
     if (!this.deletingMessage() && (deletion?.canDeleteForMe || deletion?.canDeleteForEveryone)) {
@@ -1832,7 +1969,7 @@ export class ChatsPage {
   ): void {
     const valid = this.scopeForMessage(message);
     if (!valid()) return;
-    if (choice.kind !== 'delete' && choice.kind !== 'report') {
+    if (choice.kind !== 'delete' && choice.kind !== 'report' && choice.kind !== 'correct' && choice.kind !== 'save') {
       void this.applyMessageAction(choice, message, valid);
       return;
     }
@@ -1872,6 +2009,10 @@ export class ChatsPage {
       case 'copy':
         if (message.text) await this.copyMessage(message.text);
         break;
+      case 'correct':
+      case 'save':
+        this.openLearningPicker(message, choice.kind, valid);
+        break;
       case 'edit':
         this.beginEdit(message);
         break;
@@ -1888,6 +2029,54 @@ export class ChatsPage {
         break;
       }
     }
+  }
+
+  private openLearningPicker(message: ChatItem, kind: ChatLearningKind, scoped: () => boolean): void {
+    const account = this.store.accountId();
+    const current = () => this.renderedMessages().find((row) => row.key === message.key);
+    const valid = () => {
+      const row = current();
+      return !!account && scoped() && !!row && row.text === message.text && row.editedAt === message.editedAt &&
+        (kind === 'correct' ? this.canSuggestCorrection(row) : this.canSaveVocabulary(row));
+    };
+    if (!account || !message.text || !valid() || this.openedLearningPicker) return;
+    const data: ChatLearningData = {
+      kind,
+      original: message.correction?.wording ?? message.text,
+      valid,
+      submit: (phrase, note) => {
+        if (!valid()) return 'This message changed. Close and try again.';
+        if (kind === 'correct') {
+          const target = current();
+          const correction = this.media()?.structuredCorrections === true
+            ? { wording: phrase, ...(note ? { explanation: note } : {}) }
+            : undefined;
+          if (!target || !this.store.enqueueTextReply(target, correctionReplyText(phrase, note), correction))
+            return 'Couldn’t queue your suggestion. Try again.';
+          this.followOutgoingMessage();
+        } else {
+          if (this.notebook.has(account, phrase)) {
+            this.reportNotice.set('Already saved in your notebook.');
+          } else {
+            const saved = this.notebook.save(account, phrase, note, 'Private chat');
+            if (!saved) return 'Couldn’t save to notebook. Check available space and try again.';
+            this.reportNotice.set('Saved to your notebook.');
+          }
+        }
+        return null;
+      },
+    };
+    const ref = this.dialog.open(ChatLearningDialog, {
+      data,
+      autoFocus: this.useMessageActionSheet() ? 'first-heading' : 'first-tabbable',
+      width: 'min(440px, calc(100vw - 24px))',
+      maxWidth: 'calc(100vw - 24px)',
+    });
+    const modal = { valid, dismiss: () => ref.close() };
+    this.openedLearningPicker = modal;
+    ref.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (this.openedLearningPicker === modal) this.openedLearningPicker = undefined;
+    });
   }
 
   reportRequest(id: string, text: string | null, trigger: MatMenuTrigger): void {
@@ -2173,7 +2362,7 @@ export class ChatsPage {
   canBeginEdit(message: ChatItem): boolean {
     const composer = this.threadComposer();
     return (
-      !!this.messageActionsFor(message)?.canEdit &&
+      !!this.messageActionsFor(message)?.canEdit && !message.invitation && !message.correction &&
       this.canSend() &&
       !this.editMessage() &&
       !this.savingEdit() &&
@@ -2181,7 +2370,7 @@ export class ChatsPage {
       (message.kind == null || message.kind === 'TEXT') &&
       !this.store.voiceDraft() &&
       !composer?.voiceOpen() &&
-      !composer?.selectedGif()
+      !this.store.gifDraft()
     );
   }
 
@@ -2485,3 +2674,4 @@ function mutationStatus(error: unknown): number | undefined {
     ? error.status
     : undefined;
 }
+

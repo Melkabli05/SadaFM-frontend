@@ -50,6 +50,41 @@ describe('MessageComposer', () => {
     expect(submit).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps Return available for multiline writing on touch layouts and supports a keyboard shortcut', () => {
+    const fixture = TestBed.createComponent(MessageComposer);
+    const submit = vi.fn();
+    fixture.componentInstance.submitMessage.subscribe(submit);
+    fixture.componentRef.setInput('enterToSend', false);
+    fixture.componentInstance.value.set('Hello');
+    fixture.detectChanges();
+    const textarea = fixture.nativeElement.querySelector('textarea') as HTMLTextAreaElement;
+    expect(textarea.getAttribute('enterkeyhint')).toBe('enter');
+    const newline = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
+    textarea.dispatchEvent(newline);
+    expect(newline.defaultPrevented).toBe(false);
+    expect(submit).not.toHaveBeenCalled();
+    textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, cancelable: true }));
+    expect(submit).toHaveBeenCalledExactlyOnceWith('Hello');
+    const repeat = new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, repeat: true, cancelable: true });
+    textarea.dispatchEvent(repeat);
+    expect(repeat.defaultPrevented).toBe(true);
+    expect(submit).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps an active text field focused during a primary pointer action', () => {
+    const fixture = TestBed.createComponent(MessageComposer);
+    fixture.componentInstance.value.set('Hello');
+    fixture.detectChanges();
+    const textarea = fixture.nativeElement.querySelector('textarea') as HTMLTextAreaElement;
+    const pointer = { isPrimary: true, button: 0, preventDefault: vi.fn() } as unknown as PointerEvent;
+    textarea.focus();
+    fixture.componentInstance.keepTextFocus(pointer);
+    expect(pointer.preventDefault).toHaveBeenCalledOnce();
+    textarea.blur();
+    fixture.componentInstance.keepTextFocus(pointer);
+    expect(pointer.preventDefault).toHaveBeenCalledOnce();
+  });
+
   it('does not send Enter during IME composition', () => {
     const fixture = TestBed.createComponent(MessageComposer);
     const submit = vi.fn();
@@ -151,6 +186,30 @@ describe('MessageComposer', () => {
     composer.clearSelectedGif();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('textarea')?.value).toBe('Unsent words');
+  });
+
+  it('accepts a restored GIF draft and emits explicit preview changes', () => {
+    const fixture = TestBed.createComponent(MessageComposer);
+    const composer = fixture.componentInstance;
+    const changes = vi.fn();
+    const gif: GifItem = {
+      id: 'wave', title: 'Wave', previewUrl: 'https://static.klipy.com/wave.gif',
+      url: 'https://static.klipy.com/wave.gif',
+    };
+    fixture.componentRef.setInput('gifEnabled', true);
+    fixture.componentRef.setInput('gifSelection', 'preview');
+    fixture.componentRef.setInput('selectedGif', gif);
+    composer.selectedGif.subscribe(changes);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[aria-label="Send GIF"]')).not.toBeNull();
+    expect(changes).not.toHaveBeenCalled();
+    fixture.componentRef.setInput('gifEnabled', false);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[aria-label="Send GIF"]').disabled).toBe(true);
+    fixture.nativeElement.querySelector('[aria-label="Remove GIF"]').click();
+    expect(changes).toHaveBeenCalledExactlyOnceWith(null);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('textarea')).not.toBeNull();
   });
 
   it('reopens a completed voice draft without requesting microphone access or clearing it on destroy', () => {
@@ -340,6 +399,39 @@ describe('MessageComposer', () => {
 
     textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
     expect(submitSpy).not.toHaveBeenCalled();
+  });
+
+  it('keeps the edit action name and locks context dismissal during a pending save', () => {
+    const fixture = TestBed.createComponent(MessageComposer);
+    const dismiss = vi.fn();
+    const submit = vi.fn();
+    fixture.componentInstance.contextDismiss.subscribe(dismiss);
+    fixture.componentInstance.submitMessage.subscribe(submit);
+    fixture.componentRef.setInput('contextTarget', 'Editing message');
+    fixture.componentRef.setInput('contextDismissAriaLabel', 'Cancel edit');
+    fixture.componentRef.setInput('sendAriaLabel', 'Save edit');
+    fixture.componentRef.setInput('disabled', true);
+    fixture.componentRef.setInput('sending', true);
+    fixture.componentInstance.value.set('Edited wording');
+    fixture.detectChanges();
+    const textarea: HTMLTextAreaElement = fixture.nativeElement.querySelector('textarea');
+    const primary: HTMLButtonElement = fixture.nativeElement.querySelector('.send-btn');
+    const close: HTMLButtonElement = fixture.nativeElement.querySelector('.reply-banner-close');
+    expect(textarea.readOnly).toBe(true);
+    expect(primary.getAttribute('aria-label')).toBe('Save edit');
+    expect(primary.getAttribute('aria-busy')).toBe('true');
+    expect(primary.disabled).toBe(true);
+    expect(close.disabled).toBe(true);
+    textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+    textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+    expect(dismiss).not.toHaveBeenCalled();
+    expect(submit).not.toHaveBeenCalled();
+    fixture.componentRef.setInput('disabled', false);
+    fixture.componentRef.setInput('sending', false);
+    fixture.detectChanges();
+    expect(textarea.readOnly).toBe(false);
+    expect(textarea.value).toBe('Edited wording');
+    expect(close.disabled).toBe(false);
   });
 
   it('enforces readonly disabled state, maxLength validation, and character counter threshold', () => {

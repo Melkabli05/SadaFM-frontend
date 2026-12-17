@@ -9,8 +9,8 @@ import type {
   UpdateVoiceRoomPayload,
   VoiceRoomDto,
 } from '../../../shared/models/voice-room.model';
-import { ROOMS_LIST_PAGE_SIZE } from '../constants/rooms.constants';
-import type { RoomFeedEvent } from '../models/room-feed.model';
+import { MAX_AVAILABILITY_ROOMS, ROOMS_LIST_PAGE_SIZE } from '../constants/rooms.constants';
+import type { RoomAvailabilityEvent, RoomFeedEvent } from '../models/room-feed.model';
 import {
   ROOM_FEED_TRANSPORT,
   type RoomFeedTransportHooks,
@@ -77,6 +77,31 @@ function decodeRoomFeedMessage(data: unknown): RoomFeedEvent | undefined {
   }
 }
 
+function decodeRoomAvailabilityMessage(data: unknown): RoomAvailabilityEvent | undefined {
+  if (typeof data !== 'string') return undefined;
+  try {
+    const parsed: unknown = JSON.parse(data);
+    if (!isObjectRecord(parsed)) return undefined;
+    if (Reflect.get(parsed, 'type') === 'SNAPSHOT') return { type: 'UNSUPPORTED' };
+    if (Reflect.get(parsed, 'type') !== 'ROOM_AVAILABILITY') return undefined;
+    const roomIds: unknown = Reflect.get(parsed, 'roomIds');
+    const availableRoomIds: unknown = Reflect.get(parsed, 'availableRoomIds');
+    if (!Array.isArray(roomIds) || !Array.isArray(availableRoomIds)) return undefined;
+    if (
+      roomIds.length > MAX_AVAILABILITY_ROOMS ||
+      !roomIds.every((id: unknown) => typeof id === 'string') ||
+      !availableRoomIds.every((id: unknown) => typeof id === 'string')
+    ) return undefined;
+    const requested = new Set(roomIds);
+    if (requested.size !== roomIds.length ||
+      new Set(availableRoomIds).size !== availableRoomIds.length ||
+      !availableRoomIds.every((id) => requested.has(id))) return undefined;
+    return { type: 'ROOM_AVAILABILITY', roomIds, availableRoomIds };
+  } catch {
+    return undefined;
+  }
+}
+
 @Service()
 export class RoomsApi {
   private readonly sse = inject(SseClient);
@@ -107,6 +132,21 @@ export class RoomsApi {
     const url = targetLanguage
       ? `${this.base}/feed?targetLanguage=${encodeURIComponent(targetLanguage)}`
       : `${this.base}/feed`;
+    return this.roomEvents(url, hooks).pipe(
+      map((event) => decodeRoomFeedMessage(event.data)),
+      filter((event): event is RoomFeedEvent => event !== undefined),
+    );
+  }
+
+  roomAvailabilityFeed(roomIds: readonly string[], hooks: RoomFeedTransportHooks) {
+    const url = `${this.base}/feed?availabilityRoomIds=${encodeURIComponent(roomIds.join(','))}`;
+    return this.roomEvents(url, hooks).pipe(
+      map((event) => decodeRoomAvailabilityMessage(event.data)),
+      filter((event): event is RoomAvailabilityEvent => event !== undefined),
+    );
+  }
+
+  private roomEvents(url: string, hooks: RoomFeedTransportHooks) {
     return this.sse
       .stream(
         url,
@@ -116,11 +156,7 @@ export class RoomsApi {
           context: new HttpContext().set(ROOM_FEED_TRANSPORT, hooks),
         },
       )
-      .pipe(
-        filter((event): event is MessageEvent<unknown> => event.type === 'message'),
-        map((event) => decodeRoomFeedMessage(event.data)),
-        filter((event): event is RoomFeedEvent => event !== undefined),
-      );
+      .pipe(filter((event): event is MessageEvent<unknown> => event.type === 'message'));
   }
 
   createRoom(payload: CreateVoiceRoomPayload): Observable<RoomSessionDto> {
@@ -145,3 +181,4 @@ export class RoomsApi {
     return `${this.base}/${encodeURIComponent(roomId)}`;
   }
 }
+

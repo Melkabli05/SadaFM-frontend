@@ -241,6 +241,10 @@ export class GifPickerMenu {
     inject(DestroyRef).onDestroy(() => this.close());
   }
 
+  focusTrigger(): void {
+    this.trigger().nativeElement.focus({ preventScroll: true });
+  }
+
   open(): void {
     if (this.ref) return;
     const isSheet = this.breakpoints.isMatched('(max-width: 47.99rem)');

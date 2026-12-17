@@ -6,6 +6,7 @@ import { ChatSocketService } from './chat-socket.service';
 import { ChatCommandTestTransport } from './chat-command.testing';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
 import type { ChatMessage, DraftPayload, InboxItem } from './chats.api';
+import type { GifItem } from '../../../shared/models/gif.model';
 import { ChatsStore, mergeChatMessages } from './chats.store';
 
 const conversation = '/api/v1/conversations';
@@ -25,6 +26,11 @@ const row: InboxItem = {
   lastMessagePreview: null,
   lastActivityAt: '2026-12-15T20:01:00Z',
   unreadCount: 1,
+};
+const gifDraft: GifItem = {
+  id: 'wave', providerId: 'wave', title: 'Wave',
+  previewUrl: 'https://static.klipy.com/wave.gif',
+  url: 'https://static.klipy.com/wave.gif',
 };
 function message(sequence: number, clientMessageId: string, senderId = 'me'): ChatMessage {
   return {
@@ -239,6 +245,45 @@ describe('ChatsStore', () => {
     expect(repeated.command.send).toEqual(payload);
     repeated.flush(null, { status: 400, statusText: 'Bad Request' });
     await settleResources();
+  });
+
+  it('queues a correction as an ordinary text reply without consuming an existing draft or reply', async () => {
+    await connected();
+    const source = store.messages()[0]!;
+    store.setDraft('An unrelated draft');
+    expect(store.selectReply(source)).toBe(true);
+    expect(store.enqueueTextReply({ ...source, conversationId: 'other' }, 'Suggested correction')).toBe(false);
+    expect(store.enqueueTextReply({ ...source, locallyDeleted: true }, 'Suggested correction')).toBe(false);
+    expect(store.enqueueTextReply(source, 'Suggested correction:\nHello there')).toBe(true);
+    const command = commands.expectOne('SEND');
+    expect(command.command.send).toMatchObject({
+      text: 'Suggested correction:\nHello there',
+      replyToMessageId: source.id,
+    });
+    expect(store.draft()).toBe('An unrelated draft');
+    expect(store.replyDraft()?.messageId).toBe(source.id);
+    command.flush(null, { status: 429, statusText: 'Too Many Requests' });
+    expect(store.messages().at(-1)?.delivery).toBe('failed');
+    expect(store.draft()).toBe('An unrelated draft');
+    expect(store.replyDraft()?.messageId).toBe(source.id);
+  });
+
+  it('retries a typed correction with the identical metadata and client message id', async () => {
+    await connected();
+    const source = store.messages()[0]!;
+    const correction = { wording: 'Hello there', explanation: 'A friendly greeting.' };
+    const text = 'Suggested correction:\nHello there\n\nA friendly greeting.';
+    expect(store.enqueueTextReply({ ...source, senderId: 'me' }, text, correction)).toBe(false);
+    expect(store.enqueueTextReply(source, text, correction)).toBe(true);
+    const command = commands.expectOne('SEND');
+    const payload = command.command.send as DraftPayload;
+    expect(payload).toMatchObject({ text, replyToMessageId: source.id, correction });
+    expect(store.messages().at(-1)?.correction).toEqual(correction);
+    command.flush(null, { status: 429, statusText: 'Too Many Requests' });
+    store.retry(payload.clientMessageId);
+    const repeated = commands.expectOne('SEND');
+    expect(repeated.command.send).toEqual(payload);
+    repeated.flush(null, { status: 400, statusText: 'Bad Request' });
   });
 
   it('carries the reply target with GIF and voice without touching the text draft', async () => {
@@ -479,7 +524,9 @@ describe('ChatsStore', () => {
   it('retries the same GIF provider ID without clearing a text draft', async () => {
     await connected();
     store.setDraft('Keep this');
+    store.setGifDraft(gifDraft);
     expect(store.enqueueGif('gif-example-slug')).toBe(true);
+    expect(store.gifDraft()).toBeNull();
     TestBed.tick();
     const post = http.expectOne({ method: 'POST', url: url + '/gif' });
     expect(post.request.body.providerId).toBe('gif-example-slug');
@@ -506,7 +553,9 @@ describe('ChatsStore', () => {
     const source = store.messages()[0];
     if (!source) throw new Error('Missing reply fixture');
     expect(store.selectReply(source)).toBe(true);
+    store.setGifDraft(gifDraft);
     expect(store.enqueueGif('another-gif')).toBe(false);
+    expect(store.gifDraft()).toBe(gifDraft);
     expect(store.draft()).toBe('Keep this text');
     expect(store.replyDraft()?.messageId).toBe(source.id);
     TestBed.tick();
@@ -619,6 +668,30 @@ describe('ChatsStore', () => {
     expect(store.messages().at(-1)?.recording).toBeUndefined();
   });
 
+  it('preserves a selected GIF across chat navigation and clears it on account switch', async () => {
+    await connected();
+    store.setGifDraft(gifDraft);
+    expect(store.inboxPreviews().get('room')).toEqual({ kind: 'draft', text: 'GIF' });
+    store.open(null);
+    await settleResources();
+    expect(store.gifDraft()).toBeNull();
+    store.open('room');
+    TestBed.tick();
+    http.expectOne(url).flush({ messages: [] });
+    await settleResources();
+    expect(store.gifDraft()).toBe(gifDraft);
+    store.setAccount(null);
+    expect(store.gifDraft()).toBeNull();
+    store.setAccount('another');
+    lists();
+    await settleResources();
+    store.open('room');
+    TestBed.tick();
+    http.expectOne(url).flush({ messages: [] });
+    await settleResources();
+    expect(store.gifDraft()).toBeNull();
+  });
+
   it('keeps completed recording previews per chat and releases them and uploads on account switch', async () => {
     await connected();
     const preview = {
@@ -645,6 +718,46 @@ describe('ChatsStore', () => {
     expect(store.messages()).toEqual([]);
     lists();
     await settleResources();
+  });
+
+  it('scopes a first-message failure to its recipient and preserves both drafts', async () => {
+    await connected();
+    store.setRecipientDraft('alice', 'Hello Alice');
+    store.setRecipientDraft('bob', 'Hello Bob');
+    const complete = vi.fn();
+    store.start('alice', 'Hello Alice', complete);
+    expect(store.startingRecipient()).toBe('alice');
+    expect(store.starting()).toBe(true);
+    const other = vi.fn();
+    store.start('bob', 'Hello Bob', other);
+    expect(other).toHaveBeenCalledExactlyOnceWith(null);
+    commands.expectOne('START').flush(null, { status: 400, statusText: 'Bad Request' });
+    expect(store.startingRecipient()).toBeNull();
+    expect(store.starting()).toBe(false);
+    expect(store.startError()).toEqual({ recipientId: 'alice', message: expect.any(String) });
+    expect(store.getRecipientDraft('alice')).toBe('Hello Alice');
+    expect(store.getRecipientDraft('bob')).toBe('Hello Bob');
+    expect(complete).toHaveBeenCalledExactlyOnceWith(null);
+  });
+
+  it('reuses the first-message idempotency key after a different recipient is contacted', async () => {
+    await connected();
+    const complete = vi.fn();
+    store.start('alice', 'Hello Alice', complete);
+    const alice = commands.expectOne('START');
+    alice.flush(null, { status: 503, statusText: 'Service Unavailable' });
+    store.start('bob', 'Hello Bob', complete);
+    const bob = commands.expectOne('START');
+    bob.flush(null, { status: 503, statusText: 'Service Unavailable' });
+    store.start('alice', 'Hello Alice', complete);
+    const retry = commands.expectOne('START');
+    expect(retry.command.start).toEqual(alice.command.start);
+    expect(retry.command.start.clientMessageId).not.toBe(bob.command.start.clientMessageId);
+    retry.flush(null, { status: 503, statusText: 'Service Unavailable' });
+    store.start('alice', 'Different wording', complete);
+    const changed = commands.expectOne('START');
+    expect(changed.command.start.clientMessageId).not.toBe(alice.command.start.clientMessageId);
+    changed.flush(null, { status: 400, statusText: 'Bad Request' });
   });
 
   it('keeps new-message drafts per recipient and clears them on account switch', async () => {

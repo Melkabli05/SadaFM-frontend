@@ -15,6 +15,7 @@ import {
 import {
   ChatsApi,
   type ChatMessage,
+  type ChatCorrection,
   type ChatReplyContext,
   type ChatReaction,
   type ChatReactionEmoji,
@@ -40,6 +41,7 @@ import {
 } from './chats.api';
 
 import type { ChatRevision, CommandResult, LiveMutation } from './chat-socket.service';
+import type { GifItem } from '../../../shared/models/gif.model';
 import type { VoiceDraft } from '../../../shared/ui/voice-message/voice-recorder';
 
 type HistoryRefresh = string | true | null;
@@ -287,6 +289,7 @@ export class ChatsStore {
   private readonly replies = signal(new Map<string, ChatReply>());
   private readonly drafts = signal(new Map<string, string>());
   private readonly voiceDrafts = signal(new Map<string, VoiceDraft>());
+  private readonly gifDrafts = signal(new Map<string, GifItem>());
   private readonly recipientDrafts = signal(new Map<string, string>());
   private readonly readingPositions = new Map<string, number>();
   private readonly inboxPositions = new Map<string, number>();
@@ -321,7 +324,7 @@ export class ChatsStore {
   readonly reactingTo = computed(() => new Set(this.reactionIntents().keys()));
   private readonly readInFlight = new Map<string, { through: number; next?: number }>();
   private readonly advanced = new Map<string, number>();
-  private startRetry: { recipientId: string; payload: DraftPayload } | null = null;
+  private readonly startRetries = new Map<string, DraftPayload>();
   private readonly knownStatus = signal<{
     id: string;
     status: ConversationStatus;
@@ -454,6 +457,8 @@ export class ChatsStore {
   readonly inboxFilter = this.inboxFilterValue.asReadonly();
   readonly inboxPreviews = computed<ReadonlyMap<string, InboxPreview>>(() => {
     const drafts = this.drafts();
+    const gifs = this.gifDrafts();
+    const voices = this.voiceDrafts();
     const denied = this.denied();
     const known = this.knownStatus();
     const failed = new Set<string>();
@@ -468,7 +473,8 @@ export class ChatsStore {
     for (const item of this.inbox()) {
       const id = item.conversationId;
       const status = known?.id === id ? known.status : item.status;
-      const draft = drafts.get(id)?.trim();
+      const draft =
+        drafts.get(id)?.trim() || (gifs.has(id) ? 'GIF' : voices.has(id) ? 'Voice note' : '');
       let preview: InboxPreview;
       if (denied.has(id) || item.status === 'RESTRICTED' || status === 'RESTRICTED')
         preview = { kind: 'restricted' };
@@ -491,7 +497,8 @@ export class ChatsStore {
     return !!read && read.mode !== 'older';
   });
   readonly loadingOlder = computed(() => this.historyRead()?.mode === 'older');
-  readonly starting = signal(false);
+  readonly startingRecipient = signal<string | null>(null);
+  readonly starting = computed(() => this.startingRecipient() !== null);
   readonly inboxError = computed(() => {
     const error = this.inboxResource.error();
     return error ? safeError(error, 'Couldn’t load chats. Try again.') : null;
@@ -501,7 +508,7 @@ export class ChatsStore {
     return error ? safeError(error, 'Couldn’t load requests. Try again.') : null;
   });
   readonly historyError = signal<string | null>(null);
-  readonly startError = signal<string | null>(null);
+  readonly startError = signal<{ recipientId: string; message: string } | null>(null);
   readonly incomingAnnouncement = signal({ count: 0, revision: 0 });
   readonly deliveryAnnouncement = signal<{
     kind: NonNullable<ChatItem['kind']>;
@@ -517,6 +524,7 @@ export class ChatsStore {
   readonly replyDraft = computed(() => this.replies().get(this.active() ?? '') ?? null);
   readonly draft = computed(() => this.drafts().get(this.active() ?? '') ?? '');
   readonly voiceDraft = computed(() => this.voiceDrafts().get(this.active() ?? '') ?? null);
+  readonly gifDraft = computed(() => this.gifDrafts().get(this.active() ?? '') ?? null);
   readonly canKeepVoiceDraft = computed(
     () => this.voiceDraft() !== null || this.voiceDrafts().size < MAX_BACKGROUND_RECORDINGS,
   );
@@ -666,6 +674,7 @@ export class ChatsStore {
     this.drafts.set(new Map());
     this.replies.set(new Map());
     this.voiceDrafts.set(new Map());
+    this.gifDrafts.set(new Map());
     this.recipientDrafts.set(new Map());
     this.readingPositions.clear();
     this.inboxPositions.clear();
@@ -680,11 +689,11 @@ export class ChatsStore {
     this.olderCursor.set(null);
     this.readInFlight.clear();
     this.advanced.clear();
-    this.startRetry = null;
+    this.startRetries.clear();
     this.revalidateHistoryPending = false;
     this.pendingRefresh.set(null);
     this.pendingHistory = null;
-    this.starting.set(false);
+    this.startingRecipient.set(null);
     this.historyError.set(null);
     this.startError.set(null);
     this.actionError.set(null);
@@ -1257,6 +1266,8 @@ export class ChatsStore {
             gif: null,
             voice: null,
             reply: null,
+            correction: null,
+            invitation: null,
             reactions: [],
           },
         ];
@@ -1414,6 +1425,8 @@ export class ChatsStore {
               gif: null,
               voice: null,
               reply: null,
+              correction: null,
+              invitation: null,
               reactions: [],
             },
           ];
@@ -1499,6 +1512,22 @@ export class ChatsStore {
     });
   }
 
+  setGifDraft(draft: GifItem | null): void {
+    const id = this.active();
+    if (!id || !this.account() || (draft && this.activeStatus() !== 'ACTIVE')) return;
+    if (this.gifDraft() === draft) return;
+    this.gifDrafts.update((drafts) => {
+      const next = new Map(drafts);
+      next.delete(id);
+      if (draft) next.set(id, draft);
+      if (next.size > 30) {
+        const oldest = next.keys().next().value;
+        if (oldest) next.delete(oldest);
+      }
+      return next;
+    });
+  }
+
   setVoiceDraft(draft: VoiceDraft | null): void {
     const id = this.active();
     if (!id || !this.account() || (draft && this.activeStatus() !== 'ACTIVE')) return;
@@ -1554,6 +1583,7 @@ export class ChatsStore {
     this.drafts.update((drafts) => withoutDraft(drafts, id));
     this.replies.update((drafts) => withoutDraft(drafts, id));
     this.voiceDrafts.update((drafts) => withoutDraft(drafts, id));
+    this.gifDrafts.update((drafts) => withoutDraft(drafts, id));
     this.readingPositions.delete(id);
   }
 
@@ -1563,7 +1593,7 @@ export class ChatsStore {
     );
   }
 
-  selectReply(message: ChatItem): boolean {
+  private replyFor(message: ChatItem): ChatReply | null {
     const id = this.active();
     if (
       !id ||
@@ -1575,18 +1605,24 @@ export class ChatsStore {
       message.locallyDeleted ||
       message.delivery !== 'sent'
     )
-      return false;
-    const messageId = message.id;
+      return null;
+    return {
+      available: true,
+      messageId: message.id,
+      senderId: message.senderId,
+      kind: message.kind ?? 'TEXT',
+      text: message.text?.slice(0, 160) ?? null,
+    };
+  }
+
+  selectReply(message: ChatItem): boolean {
+    const id = this.active();
+    const reply = this.replyFor(message);
+    if (!id || !reply) return false;
     this.replies.update((drafts) => {
       const updated = new Map(drafts);
       updated.delete(id);
-      updated.set(id, {
-        available: true,
-        messageId,
-        senderId: message.senderId,
-        kind: message.kind ?? 'TEXT',
-        text: message.text?.slice(0, 160) ?? null,
-      });
+      updated.set(id, reply);
       if (updated.size > 30) {
         const oldest = updated.keys().next().value;
         if (oldest) updated.delete(oldest);
@@ -1619,6 +1655,20 @@ export class ChatsStore {
     this.deliver(item, complete);
   }
 
+  /** Queue a contextual reply without consuming another unsent draft or its reply target. */
+  enqueueTextReply(message: ChatItem, value: string, correction?: ChatCorrection): boolean {
+    const id = this.active();
+    const account = this.account();
+    const reply = this.replyFor(message);
+    const text = value.trim();
+    if (!id || !account || !reply || !text || text.length > MESSAGE_MAX_LENGTH) return false;
+    if (correction && (message.senderId === account || (message.kind ?? 'TEXT') !== 'TEXT')) return false;
+    const item = this.queueMessage({ text, ...(correction ? { correction } : {}) }, id, account, reply);
+    if (!item) return false;
+    this.deliver(item);
+    return true;
+  }
+
   enqueueGif(providerId: string, preview?: ChatGif): boolean {
     const id = this.active();
     const account = this.account();
@@ -1629,6 +1679,7 @@ export class ChatsStore {
       account,
     );
     if (!item) return false;
+    this.setGifDraft(null);
     void this.deliver(item);
     return true;
   }
@@ -1681,17 +1732,18 @@ export class ChatsStore {
   private queueMessage(
     content: Pick<
       ChatItem,
-      'text' | 'kind' | 'gifProviderId' | 'gif' | 'voice' | 'recording' | 'uploadWaveform'
+      'text' | 'kind' | 'gifProviderId' | 'gif' | 'voice' | 'recording' | 'uploadWaveform' | 'correction'
     >,
     id: string,
     account: string,
+    replyOverride?: ChatReply,
   ): ChatItem | null {
     if (this.outbox().size >= MAX_PENDING) {
       this.actionError.set('Retry an unsent message before sending more.');
       return null;
     }
     const clientMessageId = globalThis.crypto.randomUUID();
-    const reply = this.replyDraft();
+    const reply = replyOverride ?? this.replyDraft();
     const item: ChatItem = {
       ...content,
       ...(reply ? { reply } : {}),
@@ -1707,7 +1759,7 @@ export class ChatsStore {
       sequence: null,
     };
     this.putOutbox(item);
-    if (reply) this.clearReply();
+    if (reply && !replyOverride) this.clearReply();
     return item;
   }
 
@@ -1809,6 +1861,7 @@ export class ChatsStore {
         clientMessageId: item.clientMessageId,
         text: item.text ?? '',
         ...(replyToMessageId ? { replyToMessageId } : {}),
+        ...(item.correction ? { correction: item.correction } : {}),
       }, finish, signal);
     }
   }
@@ -1842,21 +1895,29 @@ export class ChatsStore {
       return;
     }
     const epoch = this.epoch;
-    const previous = this.startRetry;
-    const payload = previous?.recipientId === recipientId && previous.payload.text === text
-      ? previous.payload : { clientMessageId: globalThis.crypto.randomUUID(), text };
-    this.startRetry = { recipientId, payload };
-    this.starting.set(true);
+    const previous = this.startRetries.get(recipientId);
+    const payload = previous?.text === text
+      ? previous : { clientMessageId: globalThis.crypto.randomUUID(), text };
+    this.startRetries.delete(recipientId);
+    this.startRetries.set(recipientId, payload);
+    if (this.startRetries.size > 30) {
+      const oldest = this.startRetries.keys().next().value;
+      if (oldest) this.startRetries.delete(oldest);
+    }
+    this.startingRecipient.set(recipientId);
     this.startError.set(null);
     this.api.start(recipientId, payload, (result) => {
       if (epoch !== this.epoch) { complete(null); return; }
-      this.starting.set(false);
+      this.startingRecipient.set(null);
       if (!result.ok) {
-        this.startError.set(safeError(result.error, 'Couldn’t start a chat. Try again.'));
+        this.startError.set({
+          recipientId,
+          message: safeError(result.error, 'Couldn’t start a chat. Try again.'),
+        });
         complete(null);
         return;
       }
-      this.startRetry = null;
+      this.startRetries.delete(recipientId);
       this.knownStatus.set({ id: result.value.conversationId, status: result.value.status });
       this.onSync();
       complete(result.value);

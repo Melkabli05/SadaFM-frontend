@@ -5,7 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import type { ChatReactionEmoji, MessageActionCapabilities } from '../../data-access/chats.api';
 
-export type MessageStandardAction = 'reply' | 'copy' | 'edit' | 'delete' | 'report';
+export type MessageStandardAction = 'reply' | 'copy' | 'correct' | 'save' | 'edit' | 'delete' | 'report';
 
 export type MessageActionChoice =
   | { readonly kind: MessageStandardAction }
@@ -26,6 +26,8 @@ export interface MessageActionsSheetData {
 export const MESSAGE_ACTIONS = {
   reply: { icon: 'reply', label: 'Reply', destructive: false },
   copy: { icon: 'content_copy', label: 'Copy text', destructive: false },
+  correct: { icon: 'spellcheck', label: 'Suggest correction', destructive: false },
+  save: { icon: 'bookmark_add', label: 'Save to notebook', destructive: false },
   edit: { icon: 'edit', label: 'Edit message', destructive: false },
   delete: { icon: 'delete_outline', label: 'Delete message', destructive: true },
   report: { icon: 'flag', label: 'Report message', destructive: true },
