@@ -4,7 +4,7 @@ import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/materia
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MESSAGE_MAX_LENGTH } from '../data-access/chats.api';
-import { sanitizeUserText } from '../../../shared/utils/form-validators';
+import { isTrimmedNonEmpty, sanitizeUserText } from '../../../shared/utils/form-validators';
 
 const MAX_PHRASE_LENGTH = 120;
 const MAX_NOTE_LENGTH = 300;
@@ -21,7 +21,7 @@ export interface ChatLearningData {
 export function correctionReplyText(corrected: string, note: string): string {
   const phrase = sanitizeUserText(corrected, { allowNewlines: true });
   const explanation = sanitizeUserText(note, { allowNewlines: true });
-  return phrase ? `Suggested correction:\n${phrase}${explanation ? '\n\n' + explanation : ''}` : '';
+  return isTrimmedNonEmpty(phrase) ? `Suggested correction:\n${phrase}${explanation ? '\n\n' + explanation : ''}` : '';
 }
 
 @Component({
@@ -100,10 +100,11 @@ export class ChatLearningDialog {
   readonly phrase = signal(this.correcting() || !this.originalNeedsSelection ? this.data.original.trim() : '');
   readonly note = signal('');
   readonly error = signal('');
+  private readonly submitted = signal(false);
   readonly reply = computed(() => correctionReplyText(this.phrase(), this.note()));
   readonly canSubmit = computed(() => {
     const phrase = sanitizeUserText(this.phrase(), { allowNewlines: this.correcting() });
-    if (!this.data.valid() || !phrase || this.note().length > MAX_NOTE_LENGTH) return false;
+    if (this.submitted() || !this.data.valid() || !isTrimmedNonEmpty(phrase) || this.note().length > MAX_NOTE_LENGTH) return false;
     return this.correcting()
       ? phrase !== sanitizeUserText(this.data.original, { allowNewlines: true }) && this.reply().length <= MESSAGE_MAX_LENGTH
       : phrase.length <= MAX_PHRASE_LENGTH && !/[\r\n]/.test(this.phrase());
@@ -116,6 +117,9 @@ export class ChatLearningDialog {
       sanitizeUserText(this.note(), { allowNewlines: true }),
     );
     if (error) this.error.set(error);
-    else this.ref.close();
+    else {
+      this.submitted.set(true);
+      this.ref.close();
+    }
   }
 }

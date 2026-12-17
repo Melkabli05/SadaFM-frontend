@@ -31,6 +31,7 @@ describe('ChatLearningDialog', () => {
     expect(dialog.reply()).toBe('Suggested correction:\nI have a book\n\nUse have with I.');
     expect(submit).not.toHaveBeenCalled();
     dialog.submit();
+    dialog.submit();
     expect(submit).toHaveBeenCalledExactlyOnceWith('I have a book', 'Use have with I.');
     expect(close).toHaveBeenCalledOnce();
   });
@@ -69,6 +70,7 @@ describe('ChatLearningDialog', () => {
 
   it('formats only genuine user-authored wording into a normal text reply', () => {
     expect(correctionReplyText('   ', 'note')).toBe('');
+    expect(correctionReplyText('\u200d', 'note')).toBe('');
     expect(correctionReplyText('  Bonjour  ', '')).toBe('Suggested correction:\nBonjour');
   });
 });
