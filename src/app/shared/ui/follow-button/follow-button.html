@@ -1,6 +1,6 @@
 <app-button
-  [variant]="state() === 'following' ? 'tonal' : 'primary'"
-  [lowEmphasis]="state() === 'following'"
+  [variant]="quiet() || state() === 'following' ? 'tonal' : 'primary'"
+  [lowEmphasis]="quiet() || state() === 'following'"
   [size]="size()"
   [icon]="icon()"
   [busy]="busy()"

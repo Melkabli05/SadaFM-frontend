@@ -1,8 +1,9 @@
 <div class="view view-people">
   <section class="people-directory" aria-labelledby="people-h">
     <app-page-header class="people-panel-head" title="People" titleId="people-h">
-      <div headerActions class="people-page-actions">
+      @if (facade.view() === 'for-you' && !facade.hasQuery()) {
         <button
+          headerActions
           matIconButton
           type="button"
           aria-label="How partner matches are determined"
@@ -11,17 +12,7 @@
         >
           <mat-icon aria-hidden="true">info</mat-icon>
         </button>
-        <button
-          matIconButton
-          type="button"
-          aria-label="Refresh partners"
-          [disabled]="facade.loading() || (facade.hasQuery() && !facade.searching())"
-          matTooltip="Refresh results"
-          (click)="facade.refresh()"
-        >
-          <mat-icon aria-hidden="true">refresh</mat-icon>
-        </button>
-      </div>
+      }
     </app-page-header>
 
     <app-segmented-control
@@ -58,9 +49,9 @@
       }
     </div>
 
-    @if (!facade.hasQuery() && facade.hasLanguageFilters()) {
+    @if (showAppliedSpokenFilter() || (!facade.hasQuery() && facade.learningLanguageFilter())) {
       <div class="people-applied-filters" role="group" aria-label="Applied language filters">
-        @if (facade.spokenLanguageFilter()) {
+        @if (showAppliedSpokenFilter()) {
           <button
             matButton="tonal"
             type="button"
@@ -90,7 +81,7 @@
       </div>
     }
 
-    @if (facade.view() === 'for-you' && facade.quickSpokenLanguageOptions().length) {
+    @if (showQuickLanguageFilters()) {
       <app-filter-chip-row
         class="people-quick-filters"
         [options]="quickLanguageFilterOptions()"

@@ -35,6 +35,7 @@ export class FollowButton {
   readonly state = input<FollowButtonState>('follow');
   readonly busy = input(false);
   readonly disabled = input(false);
+  readonly quiet = input(false);
   /** Display name announced in the aria label, e.g. "Follow Amira". */
   readonly name = input('');
   readonly size = input<FollowButtonSize>('compact');

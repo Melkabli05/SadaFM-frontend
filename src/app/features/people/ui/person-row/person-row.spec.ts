@@ -96,16 +96,15 @@ describe('PersonRow', () => {
       '.person-identity-button',
     ) as HTMLButtonElement;
     profileButton.click();
-    const followButton = fixture.nativeElement.querySelector(
-      'app-follow-button button',
-    ) as HTMLButtonElement;
     expect(fixture.nativeElement.querySelector('.person-more-button')).toBeNull();
     expect(openSpy).toHaveBeenCalledWith({
       ...samplePerson,
       followedByMe: true,
     });
-    expect(followButton.textContent).toContain('Following');
-    expect(followButton.getAttribute('aria-pressed')).toBe('true');
+    expect(fixture.nativeElement.querySelector('.person-follow-status')?.textContent).toContain(
+      'Following',
+    );
+    expect(fixture.nativeElement.querySelector('app-follow-button')).toBeNull();
   });
 
   it('supports a compact search-row layout without changing profile or action behavior', () => {
@@ -130,26 +129,37 @@ describe('PersonRow', () => {
     expect(openSpy).toHaveBeenCalledExactlyOnceWith(samplePerson);
     expect(fixture.nativeElement.querySelector('.user-actions .user-more-button')).toBeNull();
   });
-  it.each(['card', 'row'] as const)('opens a chat directly from the %s layout', (layout) => {
-    const fixture = TestBed.createComponent(PersonRow);
-    fixture.componentRef.setInput('person', samplePerson);
-    fixture.componentRef.setInput('layout', layout);
-    fixture.componentRef.setInput('showMessage', true);
-    fixture.detectChanges();
-    const link: HTMLAnchorElement = fixture.nativeElement.querySelector('a[href*="/chats"]');
-    expect(link).toBeTruthy();
-    expect(link.getAttribute('href')).toContain('recipientId=p1');
-    expect(fixture.componentInstance.chatInfo()).toEqual({
-      chatRecipient: { id: 'p1', displayName: 'Amira', avatarUrl: null, nativeLanguage: 'ar' },
-    });
-    expect(link.getAttribute('aria-label')).toBe('Message Amira');
-    expect(link.classList.contains('is-primary')).toBe(false);
-    fixture.componentRef.setInput('person', { ...samplePerson, followedByMe: true });
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('a[href*="/chats"]')).toBe(link);
-    expect(link.classList.contains('is-primary')).toBe(true);
-    expect(fixture.nativeElement.querySelector('app-follow-button button').textContent).toContain(
-      'Following',
-    );
-  });
+  it.each(['card', 'row'] as const)(
+    'shows one action and preserves chat navigation in the %s layout',
+    (layout) => {
+      const fixture = TestBed.createComponent(PersonRow);
+      fixture.componentRef.setInput('person', samplePerson);
+      fixture.componentRef.setInput('layout', layout);
+      fixture.componentRef.setInput('showMessage', true);
+      fixture.detectChanges();
+
+      const follow: HTMLButtonElement = fixture.nativeElement.querySelector(
+        'app-follow-button button',
+      );
+      expect(follow.getAttribute('aria-label')).toBe('Follow Amira');
+      expect(follow.classList.contains('is-low-emphasis')).toBe(true);
+      expect(fixture.nativeElement.querySelector('a[href*="/chats"]')).toBeNull();
+
+      follow.focus();
+      follow.click();
+      fixture.componentRef.setInput('person', { ...samplePerson, followedByMe: true });
+      fixture.detectChanges();
+      const link: HTMLAnchorElement = fixture.nativeElement.querySelector('a[href*="/chats"]');
+
+      expect(link.getAttribute('href')).toContain('recipientId=p1');
+      expect(link.getAttribute('aria-label')).toBe('Message Amira');
+      expect(link.textContent).toContain('Message');
+      expect(link.classList.contains('is-primary')).toBe(layout === 'card');
+      expect(fixture.nativeElement.querySelector('app-follow-button')).toBeNull();
+      expect(document.activeElement).toBe(link);
+      expect(fixture.componentInstance.chatInfo()).toEqual({
+        chatRecipient: { id: 'p1', displayName: 'Amira', avatarUrl: null, nativeLanguage: 'ar' },
+      });
+    },
+  );
 });

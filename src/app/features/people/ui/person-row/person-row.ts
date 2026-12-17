@@ -1,7 +1,16 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { MatchReasons } from '../../../../shared/ui/match-reasons/match-reasons';
 import { AppButton } from '../../../../shared/ui/app-button/app-button';
-import { Component, computed, input, output } from '@angular/core';
+import {
+  afterRenderEffect,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  input,
+  output,
+  viewChild,
+} from '@angular/core';
 import { DiscoveredUserResponse } from '../../../../core/auth/auth.models';
 import { countryNameFor, languageNameFor } from '../../../../core/utils/language-codes';
 import { avatarChipClassFor } from '../../../../shared/utils/avatar-chip.utils';
@@ -30,6 +39,28 @@ export class PersonRow {
   });
   readonly followToggle = output<DiscoveredUserResponse>();
   readonly openProfile = output<DiscoveredUserResponse>();
+
+  private readonly document = inject(DOCUMENT);
+  private readonly messageLink = viewChild('messageLink', { read: ElementRef<HTMLElement> });
+  private restoreKeyboardFocus = false;
+
+  constructor() {
+    afterRenderEffect({
+      write: () => {
+        const link = this.messageLink()?.nativeElement;
+        if (!link || !this.restoreKeyboardFocus) return;
+        this.restoreKeyboardFocus = false;
+        if (this.document.activeElement === this.document.body) {
+          link.querySelector('a')?.focus({ preventScroll: true });
+        }
+      },
+    });
+  }
+
+  requestFollow(event: MouseEvent): void {
+    this.restoreKeyboardFocus = event.detail === 0 && this.showMessage();
+    this.followToggle.emit(this.person());
+  }
 
   private readonly partnerLanguages = computed(() => {
     const person = this.person();

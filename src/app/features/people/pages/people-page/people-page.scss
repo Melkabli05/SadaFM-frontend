@@ -9,7 +9,6 @@
   margin-inline: auto;
 }
 
-.people-page-actions,
 .people-controls {
   display: flex;
   align-items: center;
@@ -18,11 +17,6 @@
 .people-panel-head {
   --page-header-copy-gap: var(--sp-xs);
   margin-block-end: var(--sp-s);
-}
-
-.people-page-actions {
-  flex: 0 0 auto;
-  gap: var(--sp-xs);
 }
 
 .people-view-nav {

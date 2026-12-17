@@ -42,9 +42,9 @@
               <ng-container [ngTemplateOutlet]="rows" />
             } @else {
               <div class="connections-loading" role="status">
-              <mat-progress-spinner mode="indeterminate" [diameter]="32" aria-hidden="true" />
-              <span class="sr-only">Loading connections…</span>
-            </div>
+                <mat-progress-spinner mode="indeterminate" [diameter]="32" aria-hidden="true" />
+                <span class="sr-only">Loading connections…</span>
+              </div>
             }
           }
           @case ('error') {
@@ -78,7 +78,6 @@
           @let following = isFollowing(account); @let followsMe = isFollowedBy(account);
           <li class="connection-row">
             <app-user-list-item
-              [class.connection-message-row]="chats.available() && !isBlocks()"
               [displayName]="account.displayName"
               [username]="account.username"
               [avatarUrl]="account.avatarUrl"
@@ -96,7 +95,7 @@
                   : isSelf(account)
                     ? 'none'
                     : following
-                      ? 'following'
+                      ? 'none'
                       : followsMe
                         ? 'follow-back'
                         : 'follow'
@@ -115,16 +114,23 @@
               (actionSelected)="isBlocks() ? unblock(account) : toggleFollowFor(account)"
             >
               <ng-container userSecondaryAction>
-                @if (chats.available() && !isBlocks() && !isSelf(account) && !relationships.isBlocked(account.id)) {
+                @if (
+                  following &&
+                  chats.available() &&
+                  !isBlocks() &&
+                  !isSelf(account) &&
+                  !relationships.isBlocked(account.id)
+                ) {
                   <app-button
                     routerLink="/chats"
                     [queryParams]="{ recipientId: account.id }"
-                    [variant]="following ? 'primary' : 'tonal'"
-                    [lowEmphasis]="!following"
-                    [iconOnly]="true"
+                    variant="tonal"
+                    [lowEmphasis]="true"
+                    size="compact"
                     [ariaLabel]="'Message ' + account.displayName"
                     icon="chat_bubble_outline"
-                  />
+                    >Message</app-button
+                  >
                 }
               </ng-container>
             </app-user-list-item>
@@ -278,6 +284,17 @@
                 </div>
               </section>
             }
+            @if (
+              chats.available() && !profileData()?.isYou && !relationships.isBlocked(member.id)
+            ) {
+              <app-button
+                routerLink="/chats"
+                [queryParams]="{ recipientId: member.id }"
+                [ariaLabel]="'Message ' + member.displayName"
+                icon="chat_bubble_outline"
+                >Message</app-button
+              >
+            }
             @if (!profileData()?.isYou && profileData()?.onToggleFollow) {
               <button
                 [matButton]="profileFollowing() ? 'tonal' : 'filled'"
@@ -326,9 +343,9 @@
           </app-empty-state>
         } @else {
           <div class="member-detail-loading" role="status">
-              <mat-progress-spinner mode="indeterminate" [diameter]="32" aria-hidden="true" />
-              <span class="sr-only">Loading profile…</span>
-            </div>
+            <mat-progress-spinner mode="indeterminate" [diameter]="32" aria-hidden="true" />
+            <span class="sr-only">Loading profile…</span>
+          </div>
         }
       </section>
     }

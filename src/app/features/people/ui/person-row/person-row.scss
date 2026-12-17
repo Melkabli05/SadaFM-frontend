@@ -108,7 +108,6 @@
 
 .people-person-row,
 .person-card {
-  --user-list-follow-min: min(7rem, 34cqi);
   --app-button-compact-padding-inline: var(--sp-s);
 }
 
@@ -119,10 +118,6 @@
   justify-content: flex-end;
   gap: var(--sp-xxs);
   min-inline-size: 0;
-
-  app-follow-button {
-    min-inline-size: var(--user-list-follow-min);
-  }
 }
 
 .person-exchange {
@@ -200,4 +195,20 @@
   .person-card {
     padding: var(--sp-s);
   }
+}
+
+.person-action-slot {
+  display: grid;
+  inline-size: min(7.5rem, calc(100cqi - var(--sp-l)));
+  max-inline-size: 100%;
+}
+
+.person-follow-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-xxs);
+  min-block-size: var(--touch-min);
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-medium);
 }

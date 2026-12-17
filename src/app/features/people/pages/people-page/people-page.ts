@@ -17,7 +17,6 @@ import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { ChatsAvailability } from '../../../../core/services/chats-availability';
 import { FilterTrigger } from '../../../../shared/ui/filter-trigger/filter-trigger';
@@ -52,7 +51,6 @@ import { PersonRow } from '../../ui/person-row/person-row';
     SegmentedControl,
     FilterChipRow,
     MatIconModule,
-    MatTooltipModule,
     PersonRow,
     EmptyState,
     SearchField,
@@ -79,6 +77,21 @@ export class PeoplePage {
       .quickSpokenLanguageOptions()
       .map((language) => ({ value: language.code, label: language.label })),
   ]);
+  readonly showQuickLanguageFilters = computed(
+    () =>
+      this.facade.view() === 'for-you' &&
+      !this.facade.hasQuery() &&
+      this.facade.quickSpokenLanguageOptions().length > 0,
+  );
+  readonly showAppliedSpokenFilter = computed(() => {
+    const code = this.facade.spokenLanguageFilter();
+    return (
+      !!code &&
+      !this.facade.hasQuery() &&
+      (!this.showQuickLanguageFilters() ||
+        !this.facade.quickSpokenLanguageOptions().some((option) => option.code === code))
+    );
+  });
   private readonly dialog = inject(MatDialog);
   private readonly bottomSheet = inject(MatBottomSheet);
   private readonly breakpoints = inject(BreakpointObserver);

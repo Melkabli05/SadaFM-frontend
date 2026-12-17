@@ -8,16 +8,13 @@
     [avatarClass]="chipClass()"
     [country]="country()"
     [language]="languageSummary()"
-    [action]="p.followedByMe ? 'following' : 'follow'"
-    [busy]="busy()"
     class="people-person-row"
     [showMenu]="false"
     [openLabel]="'Open quick profile for ' + p.displayName"
     (openProfile)="openProfile.emit(p)"
-    (actionSelected)="followToggle.emit(p)"
   >
     <ng-container userSecondaryAction>
-      <ng-container [ngTemplateOutlet]="messageAction" />
+      <ng-container [ngTemplateOutlet]="personAction" />
     </ng-container>
   </app-user-list-item>
 } @else {
@@ -67,6 +64,7 @@
 
       @if (exchange.learning.visible.length) {
         <div class="person-language-group person-learning-language">
+          <span aria-hidden="true">·</span>
           <span class="person-language-label">Learning</span>
           <span class="person-language-names" dir="auto">
             @for (name of exchange.learning.visible; track name; let last = $last) {
@@ -91,29 +89,36 @@
     </section>
 
     <div class="person-actions">
-      <ng-container [ngTemplateOutlet]="messageAction" />
-      <app-follow-button
-        [state]="p.followedByMe ? 'following' : 'follow'"
-        [busy]="busy()"
-        [name]="p.displayName"
-        (clicked)="followToggle.emit(p)"
-      />
+      <ng-container [ngTemplateOutlet]="personAction" />
     </div>
   </div>
 }
 
-<ng-template #messageAction>
-  @if (showMessage()) {
-    <app-button
-      class="person-message-action"
-      routerLink="/chats"
-      [queryParams]="{ recipientId: p.id }"
-      [navigationInfo]="chatInfo()"
-      [variant]="p.followedByMe ? 'primary' : 'tonal'"
-      [lowEmphasis]="!p.followedByMe"
-      [iconOnly]="true"
-      [ariaLabel]="'Message ' + p.displayName"
-      icon="chat_bubble_outline"
-    />
-  }
+<ng-template #personAction>
+  <span class="person-action-slot">
+    @if (!p.followedByMe) {
+      <app-follow-button
+        [quiet]="true"
+        [busy]="busy()"
+        [name]="p.displayName"
+        (clicked)="requestFollow($event)"
+      />
+    } @else if (showMessage()) {
+      <app-button
+        #messageLink
+        routerLink="/chats"
+        [queryParams]="{ recipientId: p.id }"
+        [navigationInfo]="chatInfo()"
+        [variant]="layout() === 'card' ? 'primary' : 'tonal'"
+        [lowEmphasis]="layout() === 'row'"
+        [fullWidth]="true"
+        size="compact"
+        [ariaLabel]="'Message ' + p.displayName"
+        icon="chat_bubble_outline"
+        >Message</app-button
+      >
+    } @else {
+      <span class="person-follow-status"><span aria-hidden="true">✓</span> Following</span>
+    }
+  </span>
 </ng-template>
