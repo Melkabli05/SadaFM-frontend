@@ -302,19 +302,37 @@
       </div>
 
       @if (prefs.engagement?.personalizationEnabled) {
-        <h3 class="pp-subheading" id="favorite-game-topics-h">Favorite topics</h3>
-        <div class="pp-engagement-categories" role="group" aria-labelledby="favorite-game-topics-h">
-          @for (category of engagementCategories; track category.id) {
-            <mat-checkbox
-              [class.is-selected]="isEngagementCategorySelected(category.id)"
-              [checked]="isEngagementCategorySelected(category.id)"
-              [disabled]="!preferencesOnline()"
-              (change)="setEngagementCategory(category.id, $event.checked)"
+        <details class="pp-privacy-card pp-message-card">
+          <summary class="pp-privacy-line pp-message-summary">
+            <span class="pp-privacy-icon pp-icon-visibility" aria-hidden="true"
+              ><mat-icon>favorite_border</mat-icon></span
             >
-              {{ category.label }}
-            </mat-checkbox>
-          }
-        </div>
+            <span class="pp-privacy-copy">
+              <strong id="favorite-game-topics-h">Favorite topics</strong>
+              @let topicCount = prefs.engagement?.preferredCategories?.length ?? 0;
+              <span>{{
+                topicCount > 0 ? topicCount + ' selected' : 'Choose the topics you like'
+              }}</span>
+            </span>
+            <mat-icon class="pp-message-chevron" aria-hidden="true">expand_more</mat-icon>
+          </summary>
+          <div
+            class="pp-engagement-categories pp-choice-content"
+            role="group"
+            aria-labelledby="favorite-game-topics-h"
+          >
+            @for (category of engagementCategories; track category.id) {
+              <mat-checkbox
+                [class.is-selected]="isEngagementCategorySelected(category.id)"
+                [checked]="isEngagementCategorySelected(category.id)"
+                [disabled]="!preferencesOnline()"
+                (change)="setEngagementCategory(category.id, $event.checked)"
+              >
+                {{ category.label }}
+              </mat-checkbox>
+            }
+          </div>
+        </details>
       }
     </section>
   }
@@ -322,7 +340,7 @@
   @if (category() === 'privacy') {
     <section class="pp-privacy" aria-label="Privacy controls">
       @if (selectedMessagePolicy(); as messagePolicy) {
-        <details class="pp-privacy-card pp-message-card">
+        <details class="pp-privacy-card pp-message-card" name="privacy-choice">
           <summary class="pp-privacy-line pp-message-summary">
             <span
               class="pp-privacy-icon pp-policy-icon"
@@ -378,16 +396,17 @@
         </details>
       }
 
-      <section class="pp-privacy-card" aria-labelledby="invites-policy-label">
-        <div class="pp-privacy-line">
+      <details class="pp-privacy-card pp-message-card" name="privacy-choice">
+        <summary class="pp-privacy-line pp-message-summary">
           <span class="pp-privacy-icon pp-icon-invites" aria-hidden="true"
             ><mat-icon>headphones</mat-icon></span
           >
-          <div class="pp-privacy-copy">
-            <h3 id="invites-policy-label">Room invitations</h3>
-            <p>Who can invite you to rooms?</p>
-          </div>
-        </div>
+          <span class="pp-privacy-copy">
+            <strong id="invites-policy-label">Room invitations</strong>
+            <span>{{ selectedInvitePolicy()?.label }}</span>
+          </span>
+          <mat-icon class="pp-message-chevron" aria-hidden="true">expand_more</mat-icon>
+        </summary>
         <fieldset
           class="pp-message-options segmented-list"
           aria-labelledby="invites-policy-label"
@@ -418,7 +437,7 @@
             </label>
           }
         </fieldset>
-      </section>
+      </details>
 
       <section
         class="pp-privacy-card pp-privacy-actions segmented-list"

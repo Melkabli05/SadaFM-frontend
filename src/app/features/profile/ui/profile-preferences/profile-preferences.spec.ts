@@ -122,6 +122,13 @@ describe('ProfilePreferences', () => {
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
+    const inviteGroup = host.querySelector<HTMLDetailsElement>(
+      'details:has(#invites-policy-label)',
+    )!;
+    expect(inviteGroup.open).toBe(false);
+    expect(inviteGroup.querySelector('summary')?.textContent).toContain('No one');
+    inviteGroup.querySelector('summary')!.click();
+    expect(inviteGroup.open).toBe(true);
     const radios = Array.from(
       host.querySelectorAll<HTMLInputElement>('input[name="room-invite-policy"]'),
     );
@@ -139,6 +146,27 @@ describe('ProfilePreferences', () => {
     const blockedButton = host.querySelector<HTMLButtonElement>('#blockedPeopleBtn')!;
     blockedButton.click();
     expect(blockedSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('groups optional game topics behind a summary without changing the saved selections', () => {
+    const fixture = TestBed.createComponent(ProfilePreferences);
+    fixture.componentRef.setInput('category', 'activities');
+    fixture.componentRef.setInput(
+      'preferences',
+      makePrefs({ engagement: { personalizationEnabled: true, preferredCategories: ['music'] } }),
+    );
+    fixture.detectChanges();
+
+    const topics = (fixture.nativeElement as HTMLElement).querySelector<HTMLDetailsElement>(
+      'details:has(#favorite-game-topics-h)',
+    )!;
+    expect(topics.open).toBe(false);
+    expect(topics.querySelector('summary')?.textContent).toContain('1 selected');
+    topics.querySelector('summary')!.click();
+    expect(topics.open).toBe(true);
+    expect(
+      topics.querySelector('input[type="checkbox"]:checked')?.closest('mat-checkbox')?.textContent,
+    ).toContain('Music');
   });
 
   it('loads the saved messaging choice in Privacy and changes only this preference', () => {

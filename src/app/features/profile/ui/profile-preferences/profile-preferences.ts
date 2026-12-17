@@ -239,6 +239,11 @@ export class ProfilePreferences {
   readonly engagementCategories = ENGAGEMENT_PREFERENCE_CATEGORIES;
   readonly invitePolicyOptions = INVITE_POLICY_OPTIONS;
   readonly messagePolicyOptions = MESSAGE_POLICY_OPTIONS;
+  readonly selectedInvitePolicy = computed(() =>
+    this.invitePolicyOptions.find(
+      ({ value }) => value === this.preferences()?.privacy.allowRoomInvites,
+    ),
+  );
   readonly selectedMessagePolicy = computed(() =>
     this.messagePolicyOptions.find(
       ({ value }) => value === this.preferences()?.privacy.messagingContactPolicy,

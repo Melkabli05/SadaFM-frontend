@@ -85,7 +85,7 @@
   transform: rotate(180deg);
 }
 
-.pp-message-card[open] .pp-message-options {
+.pp-message-card[open] :is(.pp-message-options, .pp-choice-content) {
   margin-block-start: var(--sp-m);
   animation: pp-reveal-options var(--motion-spatial) var(--motion-standard-easing);
 }
@@ -242,7 +242,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pp-message-card[open] .pp-message-options {
+  .pp-message-card[open] :is(.pp-message-options, .pp-choice-content) {
     animation: none;
   }
   .pp-policy-icon,
