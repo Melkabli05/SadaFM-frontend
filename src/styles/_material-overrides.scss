@@ -99,7 +99,7 @@
   @include mat.chips-overrides(
     (
       container-shape-radius: var(--segmented-radius),
-      container-height: var(--segmented-height),
+      container-height: var(--chip-height),
       outline-width: 0px,
       flat-selected-outline-width: 0px,
       elevated-container-color: var(--segmented-track),
@@ -404,4 +404,38 @@
   line-height: 1.2;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+
+// Mobile controls use a denser Material layout while retaining the 16px
+// input text floor and independent 48px touch targets where configured.
+@media (max-width: 47.99rem) {
+  :root {
+    @include mat.form-field-density(-2);
+  }
+}
+
+
+@media (max-width: 47.99rem) {
+  :root {
+    @include mat.card-overrides(
+      (
+        filled-container-shape: 18px,
+        outlined-container-shape: 16px,
+      )
+    );
+  }
+}
+
+
+@media (max-width: 47.99rem) {
+  :root {
+    @include mat.icon-button-overrides(
+      (
+        icon-size: 20px,
+        state-layer-size: 40px,
+        touch-target-size: 48px,
+      )
+    );
+  }
 }
