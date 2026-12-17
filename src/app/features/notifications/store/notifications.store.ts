@@ -1115,7 +1115,10 @@ export class NotificationsStore {
     const clearPending = () => {
       if (this.navigationPendingRoom() === roomId) this.navigationPendingRoom.set(null);
     };
-    void this.router.navigate(['/room', roomId]).then(clearPending, clearPending);
+    const navigation = item.type === 'ROOM_DIRECT_INVITE'
+      ? this.router.navigate(['/room', roomId], { state: { roomInviteFromAlerts: true } })
+      : this.router.navigate(['/room', roomId]);
+    void navigation.then(clearPending, clearPending);
     return true;
   }
 

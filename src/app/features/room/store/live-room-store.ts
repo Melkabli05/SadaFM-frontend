@@ -666,7 +666,9 @@ export class LiveRoomStore {
       onDone(false);
       return;
     }
-    if (this.roomId() === roomId && this.audio.status() === 'connected') {
+    // Opening an admitted room is navigation, not a second admission. Audio recovery
+    // already has its own retry path and must not be replaced while returning to the room.
+    if (this.roomId() === roomId) {
       onDone(true);
       return;
     }

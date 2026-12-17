@@ -25,7 +25,7 @@
         <p>{{ facade.roomError() }}</p>
       </mat-card-content>
       <mat-card-actions align="end">
-        @if (!facade.roomRemoved()) {
+        @if (!facade.roomRemoved() && !facade.roomJoinUnavailable()) {
           <button
             matButton="tonal"
             type="button"
@@ -36,9 +36,9 @@
             Try again
           </button>
         }
-        <button matButton="outlined" type="button" (click)="facade.navigateTo('/rooms')">
+        <button matButton="outlined" type="button" (click)="facade.backFromJoin()">
           <mat-icon aria-hidden="true">arrow_back</mat-icon>
-          Back to rooms
+          {{ inviteReturnLabel() }}
         </button>
       </mat-card-actions>
     </mat-card>

@@ -138,6 +138,14 @@ export class RoomPage {
   readonly stageSpeakerIds = computed<ReadonlySet<string>>(
     () => new Set(this.facade.speakers().map((s) => s.id)),
   );
+  readonly inviteReturnLabel = computed(() => {
+    this.id();
+    const origin = this.facade.invitationOrigin();
+    return origin?.[0] === '/chats' ? 'Back to chat'
+      : origin?.[0] === '/notifications' ? 'Back to alerts'
+      : 'Back to rooms';
+  });
+
   readonly isCurrentUserOnStage = computed(() => {
     const uid = this.facade.currentUserId();
     return Boolean(uid && this.facade.speakers().some((s) => s.id === uid));

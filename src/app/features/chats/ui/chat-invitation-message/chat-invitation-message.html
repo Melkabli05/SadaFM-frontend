@@ -4,25 +4,29 @@
     <strong class="title" dir="auto">{{ title() }}</strong>
     <div class="details">
       <bdi>{{ language() }}</bdi>
-      @if (status() === 'available') {
-        <span class="live"><span aria-hidden="true"></span> Live now</span>
+      @if (displayStatus() === 'available') {
+        <span class="live"><span aria-hidden="true"></span> {{ returning() ? 'In this room' : 'Live now' }}</span>
       }
     </div>
   </div>
 </div>
-<div class="action" [class.is-pending]="status() === 'pending'">
+<div class="action" [class.is-pending]="displayStatus() === 'pending'">
   @if (actionLabel(); as label) {
     <app-button
-      [variant]="status() === 'available' ? 'primary' : 'text'"
-      size="compact"
+      [variant]="displayStatus() === 'available' ? 'primary' : 'text'"
+      [icon]="displayStatus() === 'available' ? 'headphones' : 'refresh'"
+      [loading]="opening()"
       (clicked)="activate($event)"
       >{{ label }}</app-button
     >
   }
+  @if (opening()) {
+    <span class="sr-only" role="status">{{ actionLabel() }}</span>
+  }
   <span
     class="status"
-    [class.sr-only]="status() === 'unknown'"
-    [attr.aria-live]="announceCheck() ? 'polite' : null"
+    [class.sr-only]="displayStatus() === 'unknown'"
+    [attr.aria-live]="announceCheck() || opening() || navigationFailed() ? 'polite' : null"
     aria-atomic="true"
   >
     @for (view of [statusPresentation()]; track view.status) {
@@ -31,5 +35,8 @@
       }
     }
   </span>
+  @if (navigationFailed() && !opening()) {
+    <span class="navigation-error" role="status">Couldn’t open the room.</span>
+  }
   <ng-content select="[invitationMetadata]" />
 </div>

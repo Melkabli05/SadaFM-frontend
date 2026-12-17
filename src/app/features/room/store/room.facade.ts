@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import {
   computed,
   DestroyRef,
@@ -111,6 +112,7 @@ export class RoomFacade {
   private readonly engagementContentCatalog = inject(EngagementContentCatalog);
   private readonly profilePreviews = inject(ProfilePreviewService);
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
   private readonly toast = inject(ToastNotifier);
   private readonly destroyRef = inject(DestroyRef);
   private readonly titleStrategy = inject(AppTitleStrategy);
@@ -155,6 +157,10 @@ export class RoomFacade {
   readonly roomError: Signal<string | null> = this.roomStore.roomError;
   readonly connectionState = this.roomStore.connectionState;
   /** True when the join failed because the host removed this user: retrying cannot work. */
+  readonly roomJoinUnavailable = computed(() => {
+    const state = this.connectionState();
+    return state.status === 'error' && !!state.unavailableRoomId;
+  });
   readonly roomRemoved: Signal<boolean> = computed(
     (): boolean => this.roomStore.connectionState().status === 'kicked',
   );
@@ -316,7 +322,8 @@ export class RoomFacade {
         untracked(() => {
           this.leavingRoomState.set(true);
           this.toast.show(state.message || 'Room closed.');
-          void this.router.navigate(['/rooms']);
+          if (state.unavailableRoomId && this.invitationOrigin()) this.backFromJoin();
+          else void this.router.navigate(['/rooms']);
         });
       }
     });
@@ -413,6 +420,7 @@ export class RoomFacade {
   }
 
   retryJoin(roomId: string): void {
+    if (this.roomStore.roomLoading()) return;
     this.leavingRoomState.set(false);
     this.roomStore.enterRoom(roomId);
   }
@@ -429,6 +437,24 @@ export class RoomFacade {
       topic: this.stageStore.room()?.topic ?? '',
       maxStageSeats: this.stageStore.effectiveMaxSeats(),
     };
+  }
+
+  readonly invitationOrigin = (): readonly string[] | null => {
+    const state = this.location.getState();
+    if (!state || typeof state !== 'object') return null;
+    if ('roomInviteConversationId' in state && typeof state.roomInviteConversationId === 'string' &&
+        state.roomInviteConversationId.trim()) {
+      return ['/chats', state.roomInviteConversationId];
+    }
+    return 'roomInviteFromAlerts' in state && state.roomInviteFromAlerts === true
+      ? ['/notifications']
+      : null;
+  };
+
+  backFromJoin(): void {
+    const origin = this.invitationOrigin();
+    if (origin) void this.router.navigate(origin, { replaceUrl: true });
+    else void this.router.navigate(['/rooms']);
   }
 
   navigateTo(path: string): void {

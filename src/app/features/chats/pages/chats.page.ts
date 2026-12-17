@@ -623,6 +623,10 @@ export class ChatsPage {
     source: this.storeThreadScope,
     computation: (): { roomId: string; attempt: number } | null => null,
   });
+  readonly invitationNavigation = linkedSignal({
+    source: this.storeThreadScope,
+    computation: (): { roomId: string; pending: boolean } | null => null,
+  });
   private readonly availabilityParams = computed(() => {
     const scope = this.storeThreadScope();
     if (!scope || !this.supportBrowser || this.offline() || !this.pageVisible() || !this.log()) return undefined;
@@ -2073,13 +2077,33 @@ export class ChatsPage {
     }
   }
 
-  actOnInvitedRoom(roomId: string): void {
-    if (this.offline() || !this.invitationRoomIds().includes(roomId)) return;
+  async actOnInvitedRoom(roomId: string): Promise<void> {
+    const scope = this.storeThreadScope();
+    if (!scope || this.invitationNavigation()?.pending || !this.invitationRoomIds().includes(roomId)) return;
     const status = this.invitationStatuses().get(roomId);
-    if (status === 'available') {
-      void this.router.navigate(['/room', roomId]);
-    } else if (!status || status === 'unknown') {
-      this.invitationCheck.update((previous) => ({ roomId, attempt: (previous?.attempt ?? 0) + 1 }));
+    const returning = this.app.activeRoomId() === roomId;
+    if (!returning && this.offline()) return;
+    if (!returning && status !== 'available') {
+      if (!status || status === 'unknown') {
+        this.invitationCheck.update((previous) => ({ roomId, attempt: (previous?.attempt ?? 0) + 1 }));
+      }
+      return;
+    }
+
+    const pending = { roomId, pending: true };
+    this.invitationNavigation.set(pending);
+    try {
+      if (await this.router.navigate(['/room', roomId], {
+        state: { roomInviteConversationId: scope.conversation },
+      })) {
+        if (!this.destroyRef.destroyed && this.invitationNavigation() === pending) this.invitationNavigation.set(null);
+        return;
+      }
+    } catch {
+      // A failed route load should leave the invitation usable, without losing the conversation.
+    }
+    if (!this.destroyRef.destroyed && this.invitationNavigation() === pending) {
+      this.invitationNavigation.set({ roomId, pending: false });
     }
   }
 

@@ -564,6 +564,29 @@ describe('room session', () => {
     http.verify();
   });
 
+  it('returns to an admitted room without a second join when audio failed', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideNoopAuthForTests(), provideRouter([])],
+    });
+    const store = TestBed.inject(LiveRoomStore);
+    const http = TestBed.inject(HttpTestingController);
+    const connect = vi.spyOn(store.audio, 'connectSession').mockImplementation((_session, done) => done?.(false));
+    const entered = vi.fn();
+    store.enterRoom(room.id, entered);
+    await vi.waitFor(() => http.expectOne(base + '/participants/join').flush(session));
+    expect(entered).toHaveBeenCalledWith(true);
+    expect(store.roomId()).toBe(room.id);
+    expect(store.roomError()).toContain('Retry audio');
+
+    const returned = vi.fn();
+    store.enterRoom(room.id, returned);
+    expect(returned).toHaveBeenCalledWith(true);
+    expect(connect).toHaveBeenCalledOnce();
+    http.expectNone(base + '/participants/join');
+    expect(store.roomError()).toContain('Retry audio');
+    http.verify();
+  });
+
   it('tracks speaker reconnecting events, host-muted microphone feedback, and kicked status', async () => {
     let listener!: LiveKitListener;
     const connector = vi.fn(async (_url, _token, _opts, events: LiveKitListener) => {

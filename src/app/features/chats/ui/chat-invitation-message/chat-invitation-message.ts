@@ -29,7 +29,7 @@ const STATUS_TEXT: Record<RoomInvitationStatus, string> = {
     role: 'group',
     'aria-label': 'Room invitation',
     tabindex: '-1',
-    '[attr.data-state]': 'status()',
+    '[attr.data-state]': 'displayStatus()',
   },
 })
 export class ChatInvitationMessage {
@@ -37,6 +37,10 @@ export class ChatInvitationMessage {
   readonly language = input.required<string>();
   readonly status = input.required<RoomInvitationStatus>();
   readonly returning = input(false);
+  readonly switching = input(false);
+  readonly opening = input(false);
+  readonly navigationFailed = input(false);
+  readonly displayStatus = computed(() => this.returning() || this.opening() ? 'available' : this.status());
   readonly announceCheck = input(false);
   readonly action = output<void>();
 
@@ -45,7 +49,7 @@ export class ChatInvitationMessage {
     RoomInvitationStatus,
     { status: RoomInvitationStatus; text: string; changed: boolean }
   >({
-    source: this.status,
+    source: this.displayStatus,
     computation: (status, previous) => ({
       status,
       text: STATUS_TEXT[status],
@@ -53,9 +57,10 @@ export class ChatInvitationMessage {
     }),
   });
   readonly actionLabel = computed(() => {
-    switch (this.status()) {
+    if (this.opening()) return this.returning() ? 'Opening room…' : 'Joining room…';
+    switch (this.displayStatus()) {
       case 'available':
-        return this.returning() ? 'Return to room' : 'Join room';
+        return this.returning() ? 'Return to room' : this.switching() ? 'Switch rooms' : 'Join room';
       case 'unknown':
         return 'Check room';
       default:
@@ -64,8 +69,9 @@ export class ChatInvitationMessage {
   });
 
   activate(event: MouseEvent): void {
-    if (this.status() === 'unknown' && event.detail === 0) {
-      // The Check button is replaced by a status while the stream reconnects.
+    if (this.opening()) return;
+    if (event.detail === 0) {
+      // Keep keyboard focus within the card when its action becomes unavailable.
       this.host.nativeElement.focus({ preventScroll: true });
     }
     this.action.emit();

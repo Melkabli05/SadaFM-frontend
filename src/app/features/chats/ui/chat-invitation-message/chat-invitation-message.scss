@@ -114,3 +114,9 @@
     opacity: 1;
   }
 }
+
+.navigation-error {
+  color: var(--mat-sys-error);
+  flex-basis: 100%;
+  font: var(--mat-sys-body-small);
+}

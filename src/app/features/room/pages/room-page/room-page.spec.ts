@@ -1,3 +1,5 @@
+import { OverlayContainer } from '@angular/cdk/overlay';
+import { Location } from '@angular/common';
 import { httpErrorInterceptor } from '../../../../core/http/http-error.interceptor';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -53,10 +55,9 @@ describe('RoomPage', () => {
         ),
         LiveRoomStore,
         { provide: ToastNotifier, useValue: toastSpy },
-        { provide: MatDialog, useValue: dialogSpy },
         { provide: EngagementGamificationApi, useValue: { getMyProgress: () => EMPTY } },
       ],
-    }).compileComponents();
+    }).overrideProvider(MatDialog, { useValue: dialogSpy }).compileComponents();
     TestBed.inject(LiveRoomStore).rememberRoom(null);
   });
 
@@ -196,10 +197,15 @@ describe('RoomPage', () => {
 
   it('closes the host room only after confirmation and keeps it open on backend failure', async () => {
     const { fixture, store, http, base, header } = await joinForHeaderAction('HOST');
-    expect(header.querySelector('#editRoomBtn')).not.toBeNull();
+    const more = header.querySelector<HTMLButtonElement>('#roomMoreBtn');
+    expect(more).not.toBeNull();
+    const overlay = TestBed.inject(OverlayContainer).getContainerElement();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const chooseEndRoom = () => {
-      header.querySelector<HTMLButtonElement>('#endRoomBtn')!.click();
+      more?.click();
+      fixture.detectChanges();
+      expect(overlay.querySelector('#editRoomMenuItem')).not.toBeNull();
+      overlay.querySelector<HTMLButtonElement>('#roomEndMenuItem')!.click();
       fixture.detectChanges();
     };
     dialogSpy.open.mockReturnValueOnce({ afterClosed: () => from(Promise.resolve(false)) });
@@ -313,7 +319,6 @@ describe('RoomPage', () => {
           },
         },
         { provide: ToastNotifier, useValue: toastSpy },
-        { provide: MatDialog, useValue: dialogSpy },
       ],
     }).compileComponents();
 
@@ -405,6 +410,53 @@ describe('RoomPage', () => {
       ).toBe(false),
     );
     expect(toastSpy.show).not.toHaveBeenCalled();
+    http.verify();
+  });
+
+  it.each([
+    [{ roomInviteConversationId: 'conversation-1' }, ['/chats', 'conversation-1'], 'Back to chat'],
+    [{ roomInviteFromAlerts: true }, ['/notifications'], 'Back to alerts'],
+  ] as const)('returns to the invitation origin after a failed join', async (state, target, label) => {
+    const fixture = TestBed.createComponent(RoomPage);
+    const http = TestBed.inject(HttpTestingController);
+    vi.spyOn(TestBed.inject(Location), 'getState').mockReturnValue(state);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture.componentRef.setInput('id', 'broken-room');
+    fixture.detectChanges();
+
+    const join = await vi.waitFor(() => http.expectOne({
+      method: 'POST', url: '/api/v1/voice-rooms/broken-room/participants/join',
+    }));
+    join.flush({}, { status: 503, statusText: 'Unavailable' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const buttons = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'));
+    const back = buttons.find((button) => button.textContent?.includes(label));
+    expect(back).toBeTruthy();
+    back?.click();
+    expect(navigate).toHaveBeenCalledWith(target, { replaceUrl: true });
+    http.verify();
+  });
+
+  it('returns to chat when a confirmed invitation ends before admission', async () => {
+    const fixture = TestBed.createComponent(RoomPage);
+    const http = TestBed.inject(HttpTestingController);
+    vi.spyOn(TestBed.inject(Location), 'getState').mockReturnValue({
+      roomInviteConversationId: 'conversation-1',
+    });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture.componentRef.setInput('id', 'expired-room');
+    fixture.detectChanges();
+
+    const join = await vi.waitFor(() => http.expectOne({
+      method: 'POST', url: '/api/v1/voice-rooms/expired-room/participants/join',
+    }));
+    join.flush({}, { status: 404, statusText: 'Not Found' });
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(['/chats', 'conversation-1'], {
+      replaceUrl: true,
+    }));
+    expect(toastSpy.show).toHaveBeenCalled();
     http.verify();
   });
 
@@ -748,7 +800,6 @@ describe('RoomPage', () => {
           },
         },
         { provide: ToastNotifier, useValue: toastSpy },
-        { provide: MatDialog, useValue: dialogSpy },
       ],
     }).compileComponents();
 

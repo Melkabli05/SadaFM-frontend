@@ -746,7 +746,10 @@
                                 [title]="invitation.title"
                                 [language]="invitationLanguage(invitation.targetLanguage)"
                                 [status]="msg.delivery !== 'sent' ? 'pending' : offline() ? 'offline' : invitationStatuses().get(invitation.roomId) ?? 'unknown'"
-                                [returning]="app.activeRoomId() === invitation.roomId"
+                                [returning]="msg.delivery === 'sent' && app.activeRoomId() === invitation.roomId"
+                                [switching]="!!app.activeRoomId() && app.activeRoomId() !== invitation.roomId"
+                                [opening]="invitationNavigation()?.roomId === invitation.roomId && invitationNavigation()?.pending === true"
+                                [navigationFailed]="invitationNavigation()?.roomId === invitation.roomId && invitationNavigation()?.pending === false"
                                 [announceCheck]="invitationCheck()?.roomId === invitation.roomId"
                                 (action)="actOnInvitedRoom(invitation.roomId)"
                               >

@@ -56,6 +56,39 @@ describe('ChatInvitationMessage', () => {
     expect(button()).toBeNull();
   });
 
+  it('keeps returning available without waiting for the feed', () => {
+    const { fixture, host, button } = render('checking');
+    fixture.componentRef.setInput('returning', true);
+    fixture.detectChanges();
+    expect(host.textContent).toContain('In this room');
+    expect(button()?.textContent).toContain('Return to room');
+  });
+
+  it('uses explicit switch copy and ignores activation while opening', () => {
+    const { fixture, host, button } = render('available');
+    const action = vi.fn();
+    fixture.componentInstance.action.subscribe(action);
+    fixture.componentRef.setInput('switching', true);
+    fixture.detectChanges();
+    expect(button()?.textContent).toContain('Switch rooms');
+
+    fixture.componentRef.setInput('opening', true);
+    fixture.componentRef.setInput('status', 'checking');
+    fixture.detectChanges();
+    expect(button()?.disabled).toBe(true);
+    expect(button()?.textContent).toContain('Joining room…');
+    expect(host.querySelector('[role=status]')?.textContent).toContain('Joining room…');
+    button()?.click();
+    expect(action).not.toHaveBeenCalled();
+
+    fixture.componentRef.setInput('opening', false);
+    fixture.componentRef.setInput('status', 'available');
+    fixture.componentRef.setInput('navigationFailed', true);
+    fixture.detectChanges();
+    expect(button()?.disabled).toBe(false);
+    expect(host.textContent).toContain('Couldn’t open the room.');
+  });
+
   it.each(['offline', 'pending'] as const)('does not offer an action while %s', (status) => {
     expect(render(status).button()).toBeNull();
   });
