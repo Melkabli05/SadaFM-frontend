@@ -1,6 +1,5 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
@@ -54,7 +53,6 @@ const ANIMATED_FORMAT = /\.gif$/i;
 @Component({
   selector: 'app-chat-gif-media',
   imports: [MatIconModule],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './chat-gif-media.html',
   styleUrl: './chat-gif-media.scss',
 })

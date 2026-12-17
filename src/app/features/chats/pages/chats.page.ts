@@ -2,7 +2,6 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { DOCUMENT, DatePipe, NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import { httpResource } from '@angular/common/http';
 import {
-  ChangeDetectionStrategy,
   Component,
   ElementRef,
   LOCALE_ID,
@@ -199,7 +198,6 @@ interface EditSession {
     './chats.thread.scss',
     './chats.mobile.scss',
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(window:online)': 'updateConnectivity()',
     '(window:offline)': 'updateConnectivity()',
@@ -348,6 +346,17 @@ export class ChatsPage {
       ),
   );
   private readonly messageByKey = computed(() => new Map(this.renderedMessages().map((message) => [message.key, message])));
+  readonly quotePreviews = computed(() => {
+    const previews = new Map<string, ReturnType<ChatsPage['quotePreview']>>();
+    for (const { key, reply } of this.renderedMessages()) {
+      if (reply) previews.set(key, this.quotePreview(reply));
+    }
+    return previews;
+  });
+  readonly draftQuotePreview = computed(() => {
+    const reply = this.store.replyDraft();
+    return reply ? this.quotePreview(reply) : null;
+  });
   readonly selectedMessageActions = signal<string | null>(null);
 
   readonly loadVoiceRecording = (conversationId: string, messageId: string, signal: AbortSignal) =>
@@ -489,10 +498,19 @@ export class ChatsPage {
       this.store.activeStatus() === 'ACTIVE'
     );
   });
-  isMuted(detail: Partial<ConversationMute> | null): boolean {
-    return detail?.mutedIndefinitely === true || Date.parse(detail?.mutedUntil ?? '') > this.now();
+  private isMuted(detail: Partial<ConversationMute> | null, now: number): boolean {
+    return detail?.mutedIndefinitely === true || Date.parse(detail?.mutedUntil ?? '') > now;
   }
-  readonly conversationMuted = computed(() => this.isMuted(this.store.activeDetails()));
+
+  readonly mutedConversations = computed(() => {
+    const now = this.now();
+    const ids = new Set<string>();
+    for (const row of this.store.inbox()) {
+      if (this.isMuted(row, now)) ids.add(row.conversationId);
+    }
+    return ids;
+  });
+  readonly conversationMuted = computed(() => this.isMuted(this.store.activeDetails(), this.now()));
   readonly blocking = signal(false);
   readonly blockTarget = computed(() => {
     const conversation = this.id();
@@ -517,6 +535,10 @@ export class ChatsPage {
   readonly deciding = signal(false);
   readonly reportNotice = signal('');
   private readonly messageDeleteFailure = signal<MessageDeleteFailure | null>(null);
+  readonly scopedDeleteFailure = computed(() => {
+    const failure = this.messageDeleteFailure();
+    return failure && this.mutationScopeCurrent(failure.target) ? failure : null;
+  });
   readonly copyConfirmed = signal(false);
   private copyFeedbackTimer: ReturnType<typeof setTimeout> | undefined;
   private copyAttempt = 0;
@@ -599,7 +621,7 @@ export class ChatsPage {
       map((available) => ({ scope: params, available })),
     ),
   });
-  private readonly invitationStatuses = computed(() => {
+  readonly invitationStatuses = computed(() => {
     const scope = this.availabilityParams();
     const result = this.invitationAvailability.hasValue() ? this.invitationAvailability.value() : undefined;
     if (!scope || result?.scope !== scope || result.available === null) return new Map<string, 'available' | 'unavailable'>();
@@ -1282,7 +1304,7 @@ export class ChatsPage {
       this.store.selectReplyContext(null);
       this.store.open(null);
       this.store.clearWatch();
-      if (this.stream.streamHealthy())
+      if (watchRequested && this.stream.streamHealthy())
         this.stream.command<void>({ operation: 'UNWATCH' });
     });
   }
@@ -1791,14 +1813,18 @@ export class ChatsPage {
     return true;
   }
 
-  replySender(reply: ChatReply): string {
-    if (!reply.available || !reply.senderId) return 'Earlier message';
-    if (reply.senderId === this.store.accountId()) return 'You';
-    return this.threadParticipant()?.displayName || 'Other participant';
-  }
-
-  isOriginalDeleted(reply: ChatReply): boolean {
-    return this.deletedOriginals().has(reply.messageId);
+  private quotePreview(reply: ChatReply): { sender: string; text: string; available: boolean } {
+    const deleted = this.deletedOriginals().has(reply.messageId);
+    const sender = !reply.available || !reply.senderId
+      ? 'Earlier message'
+      : reply.senderId === this.store.accountId()
+        ? 'You'
+        : this.threadParticipant()?.displayName || 'Other participant';
+    return {
+      sender,
+      text: deleted ? 'Original message deleted' : this.replyText(reply),
+      available: reply.available && !deleted,
+    };
   }
 
   revealMessageActions(event: MouseEvent, key: string): void {
@@ -1811,8 +1837,7 @@ export class ChatsPage {
     this.selectedMessageActions.set(key);
   }
 
-  replyText(reply: ChatReply): string {
-    if (this.isOriginalDeleted(reply)) return 'Original message deleted';
+  private replyText(reply: ChatReply): string {
     if (!reply.available) return 'Original message unavailable';
     if (reply.kind === 'GIF') return 'GIF';
     if (reply.kind === 'VOICE') return 'Voice message';
@@ -2019,12 +2044,8 @@ export class ChatsPage {
     }
   }
 
-  roomAvailability(roomId: string): 'available' | 'unavailable' | 'unknown' {
-    return this.invitationStatuses().get(roomId) ?? 'unknown';
-  }
-
   openInvitedRoom(roomId: string): void {
-    if (!this.offline() && this.roomAvailability(roomId) !== 'unavailable') {
+    if (!this.offline() && this.invitationStatuses().get(roomId) !== 'unavailable') {
       void this.router.navigate(['/room', roomId]);
     }
   }
@@ -2514,7 +2535,7 @@ export class ChatsPage {
       this.doc.getSelection()?.isCollapsed !== false &&
       !this.hasReadOverlay()
     ) {
-      const current = this.renderedMessages().find((row) => row.key === hold.swipe?.message.key);
+      const current = this.messageByKey().get(hold.swipe.message.key);
       // Do not open the software keyboard inside a touch gesture.
       if (current) this.selectReply(current);
     }
@@ -2733,13 +2754,6 @@ export class ChatsPage {
     } catch {
       finish();
     }
-  }
-
-  deleteFailureFor(message: ChatItem): MessageDeleteFailure | null {
-    const failure = this.messageDeleteFailure();
-    return failure && message.id && !message.deletedAt &&
-      failure.target.message === message.id && this.mutationScopeCurrent(failure.target)
-      ? failure : null;
   }
 
   retryMessageDeletion(failure: MessageDeleteFailure): void {

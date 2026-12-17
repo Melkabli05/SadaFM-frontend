@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, type Signal } from '@angular/core';
+import { Component, inject, type Signal } from '@angular/core';
 import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -49,7 +49,6 @@ export const MESSAGE_ACTIONS = {
 @Component({
   selector: 'app-message-actions-sheet',
   imports: [MatButtonModule, MatIconModule],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './message-actions.html',
   styleUrl: './message-actions.scss',
 })

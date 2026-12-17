@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   DestroyRef,
   TemplateRef,
@@ -21,7 +20,6 @@ export type ChatRoomInviteState =
 @Component({
   selector: 'app-chat-room-invite',
   imports: [MatButtonModule, MatIconModule, MatDialogModule],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './chat-room-invite.html',
   styleUrl: './chat-room-invite.scss',
 })

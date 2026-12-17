@@ -3,7 +3,7 @@ import {
   debounced,
   effect,
   inject,
-  Injectable,
+  Service,
   linkedSignal,
   signal,
 } from '@angular/core';
@@ -24,7 +24,7 @@ const FRESH_FOR_MS = 20_000;
 export const RECIPIENT_FOLLOWING_LIMIT = 12;
 
 /** Keep one small list and one in-flight read per signed-in account, independent of the dialog. */
-@Injectable({ providedIn: 'root' })
+@Service()
 export class ChatRecipientSuggestions {
   private readonly identity = inject(IdentityStore);
   private readonly requestedAccount = signal<string | undefined>(undefined);

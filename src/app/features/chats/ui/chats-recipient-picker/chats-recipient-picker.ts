@@ -1,6 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   ElementRef,
@@ -20,7 +19,6 @@ import type { PickerRecipient } from '../../data-access/chat-recipient-suggestio
 
 @Component({
   selector: 'app-chats-recipient-picker',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DialogHeader,
     EmptyState,

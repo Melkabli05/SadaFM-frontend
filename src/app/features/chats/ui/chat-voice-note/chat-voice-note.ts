@@ -1,10 +1,9 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, input } from '@angular/core';
+import { Component, DestroyRef, inject, input } from '@angular/core';
 import { VoicePlayer } from '../../../../shared/ui/voice-message/voice-player';
 
 @Component({
   selector: 'app-chat-voice-note',
   imports: [VoicePlayer],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './chat-voice-note.html',
   styleUrl: './chat-voice-note.scss',
 })

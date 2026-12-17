@@ -2,7 +2,6 @@ import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { EnvironmentInjector, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ChatItem } from '../data-access/chats.store';
 import type { CommandResult } from '../data-access/chat-socket.service';
 import { ChatsPage } from './chats.page';
 
@@ -15,9 +14,9 @@ type DeleteScope = 'for-me' | 'for-everyone';
 
 describe('ChatsPage message delete recovery', () => {
   const target = { account: 'account', conversation: 'thread', message: 'message' };
-  const row = { id: target.message } as ChatItem;
   let complete: (result: CommandResult<void>) => void;
   let page: ChatsPage;
+  let failure: ReturnType<typeof signal<Parameters<ChatsPage['retryMessageDeletion']>[0] | null>>;
   let deleteMessage: ReturnType<typeof vi.fn>;
   let acceptMessageDeletion: ReturnType<typeof vi.fn>;
   let onSync: ReturnType<typeof vi.fn>;
@@ -53,10 +52,11 @@ describe('ChatsPage message delete recovery', () => {
       },
     );
     const deletingMessage = signal(false);
+    failure = signal(null);
     page = Object.assign(Object.create(ChatsPage.prototype), {
       id: thread,
       deletingMessage,
-      messageDeleteFailure: signal(null),
+      messageDeleteFailure: failure,
       canRetryMessageDeletion: () => socketReady() && !deletingMessage(),
       api: { deleteMessage },
       destroyRef: { destroyed: false },
@@ -75,11 +75,11 @@ describe('ChatsPage message delete recovery', () => {
     start('for-me');
     fail(HttpStatusCode.ServiceUnavailable);
 
-    const failed = page.deleteFailureFor(row);
+    const failed = failure();
     expect(failed?.retryable).toBe(true);
     expect(acceptMessageDeletion).not.toHaveBeenCalled();
     expect(onSync).not.toHaveBeenCalled();
-    expect(page.deleteFailureFor({ id: 'another' } as ChatItem)).toBeNull();
+    expect(failed?.target).toEqual(target);
     expect(announce).toHaveBeenCalledTimes(1);
 
     socketReady.set(false);
@@ -92,14 +92,14 @@ describe('ChatsPage message delete recovery', () => {
     expect(acceptMessageDeletion).not.toHaveBeenCalled();
     complete({ ok: true, value: undefined });
     expect(acceptMessageDeletion).toHaveBeenCalledWith('account', 'thread', 'message', 'for-me', true);
-    expect(page.deleteFailureFor(row)).toBeNull();
+    expect(failure()).toBeNull();
   });
 
   it('reconciles a terminal rejection without offering to retry', () => {
     start('for-everyone');
     fail(HttpStatusCode.Forbidden);
 
-    const failed = page.deleteFailureFor(row);
+    const failed = failure();
     expect(failed?.retryable).toBe(false);
     expect(onSync).toHaveBeenCalledWith({ revalidateHistory: true });
     page.retryMessageDeletion(failed!);
@@ -111,7 +111,7 @@ describe('ChatsPage message delete recovery', () => {
     socketReady.set(false);
     start('for-everyone');
     expect(deleteMessage).not.toHaveBeenCalled();
-    expect(page.deleteFailureFor(row)?.retryable).toBe(true);
+    expect(failure()?.retryable).toBe(true);
   });
 
   it('ignores acknowledgments from a previous account or chat', () => {
@@ -119,7 +119,7 @@ describe('ChatsPage message delete recovery', () => {
     account.set('new-account');
     fail(HttpStatusCode.ServiceUnavailable);
     expect(announce).not.toHaveBeenCalled();
-    expect(page.deleteFailureFor(row)).toBeNull();
+    expect(failure()).toBeNull();
 
     account.set(target.account);
     start('for-everyone');

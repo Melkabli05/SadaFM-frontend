@@ -233,7 +233,7 @@
                           >{{ stamp.label }}</time
                         >
                       }
-                      @if (isMuted(row) && preview?.kind !== 'restricted') {
+                      @if (mutedConversations().has(row.conversationId) && preview?.kind !== 'restricted') {
                         <mat-icon class="inbox-muted" aria-hidden="true"
                           >notifications_off</mat-icon
                         >
@@ -516,6 +516,7 @@
                 }
               }
               <ol class="messages">
+                @let failure = scopedDeleteFailure();
                 @for (row of messageRows(); track row.message.key) {
                   @let msg = row.message;
                   @let own = msg.senderId === store.accountId();
@@ -583,22 +584,23 @@
                       <div class="message-content">
                         <ng-template #quotedMessage>
                           @if (msg.reply; as quote) {
-                            @if (quote.available && !isOriginalDeleted(quote)) {
+                            @let preview = quotePreviews().get(msg.key);
+                            @if (preview?.available) {
                               <button
                                 type="button"
                                 class="quote-preview"
                                 [attr.data-quote-key]="msg.key"
                                 [attr.aria-label]="
-                                  'Go to original message from ' + replySender(quote)
+                                  'Go to original message from ' + preview.sender
                                 "
                                 (click)="goToReply(quote, msg.key)"
                               >
-                                <bdi>{{ replySender(quote) }}</bdi>
-                                <span dir="auto">{{ replyText(quote) }}</span>
+                                <bdi>{{ preview.sender }}</bdi>
+                                <span dir="auto">{{ preview?.text }}</span>
                               </button>
                             } @else {
                               <div class="quote-preview quote-unavailable">
-                                {{ replyText(quote) }}
+                                {{ preview?.text }}
                               </div>
                             }
                           }
@@ -661,7 +663,7 @@
                               <ng-container [ngTemplateOutlet]="quotedMessage" />
                             }
                             @if (msg.invitation; as invitation) {
-                              @let status = roomAvailability(invitation.roomId);
+                              @let status = (invitationStatuses().get(invitation.roomId) ?? 'unknown');
                               <div #roomInvitationCard [attr.data-room-id]="invitation.roomId">
                                 <div class="invitation-label">
                                   <mat-icon aria-hidden="true">headphones</mat-icon>
@@ -839,7 +841,7 @@
                         }
                       </ul>
                     }
-                    @if (deleteFailureFor(msg); as failure) {
+                    @if (failure && failure.target.message === msg.id && !msg.deletedAt) {
                       <div class="delete-notice">
                         <span>{{ failure.retryable ? 'Couldn’t delete' : 'Message couldn’t be deleted' }}</span>
                         @if (failure.retryable) {
@@ -930,16 +932,8 @@
                   [charCountThreshold]="maxLength - 100"
                   [value]="composerText()"
                   [contextLabel]="editMessage() ? null : 'Replying to'"
-                  [contextTarget]="
-                    editMessage()
-                      ? 'Editing message'
-                      : store.replyDraft()
-                        ? replySender(store.replyDraft()!)
-                        : null
-                  "
-                  [contextDescription]="
-                    !editMessage() && store.replyDraft() ? replyText(store.replyDraft()!) : null
-                  "
+                  [contextTarget]="editMessage() ? 'Editing message' : draftQuotePreview()?.sender ?? null"
+                  [contextDescription]="editMessage() ? null : draftQuotePreview()?.text ?? null"
                   [contextIcon]="editMessage() ? 'edit' : 'reply'"
                   [contextDismissAriaLabel]="editMessage() ? 'Cancel edit' : 'Cancel reply'"
                   (contextDismiss)="dismissComposerContext()"
