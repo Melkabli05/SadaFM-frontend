@@ -2,6 +2,7 @@ import { NgClass, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MatMenu, MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
 
@@ -45,7 +46,7 @@ type MatButtonAppearance = 'filled' | 'tonal' | 'outlined' | 'text';
  */
 @Component({
   selector: 'app-button',
-  imports: [NgClass, NgTemplateOutlet, MatButtonModule, MatIconModule, MatProgressSpinnerModule, RouterLink],
+  imports: [NgClass, NgTemplateOutlet, MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatMenuModule, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[class.is-compact]': "size() === 'compact'",
@@ -65,6 +66,7 @@ export class AppButton {
   readonly target = input<AppButtonLinkTarget>('_self');
   readonly rel = input<string | null>(null);
   readonly iconOnly = input(false);
+  readonly menu = input<MatMenu | null>(null);
   /** Material icon name; omit for a label-only button. */
   readonly icon = input<string | null>(null);
   readonly iconPosition = input<AppButtonIconPosition>('start');
