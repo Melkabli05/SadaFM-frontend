@@ -16,6 +16,12 @@
   white-space: nowrap;
 }
 
+:host(.is-icon-only) .app-button {
+  inline-size: var(--touch-min);
+  block-size: var(--button-height);
+  padding-inline: 0;
+}
+
 .app-button-label {
   display: inline-flex;
   align-items: center;
