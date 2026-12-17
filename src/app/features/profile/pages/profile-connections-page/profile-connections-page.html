@@ -12,6 +12,8 @@
       @if (!isBlocks()) {
         <app-segmented-control
           class="connections-tabs"
+          [fullWidth]="true"
+          [slidingIndicator]="true"
           ariaLabel="Connection lists"
           [options]="connectionTabs()"
           [value]="activeList()"
