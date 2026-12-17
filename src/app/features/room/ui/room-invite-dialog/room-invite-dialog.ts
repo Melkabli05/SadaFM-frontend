@@ -24,6 +24,7 @@ import { SearchField } from '../../../../shared/ui/search-field/search-field';
 import { SectionHeader } from '../../../../shared/ui/section-header/section-header';
 import { UserListItem } from '../../../../shared/ui/user-list-item/user-list-item';
 import { VoiceRoomApi } from '../../data-access/voice-room-api';
+import type { RoomInviteSuggestions } from '../../services/room-invite-suggestions';
 
 export interface RoomInviteDialogData {
   readonly roomId: string;
@@ -35,13 +36,13 @@ export interface RoomInviteDialogData {
   readonly excludedUserIds: ReadonlySet<string>;
   /** Confirmed sends owned by this room page, not by an individual picker instance. */
   readonly confirmedInvites: WritableSignal<ReadonlyMap<string, UserSummaryResponse>>;
+  readonly suggestions: RoomInviteSuggestions;
   readonly onCopyLink: () => void;
   readonly onShareLink: () => void;
 }
 
 const MIN_SEARCH_LENGTH = 2;
 const SEARCH_DEBOUNCE_MS = 300;
-const SUGGESTION_PAGE_SIZE = 30;
 
 /**
  * Invite people into the live room: copy/share the room link, or send a
@@ -68,7 +69,7 @@ const SUGGESTION_PAGE_SIZE = 30;
   ],
   templateUrl: './room-invite-dialog.html',
   styleUrl: './room-invite-dialog.scss',
-  host: { '(window:focus)': 'refreshEligibility()' },
+  host: { '(window:focus)': 'refreshOnFocus()' },
 })
 export class RoomInviteDialog {
   private readonly destroyRef = inject(DestroyRef);
@@ -77,6 +78,9 @@ export class RoomInviteDialog {
   private readonly toast = inject(ToastNotifier);
 
   readonly data = inject<RoomInviteDialogData>(MAT_DIALOG_DATA);
+  private readonly inScope = computed(() =>
+    this.data.suggestions.matches(this.data.roomId, this.data.currentUserId),
+  );
   readonly query = signal('');
   readonly pendingUserIds = signal<ReadonlySet<string>>(new Set());
   private readonly confirmedInvites = this.data.confirmedInvites;
@@ -92,20 +96,11 @@ export class RoomInviteDialog {
     this.debouncedQuery.hasValue() ? this.debouncedQuery.value() : '',
   );
   private readonly search = this.usersApi.searchResource(() => {
+    if (!this.inScope()) return undefined;
     const query = this.normalizedQuery();
     const settled = this.settledQuery();
     return query.length >= MIN_SEARCH_LENGTH && query === settled ? settled : undefined;
   });
-  private readonly following = this.usersApi.connectionsResource(() =>
-    this.data.currentUserId
-      ? {
-          userId: this.data.currentUserId,
-          list: 'following' as const,
-          page: 0,
-          size: SUGGESTION_PAGE_SIZE,
-        }
-      : undefined,
-  );
   readonly queryLength = computed(() => this.normalizedQuery().length);
   /** Empty search shows suggestions; 1 character asks for more; 2+ searches. */
   readonly showingSuggestions = computed(() => this.queryLength() === 0);
@@ -128,12 +123,13 @@ export class RoomInviteDialog {
     }
     return errorMessage(this.search.error(), "Couldn't search people. Try again.");
   });
-  readonly suggestionsLoading = computed(
-    () => this.following.status() === 'loading' || this.following.status() === 'reloading',
+  readonly cachedSuggestions = computed(() =>
+    this.inScope() ? this.data.suggestions.people() : undefined,
   );
+  readonly checkingSuggestions = computed(() => this.inScope() && this.data.suggestions.loading());
   readonly suggestionsError = computed(() =>
-    this.following.error()
-      ? errorMessage(this.following.error(), "Couldn't load suggestions. Try again.")
+    this.inScope() && this.data.suggestions.error()
+      ? "Couldn't check suggestions. Try again."
       : null,
   );
 
@@ -149,45 +145,48 @@ export class RoomInviteDialog {
     return this.inviteable(this.search.value());
   });
 
-  /** People the inviter follows, minus in-room, blocked and duplicates. */
-  readonly suggestedPeople = computed<readonly UserSummaryResponse[]>(() => {
-    if (!this.following.hasValue()) return [];
-    const value = this.following.value();
-    return this.inviteable(Array.isArray(value) ? value : value.content);
-  });
-
-  private readonly candidates = computed<readonly UserSummaryResponse[]>(() =>
-    this.showingSuggestions() ? this.suggestedPeople() : this.people(),
-  );
   private readonly eligibility = rxResource({
     params: () => {
-      const people = this.candidates();
+      if (!this.inScope() || this.showingSuggestions()) return undefined;
+      const people = this.people();
       return people.length ? people.map(({ id }) => id) : undefined;
     },
     stream: ({ params }) => this.roomApi.roomInviteCandidates(this.data.roomId, params),
   });
-  readonly eligibilityError = computed(() => !!this.eligibility.error());
+  readonly eligibilityError = computed(
+    () => !this.showingSuggestions() && !!this.eligibility.error(),
+  );
   readonly visiblePeople = computed(() => {
+    if (!this.inScope()) return [];
     const invited = this.confirmedInvites();
     const pinned = [...invited.values()].reverse();
-    if (this.eligibility.isLoading() || !this.eligibility.hasValue()) return pinned;
-    const eligible = new Set(this.eligibility.value());
+    let candidates: readonly UserSummaryResponse[];
+    if (this.showingSuggestions()) {
+      candidates = this.inviteable(this.cachedSuggestions() ?? []);
+    } else {
+      if (this.eligibility.isLoading() || !this.eligibility.hasValue()) return pinned;
+      const eligible = new Set(this.eligibility.value());
+      candidates = this.people().filter(({ id }) => eligible.has(id));
+    }
     const refused = this.refusedUserIds();
-    return [
-      ...pinned,
-      ...this.candidates().filter(
-        ({ id }) => eligible.has(id) && !refused.has(id) && !invited.has(id),
-      ),
-    ];
+    return [...pinned, ...candidates.filter(({ id }) => !refused.has(id) && !invited.has(id))];
   });
-  readonly listLoading = computed(
-    () =>
-      this.eligibility.isLoading() ||
-      (this.showingSuggestions() ? this.suggestionsLoading() : this.searchLoading()),
+  readonly listLoading = computed(() =>
+    this.showingSuggestions()
+      ? this.checkingSuggestions()
+      : this.eligibility.isLoading() || this.searchLoading(),
   );
 
+  refreshOnFocus(): void {
+    if (!this.inScope()) return;
+    if (this.showingSuggestions()) this.data.suggestions.refresh();
+    else this.eligibility.reload();
+  }
+
   refreshEligibility(): void {
-    this.eligibility.reload();
+    if (!this.inScope()) return;
+    if (this.showingSuggestions()) this.data.suggestions.refresh(true);
+    else this.eligibility.reload();
   }
 
   onQueryChange(value: string): void {
@@ -196,6 +195,8 @@ export class RoomInviteDialog {
 
   invite(person: UserSummaryResponse): void {
     if (
+      !this.inScope() ||
+      (this.showingSuggestions() && this.checkingSuggestions()) ||
       this.pendingUserIds().has(person.id) ||
       this.confirmedInvites().has(person.id) ||
       !this.visiblePeople().some(({ id }) => id === person.id)
@@ -221,6 +222,7 @@ export class RoomInviteDialog {
           this.pendingUserIds.update((ids) => this.withoutId(ids, person.id));
           if (error instanceof HttpErrorResponse && error.status === 403) {
             this.refusedUserIds.update((ids) => new Set(ids).add(person.id));
+            if (this.inScope()) this.data.suggestions.removeIneligible(person.id);
             const message = 'Can’t invite this person.';
             this.statusAnnouncement.set(message);
             this.toast.show(message);
@@ -231,11 +233,6 @@ export class RoomInviteDialog {
           this.statusAnnouncement.set(`Invite to ${person.displayName} failed. ${message}`);
         },
       });
-  }
-
-  retrySuggestions(): void {
-    this.following.reload();
-    this.refreshEligibility();
   }
 
   copyLink(): void {

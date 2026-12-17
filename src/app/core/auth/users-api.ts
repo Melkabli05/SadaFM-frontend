@@ -15,6 +15,13 @@ import type {
   UserSummaryResponse,
 } from './auth.models';
 
+interface ConnectionListRequest {
+  readonly userId: string;
+  readonly list: 'followers' | 'following' | 'blocks';
+  readonly page: number;
+  readonly size: number;
+}
+
 function dailyDiscoveryParams() {
   return { utcOffsetMinutes: -new Date().getTimezoneOffset() };
 }
@@ -128,31 +135,26 @@ export class UsersApi {
     return this.http.delete<void>(`${this.base}/${encodeURIComponent(userId)}/follow`);
   }
 
-  connectionsResource(
-    request: () =>
-      | {
-          readonly userId: string;
-          readonly list: 'followers' | 'following' | 'blocks';
-          readonly page: number;
-          readonly size: number;
-        }
-      | undefined,
-  ) {
+  connectionsResource(request: () => ConnectionListRequest | undefined) {
     return httpResource<FollowListResponse | UserSummaryResponse[]>(() => {
       const req = request();
-      if (!req) return undefined;
-      if (req.list === 'blocks') {
-        return {
-          url: `${this.base}/me/blocks`,
+      return req && this.connectionListRequest(req);
+    });
+  }
+
+  followingPage(userId: string, size: number): Observable<FollowListResponse | UserSummaryResponse[]> {
+    const { url, ...options } = this.connectionListRequest({ userId, list: 'following', page: 0, size });
+    return this.http.get<FollowListResponse | UserSummaryResponse[]>(url, options);
+  }
+
+  private connectionListRequest({ userId, list, page, size }: ConnectionListRequest) {
+    return list === 'blocks'
+      ? { url: `${this.base}/me/blocks`, transferCache: false }
+      : {
+          url: `${this.base}/${encodeURIComponent(userId)}/${list}`,
+          params: { page: String(page), size: String(size) },
           transferCache: false,
         };
-      }
-      return {
-        url: `${this.base}/${encodeURIComponent(req.userId)}/${req.list}`,
-        params: { page: String(req.page), size: String(req.size) },
-        transferCache: false,
-      };
-    });
   }
 
   block(userId: string): Observable<void> {

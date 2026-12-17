@@ -60,7 +60,9 @@
                 [interactive]="false"
                 [showMenu]="false"
                 [action]="isInvited(person.id) ? 'invited' : 'invite'"
-                [actionDisabled]="isInvited(person.id)"
+                [actionDisabled]="
+                  isInvited(person.id) || (showingSuggestions() && checkingSuggestions())
+                "
                 [busy]="isSending(person.id)"
                 (actionSelected)="invite(person)"
               />
@@ -78,14 +80,16 @@
           <button matButton="text" type="button" (click)="refreshEligibility()">Try again</button>
         </div>
       } @else if (listLoading()) {
-        <div class="room-invite-loading" role="status">
-          <mat-spinner diameter="24" aria-hidden="true" />
-          <span>{{ showingSuggestions() ? 'Loading suggestions…' : 'Searching people…' }}</span>
-        </div>
+        @if (!showingSuggestions() || !cachedSuggestions()) {
+          <div class="room-invite-loading" role="status">
+            <mat-spinner diameter="24" aria-hidden="true" />
+            <span>{{ showingSuggestions() ? 'Loading suggestions…' : 'Searching people…' }}</span>
+          </div>
+        }
       } @else if (showingSuggestions() && suggestionsError(); as error) {
         <div class="room-invite-state-row">
           <p class="room-invite-state room-invite-state-error" role="alert">{{ error }}</p>
-          <button matButton="text" type="button" (click)="retrySuggestions()">Try again</button>
+          <button matButton="text" type="button" (click)="refreshEligibility()">Try again</button>
         </div>
       } @else if (searchError(); as error) {
         <p class="room-invite-state room-invite-state-error" role="alert">

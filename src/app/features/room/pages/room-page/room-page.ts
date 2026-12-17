@@ -34,6 +34,7 @@ import {
   RoomSpeaker,
   SpeakerMenuAction,
 } from '../../models/live-room.model';
+import { RoomInviteSuggestions } from '../../services/room-invite-suggestions';
 import { RoomDialogController } from '../../services/room-dialog-controller';
 import { StageInviteDialogController } from '../../services/stage-invite-dialog-controller';
 import { AudioRecoveryBanner } from '../../../../layout/ui/audio-recovery-banner/audio-recovery-banner';
@@ -51,7 +52,7 @@ import {
 
 @Component({
   selector: 'app-room-page',
-  providers: [RoomDialogController, StageInviteDialogController],
+  providers: [RoomDialogController, StageInviteDialogController, RoomInviteSuggestions],
   imports: [
     MatButtonModule,
     MatCardModule,
@@ -75,6 +76,7 @@ export class RoomPage {
     source: () => ({ room: this.id(), account: this.facade.currentUserId() }),
     computation: () => signal<ReadonlyMap<string, UserSummaryResponse>>(new Map()),
   });
+  private readonly inviteSuggestions = inject(RoomInviteSuggestions);
   private readonly dialogs = inject(RoomDialogController);
   private readonly stageInviteDialogs = inject(StageInviteDialogController);
   private readonly dialog = inject(MatDialog);
@@ -139,6 +141,7 @@ export class RoomPage {
 
   constructor() {
     this.dialogs.bindReactivePrompts(this.id);
+    effect(() => this.inviteSuggestions.clearIfOutside(this.id(), this.facade.currentUserId()));
 
     effect(() => {
       const status = this.facade.connectionState().status;
@@ -207,19 +210,24 @@ export class RoomPage {
   }
 
   openRoomInviteDialog(): void {
+    const roomId = this.id();
+    const currentUserId = this.facade.currentUserId();
+    if (!roomId || !currentUserId) return;
+    this.inviteSuggestions.open(roomId, currentUserId);
     const compact = this.isCompactMobile();
     const activeParticipantIds = new Set([
-      this.facade.currentUserId(),
+      currentUserId,
       ...this.facade.speakers().map((speaker) => speaker.id),
       ...this.facade.listeners().map((listener) => listener.id),
     ]);
     const data: RoomInviteDialogData = {
-      roomId: this.id(),
+      roomId,
       roomTitle: this.facade.effectiveRoomTitle(),
       practiseLang: this.facade.practiseLangLabel(),
-      currentUserId: this.facade.currentUserId(),
+      currentUserId,
       excludedUserIds: activeParticipantIds,
       confirmedInvites: this.roomInviteHistory(),
+      suggestions: this.inviteSuggestions,
       onCopyLink: () => this.facade.copyRoomLink(),
       onShareLink: () => this.facade.shareRoomLink(),
     };
