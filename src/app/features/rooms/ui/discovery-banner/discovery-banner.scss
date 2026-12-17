@@ -2,6 +2,12 @@
   display: block;
   --banner-accent: var(--spoken-container);
   --banner-on-accent: var(--on-spoken-container);
+  --banner-companion: var(--learning-container);
+  --banner-sweep: 112deg;
+}
+
+:host(:dir(rtl)) {
+  --banner-sweep: 248deg;
 }
 
 :host([data-variant='starter']),
@@ -14,11 +20,13 @@
 :host([data-variant='activity']) {
   --banner-accent: var(--learning-container);
   --banner-on-accent: var(--on-learning-container);
+  --banner-companion: var(--spoken-container);
 }
 
-// A minimal greeting stays neutral; the other variants reuse their icon's palette.
+// Keep the minimal greeting neutral, with no decorative layer.
 :host([data-variant='greeting']) .banner-card {
   --mat-card-filled-container-color: var(--mat-sys-surface-container-low);
+  background-image: none;
 }
 
 .banner-card {
@@ -28,6 +36,14 @@
     var(--mat-sys-surface-container-low)
   );
   --mat-card-filled-container-shape: var(--r-l-inc);
+  --banner-edge: color-mix(in oklab, var(--banner-accent) 65%, var(--banner-companion));
+
+  // Keep one dominant hue; the neighboring hue only blooms at the trailing edge.
+  background-image: linear-gradient(
+    var(--banner-sweep) in oklab,
+    transparent 32%,
+    color-mix(in oklab, var(--banner-edge) 72%, var(--mat-sys-surface-container-low))
+  );
 
   display: flex;
   flex-direction: row;
@@ -77,4 +93,10 @@ h2 {
   line-height: 1.25;
   overflow-wrap: anywhere;
   text-wrap: balance;
+}
+
+@media (forced-colors: active) {
+  .banner-card {
+    background-image: none;
+  }
 }
