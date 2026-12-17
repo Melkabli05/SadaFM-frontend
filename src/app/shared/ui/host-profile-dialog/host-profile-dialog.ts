@@ -1,4 +1,14 @@
-import { Component, computed, inject, resource, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  resource,
+  signal,
+  TemplateRef,
+  viewChild,
+} from '@angular/core';
 import { ClipboardModule } from '@angular/cdk/clipboard';
 import { MatButtonModule } from '@angular/material/button';
 import {
@@ -6,11 +16,15 @@ import {
   MatBottomSheet,
   MatBottomSheetRef,
 } from '@angular/material/bottom-sheet';
-import { MAT_DIALOG_DATA, type MatDialog, MatDialogRef } from '@angular/material/dialog';
+import {
+  MAT_DIALOG_DATA,
+  MatDialog,
+  MatDialogModule,
+  MatDialogRef,
+} from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { MatMenuModule } from '@angular/material/menu';
+import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatChipsModule } from '@angular/material/chips';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { countryNameFor } from '../../../core/utils/language-codes';
@@ -69,9 +83,9 @@ export function openHostProfileDialog(
     ClipboardModule,
     MatButtonModule,
     MatChipsModule,
+    MatDialogModule,
     MatIconModule,
     MatMenuModule,
-    MatTooltipModule,
     FollowButton,
     SectionHeader,
     UserAvatar,
@@ -91,6 +105,10 @@ export class HostProfileDialog {
     optional: true,
   });
   private readonly relationships = inject(SocialRelationshipStore);
+  private readonly dialog = inject(MatDialog);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly menuTrigger = viewChild(MatMenuTrigger);
+  private readonly moreButton = viewChild<ElementRef<HTMLButtonElement>>('moreButton');
   private readonly roomsApi = inject(RoomsApi);
   private readonly router = inject(Router);
   readonly chats = inject(ChatsAvailability);
@@ -109,6 +127,13 @@ export class HostProfileDialog {
   readonly followBusy = computed(() => this.relationships.busyIds().has(this.data.profile.id));
   readonly alertsBusy = signal(false);
   readonly copyStatus = signal('');
+  readonly blocking = signal(false);
+  readonly canBlock = computed(
+    () =>
+      !this.data.isYou &&
+      !!this.data.onBlock &&
+      !this.relationships.isBlocked(this.data.profile.id),
+  );
   readonly hasVisibleStats = computed(
     () => this.followerCount() > 0 || this.data.stats.followingCount > 0,
   );
@@ -182,6 +207,39 @@ export class HostProfileDialog {
     this.dialogRef?.close(action);
   }
 
+  dismissProfileMenu(event?: PointerEvent): void {
+    const trigger = this.menuTrigger();
+    const button = this.moreButton()?.nativeElement;
+    if (!trigger?.menuOpen || (event && button && event.composedPath().includes(button))) return;
+
+    // Scroll and pointer dismissal must not pull focus (and the viewport) back to the trigger.
+    trigger.restoreFocus = false;
+    trigger.closeMenu();
+    trigger.restoreFocus = true;
+  }
+
+  async confirmBlock(template: TemplateRef<unknown>): Promise<void> {
+    const block = this.data.onBlock;
+    if (!block || !this.canBlock() || this.blocking()) return;
+    this.blocking.set(true);
+    this.menuTrigger()?.closeMenu();
+    try {
+      const confirmed = await firstValueFrom(
+        this.dialog
+          .open<unknown, string, boolean>(template, {
+            data: this.previewData().name,
+            autoFocus: 'first-tabbable',
+          })
+          .afterClosed(),
+      );
+      if (confirmed && !this.destroyRef.destroyed && this.canBlock() && (await block())) {
+        if (!this.destroyRef.destroyed) this.close();
+      }
+    } finally {
+      if (!this.destroyRef.destroyed) this.blocking.set(false);
+    }
+  }
+
   onProfileLinkCopied(copied: boolean): void {
     this.copyStatus.set(copied ? 'Profile link copied.' : '');
   }
@@ -219,10 +277,14 @@ export class HostProfileDialog {
     this.close();
     void this.router.navigate(['/chats'], {
       queryParams: { recipientId: profile.id },
-      info: { chatRecipient: {
-        id: profile.id, displayName: profile.displayName,
-        avatarUrl: profile.avatarUrl, nativeLanguage: profile.nativeLanguage,
-      } },
+      info: {
+        chatRecipient: {
+          id: profile.id,
+          displayName: profile.displayName,
+          avatarUrl: profile.avatarUrl,
+          nativeLanguage: profile.nativeLanguage,
+        },
+      },
     });
   }
 

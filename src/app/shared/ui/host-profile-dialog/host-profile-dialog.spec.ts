@@ -1,3 +1,4 @@
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection, signal } from '@angular/core';
@@ -152,6 +153,56 @@ describe('HostProfileDialog', () => {
         value: originalMatchMedia,
       });
     }
+  });
+
+  it('lets a profile scroll with its menu open and closes the menu without a backdrop', async () => {
+    TestBed.overrideProvider(MAT_DIALOG_DATA, { useValue: { ...data, isYou: false } });
+    const fixture = TestBed.createComponent(HostProfileDialog);
+    fixture.detectChanges();
+    const overlay = TestBed.inject(OverlayContainer).getContainerElement();
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '#hostProfileMoreBtn',
+    )!;
+    button.click();
+    await fixture.whenStable();
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(overlay.querySelector('.cdk-overlay-backdrop')).toBeNull();
+    expect(overlay.querySelector('[role="menuitem"]')?.textContent).toContain('Copy profile link');
+    expect(overlay.querySelectorAll('[role="menuitem"]')).toHaveLength(1);
+
+    fixture.nativeElement.querySelector('.host-profile-dialog')!.dispatchEvent(new Event('scroll'));
+    await fixture.whenStable();
+    expect(button.getAttribute('aria-expanded')).not.toBe('true');
+  });
+
+  it('blocks only after confirmation and closes the profile after success', async () => {
+    const onBlock = vi.fn().mockResolvedValue(true);
+    TestBed.overrideProvider(MAT_DIALOG_DATA, { useValue: { ...data, isYou: false, onBlock } });
+    const fixture = TestBed.createComponent(HostProfileDialog);
+    fixture.detectChanges();
+    const overlay = TestBed.inject(OverlayContainer).getContainerElement();
+    const more = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '#hostProfileMoreBtn',
+    )!;
+    const openBlock = async () => {
+      more.click();
+      await fixture.whenStable();
+      const block = overlay.querySelector<HTMLButtonElement>('.menu-item-danger')!;
+      expect(block.textContent).toContain('Block');
+      block.click();
+      await fixture.whenStable();
+      expect(overlay.querySelector('[role="dialog"] h2')?.textContent).toContain('Block Jilali?');
+    };
+    await openBlock();
+    expect(onBlock).not.toHaveBeenCalled();
+    overlay.querySelector<HTMLButtonElement>('mat-dialog-actions button')!.click();
+    await vi.waitFor(() => expect(overlay.querySelector('[role="dialog"]')).toBeNull());
+    expect(onBlock).not.toHaveBeenCalled();
+
+    await openBlock();
+    overlay.querySelector<HTMLButtonElement>('mat-dialog-actions .btn-danger-filled')!.click();
+    await vi.waitFor(() => expect(TestBed.inject(MatDialogRef).close).toHaveBeenCalledOnce());
+    expect(onBlock).toHaveBeenCalledOnce();
   });
 
   it('should render host profile preview details', () => {
@@ -442,7 +493,19 @@ describe('HostProfileDialog', () => {
     ) as HTMLButtonElement;
     expect(followBtn).toBeTruthy();
     expect(followBtn.textContent).toContain('Follow');
-    expect(fixture.nativeElement.querySelector('[aria-label="Turn off live alerts"]')).toBeNull();
+    const profile = fixture.nativeElement as HTMLElement;
+    const more = profile.querySelector<HTMLButtonElement>('#hostProfileMoreBtn')!;
+    const overlay = TestBed.inject(OverlayContainer).getContainerElement();
+    const openActions = async () => {
+      more.click();
+      await fixture.whenStable();
+      return Array.from(overlay.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+    };
+    expect((await openActions()).some((item) => item.textContent?.includes('live alerts'))).toBe(
+      false,
+    );
+    profile.querySelector('.host-profile-dialog')?.dispatchEvent(new Event('scroll'));
+    await fixture.whenStable();
     expect(loadLiveAlertsMuted).not.toHaveBeenCalled();
 
     await fixture.componentInstance.onToggleFollow();
@@ -455,19 +518,25 @@ describe('HostProfileDialog', () => {
 
     await fixture.whenStable();
     fixture.detectChanges();
-    const alerts = fixture.nativeElement.querySelector(
-      '[aria-label="Turn off live alerts"]',
-    ) as HTMLButtonElement;
-    expect(alerts).toBeTruthy();
+    expect(profile.querySelector('#hostProfileAlertsBtn')).toBeNull();
+    const liveAlertsItem = (items: HTMLButtonElement[]) =>
+      items.find((item) => item.textContent?.includes('live alerts'));
+    const alerts = liveAlertsItem(await openActions())!;
+    expect(alerts.textContent).toContain('Turn off live alerts');
+    alerts.click();
+    await fixture.whenStable();
+    expect(onLiveAlertsMutedChange).toHaveBeenCalledWith(true);
+    expect(liveAlertsItem(await openActions())?.textContent).toContain('Turn off live alerts');
+
     await fixture.componentInstance.onToggleLiveAlerts();
     fixture.detectChanges();
-    expect(alerts.getAttribute('aria-label')).toBe('Turn off live alerts');
-    await fixture.componentInstance.onToggleLiveAlerts();
-    fixture.detectChanges();
-    expect(alerts.getAttribute('aria-label')).toBe('Turn on live alerts');
+    expect(
+      liveAlertsItem(Array.from(overlay.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')))
+        ?.textContent,
+    ).toContain('Turn on live alerts');
 
     await fixture.componentInstance.onToggleFollow();
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('[aria-label="Turn on live alerts"]')).toBeNull();
+    expect(overlay.textContent).not.toContain('Turn on live alerts');
   });
 });

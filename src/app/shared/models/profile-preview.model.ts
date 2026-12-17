@@ -12,5 +12,6 @@ export interface HostProfileDialogData {
   isYou: boolean;
   loadLiveAlertsMuted?: () => Promise<boolean>;
   onLiveAlertsMutedChange?: (muted: boolean) => Promise<boolean>;
+  onBlock?: () => Promise<boolean>;
   onToggleFollow?: (follow: boolean) => Promise<boolean>;
 }

@@ -199,9 +199,10 @@ describe('PeopleFacade', () => {
     expect(identityMock.refreshSocialStats).toHaveBeenCalledTimes(1);
     expect(toastSpy.show).not.toHaveBeenCalled();
 
-    facade.blockUser(bob);
+    const blocked = facade.blockUser(bob);
     expect(facade.busyIds().has('bob')).toBe(true);
     http.expectOne({ method: 'POST', url: '/api/v1/users/bob/block' }).flush(null);
+    await expect(blocked).resolves.toBe(true);
     expect(facade.busyIds().has('bob')).toBe(false);
     expect(facade.people().map((p) => p.id)).toEqual(['alice']);
     expect(toastSpy.show).toHaveBeenCalledWith('Blocked Bob.');

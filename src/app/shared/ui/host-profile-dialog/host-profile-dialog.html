@@ -1,5 +1,10 @@
 @let preview = previewData(); @let exchange = languageExchange();
-<section class="host-profile-dialog" aria-labelledby="hostProfileDialogTitle">
+<section
+  class="host-profile-dialog"
+  aria-labelledby="hostProfileDialogTitle"
+  (pointerdown)="dismissProfileMenu($event)"
+  (scroll)="dismissProfileMenu()"
+>
   <app-section-header class="hp-top" title="Profile" titleId="hostProfileDialogTitle">
     <button
       headerActions
@@ -99,36 +104,18 @@
             (clicked)="onToggleFollow()"
           />
         }
-        @if (following() && data.onLiveAlertsMutedChange && liveAlertsMuted.hasValue()) {
-          @let muted = liveAlertsMuted.value();
-          <button
-            matIconButton
-            type="button"
-            id="hostProfileAlertsBtn"
-            [attr.aria-label]="muted ? 'Turn on live alerts' : 'Turn off live alerts'"
-            [attr.aria-pressed]="!muted"
-            [matTooltip]="muted ? 'Turn on live alerts' : 'Turn off live alerts'"
-            matTooltipPosition="above"
-            class="hp-icon-action"
-            [disabled]="followBusy() || alertsBusy()"
-            (click)="onToggleLiveAlerts()"
-          >
-            <mat-icon aria-hidden="true">{{
-              muted ? 'notifications_off' : 'notifications'
-            }}</mat-icon>
-          </button>
-        }
         <button
           matIconButton
           class="hp-icon-action"
           type="button"
+          #moreButton
           id="hostProfileMoreBtn"
           aria-label="More profile actions"
           [matMenuTriggerFor]="profileActions"
         >
           <mat-icon aria-hidden="true">more_horiz</mat-icon>
         </button>
-        <mat-menu #profileActions="matMenu">
+        <mat-menu #profileActions="matMenu" [hasBackdrop]="false">
           <button
             mat-menu-item
             type="button"
@@ -138,6 +125,32 @@
             <mat-icon aria-hidden="true">link</mat-icon>
             <span>Copy profile link</span>
           </button>
+          @if (following() && data.onLiveAlertsMutedChange && liveAlertsMuted.hasValue()) {
+            @let muted = liveAlertsMuted.value();
+            <button
+              mat-menu-item
+              type="button"
+              [disabled]="followBusy() || alertsBusy()"
+              (click)="onToggleLiveAlerts()"
+            >
+              <mat-icon aria-hidden="true">{{
+                muted ? 'notifications' : 'notifications_off'
+              }}</mat-icon>
+              <span>{{ muted ? 'Turn on live alerts' : 'Turn off live alerts' }}</span>
+            </button>
+          }
+          @if (canBlock()) {
+            <button
+              mat-menu-item
+              class="menu-item-danger"
+              type="button"
+              [disabled]="blocking()"
+              (click)="confirmBlock(blockConfirmation)"
+            >
+              <mat-icon aria-hidden="true">block</mat-icon>
+              <span>Block</span>
+            </button>
+          }
         </mat-menu>
       }
     </div>
@@ -327,3 +340,18 @@
   }
   <span class="hp-copy-status" role="status" aria-live="polite">{{ copyStatus() }}</span>
 </section>
+
+<ng-template #blockConfirmation let-name>
+  <h2 mat-dialog-title>
+    Block <bdi>{{ name }}</bdi>?
+  </h2>
+  <mat-dialog-content>
+    You won’t be able to message each other. You can unblock them in Settings.
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button matButton="text" type="button" [mat-dialog-close]="false">Cancel</button>
+    <button matButton="filled" class="btn-danger-filled" type="button" [mat-dialog-close]="true">
+      Block
+    </button>
+  </mat-dialog-actions>
+</ng-template>

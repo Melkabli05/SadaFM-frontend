@@ -9,6 +9,7 @@ import {
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import type { DiscoveredUserResponse } from '../../../core/auth/auth.models';
 import { languageNameFor } from '../../../core/utils/language-codes';
 import { IdentityStore } from '../../../core/auth/identity';
@@ -163,27 +164,29 @@ export class PeopleFacade {
     );
   }
 
-  blockUser(person: DiscoveredUserResponse): void {
-    if (this.store.busyIds().has(person.id)) return;
+  async blockUser(person: DiscoveredUserResponse): Promise<boolean> {
+    const accountId = this.identity.userId();
+    if (!accountId || accountId === person.id || this.store.busyIds().has(person.id)) return false;
     const wasFollowing = this.relationships.followedByMe(person.id, person.followedByMe);
+    const sameAccount = () => this.identity.userId() === accountId;
+    const active = () => sameAccount() && !this.destroyRef.destroyed;
     this.store.setPending(person.id, true);
-    this.usersApi.block(person.id).subscribe({
-      next: () => {
-        this.store.setPending(person.id, false);
+    try {
+      await firstValueFrom(this.usersApi.block(person.id));
+      if (!sameAccount()) return false;
+      this.relationships.clearAfterBlock(person.id, wasFollowing);
+      if (active()) {
         this.store.markBlocked(person.id);
         this.analytics.sendEvent('user_blocked');
-        this.relationships.clearAfterBlock(person.id, wasFollowing);
-        if (!this.destroyRef.destroyed) {
-          this.toast?.show(`Blocked ${person.displayName}.`);
-        }
-      },
-      error: (err: unknown) => {
-        this.store.setPending(person.id, false);
-        if (!this.destroyRef.destroyed) {
-          this.toast?.show(errorMessage(err, "Couldn't block this user."));
-        }
-      },
-    });
+        this.toast?.show(`Blocked ${person.displayName}.`);
+      }
+      return true;
+    } catch (err: unknown) {
+      if (active()) this.toast?.show(errorMessage(err, "Couldn't block this user."));
+      return false;
+    } finally {
+      if (active()) this.store.setPending(person.id, false);
+    }
   }
 
   openPersonProfile(person: DiscoveredUserResponse): void {
@@ -192,11 +195,18 @@ export class PeopleFacade {
     // Same no-user-id rule as RoomsFacade.openUserProfile: the view itself
     // is profile_viewed, fired once in ProfilePreviewService.loadPreview.
     this.analytics.sendEvent('select_content', { content_type: 'profile' });
+    const accountId = this.identity.userId();
     this.loadProfilePreview(person.id, (data) => {
-      if (this.destroyRef.destroyed) return;
+      if (this.destroyRef.destroyed || this.identity.userId() !== accountId) return;
       openHostProfileDialog(
         dialog,
-        data,
+        {
+          ...data,
+          onBlock: () =>
+            !this.destroyRef.destroyed && this.identity.userId() === accountId
+              ? this.blockUser(person)
+              : Promise.resolve(false),
+        },
         (profileId?: string) => {
           if (!this.destroyRef.destroyed) {
             if (profileId) {
