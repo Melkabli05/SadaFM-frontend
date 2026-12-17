@@ -20,7 +20,7 @@ export class EndRoomDialog {
   readonly roomTitle = this.data?.roomTitle?.trim() || null;
   readonly hasOtherParticipants = this.data?.hasOtherParticipants ?? true;
 
-  close(confirmed: boolean): void {
+  close(confirmed?: boolean): void {
     this.dialogRef.close(confirmed);
   }
 }
