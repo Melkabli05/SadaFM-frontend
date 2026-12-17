@@ -1,13 +1,13 @@
 import { Component, input, output } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
+import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import type { ProfileGender } from '../../../../core/auth/auth.models';
 
 @Component({
   selector: 'app-profile-gender-setup',
-  imports: [MatButtonModule, MatButtonToggleModule, MatCardModule, MatIconModule],
+  imports: [AppButton, MatButtonToggleModule, MatCardModule, MatIconModule],
   templateUrl: './profile-gender-setup.html',
   styleUrl: './profile-gender-setup.scss',
 })
