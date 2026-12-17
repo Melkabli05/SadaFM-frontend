@@ -9,10 +9,10 @@ import {
   required,
   validate,
 } from '@angular/forms/signals';
-import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { DialogHeader } from '../../../../shared/ui/dialog-header/dialog-header';
 import type { UpdateVoiceRoomPayload } from '../../../../shared/models/voice-room.model';
 import {
@@ -39,7 +39,7 @@ interface EditRoomFormModel {
     MatDialogModule,
     MatFormFieldModule,
     MatInputModule,
-    MatButtonModule,
+    AppButton,
     DialogHeader,
   ],
   templateUrl: './edit-room-dialog.html',
@@ -50,6 +50,10 @@ export class EditRoomDialog {
   private readonly data = inject<EditRoomDialogData>(MAT_DIALOG_DATA);
 
   readonly submitError = signal<string | null>(null);
+
+  cancel(): void {
+    if (!this.roomForm().submitting()) this.dialogRef.close();
+  }
 
   private readonly model = signal<EditRoomFormModel>({
     title: this.data.title,
