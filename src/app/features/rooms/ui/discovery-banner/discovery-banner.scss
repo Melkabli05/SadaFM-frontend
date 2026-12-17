@@ -4,6 +4,7 @@
   --banner-on-accent: var(--on-spoken-container);
   --banner-companion: var(--learning-container);
   --banner-sweep: 112deg;
+  --banner-tone: var(--mat-sys-primary);
 }
 
 :host(:dir(rtl)) {
@@ -14,12 +15,14 @@
 :host([data-variant='social']) {
   --banner-accent: var(--social-container);
   --banner-on-accent: var(--on-social-container);
+  --banner-tone: var(--mat-sys-secondary);
 }
 
 :host([data-variant='language']),
 :host([data-variant='activity']) {
   --banner-accent: var(--learning-container);
   --banner-on-accent: var(--on-learning-container);
+  --banner-tone: var(--mat-sys-tertiary);
   --banner-companion: var(--spoken-container);
 }
 
@@ -33,9 +36,10 @@
 }
 
 .banner-card {
+  --banner-wash: color-mix(in oklab, var(--banner-accent) 85%, var(--banner-tone));
   --mat-card-filled-container-color: color-mix(
-    in srgb,
-    var(--banner-accent) 66%,
+    in oklab,
+    var(--banner-wash) 82%,
     var(--mat-sys-surface-container-low)
   );
   --mat-card-filled-container-shape: var(--r-l-inc);
@@ -63,7 +67,7 @@
   background-image: linear-gradient(
     var(--banner-sweep) in oklab,
     transparent 16%,
-    color-mix(in oklab, var(--banner-edge) 94%, var(--mat-sys-surface-container-low))
+    color-mix(in oklab, var(--banner-tone) 23%, var(--banner-edge))
   );
 }
 
@@ -103,7 +107,7 @@
 .banner-eyebrow,
 .banner-meta {
   margin: 0;
-  color: var(--mat-sys-on-surface-variant);
+  color: var(--mat-sys-on-surface);
   font: var(--mat-sys-body-medium);
   overflow-wrap: anywhere;
 }
