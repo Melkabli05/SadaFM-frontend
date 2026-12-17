@@ -254,22 +254,21 @@
   }
 }
 
-.message-content .bubble:not(.gif-bubble) {
-  transition:
-    background-color var(--motion-effects) var(--motion-standard-easing),
-    box-shadow var(--motion-effects) var(--motion-standard-easing);
+@media (prefers-reduced-motion: no-preference) {
+  .message-content .bubble:not(.gif-bubble) {
+    transition: background-color var(--motion-effects) var(--motion-standard-easing);
+  }
 }
 
-.message:is(.actions-selected, :has(.media-actions:is(:focus-visible, [aria-expanded='true'])))
+.message:is(.actions-selected, :has(.media-actions:is(:focus-visible, [aria-expanded='true']))) {
   .bubble:not(.gif-bubble) {
-  background: var(--selected-bg);
-  color: var(--selected-ink);
-  box-shadow: inset 0 0 0 1px var(--mat-sys-outline-variant);
-}
+    background: color-mix(in srgb, var(--selected-bg) 35%, var(--bubble-surface));
+  }
 
-.message:is(.actions-selected, :has(.media-actions:is(:focus-visible, [aria-expanded='true'])))
-  .bubble:not(.gif-bubble) .bubble-timestamp {
-  color: var(--selected-ink);
+  .bubble.gif-bubble {
+    outline: 2px solid var(--selected-bg);
+    outline-offset: 1px;
+  }
 }
 
 .swipe-reply-indicator {

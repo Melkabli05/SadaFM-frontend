@@ -765,11 +765,19 @@
                               }
                             </div>
                           }
-                          @for (action of model.actions; track action) {
+                          @for (action of model.actions; track action; let index = $index) {
+                            @if (
+                              actionLabels[action].destructive &&
+                              index > 0 &&
+                              !actionLabels[model.actions[index - 1]!].destructive
+                            ) {
+                              <mat-divider />
+                            }
                             <button
                               mat-menu-item
                               type="button"
-                              [class.destructive]="actionLabels[action].destructive"
+                              [class.menu-item-danger]="actionLabels[action].destructive && !(action === 'delete' && model.deleteDisabled)"
+                              [disabled]="action === 'delete' && model.deleteDisabled === true"
                               (click)="
                                 chooseDesktopMessageAction(
                                   { kind: action },

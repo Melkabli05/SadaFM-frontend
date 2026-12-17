@@ -3,6 +3,11 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import {
+  MAT_BOTTOM_SHEET_DATA,
+  type MatBottomSheet,
+  MatBottomSheetRef,
+} from '@angular/material/bottom-sheet';
 import { MAT_DIALOG_DATA, type MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { vi } from 'vitest';
 import { IdentityStore } from '../../../core/auth/identity';
@@ -25,6 +30,8 @@ describe('ChatsRecipientPicker', () => {
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: '/api' },
         { provide: MatDialogRef, useValue: { close } },
+        { provide: MatBottomSheetRef, useValue: null },
+        { provide: MAT_BOTTOM_SHEET_DATA, useValue: null },
         {
           provide: MAT_DIALOG_DATA,
           useValue: [
@@ -48,20 +55,23 @@ describe('ChatsRecipientPicker', () => {
 
   it('does not open the keyboard automatically on the mobile sheet', () => {
     const open = vi.fn(() => ({ afterClosed: vi.fn() }));
+    const openSheet = vi.fn(() => ({ afterDismissed: vi.fn() }));
     const dialog = { open } as unknown as MatDialog;
+    const sheet = { open: openSheet } as unknown as MatBottomSheet;
     const compact = { isMatched: () => true } as unknown as BreakpointObserver;
     const desktop = { isMatched: () => false } as unknown as BreakpointObserver;
 
-    openChatsRecipientPicker(dialog, compact);
-    expect(open).toHaveBeenLastCalledWith(
+    openChatsRecipientPicker(dialog, sheet, compact);
+    expect(openSheet).toHaveBeenLastCalledWith(
       ChatsRecipientPicker,
       expect.objectContaining({
         autoFocus: 'dialog',
-        panelClass: ['spd-sheet-panel', 'chat-recipient-sheet'],
-        position: { bottom: '0px' },
+        ariaLabel: 'New message',
+        panelClass: 'sada-people-picker-sheet',
       }),
     );
-    openChatsRecipientPicker(dialog, desktop);
+    expect(open).not.toHaveBeenCalled();
+    openChatsRecipientPicker(dialog, sheet, desktop);
     expect(open).toHaveBeenLastCalledWith(
       ChatsRecipientPicker,
       expect.objectContaining({
@@ -76,34 +86,55 @@ describe('ChatsRecipientPicker', () => {
     vi.stubGlobal('visualViewport', viewport);
     const height = vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(800);
     const pane = document.createElement('div');
-    pane.className = 'chat-recipient-sheet';
+    pane.className = 'sada-people-picker-sheet';
     document.body.append(pane);
     try {
       const fixture = TestBed.createComponent(ChatsRecipientPicker);
       pane.append(fixture.nativeElement);
       fixture.detectChanges();
       TestBed.tick();
-      expect(pane.style.getPropertyValue('--recipient-keyboard-inset')).toBe('0px');
+      expect(pane.style.getPropertyValue('--people-picker-keyboard-inset')).toBe('0px');
 
       viewport.height = 300;
       viewport.offsetTop = 40;
       viewport.dispatchEvent(new Event('resize'));
-      expect(pane.style.getPropertyValue('--recipient-visible-height')).toBe('300px');
-      expect(pane.style.getPropertyValue('--recipient-keyboard-inset')).toBe('460px');
+      expect(pane.style.getPropertyValue('--people-picker-visible-height')).toBe('300px');
+      expect(pane.style.getPropertyValue('--people-picker-keyboard-inset')).toBe('460px');
 
       viewport.scale = 2;
       viewport.dispatchEvent(new Event('resize'));
-      expect(pane.style.getPropertyValue('--recipient-keyboard-inset')).toBe('');
+      expect(pane.style.getPropertyValue('--people-picker-keyboard-inset')).toBe('');
 
       fixture.destroy();
       viewport.scale = 1;
       viewport.dispatchEvent(new Event('resize'));
-      expect(pane.style.getPropertyValue('--recipient-keyboard-inset')).toBe('');
+      expect(pane.style.getPropertyValue('--people-picker-keyboard-inset')).toBe('');
     } finally {
       pane.remove();
       height.mockRestore();
       vi.unstubAllGlobals();
     }
+  });
+
+  it('returns a selected recipient through the bottom sheet', () => {
+    const dismiss = vi.fn();
+    TestBed.overrideProvider(MatBottomSheetRef, { useValue: { dismiss } });
+    TestBed.overrideProvider(MAT_BOTTOM_SHEET_DATA, {
+      useValue: [{ id: 'mobile', displayName: 'Mobile contact' }],
+    });
+    const fixture = TestBed.createComponent(ChatsRecipientPicker);
+    fixture.detectChanges();
+    const row = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '.recipient-row',
+    )!;
+    expect(row.textContent).toContain('Mobile contact');
+    row.click();
+    expect(dismiss).toHaveBeenCalledWith({
+      id: 'mobile',
+      displayName: 'Mobile contact',
+      avatarUrl: undefined,
+    });
+    expect(close).not.toHaveBeenCalled();
   });
 
   it('closes on a direct account switch while authentication stays true', () => {

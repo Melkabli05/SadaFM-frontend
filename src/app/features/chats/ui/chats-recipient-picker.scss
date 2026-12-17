@@ -2,7 +2,7 @@
 :host {
   display: flex;
   flex-direction: column;
-  max-block-size: min(32rem, var(--recipient-sheet-max-block, 82dvh));
+  max-block-size: min(32rem, var(--people-picker-max-block, 82dvh));
 }
 
 .recipient-picker {

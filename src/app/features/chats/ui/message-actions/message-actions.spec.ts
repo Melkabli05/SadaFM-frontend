@@ -48,9 +48,40 @@ describe('message action surfaces', () => {
       [...host.querySelectorAll('button.action')].map((item) =>
         item.textContent?.trim().split(' ').at(-1),
       ),
-    ).toEqual(['Reply', 'text', 'message']);
-    expect(host.textContent).not.toContain('Delete message');
+    ).toEqual(['Reply', 'text', 'Report']);
+    expect(host.textContent).not.toContain('Delete');
     expect(host.textContent).not.toContain('Block user');
+  });
+
+  it('keeps Delete visible while waiting for permission or reconnection', () => {
+    const current = signal<MessageActionModel>({
+      ...model,
+      actions: ['delete'],
+      deleteDisabled: true,
+      loading: true,
+    });
+    const dismiss = vi.fn();
+    TestBed.configureTestingModule({
+      imports: [MessageActionsSheet],
+      providers: [
+        { provide: MAT_BOTTOM_SHEET_DATA, useValue: { model: current, copy: vi.fn() } },
+        { provide: MatBottomSheetRef, useValue: { dismiss } },
+      ],
+    });
+    const fixture = TestBed.createComponent(MessageActionsSheet);
+    fixture.detectChanges();
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.action')!;
+    expect(button.textContent).toContain('Delete');
+    expect(button.disabled).toBe(true);
+    button.click();
+    expect(dismiss).not.toHaveBeenCalled();
+
+    current.update((value) => ({ ...value, deleteDisabled: false, loading: false }));
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.action')).toBe(button);
+    expect(button.disabled).toBe(false);
+    button.click();
+    expect(dismiss).toHaveBeenCalledExactlyOnceWith({ kind: 'delete' });
   });
 
   it('offers learning actions as contextual non-destructive actions', () => {

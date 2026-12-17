@@ -213,14 +213,15 @@
   min-inline-size: 0;
   unicode-bidi: isolate;
   border-radius: var(--r-l);
-  background: var(--mat-sys-surface-container);
+  --bubble-surface: var(--mat-sys-surface-container);
+  background: var(--bubble-surface);
   color: var(--mat-sys-on-surface);
   padding: var(--sp-s) var(--sp-m);
   font: var(--mat-sys-body-medium);
   line-height: 1.5;
 }
 .mine .bubble {
-  background: var(--mat-sys-surface-container-high);
+  --bubble-surface: var(--mat-sys-surface-container-high);
 }
 .message:not(.mine).connects-before .bubble {
   border-start-start-radius: var(--r-xs);

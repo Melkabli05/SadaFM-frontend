@@ -1,7 +1,7 @@
 :host {
   display: flex;
   flex-direction: column;
-  max-height: min(90dvh, 720px);
+  max-block-size: min(45rem, var(--people-picker-max-block, 90dvh));
   color: var(--mat-sys-on-surface);
 }
 
@@ -135,8 +135,9 @@
 }
 
 @media (max-width: 47.99rem) {
-  // The dialog content is the only vertical scroller on touch layouts.
+  // The sheet content is the only vertical scroller on touch layouts.
   .room-invite-content {
+    max-block-size: none;
     overscroll-behavior-block: contain;
     scroll-padding-block-end: var(--sp-l);
   }

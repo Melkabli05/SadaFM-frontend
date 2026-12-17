@@ -2,7 +2,8 @@
   <app-dialog-header
     title="Invite people"
     [subtitle]="data.roomTitle + ' · ' + data.practiseLang"
-    closeLabel="Close invite dialog"
+    closeLabel="Close invite people"
+    (closed)="closeSheet()"
     [showClose]="true"
     [padded]="false"
   >

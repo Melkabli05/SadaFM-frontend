@@ -1,4 +1,4 @@
-<app-dialog-header title="New message" [showClose]="true" />
+<app-dialog-header title="New message" [showClose]="true" (closed)="close()" />
 <mat-dialog-content class="recipient-picker">
   <app-search-field
     ariaLabel="Search people by name or username"

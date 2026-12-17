@@ -152,12 +152,39 @@
   --mat-dialog-container-shape: var(--r-xl);
 }
 
-.sada-room-creation-sheet .mat-bottom-sheet-container {
+.sada-room-creation-sheet .mat-bottom-sheet-container,
+.sada-people-picker-sheet .mat-bottom-sheet-container {
   max-block-size: none;
   padding: 0;
   overflow: hidden;
   border-start-start-radius: var(--r-xl);
   border-start-end-radius: var(--r-xl);
+}
+
+@media (max-width: 47.99rem) {
+  .cdk-global-overlay-wrapper:has(> .sada-people-picker-sheet) {
+    padding-block-end: 0;
+  }
+
+  .sada-people-picker-sheet {
+    --people-picker-clearance: max(
+      0px, calc(var(--mobile-tabbar-clearance) - var(--people-picker-keyboard-inset, 0px))
+    );
+    --people-picker-max-block: calc(
+      min(100dvh, var(--people-picker-visible-height, 100dvh)) -
+      var(--people-picker-clearance) - var(--sp-m)
+    );
+    // CDK writes an inline bottom margin as part of its global position strategy.
+    margin-block-end: max(
+      var(--mobile-tabbar-clearance), var(--people-picker-keyboard-inset, 0px)
+    ) !important;
+  }
+
+  .sada-people-picker-sheet .mat-bottom-sheet-container {
+    width: calc(100dvw - 2 * var(--sp-s));
+    padding-block-end: env(safe-area-inset-bottom, 0px);
+    border-radius: var(--r-xl);
+  }
 }
 
 .sada-people-filters-sheet .mat-bottom-sheet-container {

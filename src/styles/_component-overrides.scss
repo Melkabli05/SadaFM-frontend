@@ -236,14 +236,6 @@
     );
   }
 
-  .spd-sheet-panel.chat-recipient-sheet {
-    --recipient-sheet-max-block: calc(
-      min(100dvh, var(--recipient-visible-height, 100dvh)) - var(--sp-m)
-    );
-    bottom: calc(var(--recipient-keyboard-inset, 0px) + var(--sp-xs)) !important;
-    max-height: var(--recipient-sheet-max-block) !important;
-  }
-
   .SadaFM-gif-menu {
     position: fixed !important;
     top: auto !important;

@@ -16,6 +16,7 @@ export interface MessageActionModel {
   readonly selectedReaction: ChatReactionEmoji | null;
   readonly actions: readonly MessageStandardAction[];
   readonly loading?: boolean;
+  readonly deleteDisabled?: boolean;
 }
 
 export interface MessageActionsSheetData {
@@ -28,9 +29,9 @@ export const MESSAGE_ACTIONS = {
   copy: { icon: 'content_copy', label: 'Copy text', destructive: false },
   correct: { icon: 'spellcheck', label: 'Suggest correction', destructive: false },
   save: { icon: 'bookmark_add', label: 'Save to notebook', destructive: false },
-  edit: { icon: 'edit', label: 'Edit message', destructive: false },
-  delete: { icon: 'delete_outline', label: 'Delete message', destructive: true },
-  report: { icon: 'flag', label: 'Report message', destructive: true },
+  edit: { icon: 'edit', label: 'Edit', destructive: false },
+  delete: { icon: 'delete_outline', label: 'Delete', destructive: true },
+  report: { icon: 'flag', label: 'Report', destructive: true },
 } as const satisfies Readonly<
   Record<
     MessageStandardAction,
@@ -85,6 +86,7 @@ export const MESSAGE_ACTIONS = {
                 type="button"
                 class="action"
                 [class.destructive]="detail.destructive"
+                [disabled]="action === 'delete' && model().deleteDisabled === true"
                 (click)="chooseAction({ kind: action })"
               >
                 <mat-icon aria-hidden="true">{{ detail.icon }}</mat-icon>
@@ -128,31 +130,21 @@ export const MESSAGE_ACTIONS = {
 
     .choices {
       min-inline-size: 0;
-      container-type: inline-size;
     }
 
     .reactions {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(var(--touch-min), 1fr));
-      justify-items: center;
-      row-gap: var(--sp-xxs);
-      padding-block: var(--sp-xs);
-      border-radius: var(--shape-l);
-      background: var(--mat-sys-surface-container);
-    }
-
-    @container (width < 288px) {
-      .reactions {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-      }
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      padding-block-end: var(--sp-xxs);
     }
 
     .reaction {
-      position: relative;
       display: grid;
       place-items: center;
       inline-size: var(--touch-min);
       block-size: var(--touch-min);
+      flex: 0 0 var(--touch-min);
       padding: 0;
       transition:
         border-radius var(--motion-standard) var(--motion-standard-easing),
@@ -164,7 +156,6 @@ export const MESSAGE_ACTIONS = {
       color: var(--mat-sys-on-primary-container);
       background: var(--mat-sys-primary-container);
       border-radius: var(--shape-m);
-      box-shadow: inset 0 0 0 1px var(--mat-sys-primary);
     }
 
     .emoji {
@@ -182,7 +173,7 @@ export const MESSAGE_ACTIONS = {
       justify-content: flex-start;
       inline-size: 100%;
       min-block-size: var(--touch-min);
-      border-radius: var(--shape-m);
+      border-radius: var(--r-s);
       padding-block: var(--sp-xxs);
       text-align: start;
       white-space: normal;
@@ -217,6 +208,12 @@ export const MESSAGE_ACTIONS = {
       margin: var(--sp-xs) var(--sp-s) 0;
       color: var(--mat-sys-on-surface-variant);
       font: var(--mat-sys-body-small);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .reaction {
+        transition: none;
+      }
     }
 
     @media (forced-colors: active) {

@@ -15,6 +15,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { MatBottomSheet, type MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
@@ -22,6 +23,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { map } from 'rxjs';
 import type { UserSummaryResponse } from '../../../../core/auth/auth.models';
 import { BackendReaction } from '../../../../shared/models/voice-room.model';
+import { PEOPLE_PICKER_SHEET } from '../../../../shared/utils/people-picker-sheet';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import { KEYBOARD_OFFSET_THRESHOLD_PX } from '../../constants/room.constants';
 import {
@@ -80,6 +82,8 @@ export class RoomPage {
   private readonly dialogs = inject(RoomDialogController);
   private readonly stageInviteDialogs = inject(StageInviteDialogController);
   private readonly dialog = inject(MatDialog);
+  private readonly bottomSheet = inject(MatBottomSheet);
+  private inviteSheet?: MatBottomSheetRef<RoomInviteDialog>;
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -146,7 +150,7 @@ export class RoomPage {
     effect(() => {
       const status = this.facade.connectionState().status;
       if (status === 'ended' || status === 'kicked') {
-        untracked(() => this.dialog.closeAll());
+        untracked(() => this.closeRoomOverlays());
       }
     });
 
@@ -154,12 +158,12 @@ export class RoomPage {
     effect(() => {
       const roomId = this.id();
       if (previousRoomId && previousRoomId !== roomId) {
-        untracked(() => this.dialog.closeAll());
+        untracked(() => this.closeRoomOverlays());
       }
       previousRoomId = roomId;
     });
 
-    this.destroyRef.onDestroy(() => this.dialog.closeAll());
+    this.destroyRef.onDestroy(() => this.closeRoomOverlays());
 
     effect(() => {
       const currentRoom = this.isCurrentRoom();
@@ -212,9 +216,8 @@ export class RoomPage {
   openRoomInviteDialog(): void {
     const roomId = this.id();
     const currentUserId = this.facade.currentUserId();
-    if (!roomId || !currentUserId) return;
+    if (!roomId || !currentUserId || this.inviteSheet) return;
     this.inviteSuggestions.open(roomId, currentUserId);
-    const compact = this.isCompactMobile();
     const activeParticipantIds = new Set([
       currentUserId,
       ...this.facade.speakers().map((speaker) => speaker.id),
@@ -232,14 +235,31 @@ export class RoomPage {
       onShareLink: () => this.facade.shareRoomLink(),
     };
 
+    if (this.isCompactMobile()) {
+      const sheet = this.bottomSheet.open<RoomInviteDialog, RoomInviteDialogData>(RoomInviteDialog, {
+        ...PEOPLE_PICKER_SHEET,
+        ariaLabel: 'Invite people',
+        data,
+      });
+      this.inviteSheet = sheet;
+      sheet.afterDismissed().subscribe(() => {
+        if (this.inviteSheet === sheet) this.inviteSheet = undefined;
+      });
+      return;
+    }
+
     this.dialog.open<RoomInviteDialog, RoomInviteDialogData, void>(RoomInviteDialog, {
       data,
       autoFocus: 'dialog',
-      width: compact ? '100%' : 'min(520px, 92vw)',
-      maxWidth: compact ? '100vw' : '92vw',
-      maxHeight: compact ? '90dvh' : '84dvh',
-      ...(compact ? { panelClass: 'spd-sheet-panel', position: { bottom: '0px' } } : {}),
+      width: 'min(520px, 92vw)',
+      maxWidth: '92vw',
+      maxHeight: '84dvh',
     });
+  }
+
+  private closeRoomOverlays(): void {
+    this.inviteSheet?.dismiss();
+    this.dialog.closeAll();
   }
 
   openEndRoomDialog(): void {

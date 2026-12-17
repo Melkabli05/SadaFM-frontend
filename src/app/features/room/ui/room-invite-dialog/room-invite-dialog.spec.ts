@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { inject, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
@@ -17,7 +18,8 @@ describe('RoomInviteDialog eligibility', () => {
     { id: 'bob', displayName: 'Bob', username: 'bob', nativeLanguage: 'en' },
   ];
 
-  async function setup(denied = true) {
+  async function setup(denied = true, mobile = false) {
+    const dismiss = vi.fn();
     let ids = ['alice'];
     const roomInviteCandidates = vi.fn((): import('rxjs').Observable<readonly string[]> => of(ids));
     const followingPage = vi.fn(() => of(people));
@@ -36,8 +38,9 @@ describe('RoomInviteDialog eligibility', () => {
       imports: [RoomInviteDialog],
       providers: [
         RoomInviteSuggestions,
+        { provide: MatBottomSheetRef, useValue: mobile ? { dismiss } : null },
         {
-          provide: MAT_DIALOG_DATA,
+          provide: mobile ? MAT_BOTTOM_SHEET_DATA : MAT_DIALOG_DATA,
           useFactory: () => ({
             suggestions: inject(RoomInviteSuggestions),
             roomId: 'room',
@@ -65,6 +68,7 @@ describe('RoomInviteDialog eligibility', () => {
     await fixture.whenStable();
     return {
       fixture,
+      dismiss,
       roomInviteCandidates,
       followingPage,
       suggestions,
@@ -81,6 +85,16 @@ describe('RoomInviteDialog eligibility', () => {
       },
     };
   }
+
+  it('uses bottom sheet data and dismisses from its close button', async () => {
+    const { fixture, dismiss, inviteToRoom } = await setup(false, true);
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.textContent).toContain('Invite people');
+    expect(element.textContent).toContain('Café');
+    element.querySelector<HTMLButtonElement>('button[aria-label="Close invite people"]')?.click();
+    expect(dismiss).toHaveBeenCalledOnce();
+    expect(inviteToRoom).not.toHaveBeenCalled();
+  });
 
   it('only shows server-approved people and hides those removed on refresh', async () => {
     const { fixture, roomInviteCandidates, setEligible } = await setup();

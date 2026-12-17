@@ -5,10 +5,12 @@ import {
   computed,
   DestroyRef,
   debounced,
+  effect,
   inject,
   signal,
   type WritableSignal,
 } from '@angular/core';
+import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -23,6 +25,7 @@ import { DialogHeader } from '../../../../shared/ui/dialog-header/dialog-header'
 import { SearchField } from '../../../../shared/ui/search-field/search-field';
 import { SectionHeader } from '../../../../shared/ui/section-header/section-header';
 import { UserListItem } from '../../../../shared/ui/user-list-item/user-list-item';
+import { keepPeoplePickerAboveKeyboard } from '../../../../shared/utils/people-picker-sheet';
 import { VoiceRoomApi } from '../../data-access/voice-room-api';
 import type { RoomInviteSuggestions } from '../../services/room-invite-suggestions';
 
@@ -77,7 +80,10 @@ export class RoomInviteDialog {
   private readonly roomApi = inject(VoiceRoomApi);
   private readonly toast = inject(ToastNotifier);
 
-  readonly data = inject<RoomInviteDialogData>(MAT_DIALOG_DATA);
+  private readonly sheetRef = inject(MatBottomSheetRef<RoomInviteDialog>, { optional: true });
+  readonly data =
+    inject<RoomInviteDialogData | null>(MAT_BOTTOM_SHEET_DATA, { optional: true }) ??
+    inject<RoomInviteDialogData>(MAT_DIALOG_DATA);
   private readonly inScope = computed(() =>
     this.data.suggestions.matches(this.data.roomId, this.data.currentUserId),
   );
@@ -176,6 +182,19 @@ export class RoomInviteDialog {
       ? this.checkingSuggestions()
       : this.eligibility.isLoading() || this.searchLoading(),
   );
+
+  constructor() {
+    keepPeoplePickerAboveKeyboard();
+    if (this.sheetRef) {
+      effect(() => {
+        if (!this.inScope()) this.closeSheet();
+      });
+    }
+  }
+
+  protected closeSheet(): void {
+    this.sheetRef?.dismiss();
+  }
 
   refreshOnFocus(): void {
     if (!this.inScope()) return;

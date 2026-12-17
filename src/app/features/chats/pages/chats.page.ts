@@ -25,6 +25,7 @@ import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { MatRadioModule } from '@angular/material/radio';
 import { BreakpointObserver } from '@angular/cdk/layout';
+import { MatDivider } from '@angular/material/divider';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatBottomSheet, type MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { firstValueFrom, map } from 'rxjs';
@@ -178,6 +179,7 @@ interface EditSession {
     MatIconModule,
     MatMenuModule,
     MatDialogModule,
+    MatDivider,
     MatRadioModule,
     SearchField,
     SegmentedControl,
@@ -658,7 +660,7 @@ export class ChatsPage {
   private readonly mutationTarget = signal<MutationTarget | null>(null);
   private readonly mutationActions = httpResource<MessageActionCapabilities>(() => {
     const target = this.mutationTarget();
-    return target && this.mutationScopeCurrent(target)
+    return target && !this.offline() && this.mutationScopeCurrent(target)
       ? this.api.messageActionsRequest(target.conversation, target.message)
       : undefined;
   });
@@ -1258,7 +1260,7 @@ export class ChatsPage {
       .filter((row) => row.status !== 'RESTRICTED')
       .map((row) => row.participant);
     const person = await firstValueFrom(
-      openChatsRecipientPicker(this.dialog, this.breakpoints, recent),
+      openChatsRecipientPicker(this.dialog, this.bottomSheet, this.breakpoints, recent),
     );
     if (!person || this.destroyRef.destroyed || account !== this.store.accountId()) return;
     const existing = this.store
@@ -1928,19 +1930,21 @@ export class ChatsPage {
     const actions: MessageStandardAction[] = [];
     if (this.canReplyTo(message)) actions.push('reply');
     if (message.text) actions.push('copy');
+    if (this.canBeginEdit(message)) actions.push('edit');
     if (this.canSuggestCorrection(message)) actions.push('correct');
     if (this.canSaveVocabulary(message)) actions.push('save');
-    if (this.canBeginEdit(message)) actions.push('edit');
-    const deletion = this.messageActionsFor(message);
-    if (this.canRetryMessageDeletion() && (deletion?.canDeleteForMe || deletion?.canDeleteForEveryone)) {
-      actions.push('delete');
-    }
+    const showDelete = this.canOfferMutation(message);
+    const deletion = showDelete ? this.messageActionsFor(message) : null;
+    if (showDelete) actions.push('delete');
     if (this.canReportMessage(message)) actions.push('report');
     return {
       reactions: this.canReactTo(message) && !this.offline() ? this.reactionOptions : [],
       selectedReaction: this.selectedReaction(message) ?? null,
       actions,
       loading: this.messageActionsLoading(message),
+      deleteDisabled: showDelete && (
+        !this.canRetryMessageDeletion() || !(deletion?.canDeleteForMe || deletion?.canDeleteForEveryone)
+      ),
     };
   }
 
@@ -2388,7 +2392,7 @@ export class ChatsPage {
   private canOfferMutation(message: ChatItem): boolean {
     return (
       this.media()?.messageMutations === true &&
-      !this.offline() &&
+      this.store.activeStatus() === 'ACTIVE' &&
       !this.replyContext() &&
       !!message.id &&
       message.delivery === 'sent' &&
@@ -2410,7 +2414,7 @@ export class ChatsPage {
   }
 
   private readMessageActions(message: ChatItem) {
-    if (!this.mutationActions.hasValue() || !this.canOfferMutation(message)) return null;
+    if (this.offline() || !this.mutationActions.hasValue() || !this.canOfferMutation(message)) return null;
     const target = this.mutationTarget();
     return target && target.message === message.id && this.mutationScopeCurrent(target)
       ? { target, actions: this.mutationActions.value() }

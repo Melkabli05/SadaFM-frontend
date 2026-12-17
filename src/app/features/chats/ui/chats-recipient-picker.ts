@@ -1,10 +1,8 @@
-import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
   computed,
   debounced,
   effect,
@@ -13,6 +11,11 @@ import {
   signal,
   viewChildren,
 } from '@angular/core';
+import {
+  MAT_BOTTOM_SHEET_DATA,
+  MatBottomSheet,
+  MatBottomSheetRef,
+} from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
@@ -29,6 +32,10 @@ import { DialogHeader } from '../../../shared/ui/dialog-header/dialog-header';
 import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 import { SearchField } from '../../../shared/ui/search-field/search-field';
 import { UserAvatar } from '../../../shared/ui/user-avatar/user-avatar';
+import {
+  keepPeoplePickerAboveKeyboard,
+  PEOPLE_PICKER_SHEET,
+} from '../../../shared/utils/people-picker-sheet';
 import { sanitizeUserText } from '../../../shared/utils/form-validators';
 import {
   PEOPLE_MIN_SEARCH_LENGTH,
@@ -47,20 +54,29 @@ const RECENT_LIMIT = 6;
 
 export function openChatsRecipientPicker(
   dialog: MatDialog,
+  bottomSheet: MatBottomSheet,
   breakpoints: BreakpointObserver,
   recent: readonly PickerRecipient[] = [],
 ) {
-  const compact = breakpoints.isMatched('(max-width: 47.99rem)');
+  if (breakpoints.isMatched('(max-width: 47.99rem)')) {
+    return bottomSheet
+      .open<ChatsRecipientPicker, readonly PickerRecipient[], ChatsRecipient>(
+        ChatsRecipientPicker,
+        {
+          ...PEOPLE_PICKER_SHEET,
+          ariaLabel: 'New message',
+          data: recent,
+        },
+      )
+      .afterDismissed();
+  }
   return dialog
     .open<ChatsRecipientPicker, readonly PickerRecipient[], ChatsRecipient>(ChatsRecipientPicker, {
       data: recent,
-      width: compact ? '100%' : 'min(460px, 92vw)',
-      maxWidth: compact ? '100%' : '92vw',
-      maxHeight: compact ? '90dvh' : '82dvh',
-      autoFocus: compact ? 'dialog' : 'input[type="search"]',
-      ...(compact
-        ? { panelClass: ['spd-sheet-panel', 'chat-recipient-sheet'], position: { bottom: '0px' } }
-        : {}),
+      width: 'min(460px, 92vw)',
+      maxWidth: '92vw',
+      maxHeight: '82dvh',
+      autoFocus: 'input[type="search"]',
     })
     .afterClosed();
 }
@@ -82,7 +98,12 @@ export function openChatsRecipientPicker(
   styleUrl: './chats-recipient-picker.scss',
 })
 export class ChatsRecipientPicker {
-  private readonly dialogRef = inject(MatDialogRef<ChatsRecipientPicker, ChatsRecipient>);
+  private readonly sheetRef = inject(MatBottomSheetRef<ChatsRecipientPicker, ChatsRecipient>, {
+    optional: true,
+  });
+  private readonly dialogRef = inject(MatDialogRef<ChatsRecipientPicker, ChatsRecipient>, {
+    optional: true,
+  });
   private readonly identity = inject(IdentityStore);
   private readonly relationships = inject(SocialRelationshipStore);
   private readonly resultButtons = viewChildren('resultButton', {
@@ -107,9 +128,9 @@ export class ChatsRecipientPicker {
       : undefined;
   });
   private readonly usersApi = inject(UsersApi);
-  private readonly prepassedRecent = inject<readonly PickerRecipient[]>(MAT_DIALOG_DATA, {
-    optional: true,
-  });
+  private readonly prepassedRecent =
+    inject<readonly PickerRecipient[] | null>(MAT_BOTTOM_SHEET_DATA, { optional: true }) ??
+    inject<readonly PickerRecipient[] | null>(MAT_DIALOG_DATA, { optional: true });
   private readonly following = inject(ChatRecipientSuggestions);
   protected readonly recent = computed(() =>
     this.sameAccount()
@@ -150,41 +171,15 @@ export class ChatsRecipientPicker {
   constructor() {
     if (this.accountId && this.sameAccount()) this.following.open(this.accountId);
     effect(() => {
-      if (!this.sameAccount()) this.dialogRef.close();
+      if (!this.sameAccount()) this.close();
     });
+    keepPeoplePickerAboveKeyboard();
+  }
 
-    const document = inject(DOCUMENT);
-    const viewport = document.defaultView?.visualViewport;
-    if (!viewport) return;
-
-    const destroy = inject(DestroyRef);
-    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-    afterNextRender(() => {
-      const pane = host.closest<HTMLElement>('.chat-recipient-sheet');
-      if (!pane) return;
-      const resize = () => {
-        // On some mobile browsers the keyboard shrinks only the visual viewport.
-        // Leave pinch zoom to the browser.
-        if (viewport.scale !== 1) {
-          pane.style.removeProperty('--recipient-visible-height');
-          pane.style.removeProperty('--recipient-keyboard-inset');
-          return;
-        }
-        const bottom = Math.max(
-          0,
-          Math.round(document.documentElement.clientHeight - viewport.height - viewport.offsetTop),
-        );
-        pane.style.setProperty('--recipient-visible-height', `${Math.round(viewport.height)}px`);
-        pane.style.setProperty('--recipient-keyboard-inset', `${bottom}px`);
-      };
-      resize();
-      viewport.addEventListener('resize', resize, { passive: true });
-      viewport.addEventListener('scroll', resize, { passive: true });
-      destroy.onDestroy(() => {
-        viewport.removeEventListener('resize', resize);
-        viewport.removeEventListener('scroll', resize);
-      });
-    });
+  protected close(recipient?: ChatsRecipient): void {
+    if (this.sheetRef) this.sheetRef.dismiss(recipient);
+    else if (recipient) this.dialogRef?.close(recipient);
+    else this.dialogRef?.close();
   }
 
   private visibleRecipients(results: readonly PickerRecipient[], excluded: readonly string[] = []) {
@@ -218,7 +213,7 @@ export class ChatsRecipientPicker {
 
   protected select({ id, displayName, avatarUrl }: ChatsRecipient): void {
     if (this.sameAccount() && id !== this.accountId && !this.relationships.isBlocked(id)) {
-      this.dialogRef.close({ id, displayName, avatarUrl });
+      this.close({ id, displayName, avatarUrl });
     }
   }
 }
