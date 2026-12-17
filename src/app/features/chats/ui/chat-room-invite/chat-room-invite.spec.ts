@@ -35,7 +35,7 @@ describe('ChatRoomInvite', () => {
   it('only emits when explicitly confirmed and does not emit while sending', () => {
     const { fixture, open, send } = setup();
     const preview = open();
-    const confirm = preview.querySelector<HTMLButtonElement>('button[matbutton="filled"]')!;
+    const confirm = preview.querySelector<HTMLElement>('app-button[variant="primary"]')!;
     confirm.click();
     expect(send).toHaveBeenCalledOnce();
 
@@ -54,7 +54,7 @@ describe('ChatRoomInvite', () => {
     expect(preview.querySelector('[role="alert"]')?.textContent).toContain(
       'Can’t invite this person.',
     );
-    expect(preview.querySelector('button[matbutton="filled"]')).toBeNull();
+    expect(preview.querySelector('app-button[variant="primary"]')).toBeNull();
     expect(send).not.toHaveBeenCalled();
   });
 

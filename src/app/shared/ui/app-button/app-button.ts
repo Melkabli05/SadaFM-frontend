@@ -1,14 +1,17 @@
 import { NgClass, NgTemplateOutlet } from '@angular/common';
+import { A11yModule } from '@angular/cdk/a11y';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenu, MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatTooltipModule, type MatTooltipPosition } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 
 export type AppButtonVariant = 'primary' | 'tonal' | 'outlined' | 'text' | 'destructive';
 export type AppButtonSize = 'compact' | 'regular';
 export type AppButtonType = 'button' | 'submit';
+export type AppButtonPopup = 'false' | 'true' | 'menu' | 'listbox' | 'tree' | 'grid' | 'dialog';
 export type AppButtonIconPosition = 'start' | 'end';
 export type AppButtonLinkTarget = '_self' | '_blank' | '_parent' | '_top';
 
@@ -46,7 +49,7 @@ type MatButtonAppearance = 'filled' | 'tonal' | 'outlined' | 'text';
  */
 @Component({
   selector: 'app-button',
-  imports: [NgClass, NgTemplateOutlet, MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatMenuModule, RouterLink],
+  imports: [A11yModule, NgClass, NgTemplateOutlet, MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatMenuModule, MatTooltipModule, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[class.is-compact]': "size() === 'compact'",
@@ -66,7 +69,12 @@ export class AppButton {
   readonly target = input<AppButtonLinkTarget>('_self');
   readonly rel = input<string | null>(null);
   readonly iconOnly = input(false);
+  /** Requests initial keyboard focus when the action is rendered in an overlay. */
+  readonly focusInitial = input(false);
   readonly menu = input<MatMenu | null>(null);
+  readonly tooltip = input<string | null>(null);
+  readonly tooltipDisabled = input(false);
+  readonly tooltipPosition = input<MatTooltipPosition>('below');
   /** Material icon name; omit for a label-only button. */
   readonly icon = input<string | null>(null);
   readonly iconPosition = input<AppButtonIconPosition>('start');
@@ -78,6 +86,7 @@ export class AppButton {
   readonly lowEmphasis = input(false);
   readonly fullWidth = input(false);
   readonly ariaLabel = input<string | null>(null);
+  readonly ariaHasPopup = input<AppButtonPopup | null>(null);
   readonly ariaPressed = input<boolean | null>(null);
   readonly buttonId = input<string | null>(null);
   /** Extra class(es) for the native button, e.g. legacy global hooks. */

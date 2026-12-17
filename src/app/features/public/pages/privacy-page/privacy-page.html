@@ -21,19 +21,19 @@
     </a>
 
     <div class="home-header-actions">
-      <button
-        matIconButton
+      <app-button
+        variant="text"
         type="button"
         class="home-theme-btn"
-        [attr.aria-label]="themeToggleLabel()"
-        [attr.aria-pressed]="theme.isDark()"
-        [matTooltip]="themeToggleLabel()"
-        (click)="theme.toggle()"
-      >
-        <mat-icon aria-hidden="true">{{ theme.isDark() ? 'light_mode' : 'dark_mode' }}</mat-icon>
-      </button>
+        [iconOnly]="true"
+        [ariaLabel]="themeToggleLabel()"
+        [ariaPressed]="theme.isDark()"
+        [tooltip]="themeToggleLabel()"
+        [icon]="theme.isDark() ? 'light_mode' : 'dark_mode'"
+        (clicked)="theme.toggle()"
+      />
 
-      <a matButton="outlined" class="home-signin-btn" routerLink="/rooms">Browse rooms</a>
+      <app-button variant="outlined" class="home-signin-btn" [routerLink]="'/rooms'">Browse rooms</app-button>
     </div>
   </header>
 

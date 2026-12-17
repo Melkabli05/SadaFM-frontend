@@ -9,7 +9,7 @@
     }
   </mat-radio-group>
   <div class="controls">
-    <button matButton type="button" (click)="close()">Cancel</button>
-    <button matButton="filled" type="submit" [disabled]="!selected()">Submit report</button>
+    <app-button variant="text" type="button" (clicked)="close()">Cancel</app-button>
+    <app-button variant="primary" type="submit" [disabled]="!selected()">Submit report</app-button>
   </div>
 </form>

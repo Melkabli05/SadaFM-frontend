@@ -1,8 +1,8 @@
 import { Component, inject, signal } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatRadioModule } from '@angular/material/radio';
 import { DialogHeader } from '../../../../shared/ui/dialog-header/dialog-header';
+import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
 
 export interface SuccessorCandidate {
@@ -23,7 +23,7 @@ export type ChooseSuccessorDialogResult =
 
 @Component({
   selector: 'app-choose-successor-dialog',
-  imports: [MatDialogModule, MatButtonModule, MatRadioModule, UserAvatar, DialogHeader],
+  imports: [MatDialogModule, AppButton, MatRadioModule, UserAvatar, DialogHeader],
   template: `
     <app-dialog-header title="Choose the next host" />
     <mat-dialog-content class="successor-body">
@@ -59,13 +59,23 @@ export type ChooseSuccessorDialogResult =
       </mat-radio-group>
     </mat-dialog-content>
     <mat-dialog-actions align="end" class="successor-actions">
-      <button matButton="outlined" class="btn-danger-outlined" type="button" (click)="endRoom()">
+      <app-button
+        variant="outlined"
+        buttonClass="btn-danger-outlined"
+        type="button"
+        (clicked)="endRoom()"
+      >
         End room
-      </button>
-      <button matButton="text" type="button" mat-dialog-close>Cancel</button>
-      <button matButton="filled" type="button" [disabled]="!selectedId()" (click)="assignHost()">
+      </app-button>
+      <app-button variant="text" type="button" (clicked)="cancel()">Cancel</app-button>
+      <app-button
+        variant="primary"
+        type="button"
+        [disabled]="!selectedId()"
+        (clicked)="assignHost()"
+      >
         Transfer &amp; leave
-      </button>
+      </app-button>
     </mat-dialog-actions>
   `,
   styles: `
@@ -140,6 +150,10 @@ export class ChooseSuccessorDialog {
   private readonly data = inject<ChooseSuccessorDialogData>(MAT_DIALOG_DATA);
   readonly candidates = this.data.candidates;
   readonly selectedId = signal<string | null>(this.candidates[0]?.id ?? null);
+
+  cancel(): void {
+    this.dialogRef.close();
+  }
 
   assignHost(): void {
     const id = this.selectedId();

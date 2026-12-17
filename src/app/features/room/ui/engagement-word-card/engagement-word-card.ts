@@ -1,14 +1,14 @@
 import { Component, effect, inject, input, model, output, signal } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import type { WordChainProgress } from '../../../../shared/models/voice-room.model';
 import type { WordTileGroup } from '../../utils/word-clue-game.utils';
 import { readTextInputValue } from '../../utils/input-event.utils';
+import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { WordNotebookStorage } from '../../../../shared/data-access/word-notebook-storage';
 
 @Component({
   selector: 'app-engagement-word-card',
-  imports: [MatButtonModule, MatIconModule],
+  imports: [AppButton, MatIconModule],
   styleUrl: './engagement-word-card.scss',
   template: `
     <div class="engage-clue-box" [class.is-revealed]="revealed()" [class.is-solved]="hasSolved()">
@@ -60,15 +60,15 @@ import { WordNotebookStorage } from '../../../../shared/data-access/word-noteboo
             aria-label="Guess the word"
             autocomplete="off"
           />
-          <button
-            matButton="filled"
+          <app-button
+            variant="primary"
             type="submit"
-            id="submitWordGuessBtn"
+            buttonId="submitWordGuessBtn"
             class="engage-word-guess-send"
             [disabled]="!draft().trim()"
           >
             Guess
-          </button>
+          </app-button>
         </form>
       }
 
@@ -92,19 +92,17 @@ import { WordNotebookStorage } from '../../../../shared/data-access/word-noteboo
         @if (tileGroups().length === 0) {
           <p class="engage-word-answer" dir="auto">{{ answerText() }}</p>
         }
-        <button
-          matButton="tonal"
+        <app-button
+          variant="tonal"
           type="button"
           class="engage-word-save-btn"
-          id="saveWordToNotebookBtn"
-          [attr.aria-pressed]="savedToNotebook()"
-          (click)="toggleNotebookSave()"
+          buttonId="saveWordToNotebookBtn"
+          [ariaPressed]="savedToNotebook()"
+          [icon]="savedToNotebook() ? 'bookmark' : 'bookmark_add'"
+          (clicked)="toggleNotebookSave()"
         >
-          <mat-icon aria-hidden="true">{{
-            savedToNotebook() ? 'bookmark' : 'bookmark_add'
-          }}</mat-icon>
-          <span>{{ savedToNotebook() ? 'Saved to notebook' : 'Save word' }}</span>
-        </button>
+          {{ savedToNotebook() ? 'Saved to notebook' : 'Save word' }}
+        </app-button>
         @if (chainCompletionMessage(); as message) {
           <p class="engage-round-summary" role="status">{{ message }}</p>
         }

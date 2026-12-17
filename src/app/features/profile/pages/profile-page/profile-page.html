@@ -93,26 +93,16 @@
               backId="profileEditorBack"
               (back)="backToProfile()"
             >
-              <button
+              <app-button
                 headerActions
-                matButton="filled"
+                variant="primary"
                 type="submit"
-                id="saveProfileChangesBtn"
+                buttonId="saveProfileChangesBtn"
                 [disabled]="!editorCanSave()"
-                [attr.aria-busy]="editorSaving()"
+                [busy]="editorSaving()"
               >
-                @if (editorSaving()) {
-                  <mat-progress-spinner
-                    mode="indeterminate"
-                    diameter="18"
-                    strokeWidth="2"
-                    aria-hidden="true"
-                  />
-                  <span>Saving…</span>
-                } @else {
-                  <span>Save changes</span>
-                }
-              </button>
+                {{ editorSaving() ? 'Saving…' : 'Save changes' }}
+              </app-button>
             </app-page-header>
 
             <fieldset [disabled]="editorSaving()">
@@ -127,9 +117,9 @@
               />
 
               @if (pendingAvatarPreviewUrl()) {
-                <button matButton="text" type="button" (click)="onAvatarCancel()">
+                <app-button variant="text" type="button" (clicked)="onAvatarCancel()">
                   Discard selected photo
-                </button>
+                </app-button>
               }
               @if (avatarError(); as error) {
                 <p class="profile-editor-error" role="alert">{{ error }}</p>
@@ -219,19 +209,23 @@
           <section class="profile-page-shell" aria-labelledby="myProfileHeading">
             <app-page-header class="profile-page-top" title="My profile" titleId="myProfileHeading">
               <div headerActions class="profile-page-actions">
-                <a matButton="tonal" routerLink="/profile/notebook" id="profileNotebookLink">
-                  <mat-icon aria-hidden="true">book_2</mat-icon>
-                  <span>Notebook</span>
-                </a>
-                <a
-                  matIconButton
-                  routerLink="/profile/account"
-                  id="profileSettingsLink"
-                  aria-label="Settings"
-                  title="Settings"
+                <app-button
+                  variant="tonal"
+                  [routerLink]="'/profile/notebook'"
+                  buttonId="profileNotebookLink"
+                  icon="book_2"
                 >
-                  <mat-icon aria-hidden="true">settings</mat-icon>
-                </a>
+                  Notebook
+                </app-button>
+                <app-button
+                  variant="text"
+                  [routerLink]="'/profile/account'"
+                  buttonId="profileSettingsLink"
+                  icon="settings"
+                  [iconOnly]="true"
+                  ariaLabel="Settings"
+                  tooltip="Settings"
+                />
               </div>
             </app-page-header>
 
@@ -260,10 +254,13 @@
                       {{ activeRoom.participantCount === 1 ? 'person' : 'people' }} in the room
                     </p>
                   </div>
-                  <a matButton="tonal" [routerLink]="['/room', activeRoom.id]">
-                    <mat-icon aria-hidden="true">headphones</mat-icon>
+                  <app-button
+                    variant="tonal"
+                    [routerLink]="['/room', activeRoom.id]"
+                    icon="headphones"
+                  >
                     Return to room
-                  </a>
+                  </app-button>
                 </aside>
               }
 
@@ -284,13 +281,13 @@
                     <h2 id="profileCompletionTitle">Help people get to know you</h2>
                     <p>{{ suggestion }}</p>
                   </div>
-                  <a
-                    matButton="filled"
+                  <app-button
+                    variant="primary"
                     [routerLink]="['/profile', 'edit']"
                     [fragment]="profileCompletionTarget()"
                   >
                     Complete profile
-                  </a>
+                  </app-button>
                 </aside>
               }
 

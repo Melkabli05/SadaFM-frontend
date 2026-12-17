@@ -11,7 +11,6 @@ import {
   type WritableSignal,
 } from '@angular/core';
 import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
-import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -20,6 +19,7 @@ import { UsersApi } from '../../../../core/auth/users-api';
 import { errorMessage } from '../../../../core/http/http-error.interceptor';
 import { ToastNotifier } from '../../../../core/services/toast-notifier';
 import { countryNameFor, languageNameFor } from '../../../../core/utils/language-codes';
+import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { CountBadge } from '../../../../shared/ui/count-badge/count-badge';
 import { DialogHeader } from '../../../../shared/ui/dialog-header/dialog-header';
 import { SearchField } from '../../../../shared/ui/search-field/search-field';
@@ -60,7 +60,7 @@ const SEARCH_DEBOUNCE_MS = 300;
 @Component({
   selector: 'app-room-invite-dialog',
   imports: [
-    MatButtonModule,
+    AppButton,
     MatDialogModule,
     MatIconModule,
     MatProgressSpinnerModule,

@@ -1,12 +1,12 @@
 import { Component, inject } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { DialogHeader } from '../../../../shared/ui/dialog-header/dialog-header';
 import type { ConfirmActionDialogData } from '../../models/live-room.model';
 
 @Component({
   selector: 'app-confirm-action-dialog',
-  imports: [MatDialogModule, MatButtonModule, DialogHeader],
+  imports: [MatDialogModule, AppButton, DialogHeader],
   template: `
     <app-dialog-header [title]="data.title" />
     <mat-dialog-content>
@@ -15,19 +15,23 @@ import type { ConfirmActionDialogData } from '../../models/live-room.model';
       </p>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
-      <button matButton="text" type="button" [mat-dialog-close]="false">Cancel</button>
-      <button
-        matButton="filled"
-        [class.btn-danger-filled]="data.danger"
+      <app-button variant="text" type="button" (clicked)="close(false)">Cancel</app-button>
+      <app-button
+        [variant]="data.danger ? 'destructive' : 'primary'"
         type="button"
-        id="confirmActionBtn"
-        [mat-dialog-close]="true"
+        buttonId="confirmActionBtn"
+        (clicked)="close(true)"
       >
         {{ data.confirmLabel }}
-      </button>
+      </app-button>
     </mat-dialog-actions>
   `,
 })
 export class ConfirmActionDialog {
   readonly data = inject<ConfirmActionDialogData>(MAT_DIALOG_DATA);
+  private readonly dialogRef = inject(MatDialogRef<ConfirmActionDialog, boolean>);
+
+  close(confirmed: boolean): void {
+    this.dialogRef.close(confirmed);
+  }
 }

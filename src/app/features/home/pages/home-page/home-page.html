@@ -12,19 +12,36 @@
     </a>
     <div class="home-header-actions">
       @if (showInstallCta()) {
-      <button matButton="filled" type="button" class="home-install-btn" aria-label="Install SadaFM app"
-        (click)="onInstallApp()">
-        <mat-icon aria-hidden="true">download</mat-icon>
+      <app-button
+        variant="primary"
+        type="button"
+        class="home-install-btn"
+        ariaLabel="Install SadaFM app"
+        icon="download"
+        (clicked)="onInstallApp()"
+      >
         Install<span class="home-install-suffix"> app</span>
-      </button>
+      </app-button>
       }
-      <button matIconButton type="button" [attr.aria-label]="themeToggleLabel()" [matTooltip]="themeToggleLabel()"
-        [attr.aria-pressed]="theme.isDark()" (click)="theme.toggle()">
-        <mat-icon aria-hidden="true">{{ theme.isDark() ? 'light_mode' : 'dark_mode' }}</mat-icon>
-      </button>
-      <button matButton="outlined" type="button" [disabled]="authBusy() || !pwa.isOnline()" (click)="enterRooms()">
+      <app-button
+        variant="text"
+        type="button"
+        [iconOnly]="true"
+        [ariaLabel]="themeToggleLabel()"
+        [ariaPressed]="theme.isDark()"
+        [tooltip]="themeToggleLabel()"
+        [icon]="theme.isDark() ? 'light_mode' : 'dark_mode'"
+        (clicked)="theme.toggle()"
+      />
+      <app-button
+        variant="outlined"
+        type="button"
+        [disabled]="!pwa.isOnline()"
+        [busy]="authBusy()"
+        (clicked)="enterRooms()"
+      >
         {{ authBusy() ? 'Signing in…' : identity.isAuthenticated() ? 'Open rooms' : 'Sign in' }}
-      </button>
+      </app-button>
     </div>
   </header>
 
@@ -37,9 +54,14 @@
   <div class="offline-banner home-notice" role="alert">
     <mat-icon class="icon-18" aria-hidden="true">lock_clock</mat-icon>
     <span>You were signed out. Sign in again.</span>
-    <button matIconButton type="button" aria-label="Dismiss notice" (click)="sessionExpiry.clear()">
-      <mat-icon aria-hidden="true">close</mat-icon>
-    </button>
+    <app-button
+      variant="text"
+      type="button"
+      [iconOnly]="true"
+      ariaLabel="Dismiss notice"
+      icon="close"
+      (clicked)="sessionExpiry.clear()"
+    />
   </div>
   } @else if (identity.authError(); as authErr) {
   <div class="home-notice home-notice--error" role="alert">
@@ -51,9 +73,15 @@
       Couldn't sign in.
     </span>
 
-    <button matButton="text" type="button" class="home-notice-action" [disabled]="authBusy()" (click)="enterRooms()">
+    <app-button
+      variant="text"
+      type="button"
+      class="home-notice-action"
+      [disabled]="authBusy()"
+      (clicked)="enterRooms()"
+    >
       Try again
-    </button>
+    </app-button>
   </div>
   }
 
@@ -105,24 +133,40 @@
             <mat-icon iconPositionEnd aria-hidden="true">arrow_forward</mat-icon>
           </button>
           @if (activeRoomId(); as roomId) {
-          <a matButton="text" class="home-secondary-btn" [routerLink]="['/room', roomId]">
-            <mat-icon aria-hidden="true">graphic_eq</mat-icon>Back to room
-          </a>
+          <app-button
+            variant="text"
+            class="home-secondary-btn"
+            [routerLink]="['/room', roomId]"
+            icon="graphic_eq"
+          >
+            Back to room
+          </app-button>
           } @else {
-          <button matButton="text" type="button" class="home-secondary-btn" [disabled]="authBusy() || !pwa.isOnline()"
-            (click)="openStartRoom()">
-            <mat-icon aria-hidden="true">add</mat-icon>Start a room
-          </button>
+          <app-button
+            variant="text"
+            type="button"
+            class="home-secondary-btn"
+            [disabled]="authBusy() || !pwa.isOnline()"
+            icon="add"
+            (clicked)="openStartRoom()"
+          >
+            Start a room
+          </app-button>
           }
         </div>
         <p class="home-reassurance">Voice only · No camera · No pressure</p>
 
         @if (currentRoom) {
         <div class="home-live-bar" role="group" aria-label="Currently live room">
-          <button matIconButton type="button" aria-label="Show next live room" [disabled]="rooms().length < 2"
-            (click)="cycleRoom()">
-            <mat-icon aria-hidden="true">skip_next</mat-icon>
-          </button>
+          <app-button
+            variant="text"
+            type="button"
+            [iconOnly]="true"
+            ariaLabel="Show next live room"
+            icon="skip_next"
+            [disabled]="rooms().length < 2"
+            (clicked)="cycleRoom()"
+          />
           <div class="home-live-info" aria-live="polite">
             @for (room of [currentRoom]; track room.id) {
             <div class="home-live-copy">
@@ -131,10 +175,16 @@
             </div>
             }
           </div>
-          <button matButton="text" type="button" [disabled]="authBusy() || !pwa.isOnline()"
-            (click)="joinRoom(currentRoom)">
-            Join<mat-icon iconPositionEnd aria-hidden="true">arrow_outward</mat-icon>
-          </button>
+          <app-button
+            variant="text"
+            type="button"
+            [disabled]="authBusy() || !pwa.isOnline()"
+            icon="arrow_outward"
+            iconPosition="end"
+            (clicked)="joinRoom(currentRoom)"
+          >
+            Join
+          </app-button>
         </div>
         }
       </div>

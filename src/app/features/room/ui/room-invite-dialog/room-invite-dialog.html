@@ -14,14 +14,24 @@
 <mat-dialog-content class="room-invite-content">
   <section class="room-invite-link-section" aria-label="Share room link">
     <div class="room-invite-link-actions">
-      <button matButton="tonal" type="button" id="copyRoomInviteLinkBtn" (click)="copyLink()">
-        <mat-icon aria-hidden="true">content_copy</mat-icon>
+      <app-button
+        variant="tonal"
+        type="button"
+        buttonId="copyRoomInviteLinkBtn"
+        icon="content_copy"
+        (clicked)="copyLink()"
+      >
         Copy link
-      </button>
-      <button matButton="filled" type="button" id="shareRoomInviteLinkBtn" (click)="shareLink()">
-        <mat-icon aria-hidden="true">ios_share</mat-icon>
+      </app-button>
+      <app-button
+        variant="primary"
+        type="button"
+        buttonId="shareRoomInviteLinkBtn"
+        icon="ios_share"
+        (clicked)="shareLink()"
+      >
         Share
-      </button>
+      </app-button>
     </div>
   </section>
 
@@ -78,7 +88,7 @@
           <p class="room-invite-state room-invite-state-error" role="alert">
             Couldn’t check who can be invited.
           </p>
-          <button matButton="text" type="button" (click)="refreshEligibility()">Try again</button>
+          <app-button variant="text" type="button" (clicked)="refreshEligibility()">Try again</app-button>
         </div>
       } @else if (listLoading()) {
         @if (!showingSuggestions() || !cachedSuggestions()) {
@@ -90,7 +100,7 @@
       } @else if (showingSuggestions() && suggestionsError(); as error) {
         <div class="room-invite-state-row">
           <p class="room-invite-state room-invite-state-error" role="alert">{{ error }}</p>
-          <button matButton="text" type="button" (click)="refreshEligibility()">Try again</button>
+          <app-button variant="text" type="button" (clicked)="refreshEligibility()">Try again</app-button>
         </div>
       } @else if (searchError(); as error) {
         <p class="room-invite-state room-invite-state-error" role="alert">

@@ -39,15 +39,21 @@
   </mat-dialog-content>
 
   <mat-dialog-actions align="end">
-    <button matButton="text" type="button" mat-dialog-close [disabled]="roomForm().submitting()">
+    <app-button
+      variant="text"
+      type="button"
+      [disabled]="roomForm().submitting()"
+      (clicked)="cancel()"
+    >
       Cancel
-    </button>
-    <button
-      matButton="filled"
+    </app-button>
+    <app-button
+      variant="primary"
       type="submit"
-      [disabled]="roomForm().invalid() || roomForm().submitting()"
+      [disabled]="roomForm().invalid()"
+      [busy]="roomForm().submitting()"
     >
       {{ roomForm().submitting() ? 'Saving…' : 'Save' }}
-    </button>
+    </app-button>
   </mat-dialog-actions>
 </form>

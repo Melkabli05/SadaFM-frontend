@@ -20,14 +20,13 @@
   </p>
 </mat-dialog-content>
 <mat-dialog-actions align="end">
-  <button matButton="text" type="button" mat-dialog-close>Cancel</button>
-  <button
-    matButton="filled"
-    class="btn-danger-filled"
+  <app-button variant="text" type="button" (clicked)="close()">Cancel</app-button>
+  <app-button
+    variant="destructive"
     type="button"
-    id="confirmEndRoom"
-    [mat-dialog-close]="true"
+    buttonId="confirmEndRoom"
+    (clicked)="close(true)"
   >
     End room
-  </button>
+  </app-button>
 </mat-dialog-actions>

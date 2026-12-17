@@ -63,16 +63,20 @@
     }
   </mat-dialog-content>
   <mat-dialog-actions align="end">
-    <button matButton type="button" mat-dialog-close>
+    <app-button
+      variant="text"
+      type="button"
+      (clicked)="closePreview()"
+    >
       {{ state() === 'sending' || state() === 'sent' ? 'Close' : 'Cancel' }}
-    </button>
+    </app-button>
     @if (state() !== 'sent' && state() !== 'unavailable') {
-      <button
-        matButton="filled"
+      <app-button
+        variant="primary"
         type="button"
-        [disabled]="state() === 'sending' || disabled()"
-        [attr.aria-busy]="state() === 'sending'"
-        (click)="requestSend()"
+        [disabled]="disabled()"
+        [busy]="state() === 'sending'"
+        (clicked)="requestSend()"
       >
         {{
           state() === 'unknown'
@@ -83,7 +87,7 @@
               ? 'Try again'
               : 'Send invitation'
         }}
-      </button>
+      </app-button>
     }
   </mat-dialog-actions>
 </ng-template>

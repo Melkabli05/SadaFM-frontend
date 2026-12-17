@@ -20,7 +20,7 @@
   gap: var(--sp-xs);
 }
 
-.profile-page-actions a {
+.profile-page-actions app-button {
   min-inline-size: var(--touch-min);
   min-block-size: var(--touch-min);
 }
@@ -126,7 +126,7 @@
   font-size: var(--mat-sys-body-small-size);
 }
 
-.profile-active-room a {
+.profile-active-room app-button {
   flex: 0 0 auto;
   min-block-size: var(--touch-min);
 }
@@ -162,7 +162,7 @@
   line-height: var(--mat-sys-body-medium-line-height);
 }
 
-.profile-completion a {
+.profile-completion app-button {
   flex: 0 0 auto;
   min-block-size: var(--touch-min);
 }
@@ -353,7 +353,7 @@
     flex-direction: column;
   }
 
-  .profile-active-room a {
+.profile-active-room app-button {
     align-self: stretch;
   }
 
@@ -361,7 +361,7 @@
     flex-basis: calc(100% - 4rem);
   }
 
-  .profile-completion a {
+.profile-completion app-button {
     inline-size: fit-content;
     max-inline-size: 100%;
     margin-inline-start: 0;
@@ -373,7 +373,7 @@
     grid-template-columns: auto minmax(0, 1fr);
   }
 
-  .profile-editor-head button[type='submit'] {
+.profile-editor-head app-button {
     grid-column: 2;
     justify-self: end;
   }

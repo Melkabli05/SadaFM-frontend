@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { AppButton } from '../app-button/app-button';
 
 export type PageHeaderVariant = 'page' | 'section';
 
@@ -37,7 +37,7 @@ export type PageHeaderVariant = 'page' | 'section';
  */
 @Component({
   selector: 'app-page-header',
-  imports: [MatButtonModule, MatDialogModule, MatIconModule, MatTooltipModule],
+  imports: [AppButton, MatDialogModule, MatIconModule, MatTooltipModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[class.is-section]': "variant() === 'section'",

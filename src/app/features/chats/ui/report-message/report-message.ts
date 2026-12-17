@@ -1,8 +1,8 @@
 import { Component, inject, signal } from '@angular/core';
 import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
-import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatRadioModule } from '@angular/material/radio';
+import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import type { ReportReason } from '../../data-access/chats.api';
 
 export interface ReportMessageData {
@@ -18,7 +18,7 @@ const REPORT_REASONS = [
 
 @Component({
   selector: 'app-report-message-picker',
-  imports: [MatButtonModule, MatRadioModule],
+  imports: [AppButton, MatRadioModule],
   host: { '[class.sheet]': 'isSheet' },
   templateUrl: './report-message.html',
   styleUrl: './report-message.scss',

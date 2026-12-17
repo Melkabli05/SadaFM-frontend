@@ -21,19 +21,19 @@
     </a>
 
     <div class="home-header-actions">
-      <button
-        matIconButton
+      <app-button
+        variant="text"
         type="button"
         class="home-theme-btn"
-        [attr.aria-label]="themeToggleLabel()"
-        [attr.aria-pressed]="theme.isDark()"
-        [matTooltip]="themeToggleLabel()"
-        (click)="theme.toggle()"
-      >
-        <mat-icon aria-hidden="true">{{ theme.isDark() ? 'light_mode' : 'dark_mode' }}</mat-icon>
-      </button>
+        [iconOnly]="true"
+        [ariaLabel]="themeToggleLabel()"
+        [ariaPressed]="theme.isDark()"
+        [tooltip]="themeToggleLabel()"
+        [icon]="theme.isDark() ? 'light_mode' : 'dark_mode'"
+        (clicked)="theme.toggle()"
+      />
 
-      <a matButton="outlined" class="home-signin-btn" routerLink="/rooms">Browse rooms</a>
+      <app-button variant="outlined" class="home-signin-btn" [routerLink]="'/rooms'">Browse rooms</app-button>
     </div>
   </header>
 
@@ -57,13 +57,16 @@
       </p>
 
       <div class="public-hero-actions">
-        <a matButton="filled" class="btn-lg-pill home-primary-btn public-primary-cta" routerLink="/rooms">
-          <span>Browse live rooms</span>
-          <mat-icon class="home-primary-arrow" iconPositionEnd aria-hidden="true"
-            >arrow_forward</mat-icon
-          >
-        </a>
-        <a matButton="text" class="public-secondary-cta" routerLink="/privacy">Privacy Policy</a>
+        <app-button
+          variant="primary"
+          class="btn-lg-pill home-primary-btn public-primary-cta"
+          [routerLink]="'/rooms'"
+          icon="arrow_forward"
+          iconPosition="end"
+        >
+          Browse live rooms
+        </app-button>
+        <app-button variant="text" class="public-secondary-cta" [routerLink]="'/privacy'">Privacy Policy</app-button>
       </div>
     </section>
 
@@ -162,12 +165,15 @@
         <h2>Ready to listen in?</h2>
         <p>Join an open room or start your own conversation in seconds.</p>
       </div>
-      <a matButton="filled" class="btn-lg-pill home-primary-btn" routerLink="/rooms">
-        <span>Open rooms</span>
-        <mat-icon class="home-primary-arrow" iconPositionEnd aria-hidden="true"
-          >arrow_forward</mat-icon
-        >
-      </a>
+      <app-button
+        variant="primary"
+        class="btn-lg-pill home-primary-btn"
+        [routerLink]="'/rooms'"
+        icon="arrow_forward"
+        iconPosition="end"
+      >
+        Open rooms
+      </app-button>
     </aside>
   </main>
 
