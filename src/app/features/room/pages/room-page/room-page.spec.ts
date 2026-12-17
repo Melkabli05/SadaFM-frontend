@@ -57,8 +57,55 @@ describe('RoomPage', () => {
         { provide: ToastNotifier, useValue: toastSpy },
         { provide: EngagementGamificationApi, useValue: { getMyProgress: () => EMPTY } },
       ],
-    }).overrideProvider(MatDialog, { useValue: dialogSpy }).compileComponents();
+    })
+      .overrideProvider(MatDialog, { useValue: dialogSpy })
+      .compileComponents();
     TestBed.inject(LiveRoomStore).rememberRoom(null);
+  });
+
+  it('compacts the focused room for either keyboard viewport without double padding or treating zoom as a keyboard', async () => {
+    const viewport = new EventTarget();
+    let visualHeight = 740;
+    let layoutHeight = 740;
+    let scale = 1;
+    const previous = Object.getOwnPropertyDescriptor(window, 'visualViewport');
+    const previousHeight = Object.getOwnPropertyDescriptor(window, 'innerHeight');
+    Object.defineProperty(viewport, 'height', { get: () => visualHeight });
+    Object.defineProperty(viewport, 'scale', { get: () => scale });
+    Object.defineProperty(window, 'visualViewport', { configurable: true, value: viewport });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, get: () => layoutHeight });
+    const fixture = TestBed.createComponent(RoomPage);
+    fixture.componentRef.setInput('id', 'typing');
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const field = document.createElement('textarea');
+    root.append(field);
+    field.focus();
+    const page = fixture.componentInstance;
+    const check = async (open: boolean, offset: number) => {
+      viewport.dispatchEvent(new Event('resize'));
+      await vi.waitFor(() => {
+        expect(page.keyboardOpen()).toBe(open);
+        expect(page.keyboardOffset()).toBe(offset);
+      });
+    };
+
+    try {
+      layoutHeight = visualHeight = 450; // Chrome: interactive-widget=resizes-content.
+      await check(true, 0);
+      layoutHeight = 740; // Safari: only the visual viewport shrinks.
+      await check(true, 290);
+      visualHeight = 740;
+      await check(false, 0);
+      scale = 2;
+      visualHeight = 370;
+      await check(false, 0);
+    } finally {
+      fixture.destroy();
+      if (previous) Object.defineProperty(window, 'visualViewport', previous);
+      else Reflect.deleteProperty(window, 'visualViewport');
+      if (previousHeight) Object.defineProperty(window, 'innerHeight', previousHeight);
+    }
   });
 
   it('hydrates the room from join and fetches audience pages only on demand', async () => {
@@ -405,9 +452,9 @@ describe('RoomPage', () => {
     );
     kick.flush(null, { status: 204, statusText: 'No Content' });
     await vi.waitFor(() =>
-      expect(
-        fixture.componentInstance.facade.speakers().some((s) => s.id === 'guest-1'),
-      ).toBe(false),
+      expect(fixture.componentInstance.facade.speakers().some((s) => s.id === 'guest-1')).toBe(
+        false,
+      ),
     );
     expect(toastSpy.show).not.toHaveBeenCalled();
     http.verify();
@@ -416,28 +463,34 @@ describe('RoomPage', () => {
   it.each([
     [{ roomInviteConversationId: 'conversation-1' }, ['/chats', 'conversation-1'], 'Back to chat'],
     [{ roomInviteFromAlerts: true }, ['/notifications'], 'Back to alerts'],
-  ] as const)('returns to the invitation origin after a failed join', async (state, target, label) => {
-    const fixture = TestBed.createComponent(RoomPage);
-    const http = TestBed.inject(HttpTestingController);
-    vi.spyOn(TestBed.inject(Location), 'getState').mockReturnValue(state);
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    fixture.componentRef.setInput('id', 'broken-room');
-    fixture.detectChanges();
+  ] as const)(
+    'returns to the invitation origin after a failed join',
+    async (state, target, label) => {
+      const fixture = TestBed.createComponent(RoomPage);
+      const http = TestBed.inject(HttpTestingController);
+      vi.spyOn(TestBed.inject(Location), 'getState').mockReturnValue(state);
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      fixture.componentRef.setInput('id', 'broken-room');
+      fixture.detectChanges();
 
-    const join = await vi.waitFor(() => http.expectOne({
-      method: 'POST', url: '/api/v1/voice-rooms/broken-room/participants/join',
-    }));
-    join.flush({}, { status: 503, statusText: 'Unavailable' });
-    await fixture.whenStable();
-    fixture.detectChanges();
+      const join = await vi.waitFor(() =>
+        http.expectOne({
+          method: 'POST',
+          url: '/api/v1/voice-rooms/broken-room/participants/join',
+        }),
+      );
+      join.flush({}, { status: 503, statusText: 'Unavailable' });
+      await fixture.whenStable();
+      fixture.detectChanges();
 
-    const buttons = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'));
-    const back = buttons.find((button) => button.textContent?.includes(label));
-    expect(back).toBeTruthy();
-    back?.click();
-    expect(navigate).toHaveBeenCalledWith(target, { replaceUrl: true });
-    http.verify();
-  });
+      const buttons = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'));
+      const back = buttons.find((button) => button.textContent?.includes(label));
+      expect(back).toBeTruthy();
+      back?.click();
+      expect(navigate).toHaveBeenCalledWith(target, { replaceUrl: true });
+      http.verify();
+    },
+  );
 
   it('returns to chat when a confirmed invitation ends before admission', async () => {
     const fixture = TestBed.createComponent(RoomPage);
@@ -449,13 +502,18 @@ describe('RoomPage', () => {
     fixture.componentRef.setInput('id', 'expired-room');
     fixture.detectChanges();
 
-    const join = await vi.waitFor(() => http.expectOne({
-      method: 'POST', url: '/api/v1/voice-rooms/expired-room/participants/join',
-    }));
+    const join = await vi.waitFor(() =>
+      http.expectOne({
+        method: 'POST',
+        url: '/api/v1/voice-rooms/expired-room/participants/join',
+      }),
+    );
     join.flush({}, { status: 404, statusText: 'Not Found' });
-    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(['/chats', 'conversation-1'], {
-      replaceUrl: true,
-    }));
+    await vi.waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith(['/chats', 'conversation-1'], {
+        replaceUrl: true,
+      }),
+    );
     expect(toastSpy.show).toHaveBeenCalled();
     http.verify();
   });

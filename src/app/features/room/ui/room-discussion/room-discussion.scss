@@ -209,6 +209,11 @@
   flex: 0 0 auto;
 }
 
+.disc-messages-scroll:focus-visible {
+  outline: 2px solid var(--mat-sys-primary);
+  outline-offset: -2px;
+}
+
 .disc-messages-scroll {
   flex: 1 1 0%;
   min-width: 0;
