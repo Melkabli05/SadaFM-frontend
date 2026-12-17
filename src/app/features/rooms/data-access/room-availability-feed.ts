@@ -7,7 +7,9 @@ import {
   endWith,
   fromEvent,
   map,
+  merge,
   repeat,
+  shareReplay,
   startWith,
   takeUntil,
   takeWhile,
@@ -22,6 +24,8 @@ import {
   ROOMS_SSE_FIRST_EVENT_TIMEOUT_MS,
   ROOMS_SSE_IDLE_TIMEOUT_MS,
 } from '../constants/rooms.constants';
+
+const INVITATION_CHECKING_MS = 6_000;
 
 export const sameRoomIds = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((id, index) => id === b[index]);
@@ -60,7 +64,7 @@ export function watchRoomAvailability(
         })
         .pipe(takeUntil(fromEvent(disconnect.signal, 'abort')));
     });
-    return events.pipe(
+    const updates = events.pipe(
       timeout({ first: ROOMS_SSE_FIRST_EVENT_TIMEOUT_MS, each: ROOMS_SSE_IDLE_TIMEOUT_MS }),
       takeWhile((event) => {
         unsupported = event.type === 'UNSUPPORTED';
@@ -90,6 +94,15 @@ export function watchRoomAvailability(
                 ),
               ),
       }),
+      shareReplay({ bufferSize: 1, refCount: true }),
+    );
+    // Don't keep the card stuck in a loading state until the transport times out.
+    // Let a late authorized snapshot update the card without a second request.
+    const retryCue = timer(INVITATION_CHECKING_MS).pipe(
+      takeUntil(updates),
+      map(() => 'unknown' as const),
+    );
+    return merge(updates, retryCue).pipe(
       startWith('checking' as const),
       distinctUntilChanged(
         (previous, current) =>

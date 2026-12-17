@@ -1,6 +1,7 @@
 :host {
   display: block;
   height: 100%;
+  --notification-unread-bg: var(--mat-sys-surface-container-low);
 }
 
 .notifications-page-panel {
@@ -118,6 +119,8 @@
 }
 
 .notifications-filter-bar {
+  --segmented-selected-bg: var(--mat-sys-tertiary-container);
+  --segmented-selected-ink: var(--mat-sys-on-tertiary-container);
   margin-block-end: var(--sp-m);
 }
 
@@ -366,7 +369,7 @@ button.notifications-group-item-main:focus-visible {
   inline-size: var(--sp-s);
   block-size: var(--sp-s);
   border-radius: var(--r-full);
-  background: var(--mat-sys-primary);
+  background: var(--mat-sys-on-surface-variant);
   opacity: 0;
   transition: opacity var(--motion-effects) var(--motion-standard-easing);
 
@@ -497,7 +500,7 @@ button.notifications-group-item-main:focus-visible {
 }
 
 .notifications-group-item-icon {
-  color: var(--mat-sys-primary);
+  color: var(--mat-sys-on-surface-variant);
   inline-size: var(--icon-m);
   block-size: var(--icon-m);
   font-size: var(--icon-m);

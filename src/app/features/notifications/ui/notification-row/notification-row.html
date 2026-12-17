@@ -120,7 +120,7 @@
           }
           @if (status === 'live') {
             <span aria-hidden="true">·</span>
-            <app-count-badge class="notif-live-cue" status="live" variant="inline" />
+            <app-count-badge class="notif-live-cue" status="live" tone="muted" variant="inline" />
           } @else if (status === 'unavailable') {
             <span>Room unavailable</span>
           } @else if (status === 'ended') {
@@ -170,7 +170,7 @@
 
   <div class="notif-row-aside">
     @if (!n.read) {
-      <app-count-badge class="notif-unread-dot" status="unread" variant="dot" aria-hidden="true" />
+      <app-count-badge class="notif-unread-dot" status="unread" tone="muted" variant="dot" aria-hidden="true" />
     }
     <button
       matIconButton

@@ -140,7 +140,7 @@
   .notif-row.is-live:not(.is-invitation) & {
     box-shadow:
       0 0 0 2px var(--surface),
-      0 0 0 3.5px var(--positive);
+      0 0 0 3.5px var(--mat-sys-outline);
   }
 }
 
@@ -170,8 +170,8 @@
   }
 
   &[data-type='HOST_WENT_LIVE'] {
-    background: var(--spoken-container);
-    color: var(--on-spoken-container);
+    background: var(--learning-container);
+    color: var(--on-learning-container);
   }
 
   &[data-type='COMMENT_MENTION'],
@@ -450,7 +450,7 @@
 }
 
 .notif-invite-live {
-  color: var(--mat-sys-primary);
+  color: var(--mat-sys-on-surface-variant);
   font-weight: var(--type-weight-medium);
 }
 

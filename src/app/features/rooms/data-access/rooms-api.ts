@@ -139,7 +139,7 @@ export class RoomsApi {
   }
 
   roomAvailabilityFeed(roomIds: readonly string[], hooks: RoomFeedTransportHooks) {
-    const url = `${this.base}/feed?availabilityRoomIds=${encodeURIComponent(roomIds.join(','))}`;
+    const url = `${this.base}/feed?availabilityRoomIds=${encodeURIComponent(roomIds.join(','))}&ngsw-bypass=true`;
     return this.roomEvents(url, hooks).pipe(
       map((event) => decodeRoomAvailabilityMessage(event.data)),
       filter((event): event is RoomAvailabilityEvent => event !== undefined),

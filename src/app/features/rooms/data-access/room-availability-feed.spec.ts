@@ -60,6 +60,23 @@ describe('invitation availability', () => {
     expect(subscription.closed).toBe(true);
   });
 
+  it('shows retry after six seconds but still accepts a late authoritative snapshot', () => {
+    vi.useFakeTimers();
+    const { api, events, updates, subscription } = feed();
+    try {
+      vi.advanceTimersByTime(5_999);
+      expect(updates).toEqual(['checking']);
+      vi.advanceTimersByTime(1);
+      expect(updates).toEqual(['checking', 'unknown']);
+      expect(api.roomAvailabilityFeed).toHaveBeenCalledTimes(1);
+      events.next(snapshot(['room-a']));
+      expect(updates.at(-1)).toEqual(new Set(['room-a']));
+      expect(api.roomAvailabilityFeed).toHaveBeenCalledTimes(1);
+    } finally {
+      subscription.unsubscribe();
+    }
+  });
+
   it('rejects a snapshot for a different scope', () => {
     vi.useFakeTimers();
     const { events, updates, subscription } = feed();
