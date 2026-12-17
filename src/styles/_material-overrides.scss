@@ -414,3 +414,15 @@
     @include mat.form-field-density(-2);
   }
 }
+
+
+@media (max-width: 47.99rem) {
+  :root {
+    @include mat.card-overrides(
+      (
+        filled-container-shape: 18px,
+        outlined-container-shape: 16px,
+      )
+    );
+  }
+}
