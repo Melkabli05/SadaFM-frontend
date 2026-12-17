@@ -14,10 +14,12 @@ describe('RoomInviteDialog eligibility', () => {
     { id: 'bob', displayName: 'Bob', username: 'bob', nativeLanguage: 'en' },
   ];
 
-  async function setup() {
+  async function setup(denied = true) {
     let ids = ['alice'];
     const roomInviteCandidates = vi.fn(() => of(ids));
-    const inviteToRoom = vi.fn(() => throwError(() => new HttpErrorResponse({ status: 403 })));
+    const inviteToRoom = vi.fn(() =>
+      denied ? throwError(() => new HttpErrorResponse({ status: 403 })) : of(undefined),
+    );
     const toast = { show: vi.fn() };
     const resource = {
       hasValue: () => true,
@@ -29,9 +31,22 @@ describe('RoomInviteDialog eligibility', () => {
     TestBed.configureTestingModule({
       imports: [RoomInviteDialog],
       providers: [
-        { provide: MAT_DIALOG_DATA, useValue: { roomId: 'room', roomTitle: 'Café', practiseLang: 'English',
-          currentUserId: 'me', excludedUserIds: new Set<string>(), onCopyLink: vi.fn(), onShareLink: vi.fn() } },
-        { provide: UsersApi, useValue: { connectionsResource: () => resource, searchResource: () => resource } },
+        {
+          provide: MAT_DIALOG_DATA,
+          useValue: {
+            roomId: 'room',
+            roomTitle: 'Café',
+            practiseLang: 'English',
+            currentUserId: 'me',
+            excludedUserIds: new Set<string>(),
+            onCopyLink: vi.fn(),
+            onShareLink: vi.fn(),
+          },
+        },
+        {
+          provide: UsersApi,
+          useValue: { connectionsResource: () => resource, searchResource: () => resource },
+        },
         { provide: VoiceRoomApi, useValue: { roomInviteCandidates, inviteToRoom } },
         { provide: ToastNotifier, useValue: toast },
       ],
@@ -39,7 +54,15 @@ describe('RoomInviteDialog eligibility', () => {
     const fixture = TestBed.createComponent(RoomInviteDialog);
     fixture.detectChanges();
     await fixture.whenStable();
-    return { fixture, roomInviteCandidates, inviteToRoom, toast, setEligible: (next: string[]) => { ids = next; } };
+    return {
+      fixture,
+      roomInviteCandidates,
+      inviteToRoom,
+      toast,
+      setEligible: (next: string[]) => {
+        ids = next;
+      },
+    };
   }
 
   it('only shows server-approved people and hides those removed on refresh', async () => {
@@ -52,6 +75,28 @@ describe('RoomInviteDialog eligibility', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     expect(component.visiblePeople().map(({ id }) => id)).toEqual(['bob']);
+  });
+
+  it('keeps the confirmed recipient at the top even when the eligibility refresh excludes them', async () => {
+    const { fixture, inviteToRoom, setEligible } = await setup(false);
+    const component = fixture.componentInstance;
+    const person = component.visiblePeople()[0]!;
+    component.invite(person);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const confirmed: HTMLElement = fixture.nativeElement.querySelector('.room-invite-confirmed');
+    expect(confirmed.textContent).toContain('Alice');
+    expect(confirmed.textContent).toContain('Invited');
+    expect(component.visiblePeople()).toEqual([]);
+
+    setEligible(['bob']);
+    component.refreshEligibility();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(component.invitedPeople().map(({ id }) => id)).toEqual(['alice']);
+    expect(component.visiblePeople().map(({ id }) => id)).toEqual(['bob']);
+    component.invite(person);
+    expect(inviteToRoom).toHaveBeenCalledTimes(1);
   });
 
   it('removes a refused recipient without disclosing their preferences', async () => {

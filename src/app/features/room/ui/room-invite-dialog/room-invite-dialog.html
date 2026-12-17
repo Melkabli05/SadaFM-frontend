@@ -34,6 +34,30 @@
       <mat-icon headerActions aria-hidden="true">group_add</mat-icon>
     </app-section-header>
 
+    @if (invitedPeople().length) {
+      <section class="room-invite-confirmed" aria-labelledby="roomInviteConfirmedTitle">
+        <h4 class="room-invite-list-label" id="roomInviteConfirmedTitle">Invited</h4>
+        <ul class="room-invite-people" aria-labelledby="roomInviteConfirmedTitle">
+          @for (person of invitedPeople(); track person.id) {
+            <li class="room-invite-person">
+              <app-user-list-item
+                [displayName]="person.displayName"
+                [username]="person.username"
+                [avatarUrl]="person.avatarUrl"
+                [fallbackText]="personInitial(person)"
+                [language]="languageLabel(person.nativeLanguage)"
+                [country]="person.countryCode ? countryLabel(person.countryCode) : null"
+                [interactive]="false"
+                [showMenu]="false"
+                action="invited"
+                [actionDisabled]="true"
+              />
+            </li>
+          }
+        </ul>
+      </section>
+    }
+
     <app-search-field
       class="room-invite-search-field"
       label="Search by name or username"
@@ -48,7 +72,9 @@
         <p class="room-invite-state">Enter at least 2 characters to search.</p>
       } @else if (eligibilityError()) {
         <div class="room-invite-state-row">
-          <p class="room-invite-state room-invite-state-error" role="alert">Couldn’t check who can be invited.</p>
+          <p class="room-invite-state room-invite-state-error" role="alert">
+            Couldn’t check who can be invited.
+          </p>
           <button matButton="text" type="button" (click)="refreshEligibility()">Try again</button>
         </div>
       } @else if (listLoading()) {
@@ -96,9 +122,8 @@
                 relationshipIcon="error"
                 [interactive]="false"
                 [showMenu]="false"
-                [action]="isInvited(person.id) ? 'invited' : 'invite'"
+                action="invite"
                 [busy]="isSending(person.id)"
-                [actionDisabled]="isInvited(person.id)"
                 (actionSelected)="invite(person)"
               />
             </li>

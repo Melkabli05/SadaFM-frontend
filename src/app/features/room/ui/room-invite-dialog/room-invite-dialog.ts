@@ -69,7 +69,8 @@ export class RoomInviteDialog {
   readonly data = inject<RoomInviteDialogData>(MAT_DIALOG_DATA);
   readonly query = signal('');
   readonly pendingUserIds = signal<ReadonlySet<string>>(new Set());
-  readonly invitedUserIds = signal<ReadonlySet<string>>(new Set());
+  private readonly confirmedInvites = signal<ReadonlyMap<string, UserSummaryResponse>>(new Map());
+  readonly invitedPeople = computed(() => [...this.confirmedInvites().values()].reverse());
   private readonly refusedUserIds = signal<ReadonlySet<string>>(new Set());
   /** Per-person failure message; the row stays invitable so it can retry. */
   readonly failedInvites = signal<ReadonlyMap<string, string>>(new Map());
@@ -161,11 +162,15 @@ export class RoomInviteDialog {
     if (!this.eligibility.hasValue()) return [];
     const eligible = new Set(this.eligibility.value());
     const refused = this.refusedUserIds();
-    return this.candidates().filter(({ id }) => eligible.has(id) && !refused.has(id));
+    const invited = this.confirmedInvites();
+    return this.candidates().filter(
+      ({ id }) => eligible.has(id) && !refused.has(id) && !invited.has(id),
+    );
   });
-  readonly listLoading = computed(() =>
-    this.eligibility.isLoading() ||
-    (this.showingSuggestions() ? this.suggestionsLoading() : this.searchLoading()),
+  readonly listLoading = computed(
+    () =>
+      this.eligibility.isLoading() ||
+      (this.showingSuggestions() ? this.suggestionsLoading() : this.searchLoading()),
   );
 
   refreshEligibility(): void {
@@ -177,8 +182,12 @@ export class RoomInviteDialog {
   }
 
   invite(person: UserSummaryResponse): void {
-    if (this.pendingUserIds().has(person.id) || this.invitedUserIds().has(person.id)
-      || !this.visiblePeople().some(({ id }) => id === person.id)) return;
+    if (
+      this.pendingUserIds().has(person.id) ||
+      this.confirmedInvites().has(person.id) ||
+      !this.visiblePeople().some(({ id }) => id === person.id)
+    )
+      return;
 
     // Keep the dialog open and the search text untouched: the row itself
     // moves through Sending -> Sent (or Failed, ready to retry).
@@ -191,7 +200,7 @@ export class RoomInviteDialog {
       .subscribe({
         next: () => {
           this.pendingUserIds.update((ids) => this.withoutId(ids, person.id));
-          this.invitedUserIds.update((ids) => new Set(ids).add(person.id));
+          this.confirmedInvites.update((invited) => new Map(invited).set(person.id, person));
           this.statusAnnouncement.set(`Invite sent to ${person.displayName}.`);
           this.toast.show(`Invited ${person.displayName}.`);
         },
@@ -238,10 +247,6 @@ export class RoomInviteDialog {
 
   isSending(userId: string): boolean {
     return this.pendingUserIds().has(userId);
-  }
-
-  isInvited(userId: string): boolean {
-    return this.invitedUserIds().has(userId);
   }
 
   /** Clear per-person failure line, or null when the last attempt did not fail. */
