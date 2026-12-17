@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { DialogHeader } from '../../../../shared/ui/dialog-header/dialog-header';
