@@ -400,13 +400,12 @@ a.row:not([aria-current]):active {
 }
 .thread-language {
   color: var(--mat-sys-on-surface-variant);
-  font-size: var(--type-size-supporting);
-  overflow-wrap: anywhere;
+  font: var(--mat-sys-body-small);
 }
 .thread-avatar {
   flex: none;
-  inline-size: 44px;
-  block-size: 44px;
+  inline-size: 38px;
+  block-size: 38px;
   font-size: 1rem;
   background: var(--mat-sys-secondary-container);
   color: var(--mat-sys-on-secondary-container);

@@ -344,7 +344,7 @@
                   <span class="thread-profile-copy">
                     <bdi>{{ person.displayName }}</bdi>
                     @if (peerTyping() !== null) {
-                      <span class="thread-language">Typing…</span>
+                      <span class="thread-language is-typing">Typing…</span>
                     } @else if (spokenLanguage(); as language) {
                       <span class="thread-language">Speaks {{ language }}</span>
                     }

@@ -1,18 +1,14 @@
-<button
-  matButton="tonal"
-  type="button"
-  class="invite-trigger"
+<app-button
+  variant="tonal"
+  size="compact"
+  buttonClass="invite-trigger"
   [disabled]="disabled()"
-  [attr.aria-label]="inviteLabel() + ' for ' + participantName()"
-  [attr.aria-busy]="state() === 'sending'"
-  aria-haspopup="dialog"
-  [title]="inviteLabel()"
-  (click)="openPreview()"
->
-  <mat-icon aria-hidden="true">{{ inviteIcon() }}</mat-icon>
-  <span class="invite-label" dir="auto">{{ inviteLabel() }}</span>
-  <span class="invite-label-compact" aria-hidden="true">{{ compactLabel() }}</span>
-</button>
+  [ariaLabel]="inviteLabel() + ' for ' + participantName()"
+  ariaHasPopup="dialog"
+  [icon]="inviteIcon()"
+  [tooltip]="inviteLabel()"
+  (clicked)="openPreview()"
+>{{ compactLabel() }}</app-button>
 <span class="sr-only" role="status" aria-atomic="true">{{ announcement() }}</span>
 
 <ng-template #preview>

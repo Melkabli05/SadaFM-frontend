@@ -47,8 +47,9 @@
 .thread-header {
   min-block-size: var(--touch-min);
   flex: none;
-  padding-inline: var(--sp-xs);
-  background: var(--mat-sys-surface);
+  padding: var(--sp-xxs) var(--sp-xs);
+  border-block-end: 1px solid var(--mat-sys-outline-variant);
+  background: var(--mat-sys-surface-container-low);
 }
 
 @media (width < 800px) and (prefers-reduced-motion: no-preference) {
@@ -72,8 +73,9 @@
 }
 
 .thread-header h2 {
-  font-size: 1.125rem;
-  font-weight: 500;
+  min-inline-size: 0;
+  font-size: 1.0625rem;
+  font-weight: var(--type-title-emphasized);
 }
 .thread {
   background: var(--mat-sys-surface);
@@ -87,7 +89,8 @@
 .thread-profile {
   display: flex;
   align-items: center;
-  gap: var(--sp-s);
+  gap: var(--sp-xs);
+  min-inline-size: 0;
   inline-size: 100%;
   min-block-size: var(--touch-min);
   padding: 0;
@@ -108,8 +111,22 @@
 
 .thread-profile-copy {
   display: grid;
-  gap: var(--sp-xxs);
+  align-content: center;
+  gap: 1px;
   min-inline-size: 0;
+}
+
+.thread-identity h2 > bdi,
+.thread-profile-copy > :is(bdi, .thread-language) {
+  display: block;
+  min-inline-size: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.thread-profile-copy > .is-typing {
+  color: var(--mat-sys-primary);
 }
 
 .thread-state {
