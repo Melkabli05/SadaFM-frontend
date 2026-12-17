@@ -257,6 +257,38 @@
   font-size: var(--mat-sys-body-medium-size);
 }
 
+@media (max-width: 47.99rem) {
+  .pls-list.is-view-mode:not(.is-compact-view) .pls-view-card {
+    flex-direction: row;
+    align-items: center;
+    min-block-size: 0;
+    padding: var(--sp-s);
+  }
+
+  .pls-list.is-view-mode:not(.is-compact-view) .pls-view-glyph {
+    display: grid;
+    flex: 0 0 2.5rem;
+    place-items: center;
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
+    border-radius: var(--r-s);
+    background: var(--mat-sys-surface);
+    font-size: var(--mat-sys-title-small-size);
+  }
+
+  .pls-list.is-view-mode:not(.is-compact-view) .pls-view-copy {
+    flex: 1 1 auto;
+  }
+
+  .pls-list.is-view-mode:not(.is-compact-view) .pls-view-level,
+  .pls-list.is-view-mode:not(.is-compact-view) app-level-meter {
+    align-self: center;
+    margin-block-start: 0;
+    margin-inline-start: auto;
+    text-align: end;
+  }
+}
+
 @media (max-width: 34rem) {
   .pls-list.is-view-mode:not(.is-compact-view).has-odd-count .pls-view-card.is-native:first-child {
     grid-column: 1 / -1;
