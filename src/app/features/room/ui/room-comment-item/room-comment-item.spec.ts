@@ -278,7 +278,7 @@ describe('RoomCommentItem', () => {
     expect(fixture.componentInstance.canPin()).toBe(false);
     expect(fixture.componentInstance.canCorrect()).toBe(false);
     expect(fixture.componentInstance.canReply()).toBe(false);
-    expect(fixture.componentInstance.canSaveToNotes()).toBe(false);
+    expect(fixture.componentInstance.canSaveWord()).toBe(false);
     expect(fixture.componentInstance.canInviteAuthorToMic()).toBe(false);
     expect(fixture.componentInstance.canMuteAuthor()).toBe(false);
     expect(fixture.componentInstance.canCopy()).toBe(true);

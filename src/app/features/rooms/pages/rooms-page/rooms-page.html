@@ -13,45 +13,6 @@
     />
   }
 
-  @if (completedRecap(); as recap) {
-    <section class="rooms-recap-banner" aria-label="Last room notes">
-      <div class="rooms-recap-copy">
-        <mat-icon aria-hidden="true">menu_book</mat-icon>
-        <div class="rooms-recap-text">
-          <strong dir="auto">Room notes · {{ recap.roomTitle }}</strong>
-          <span>{{ recapSummaryLine(recap) }}</span>
-        </div>
-      </div>
-      <div class="rooms-recap-actions">
-        <button
-          matButton="tonal"
-          type="button"
-          id="viewCompletedRecapBtn"
-          (click)="openRecapDialog()"
-        >
-          View notes
-        </button>
-        <button
-          matButton="outlined"
-          type="button"
-          id="copyCompletedRecapBtn"
-          (click)="copyRecapNotes()"
-        >
-          {{ recapCopied() ? 'Copied' : 'Copy' }}
-        </button>
-        <button
-          matIconButton
-          type="button"
-          class="rooms-recap-dismiss-btn"
-          aria-label="Dismiss room notes"
-          (click)="dismissRecap()"
-        >
-          <mat-icon>close</mat-icon>
-        </button>
-      </div>
-    </section>
-  }
-
   <section #directory tabindex="-1" class="rooms-directory" aria-labelledby="live-h">
     <app-page-header variant="section" class="section-head" title="Happening now" titleId="live-h" [headingLevel]="2">
       @if (!availabilityUnknown && visibleRooms.length > 0) {

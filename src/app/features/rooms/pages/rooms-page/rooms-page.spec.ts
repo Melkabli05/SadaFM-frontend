@@ -40,6 +40,7 @@ describe('RoomsPage', () => {
     expect(fixture.nativeElement.querySelector('app-rooms-hero')).toBeFalsy();
     expect(fixture.nativeElement.querySelector('app-language-chips')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('#live-h')?.textContent).toContain('Happening now');
+    expect(fixture.nativeElement.querySelector('.rooms-recap-banner')).toBeNull();
   });
 
   it('hydrates language filter from URL query param and delegates filtering to RoomsStore', async () => {

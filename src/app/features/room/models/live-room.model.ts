@@ -77,7 +77,6 @@ export type CommentMenuAction =
   | 'reply'
   | 'pin'
   | 'copy'
-  | 'save-note'
   | 'save-word'
   | 'translate'
   | 'correct'
@@ -94,70 +93,6 @@ export interface QueueJoinPayload {
   readonly intent?: MicroMicIntent | null;
   readonly requestedMode?: 'STANDARD' | 'MICRO_MIC';
   readonly shareIntent?: boolean;
-}
-
-export interface SessionCorrectionNote {
-  readonly id: string;
-  readonly author: string;
-  readonly original: string;
-  readonly corrected: string;
-  readonly tip?: string;
-  readonly savedManually?: boolean;
-}
-
-export interface SessionPersonalNote {
-  readonly id: string;
-  readonly text: string;
-  readonly createdAtMs: number;
-}
-
-export interface SessionPollHighlight {
-  readonly id: string;
-  readonly question: string;
-  readonly optionA: string;
-  readonly optionB: string;
-  readonly countA: number;
-  readonly countB: number;
-  readonly closed: boolean;
-  readonly myVote?: 'A' | 'B' | null;
-}
-
-export interface SessionGameHighlight {
-  readonly id: string;
-  readonly type: 'HOT_SEAT' | 'TWO_TRUTHS' | 'FINISH_SENTENCE' | 'QUIZ_ROUND' | 'WORD_CHALLENGE';
-  readonly prompt: string;
-  readonly answer?: string;
-  readonly explanation?: string;
-}
-
-export interface SessionStoryLine {
-  readonly id: string;
-  readonly author: string;
-  readonly text: string;
-  /** Activity-captured lines only; absent for legacy chat "story:" lines. */
-  readonly authorId?: string;
-  readonly activityId?: string;
-  readonly createdAt?: number;
-  readonly isStarter?: boolean;
-  /** Absent = EXCLUDE from any shared/export copy (personal recap still shows it). */
-  readonly consent?: 'INCLUDE_NAME' | 'ANONYMOUS' | 'EXCLUDE';
-}
-
-export interface RoomSessionRecap {
-  readonly roomId: string;
-  readonly roomTitle: string;
-  readonly practiseLang: string;
-  readonly startedAtMs: number;
-  readonly durationSeconds: number;
-  readonly correctionsReceived: readonly SessionCorrectionNote[];
-  readonly personalNotes: readonly SessionPersonalNote[];
-  readonly pollHighlights: readonly SessionPollHighlight[];
-  readonly gameHighlights: readonly SessionGameHighlight[];
-  readonly storyLines: readonly SessionStoryLine[];
-  readonly pollsVoted: number;
-  readonly activitiesPlayed: number;
-  readonly reactionsSent: number;
-  readonly storyLinesAdded: number;
 }
 
 export interface CommentActionEvent {

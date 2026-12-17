@@ -67,8 +67,6 @@
           [canUseMiniPlayer]="facade.canUseMiniPlayer"
           [miniPlayerOpen]="facade.miniPlayerOpen()"
           [microMicEnabled]="facade.engagement()?.microMicEnabled ?? false"
-          [recapCount]="facade.liveRecapHighlightCount()"
-          (openGameHistory)="openSessionRecap()"
           [ownRoleLabel]="
             facade.isHost()
               ? null
@@ -302,7 +300,6 @@
           [moderatorIds]="facade.moderatorIds()"
           [stageSpeakerIds]="stageSpeakerIds()"
           [mutedUsers]="facade.chatMutedUsers()"
-          [savedNoteIds]="facade.savedCorrectionIds()"
           [savedNotebookIds]="facade.savedNotebookMessageIds()"
           [translations]="facade.messageTranslations()"
           [gifResults]="facade.gifResults()"

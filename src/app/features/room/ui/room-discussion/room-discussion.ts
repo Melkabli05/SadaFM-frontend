@@ -105,7 +105,6 @@ export class RoomDiscussion {
   readonly mentionCandidates = input<readonly RoomMentionCandidate[] | undefined>(undefined);
   readonly roomParticipants = input<readonly RoomMentionCandidate[]>([]);
   readonly mutedUsers = input<ReadonlySet<string>>(new Set());
-  readonly savedNoteIds = input<ReadonlySet<string>>(new Set());
   readonly savedNotebookIds = input<ReadonlySet<string>>(new Set());
   readonly translations = input<ReadonlyMap<string, MessageTranslation>>(new Map());
   readonly gifResults = input<readonly GifItem[]>([]);

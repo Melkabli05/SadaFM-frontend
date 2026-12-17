@@ -45,7 +45,6 @@ export class RoomCommentItem {
   readonly mutedUsers = input<ReadonlySet<string>>(new Set());
   readonly pinnedMessageId = input<string | null>(null);
   readonly isCorrecting = input(false);
-  readonly savedInNotes = input(false);
   readonly savedInNotebook = input(false);
   readonly translation = input<MessageTranslation | null>(null);
 
@@ -95,7 +94,6 @@ export class RoomCommentItem {
     return this.isHost() || (this.effectiveCanModerate() && !msg.isHost && !msg.isSystem);
   });
 
-  readonly canSaveToNotes = computed(() => this.canCopy() && !this.isSystemMessage());
 
   readonly canTranslate = computed(() => this.canCopy() && !this.isSystemMessage());
 
@@ -160,7 +158,6 @@ export class RoomCommentItem {
   emitAction(action: CommentMenuAction): void {
     if (action === 'correct' && !this.canCorrect()) return;
     if (action === 'reply' && !this.canReply()) return;
-    if (action === 'save-note' && !this.canSaveToNotes()) return;
     if (action === 'save-word' && !this.canSaveWord()) return;
     if (action === 'translate' && !this.canTranslate()) return;
     this.commentAction.emit({ action, message: this.message() });

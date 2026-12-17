@@ -24,71 +24,6 @@
   gap: var(--sp-m);
 }
 
-.rooms-recap-banner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-s);
-  padding: var(--sp-xs) var(--sp-m);
-  border-radius: var(--r-xl);
-  background: color-mix(
-    in srgb,
-    var(--learning-container) 55%,
-    var(--mat-sys-surface-container-low)
-  );
-}
-
-.rooms-recap-copy {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  flex: 1 1 220px;
-}
-
-.rooms-recap-copy mat-icon {
-  color: var(--on-learning-container);
-  flex: 0 0 auto;
-}
-
-.rooms-recap-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.rooms-recap-text strong {
-  font-size: 0.90625rem;
-  font-weight: 580;
-  color: var(--mat-sys-on-surface);
-  overflow-wrap: anywhere;
-}
-
-.rooms-recap-text span {
-  font-size: 0.78125rem;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.rooms-recap-actions {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  flex: 0 0 auto;
-}
-
-.rooms-recap-actions button {
-  min-height: var(--touch-min);
-}
-
-.rooms-recap-dismiss-btn {
-  min-width: var(--touch-min);
-  min-height: var(--touch-min);
-}
-
 .view-rooms > section {
   min-width: 0;
   max-width: 100%;
@@ -168,12 +103,6 @@ app-empty-state {
     padding: var(--sp-m);
   }
 
-  .rooms-recap-banner {
-    gap: var(--sp-s);
-    padding: var(--sp-s) var(--sp-m);
-    border: 0;
-    border-radius: var(--r-l);
-  }
 }
 
 .rooms-live-count {

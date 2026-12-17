@@ -20,7 +20,6 @@ import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { map } from 'rxjs';
-import { ToastNotifier } from '../../../../core/services/toast-notifier';
 import type { UserSummaryResponse } from '../../../../core/auth/auth.models';
 import { BackendReaction } from '../../../../shared/models/voice-room.model';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
@@ -43,7 +42,6 @@ import { RoomAudience } from '../../ui/room-audience/room-audience';
 import { RoomControls } from '../../ui/room-controls/room-controls';
 import { RoomDiscussion } from '../../ui/room-discussion/room-discussion';
 import { RoomEngagementPanel } from '../../ui/room-engagement-panel/room-engagement-panel';
-import { openRoomRecapDialog } from '../../ui/room-recap-dialog/room-recap-dialog';
 import { RoomStage } from '../../ui/room-stage/room-stage';
 import { RoomToolbar } from '../../ui/room-toolbar/room-toolbar';
 import {
@@ -81,7 +79,6 @@ export class RoomPage {
   private readonly stageInviteDialogs = inject(StageInviteDialogController);
   private readonly dialog = inject(MatDialog);
   private readonly breakpoints = inject(BreakpointObserver);
-  private readonly toast = inject(ToastNotifier);
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly roomStageRef = viewChild<RoomStage>('roomStage');
@@ -240,14 +237,6 @@ export class RoomPage {
   openEndRoomDialog(): void {
     const roomId = this.id();
     this.dialogs.openEndRoom(roomId, () => this.isStillInRoom(roomId));
-  }
-
-  openSessionRecap(): void {
-    const recap = this.facade.getLiveRecapSnapshot();
-    if (!recap) return;
-    openRoomRecapDialog(this.dialog, this.breakpoints, recap, this.toast, {
-      isLive: true,
-    });
   }
 
   toggleMiniPlayer(): void {

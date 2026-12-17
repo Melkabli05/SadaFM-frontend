@@ -109,7 +109,7 @@
       <span class="room-header-invite-label">Invite</span>
     </button>
 
-    @if (isHost() || canUseMiniPlayer() || recapCount() > 0) {
+    @if (isHost() || canUseMiniPlayer()) {
       <button
         matIconButton
         class="room-header-icon-btn room-header-more"
@@ -122,17 +122,6 @@
         <mat-icon>more_vert</mat-icon>
       </button>
       <mat-menu #roomMoreMenu="matMenu" class="SadaFM-menu" xPosition="before">
-        @if (recapCount() > 0) {
-          <button
-            mat-menu-item
-            type="button"
-            id="roomGameHistoryMenuItem"
-            (click)="openGameHistory.emit()"
-          >
-            <mat-icon aria-hidden="true">history</mat-icon>
-            <span>Game history ({{ recapCount() }})</span>
-          </button>
-        }
         @if (canUseMiniPlayer()) {
           <button
             mat-menu-item

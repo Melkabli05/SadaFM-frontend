@@ -25,17 +25,9 @@ import { openSearchablePicker } from '../../../../shared/ui/searchable-picker-di
 import { PreferencesStore } from '../../../../core/preferences/preferences.store';
 import { IdentityStore } from '../../../../core/auth/identity';
 import { SocialRelationshipStore } from '../../../../core/auth/social-relationship.store';
-import { ToastNotifier } from '../../../../core/services/toast-notifier';
 import { PwaService } from '../../../../core/services/pwa';
 import { GoogleAnalyticsService } from '../../../../core/services/google-analytics';
-import {
-  buildRecapCopyText,
-  formatRecapDuration,
-  RoomRecapService,
-} from '../../../room/services/room-recap.service';
-import type { RoomSessionRecap } from '../../../room/models/live-room.model';
 import type { VoiceRoomDto } from '../../../../shared/models/voice-room.model';
-import { openRoomRecapDialog } from '../../../room/ui/room-recap-dialog/room-recap-dialog';
 import {
   activitySuggestionFor,
   CATEGORY_META,
@@ -100,10 +92,8 @@ export class RoomsPage {
   private readonly identity = inject(IdentityStore);
   private readonly relationships = inject(SocialRelationshipStore);
   private readonly preferences = inject(PreferencesStore);
-  private readonly recapService = inject(RoomRecapService);
   private readonly dialog = inject(MatDialog);
   private readonly breakpoints = inject(BreakpointObserver);
-  private readonly toast = inject(ToastNotifier);
   private readonly pwa = inject(PwaService, { optional: true });
   private readonly analytics = inject(GoogleAnalyticsService);
   private readonly route = inject(ActivatedRoute);
@@ -122,9 +112,6 @@ export class RoomsPage {
       ),
   );
 
-  readonly completedRecap = this.recapService.completedRecap;
-  readonly recapCopied = signal(false);
-  private recapCopyTimer: ReturnType<typeof setTimeout> | null = null;
 
   private readonly queryParams = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
@@ -531,9 +518,7 @@ export class RoomsPage {
 
     this.destroyRef.onDestroy(() => {
       this.facade.setTargetLanguage('all');
-      if (this.recapCopyTimer) clearTimeout(this.recapCopyTimer);
     });
-
   }
 
   joinRoom(room: VoiceRoomDto): void {
@@ -603,60 +588,6 @@ export class RoomsPage {
       return;
     }
     if (banner.room) this.joinRoom(banner.room);
-  }
-
-  recapSummaryLine(recap: RoomSessionRecap): string {
-    const parts: string[] = [formatRecapDuration(recap.durationSeconds)];
-    if (recap.correctionsReceived.length > 0) {
-      parts.push(
-        `${recap.correctionsReceived.length} ${recap.correctionsReceived.length === 1 ? 'phrase' : 'phrases'}`,
-      );
-    }
-    if (recap.personalNotes.length > 0) {
-      parts.push(
-        `${recap.personalNotes.length} ${recap.personalNotes.length === 1 ? 'note' : 'notes'}`,
-      );
-    }
-    const closedPolls = recap.pollHighlights.filter((p) => p.closed).length;
-    const pollCount = Math.max(recap.pollsVoted, closedPolls);
-    if (pollCount > 0) {
-      parts.push(`${pollCount} ${pollCount === 1 ? 'poll' : 'polls'}`);
-    }
-    const warmupCount = Math.max(recap.activitiesPlayed, recap.gameHighlights.length);
-    if (warmupCount > 0) {
-      parts.push(`${warmupCount} ${warmupCount === 1 ? 'warm-up' : 'warm-ups'}`);
-    }
-    if (parts.length === 1) {
-      parts.push('Ready to review');
-    }
-    return parts.join(' · ');
-  }
-
-  openRecapDialog(): void {
-    const recap = this.completedRecap();
-    if (!recap) return;
-    openRoomRecapDialog(this.dialog, this.breakpoints, recap, this.toast, { isLive: false });
-  }
-
-  copyRecapNotes(): void {
-    const recap = this.completedRecap();
-    if (!recap || typeof navigator === 'undefined' || !navigator.clipboard) {
-      this.toast.show("Couldn't copy room notes.");
-      return;
-    }
-    void navigator.clipboard.writeText(buildRecapCopyText(recap)).then(
-      () => {
-        this.recapCopied.set(true);
-        if (this.recapCopyTimer) clearTimeout(this.recapCopyTimer);
-        this.recapCopyTimer = setTimeout(() => this.recapCopied.set(false), 2000);
-        this.toast.show('Room notes copied.');
-      },
-      () => this.toast.show("Couldn't copy room notes."),
-    );
-  }
-
-  dismissRecap(): void {
-    this.recapService.dismissCompletedRecap();
   }
 
   startRoom(): void {

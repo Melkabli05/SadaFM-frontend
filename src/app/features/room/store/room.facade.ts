@@ -43,7 +43,6 @@ import type {
   ProfilePreviewTarget,
   RoomListener,
   RoomMentionCandidate,
-  RoomSessionRecap,
   StageReaction,
   RoomSpeaker,
   SpeakerMenuAction,
@@ -59,7 +58,6 @@ import type {
   NoiseIsolationMode,
 } from '../models/livekit.model';
 import { DocumentPipService } from '../services/document-pip';
-import { RoomRecapService } from '../services/room-recap.service';
 import { finalize, type Observable } from 'rxjs';
 import {
   EngagementContentCatalog,
@@ -72,7 +70,6 @@ import {
   type QuizChainItem,
   type WordChainItem,
 } from '../utils/engagement-categories';
-import { extractTruthsRevealExplanation } from '../utils/room-engagement-suggestions';
 import { LiveRoomStore } from './live-room-store';
 import { RoomChatStore } from './room-chat-store';
 import { RoomStageStore } from './room-stage-store';
@@ -120,15 +117,11 @@ export class RoomFacade {
   private readonly pwa = inject(PwaService);
   private readonly theme = inject(ThemeService);
   private readonly documentPip = inject(DocumentPipService);
-  private readonly recap = inject(RoomRecapService);
   private readonly achievements = inject(EngagementAchievementsService);
   private readonly handledProgressEventIds = new Set<string>();
   private readonly activityGuessTransactions = new Map<string, ActivityGuessTransaction>();
   private activityGuessRequestId = 0;
 
-  readonly liveRecap = this.recap.liveRecap;
-  readonly liveRecapHighlightCount = this.recap.liveHighlightCount;
-  readonly savedCorrectionIds = this.recap.savedCorrectionIds;
 
   private readonly sendingCommentState = signal(false);
   readonly sendingComment: Signal<boolean> = this.sendingCommentState.asReadonly();
@@ -321,54 +314,11 @@ export class RoomFacade {
       const state = this.roomStore.connectionState();
       if (state.status === 'ended' || state.status === 'kicked') {
         untracked(() => {
-          this.recap.finalizeSessionIfMeaningful();
           this.leavingRoomState.set(true);
           this.toast.show(state.message || 'Room closed.');
           void this.router.navigate(['/rooms']);
         });
       }
-    });
-
-    effect(() => {
-      const activeRoomId = this.roomId();
-      const title = this.effectiveRoomTitle();
-      const lang = this.practiseLangLabel();
-      if (activeRoomId) {
-        untracked(() => this.recap.startSession(activeRoomId, title, lang));
-      } else {
-        untracked(() => this.recap.finalizeSessionIfMeaningful());
-      }
-    });
-
-    effect(() => {
-      const msgs = this.messages();
-      const uid = this.currentUserId();
-      if (this.roomId()) {
-        untracked(() => this.recap.syncMessages(msgs, uid));
-      }
-    });
-
-    effect(() => {
-      const eng = this.engagement();
-      const activeRoomId = this.roomId();
-      if (!activeRoomId || !eng) return;
-
-      const act = eng.activity;
-      const poll = eng.poll;
-      const msgs = act?.type === 'TWO_TRUTHS' && act.oddIndex != null ? this.messages() : undefined;
-
-      untracked(() => {
-        if (act) {
-          this.recap.recordActivityPlay(act.id);
-          const explanation =
-            act.oddExplanation ??
-            (msgs ? extractTruthsRevealExplanation(msgs, act.oddIndex) : undefined);
-          this.recap.recordActivitySnapshot(act, explanation);
-        }
-        if (poll) {
-          this.recap.recordPollSnapshot(poll, eng.myPollVote);
-        }
-      });
     });
 
     effect(() => {
@@ -465,18 +415,6 @@ export class RoomFacade {
   retryJoin(roomId: string): void {
     this.leavingRoomState.set(false);
     this.roomStore.enterRoom(roomId);
-  }
-
-  getLiveRecapSnapshot(): RoomSessionRecap | null {
-    this.ensureActiveRecapSession();
-    return this.recap.getLiveSnapshot();
-  }
-
-  private ensureActiveRecapSession(): void {
-    const activeRoomId = this.roomId();
-    if (activeRoomId && !this.recap.liveRecap()) {
-      this.recap.startSession(activeRoomId, this.effectiveRoomTitle(), this.practiseLangLabel());
-    }
   }
 
   syncPageTitle(activeRoomId: string): void {
@@ -662,7 +600,6 @@ export class RoomFacade {
     this.leavingRoomState.set(true);
     this.roomStore.endRoom((res) => {
       if (this.handleFeedback(roomId, res)) {
-        this.recap.finalizeSessionIfMeaningful();
         void this.router.navigate(['/rooms']);
         return;
       }
@@ -1071,10 +1008,7 @@ export class RoomFacade {
     if (!cleaned || activity?.type !== 'FINISH_SENTENCE' || activity.storyLineSubmitted) return;
     this.runEngagement(
       this.voiceRoomApi.submitStoryLine(roomId, cleaned, activity.id, activity.turn ?? 0),
-      () => {
-        this.recap.recordStoryLine();
-        onSent?.();
-      },
+      onSent,
       "Couldn't add your story line. Try again.",
     );
   }
@@ -1221,7 +1155,6 @@ export class RoomFacade {
           transaction.committedGuess = choice;
         }
         this.stageStore.setMyActivityGuess(this.visibleActivityGuess(transaction));
-        this.recap.recordActivityPlay(activityId);
         this.clearSettledActivityGuess(transactionKey, transaction);
       },
       error: (error: unknown) => {
@@ -1293,7 +1226,6 @@ export class RoomFacade {
       next: (update) => {
         this.stageStore.applyEngagementUpdate(update);
         this.stageStore.setMyPollVote(choice);
-        this.recap.recordPollVote(pollId);
       },
       error: (error: unknown) =>
         this.toast.show(errorMessage(error, "Couldn't save your vote. Try again.")),
@@ -1416,7 +1348,6 @@ export class RoomFacade {
   }
 
   sendStageReaction(roomId: string, reaction: BackendReaction): void {
-    this.recap.recordReaction();
     this.stageStore.runRoomCommand(
       (id) => this.voiceRoomApi.sendReaction(id, reaction),
       "Couldn't send reaction.",
@@ -1494,7 +1425,6 @@ export class RoomFacade {
         | 'reply'
         | 'pin'
         | 'copy'
-        | 'save-note'
         | 'save-word'
         | 'translate'
         | 'correct'
@@ -1581,13 +1511,6 @@ export class RoomFacade {
             return;
         }
       }
-      case 'save-note': {
-        if (message.gifUrl || message.isSystem || !message.text) return;
-        this.ensureActiveRecapSession();
-        const saved = this.recap.toggleSavedMessage(message);
-        this.toast.show(saved ? 'Saved to room notes.' : 'Removed from room notes.');
-        return;
-      }
       case 'mute':
         if (message.authorId) {
           this.toggleChatMuteForUser(roomId, message.authorId);
@@ -1641,11 +1564,8 @@ export class RoomFacade {
         this.toast.show("They aren't in the room anymore. Pick someone else.");
         return;
       }
-      if (this.handleFeedback(roomId, res)) {
-        this.recap.finalizeSessionIfMeaningful();
-      }
+      this.handleFeedback(roomId, res);
       if (!this.destroyRef.destroyed && this.roomStore.roomId() !== roomId) {
-        this.recap.finalizeSessionIfMeaningful();
         void this.router.navigate(['/rooms']);
         return;
       }

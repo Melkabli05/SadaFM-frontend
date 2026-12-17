@@ -45,7 +45,6 @@ export class RoomToolbar {
   readonly practiseLang = input('English');
   readonly peopleCount = input(1);
   readonly handCount = input(0);
-  readonly recapCount = input(0);
 
   readonly isHost = input(false);
   readonly canModerate = input(false);
@@ -70,7 +69,6 @@ export class RoomToolbar {
   readonly backToRooms = output<void>();
   readonly invitePeople = output<void>();
   readonly openEditRoom = output<void>();
-  readonly openGameHistory = output<void>();
   readonly openEndRoom = output<void>();
   readonly approveRequest = output<string>();
   readonly dismissRequest = output<string>();

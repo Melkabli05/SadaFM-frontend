@@ -28,7 +28,6 @@ Write like a considerate person helping someone use a voice-first language excha
 | Follow / Following / Follow back      | Use for the relationship state.                                                                                                     |
 | Live alerts                           | Use for notifications about followed hosts going live or inviting someone.                                                          |
 | Activities / Comments / Chat          | Use these terms for the corresponding features.                                                                                     |
-| Room notes                            | User-facing name for a saved recap of a room. Internal session/recap model names may remain unchanged.                              |
 | Language exchange                     | Use for reciprocal language learning. Say “Speaks English” and “Learning Arabic” on another person's profile.                       |
 
 Keep technical words such as REST, SSE, WebRTC, LiveKit, Redis, DTO, token and event revision out of ordinary interface text.

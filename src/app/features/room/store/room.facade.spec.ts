@@ -1,3 +1,5 @@
+import { WordNotebookApi } from '../../../shared/data-access/word-notebook-api';
+import { WordNotebookStorage } from '../../../shared/data-access/word-notebook-storage';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -632,9 +634,22 @@ describe('RoomFacade', () => {
     http.verify();
   });
 
-  it('preserves live session notes when HOST_SUCCESSOR_REQUIRED interrupts leaving and bookmarks chat messages', async () => {
+  it('keeps a saved Notebook phrase when HOST_SUCCESSOR_REQUIRED interrupts leaving', async () => {
     window.sessionStorage.clear();
     window.localStorage.clear();
+    TestBed.overrideProvider(WordNotebookApi, { useValue: null });
+    TestBed.inject(IdentityStore).setProfile({
+      id: 'host',
+      username: 'host',
+      displayName: 'Host',
+      bio: null,
+      avatarUrl: null,
+      countryCode: null,
+      nativeLanguage: 'en',
+      nativeLanguages: ['en'],
+      learningLanguages: [],
+      createdAt: '2026-01-01T00:00:00Z',
+    });
     const facade = TestBed.inject(RoomFacade);
     const http = TestBed.inject(HttpTestingController);
 
@@ -644,7 +659,7 @@ describe('RoomFacade', () => {
     TestBed.tick();
 
     facade.commentAction('room-1', {
-      action: 'save-note',
+      action: 'save-word',
       message: {
         id: 'msg-bookmark',
         authorId: 'host',
@@ -658,8 +673,9 @@ describe('RoomFacade', () => {
         reactions: [],
       },
     });
-    expect(facade.savedCorrectionIds().has('msg-bookmark')).toBe(true);
-    expect(toastSpy.show).toHaveBeenCalledWith('Saved to room notes.');
+    const notebook = TestBed.inject(WordNotebookStorage);
+    expect(notebook.has(facade.currentUserId(), 'Qué tal todo?')).toBe(true);
+    expect(toastSpy.show).toHaveBeenCalledWith('Saved to notebook.');
 
     facade.leaveQuietly('room-1');
     const leaveReq = await vi.waitFor(() =>
@@ -675,12 +691,12 @@ describe('RoomFacade', () => {
 
     await vi.waitFor(() => expect(facade.chooseSuccessorOpen()).toBe(true));
     TestBed.tick();
-    expect(facade.getLiveRecapSnapshot()?.correctionsReceived.length).toBe(1);
-    expect(facade.savedCorrectionIds().has('msg-bookmark')).toBe(true);
+    expect(notebook.has(facade.currentUserId(), 'Qué tal todo?')).toBe(true);
+    http.expectOne('/api/v1/engagement-gamification/me').flush(null);
     http.verify();
   });
 
-  it('refreshes server-backed achievements on new progressEvents and blocks save-note on system messages', async () => {
+  it('refreshes server-backed achievements on new progressEvents', async () => {
     window.localStorage.clear();
     const facade = TestBed.inject(RoomFacade);
     const http = TestBed.inject(HttpTestingController);
@@ -744,25 +760,6 @@ describe('RoomFacade', () => {
     TestBed.tick();
     expect(refreshSpy).toHaveBeenCalledTimes(1);
 
-    toastSpy.show.mockClear();
-    facade.commentAction('room-1', {
-      action: 'save-note',
-      message: {
-        id: 'sys-1',
-        author: 'System',
-        avatarText: 'SYS',
-        avatarClass: 'msg-system-avatar',
-        timeLabel: 'Just now',
-        text: 'Word hint: c _ f e (4 letters)',
-        isHost: false,
-        isYou: false,
-        isSystem: true,
-        systemKind: 'hint',
-        reactions: [],
-      },
-    });
-    expect(facade.savedCorrectionIds().has('sys-1')).toBe(false);
-    expect(toastSpy.show).not.toHaveBeenCalled();
     http.verify();
   });
 });
