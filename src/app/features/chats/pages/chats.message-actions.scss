@@ -73,7 +73,7 @@
 
 .reaction-chip {
   display: grid;
-  place-items: center;
+  place-items: start center;
   min-inline-size: var(--touch-min);
   min-block-size: var(--touch-min);
   padding: 0;
@@ -100,10 +100,7 @@
   border-radius: var(--shape-m);
   font: var(--mat-sys-label-medium);
 }
-.gif-placeholder {
-  inline-size: min(10rem, 50vw);
-  min-block-size: 5rem;
-}
+
 .voice-placeholder {
   inline-size: min(12rem, 55vw);
   min-block-size: var(--touch-min);

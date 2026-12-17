@@ -357,15 +357,13 @@
   padding: var(--sp-xs) var(--sp-s);
   border: 0;
   border-inline-start: 2px solid var(--mat-sys-outline);
-  border-radius: var(--r-s);
-  background: var(--mat-sys-surface-container-low);
+  background: transparent;
   color: var(--mat-sys-on-surface-variant);
   font: inherit;
   font-size: var(--type-size-label);
   text-align: start;
 }
 .bubble .quote-preview {
-  background: var(--mat-sys-surface);
   margin-block-end: var(--sp-xs);
 }
 .message-text {
@@ -376,11 +374,11 @@ button.quote-preview {
   cursor: pointer;
   min-block-size: var(--touch-min);
 }
-.quote-preview strong {
-  color: var(--mat-sys-primary);
+.quote-preview bdi {
+  font-weight: 500;
 }
 .quote-preview span,
-.quote-preview strong {
+.quote-preview bdi {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -415,5 +413,19 @@ button.quote-preview {
   to {
     opacity: 1;
     translate: 0 0;
+  }
+}
+
+
+.delete-notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-xxs);
+  color: var(--mat-sys-error);
+  font: var(--mat-sys-label-medium);
+
+  button {
+    min-block-size: var(--touch-min);
   }
 }

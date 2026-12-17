@@ -126,8 +126,8 @@
     )
   );
   flex: none;
-  min-inline-size: var(--touch-min);
-  min-block-size: var(--touch-min);
+  inline-size: var(--touch-min);
+  block-size: var(--touch-min);
 }
 
 .send-btn mat-icon {

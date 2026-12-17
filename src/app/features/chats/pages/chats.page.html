@@ -597,7 +597,7 @@
                                 "
                                 (click)="goToReply(quote, msg.key)"
                               >
-                                <strong>{{ replySender(quote) }}</strong>
+                                <bdi>{{ replySender(quote) }}</bdi>
                                 <span dir="auto">{{ replyText(quote) }}</span>
                               </button>
                             } @else {
@@ -624,11 +624,7 @@
                           <ng-container [ngTemplateOutlet]="quotedMessage" />
                           <div class="bubble media-bubble" [class.gif-bubble]="msg.gif">
                             @if (msg.gif; as gif) {
-                              @defer (on viewport) {
-                                <app-chat-gif-media [gif]="gif" />
-                              } @placeholder {
-                                <span class="media-placeholder gif-placeholder">GIF</span>
-                              }
+                              <app-chat-gif-media [gif]="gif" />
                             } @else {
                               <span>GIF</span>
                             }
@@ -664,7 +660,9 @@
                           </div>
                         } @else {
                           <div class="bubble" [class.correction-bubble]="msg.correction" [class.invitation-bubble]="msg.invitation">
-                            <ng-container [ngTemplateOutlet]="quotedMessage" />
+                            @if (!msg.correction) {
+                              <ng-container [ngTemplateOutlet]="quotedMessage" />
+                            }
                             @if (msg.invitation; as invitation) {
                               @let status = roomAvailability(invitation.roomId);
                               <div #roomInvitationCard [attr.data-room-id]="invitation.roomId">
@@ -687,9 +685,10 @@
                             } @else if (msg.correction; as correction) {
                               <div class="correction-label">
                                 <mat-icon aria-hidden="true">spellcheck</mat-icon>
-                                <span>Suggested correction</span>
+                                <span>Correction</span>
                               </div>
                               <div class="correction-wording" dir="auto">{{ correction.wording }}</div>
+                              <ng-container [ngTemplateOutlet]="quotedMessage" />
                               @if (correction.explanation) {
                                 <div class="correction-explanation" dir="auto">{{ correction.explanation }}</div>
                               }
@@ -829,6 +828,17 @@
                           </li>
                         }
                       </ul>
+                    }
+                    @if (deleteFailureFor(msg); as failure) {
+                      <div class="delete-notice">
+                        <span>{{ failure.retryable ? 'Couldn’t delete' : 'Message couldn’t be deleted' }}</span>
+                        @if (failure.retryable) {
+                          <button matButton="text" type="button"
+                            [disabled]="!canRetryMessageDeletion()" (click)="retryMessageDeletion(failure)">
+                            Retry
+                          </button>
+                        }
+                      </div>
                     }
                     @if (msg.delivery === 'unknown' || msg.delivery === 'failed') {
                       <div class="message-meta delivery-recovery">

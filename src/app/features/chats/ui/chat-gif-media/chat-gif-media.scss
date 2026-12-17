@@ -70,8 +70,8 @@ img {
 .playback-glyph {
   display: grid;
   place-items: center;
-  inline-size: min(100%, 1.75rem);
-  block-size: min(100%, 1.75rem);
+  inline-size: min(100%, 1.5rem);
+  block-size: min(100%, 1.5rem);
   margin: var(--sp-xxs);
   border-radius: var(--r-full);
   color: var(--mat-sys-inverse-on-surface);
@@ -104,5 +104,16 @@ img {
   .playback-control:focus-visible {
     outline: 2px solid Highlight;
     outline-offset: -2px;
+  }
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .playback-glyph {
+    transition: none;
+  }
+
+  .playback-control:active .playback-glyph {
+    scale: none;
   }
 }

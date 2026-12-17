@@ -125,6 +125,13 @@ interface MutationTarget {
   readonly conversation: string;
   readonly message: string;
 }
+
+interface MessageDeleteFailure {
+  target: MutationTarget;
+  scope: MessageDeleteScope;
+  retryable: boolean;
+}
+
 type OpenMessageActions =
   | { kind: 'menu'; key: string; trigger: MatMenuTrigger }
   | {
@@ -491,6 +498,7 @@ export class ChatsPage {
   });
   readonly deciding = signal(false);
   readonly reportNotice = signal('');
+  private readonly messageDeleteFailure = signal<MessageDeleteFailure | null>(null);
   readonly copyConfirmed = signal(false);
   private copyFeedbackTimer: ReturnType<typeof setTimeout> | undefined;
   private copyAttempt = 0;
@@ -643,6 +651,9 @@ export class ChatsPage {
   });
   readonly savingEdit = signal(false);
   readonly deletingMessage = signal(false);
+  readonly canRetryMessageDeletion = computed(() =>
+    !this.offline() && this.stream.streamHealthy() && !this.deletingMessage(),
+  );
   readonly composerText = computed(() => this.editMessage()?.text ?? this.store.draft());
   private readonly mutationTarget = signal<MutationTarget | null>(null);
   private readonly mutationActions = httpResource<MessageActionCapabilities>(() => {
@@ -718,6 +729,7 @@ export class ChatsPage {
       this.store.accountId();
       this.id();
       this.reportNotice.set('');
+      this.messageDeleteFailure.set(null);
       this.resetCopyFeedback();
       this.focusReplyTarget = this.pendingFocusReturn = null;
       this.cancelMessageHold();
@@ -1920,7 +1932,7 @@ export class ChatsPage {
     if (this.canSaveVocabulary(message)) actions.push('save');
     if (this.canBeginEdit(message)) actions.push('edit');
     const deletion = this.messageActionsFor(message);
-    if (!this.deletingMessage() && (deletion?.canDeleteForMe || deletion?.canDeleteForEveryone)) {
+    if (this.canRetryMessageDeletion() && (deletion?.canDeleteForMe || deletion?.canDeleteForEveryone)) {
       actions.push('delete');
     }
     if (this.canReportMessage(message)) actions.push('report');
@@ -2528,7 +2540,7 @@ export class ChatsPage {
 
   async confirmMessageDeletion(message: ChatItem): Promise<void> {
     const selection = this.readMessageActions(message);
-    if (!selection?.actions || this.deletingMessage()) return;
+    if (!selection?.actions || !this.canRetryMessageDeletion()) return;
     const { actions, target } = selection;
     if (!actions.canDeleteForMe && !actions.canDeleteForEveryone) return;
     this.deletingMessage.set(true);
@@ -2550,33 +2562,64 @@ export class ChatsPage {
         finish();
         return;
       }
-      this.api.deleteMessage(target.conversation, target.message, scope, (result) => {
-        finish();
-        if (!result.ok) {
-          if (this.mutationScopeCurrent(target)) this.reportNotice.set('Couldn’t delete the message. Try again.');
-          return;
-        }
-        if (!this.mutationScopeCurrent(target)) return;
-        this.store.acceptMessageDeletion(target.account, target.conversation, target.message, scope, this.stream.mutationUpdates());
-        if (this.editMessage()?.target.message === target.message) this.editMessage.set(null);
-        void this.liveAnnouncer.announce(
-          scope === 'for-me' ? 'Message deleted for you' : 'Message deleted for everyone',
-          'polite',
-          1800,
-        );
-        afterNextRender(
-          () => {
-            if (this.mutationScopeCurrent(target) && this.doc.activeElement === this.doc.body) {
-              this.restoreMessageActionsFocus();
-            }
-          },
-          { injector: this.renderInjector },
-        );
-        });
+      this.deleteConfirmedMessage(target, scope);
     } catch {
       finish();
-      if (this.mutationScopeCurrent(target)) this.reportNotice.set('Couldn’t delete the message. Try again.');
     }
+  }
+
+  deleteFailureFor(message: ChatItem): MessageDeleteFailure | null {
+    const failure = this.messageDeleteFailure();
+    return failure && message.id && !message.deletedAt &&
+      failure.target.message === message.id && this.mutationScopeCurrent(failure.target)
+      ? failure : null;
+  }
+
+  retryMessageDeletion(failure: MessageDeleteFailure): void {
+    if (failure !== this.messageDeleteFailure() || !failure.retryable || !this.canRetryMessageDeletion() || !this.mutationScopeCurrent(failure.target)) return;
+    this.deletingMessage.set(true);
+    this.deleteConfirmedMessage(failure.target, failure.scope);
+  }
+
+  private deleteConfirmedMessage(target: MutationTarget, scope: MessageDeleteScope): void {
+    if (this.offline() || !this.stream.streamHealthy()) {
+      this.deletingMessage.set(false);
+      this.showDeleteFailure(target, scope, true);
+      return;
+    }
+    this.api.deleteMessage(target.conversation, target.message, scope, (result) => {
+      if (!this.destroyRef.destroyed) this.deletingMessage.set(false);
+      if (!this.mutationScopeCurrent(target)) return;
+      if (!result.ok) {
+        const status = mutationStatus(result.error);
+        const retryable = [0, 408, 429, 500, 502, 503, 504].includes(status ?? -1);
+        this.showDeleteFailure(target, scope, retryable);
+        return;
+      }
+      this.messageDeleteFailure.set(null);
+      this.store.acceptMessageDeletion(target.account, target.conversation, target.message, scope, this.stream.mutationUpdates());
+      if (this.editMessage()?.target.message === target.message) this.editMessage.set(null);
+      void this.liveAnnouncer.announce(
+        scope === 'for-me' ? 'Message deleted for you' : 'Message deleted for everyone',
+        'polite',
+        1800,
+      );
+      afterNextRender(
+        () => {
+          if (this.mutationScopeCurrent(target) && this.doc.activeElement === this.doc.body) {
+            this.restoreMessageActionsFocus();
+          }
+        },
+        { injector: this.renderInjector },
+      );
+    });
+  }
+
+  private showDeleteFailure(target: MutationTarget, scope: MessageDeleteScope, retryable: boolean): void {
+    if (!this.mutationScopeCurrent(target)) return;
+    this.messageDeleteFailure.set({ target, scope, retryable });
+    if (!retryable) this.store.onSync({ revalidateHistory: true });
+    void this.liveAnnouncer.announce('Couldn’t delete the message', 'polite', 1800);
   }
 
   async copyMessage(text: string): Promise<void> {

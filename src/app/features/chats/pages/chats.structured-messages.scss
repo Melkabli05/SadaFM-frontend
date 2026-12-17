@@ -1,8 +1,3 @@
-.bubble.correction-bubble,
-.mine .bubble.correction-bubble {
-  background: var(--mat-sys-tertiary-container);
-  color: var(--mat-sys-on-tertiary-container);
-}
 .bubble.invitation-bubble,
 .mine .bubble.invitation-bubble {
   background: var(--mat-sys-primary-container);
@@ -47,11 +42,13 @@
   font: var(--mat-sys-label-medium);
 }
 .correction-label mat-icon {
+  color: var(--mat-sys-tertiary);
   inline-size: 1rem;
   block-size: 1rem;
   font-size: 1rem;
 }
 .correction-wording {
+  margin-block-end: var(--sp-xs);
   font-weight: 500;
   unicode-bidi: isolate;
 }
