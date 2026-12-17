@@ -11,7 +11,6 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { concatMap, finalize, from, takeWhile, toArray, type Observable } from 'rxjs';
 import type {
@@ -70,7 +69,6 @@ function fragmentToSectionId(fragment: string | null): ProfileSectionId | null {
   imports: [
     MatCardModule,
     MatIconModule,
-    MatProgressSpinnerModule,
     SkeletonLoader,
     AppButton,
     PageHeader,
