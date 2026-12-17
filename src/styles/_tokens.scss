@@ -76,12 +76,9 @@
 
   --touch-min: 48px;
 
-  /* One button height family on every page and breakpoint: regular
-     actions, segmented options and filter chips are --button-height;
-     compact row actions are --button-height-compact. No desktop
-     density shrink — a button is the same height everywhere. */
-  --button-height: var(--touch-min);
-  --button-height-compact: 44px;
+  /* Keep visual control size independent from the accessible hit area. */
+  --button-height: 44px;
+  --button-height-compact: 40px;
 
   /* One selected state everywhere: segmented controls, filter chips,
      sidebar and mobile tab bar all select in aqua
@@ -93,7 +90,8 @@
   /* One segmented/filter control family: app-segmented-control and
      app-filter-chip-row share height, pill radius, track, selected
      colour, label typography, count style and spacing. */
-  --segmented-height: var(--button-height);
+  --segmented-height: 40px;
+  --chip-height: 36px;
   --segmented-radius: var(--r-full);
   --segmented-track: var(--mat-sys-surface-container);
   --segmented-selected-bg: var(--selected-bg);
@@ -228,6 +226,18 @@
   --motion-duration-effects: var(--motion-effects);
   --motion-easing-standard: var(--motion-standard-easing);
   --motion-easing-spring: var(--motion-spring-easing);
+}
+
+@media (max-width: 47.99rem) {
+  :root {
+    --button-height: 40px;
+    --button-height-compact: 36px;
+    --segmented-height: 36px;
+    --chip-height: 32px;
+    --segmented-gap: var(--sp-xs);
+    --card-pad: 12px;
+    --section-gap: 16px;
+  }
 }
 
 @media (max-width: 22.49rem) {
