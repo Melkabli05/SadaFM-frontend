@@ -1,3 +1,5 @@
+@use '@angular/material' as mat;
+
 :host {
   display: block;
   min-inline-size: 0;
@@ -482,18 +484,17 @@ a.row:not([aria-current]):active {
   transform: translateY(-50%);
   inline-size: var(--touch-min);
   block-size: var(--touch-min);
+  border-radius: var(--r-full);
+  background-color: var(--mat-sys-surface-container);
   color: var(--mat-sys-on-surface-variant);
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--motion-effects) var(--motion-standard-easing);
 }
 .media-actions mat-icon {
-  border-radius: var(--r-full);
   font-size: var(--icon-m);
   inline-size: var(--icon-m);
   block-size: var(--icon-m);
-  background: var(--mat-sys-surface-container);
-  box-shadow: 0 0 0 var(--sp-xs) var(--mat-sys-surface-container);
   pointer-events: none;
 }
 .mine .media-actions {
@@ -582,6 +583,16 @@ a.row:not([aria-current]):active {
   height: 1rem;
   font-size: 1rem;
 }
+.delete-conversation-confirm {
+  @include mat.button-overrides(
+    (
+      filled-container-color: var(--error-solid),
+      filled-label-text-color: var(--on-error-solid),
+      filled-state-layer-color: var(--on-error-solid),
+    )
+  );
+}
+
 .destructive {
   color: var(--mat-sys-error);
 }

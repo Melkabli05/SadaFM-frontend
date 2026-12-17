@@ -1199,13 +1199,15 @@
 
 <ng-template #deleteConversationDialog>
   <h2 mat-dialog-title>Delete conversation?</h2>
-  <mat-dialog-content>
-    This removes the chat and its existing messages for you only. The other person keeps their copy,
-    and new messages can start the chat again.
+  <mat-dialog-content id="delete-conversation-description">
+    Only your copy is deleted, including its messages. The other person keeps theirs.
+    A new message can reopen the chat.
   </mat-dialog-content>
   <mat-dialog-actions align="end">
-    <button matButton type="button" [mat-dialog-close]="false">Cancel</button>
-    <button matButton="filled" type="button" [mat-dialog-close]="true" class="destructive">
+    <button matButton type="button" [mat-dialog-close]="false" class="delete-conversation-cancel">
+      Cancel
+    </button>
+    <button matButton="filled" type="button" [mat-dialog-close]="true" class="delete-conversation-confirm">
       Delete for me
     </button>
   </mat-dialog-actions>

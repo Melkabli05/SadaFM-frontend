@@ -1628,7 +1628,10 @@ export class ChatsPage {
     this.deletingConversation.set(true);
     try {
       const confirmed = await firstValueFrom(
-        this.dialog.open<unknown, unknown, boolean>(template).afterClosed().pipe(takeUntilDestroyed(this.destroyRef)),
+        this.dialog.open<unknown, unknown, boolean>(template, {
+          autoFocus: '.delete-conversation-cancel',
+          ariaDescribedBy: 'delete-conversation-description',
+        }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef)),
         { defaultValue: false },
       );
       if (!confirmed || this.offline() || this.store.accountId() !== account) {
