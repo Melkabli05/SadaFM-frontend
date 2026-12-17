@@ -179,7 +179,6 @@
             variant="text"
             type="button"
             [disabled]="authBusy() || !pwa.isOnline()"
-            [busy]="authBusy()"
             icon="arrow_outward"
             iconPosition="end"
             (clicked)="joinRoom(currentRoom)"
