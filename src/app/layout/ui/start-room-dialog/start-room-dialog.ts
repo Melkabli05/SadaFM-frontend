@@ -59,6 +59,7 @@ export function defaultRoomTitleForLanguage(code: string): string {
     MatFormFieldModule,
     MatInputModule,
     MatProgressSpinnerModule,
+    AppButton,
     MatButtonModule,
     MatIconModule,
     MatTooltipModule,
