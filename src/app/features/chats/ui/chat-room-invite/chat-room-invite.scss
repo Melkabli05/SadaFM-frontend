@@ -2,20 +2,14 @@
   display: inline-flex;
   flex: none;
 }
-.invite-trigger {
-  min-block-size: var(--touch-min);
-  padding-inline: var(--sp-s);
-}
-.invite-label {
-  display: block;
+:host > app-button {
+  --app-button-tonal-bg: var(--mat-sys-secondary-container);
+  --app-button-tonal-ink: var(--mat-sys-on-secondary-container);
+  --app-button-compact-padding-inline: 10px;
+  --app-button-compact-icon-display: inline-flex;
   max-inline-size: 7rem;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
-.invite-label-compact {
-  display: none;
-}
+
 .room-preview {
   display: flex;
   align-items: center;
@@ -56,27 +50,4 @@ p {
 }
 .invite-success {
   color: var(--positive-ink);
-}
-mat-dialog-actions button {
-  min-block-size: var(--touch-min);
-}
-@media (width < 480px) {
-  .invite-label {
-    display: none;
-  }
-  .invite-label-compact {
-    display: block;
-  }
-}
-@media (width < 360px) {
-  .invite-label-compact {
-    display: none;
-  }
-  .invite-trigger {
-    min-inline-size: var(--touch-min);
-    padding-inline: var(--sp-xs);
-  }
-  .invite-trigger mat-icon {
-    margin: 0;
-  }
 }

@@ -394,19 +394,31 @@ a.row:not([aria-current]):active {
   inline-size: 1rem;
   block-size: 1rem;
 }
+.thread-identity h2 > bdi,
+.thread-profile-copy > :is(bdi, .thread-language) {
+  display: block;
+  min-inline-size: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.thread-profile-copy > .is-typing {
+  color: var(--mat-sys-primary);
+}
+
 .thread-identity {
   flex: 1;
   min-inline-size: 0;
 }
 .thread-language {
   color: var(--mat-sys-on-surface-variant);
-  font-size: var(--type-size-supporting);
-  overflow-wrap: anywhere;
+  font: var(--mat-sys-body-small);
 }
 .thread-avatar {
   flex: none;
-  inline-size: 44px;
-  block-size: 44px;
+  inline-size: 38px;
+  block-size: 38px;
   font-size: 1rem;
   background: var(--mat-sys-secondary-container);
   color: var(--mat-sys-on-secondary-container);

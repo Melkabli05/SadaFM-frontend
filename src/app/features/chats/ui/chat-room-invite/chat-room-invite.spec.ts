@@ -28,6 +28,8 @@ describe('ChatRoomInvite', () => {
   it('previews the room and recipient without sending on open', () => {
     const { trigger, open, send } = setup();
     expect(trigger.getAttribute('aria-label')).toBe('Invite to Language café for Peer');
+    expect(trigger.querySelector('.app-button-label')?.textContent?.trim()).toBe('Invite');
+    expect(trigger.closest('app-button')?.classList.contains('is-compact')).toBe(true);
     expect(open().querySelector('.room-preview')?.textContent).toContain('English');
     expect(send).not.toHaveBeenCalled();
   });
