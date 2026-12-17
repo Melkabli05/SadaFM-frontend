@@ -11,6 +11,7 @@ import { RouterLink } from '@angular/router';
 export type AppButtonVariant = 'primary' | 'tonal' | 'outlined' | 'text' | 'destructive';
 export type AppButtonSize = 'compact' | 'regular';
 export type AppButtonType = 'button' | 'submit';
+export type AppButtonPopup = 'false' | 'true' | 'menu' | 'listbox' | 'tree' | 'grid' | 'dialog';
 export type AppButtonIconPosition = 'start' | 'end';
 export type AppButtonLinkTarget = '_self' | '_blank' | '_parent' | '_top';
 
@@ -85,6 +86,7 @@ export class AppButton {
   readonly lowEmphasis = input(false);
   readonly fullWidth = input(false);
   readonly ariaLabel = input<string | null>(null);
+  readonly ariaHasPopup = input<AppButtonPopup | null>(null);
   readonly ariaPressed = input<boolean | null>(null);
   readonly buttonId = input<string | null>(null);
   /** Extra class(es) for the native button, e.g. legacy global hooks. */
