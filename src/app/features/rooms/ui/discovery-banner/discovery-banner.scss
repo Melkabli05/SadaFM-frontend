@@ -16,8 +16,17 @@
   --banner-on-accent: var(--on-learning-container);
 }
 
-.banner-card {
+// A minimal greeting stays neutral; the other variants reuse their icon's palette.
+:host([data-variant='greeting']) .banner-card {
   --mat-card-filled-container-color: var(--mat-sys-surface-container-low);
+}
+
+.banner-card {
+  --mat-card-filled-container-color: color-mix(
+    in srgb,
+    var(--banner-accent) 48%,
+    var(--mat-sys-surface-container-low)
+  );
   --mat-card-filled-container-shape: var(--r-l-inc);
 
   display: flex;
