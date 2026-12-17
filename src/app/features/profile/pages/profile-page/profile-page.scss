@@ -373,7 +373,7 @@
     grid-template-columns: auto minmax(0, 1fr);
   }
 
-.profile-editor-head app-button[buttonId='saveProfileChangesBtn'] {
+.profile-editor-head app-button {
     grid-column: 2;
     justify-self: end;
   }
