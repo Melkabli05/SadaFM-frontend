@@ -36,11 +36,11 @@
 .btn-lg-pill {
   @include mat.button-overrides(
     (
-      tonal-container-height: var(--button-height),
+      tonal-container-height: 48px,
       tonal-horizontal-padding: 24px,
       tonal-label-text-size: var(--type-control-label-size, 1.0625rem),
       tonal-label-text-weight: var(--type-control-label-weight, 650),
-      filled-container-height: var(--button-height),
+      filled-container-height: 48px,
       filled-horizontal-padding: 24px,
       filled-label-text-size: var(--type-control-label-size, 1.0625rem),
       filled-label-text-weight: var(--type-control-label-weight, 650),
@@ -206,8 +206,7 @@
   }
 }
 
-// No fine-pointer desktop density shrink: buttons, chips, segmented
-// controls and icon buttons keep --button-height on every breakpoint.
+// Keep the large primary action variant distinct from compact everyday controls.
 
 // GIF picker as a bottom sheet on phones: pinned above the floating
 // bottom nav (reserving --mobile-tabbar-clearance) in the *dynamic*
