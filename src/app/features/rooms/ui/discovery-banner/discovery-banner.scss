@@ -3,12 +3,12 @@
   --banner-accent: var(--spoken-container);
   --banner-on-accent: var(--on-spoken-container);
   --banner-companion: var(--learning-container);
-  --banner-rotation: normal;
+  --banner-flow-direction: 1;
   --banner-tone: var(--mat-sys-primary);
 }
 
 :host(:dir(rtl)) {
-  --banner-rotation: reverse;
+  --banner-flow-direction: -1;
 }
 
 :host([data-variant='starter']),
@@ -32,10 +32,10 @@
 }
 
 .banner-card {
-  --banner-wash: color-mix(in oklab, var(--banner-accent) 85%, var(--banner-tone));
+  --banner-wash: color-mix(in oklab, var(--banner-accent) 90%, var(--banner-tone));
   --mat-card-filled-container-color: color-mix(
     in oklab,
-    var(--banner-wash) 82%,
+    var(--banner-wash) 60%,
     var(--mat-sys-surface-container-low)
   );
   --mat-card-filled-container-shape: var(--r-l-inc);
@@ -56,50 +56,77 @@
   inset: 0;
   overflow: hidden;
   border-radius: inherit;
-  container-type: size;
   pointer-events: none;
 }
 
-.banner-ink::before {
-  --banner-edge: color-mix(in oklab, var(--banner-accent) 30%, var(--banner-companion));
-  --banner-light: color-mix(in oklab, var(--banner-tone) 23%, var(--banner-edge));
-
-  // An oversized color wheel rotates beneath the fixed content.
+.banner-ink::before,
+.banner-ink::after {
   content: '';
   position: absolute;
-  top: 50%;
-  left: 50%;
-  inline-size: max(145cqw, 145cqh);
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-  background: conic-gradient(
-    from 20deg in oklab,
-    transparent 6%,
-    var(--banner-light) 36%,
-    var(--banner-edge) 51%,
-    transparent 79%
+  inset: -34% -18%;
+  transform-origin: center;
+}
+
+// Two soft fields overlap and drift. No hard seam or rotating wheel.
+.banner-ink::before {
+  --banner-glow: color-mix(in oklab, var(--banner-tone) 45%, var(--banner-accent));
+  background: radial-gradient(
+    ellipse 45% 42% at 53% 54% in oklab,
+    light-dark(var(--banner-glow), color-mix(in oklab, var(--banner-glow) 60%, transparent)) 4%,
+    transparent 100%
   );
+  transform: translate(calc(23% * var(--banner-flow-direction)), 10%);
+}
+
+.banner-ink::after {
+  --banner-halo: color-mix(in oklab, var(--banner-companion) 75%, var(--banner-accent));
+  background: radial-gradient(
+    ellipse 40% 46% at 49% 54% in oklab,
+    light-dark(var(--banner-halo), color-mix(in oklab, var(--banner-halo) 60%, transparent)) 0%,
+    transparent 100%
+  );
+  transform: translate(calc(-12% * var(--banner-flow-direction)), -11%) scale(0.92);
 }
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .banner-ink::before {
-    animation: banner-color-orbit 9s linear infinite var(--banner-rotation);
+  .banner-ink::before,
+  .banner-ink::after {
+    animation: banner-color-flow 11s ease-in-out infinite;
   }
 
-  .banner-card:has(:focus-visible) .banner-ink::before {
+  .banner-ink::after {
+    animation-delay: -5.5s;
+  }
+
+  .banner-card:has(:focus-visible) .banner-ink::before,
+  .banner-card:has(:focus-visible) .banner-ink::after {
     animation-play-state: paused;
   }
 }
 
 @media (hover: hover) {
-  .banner-card:hover .banner-ink::before {
+  .banner-card:hover .banner-ink::before,
+  .banner-card:hover .banner-ink::after {
     animation-play-state: paused;
   }
 }
 
-@keyframes banner-color-orbit {
-  to {
-    transform: translate(-50%, -50%) rotate(1turn);
+@keyframes banner-color-flow {
+  0%,
+  100% {
+    transform: translate(calc(23% * var(--banner-flow-direction)), 10%) scale(1);
+  }
+
+  28% {
+    transform: translate(calc(1% * var(--banner-flow-direction)), 21%) scale(1.08);
+  }
+
+  55% {
+    transform: translate(calc(-19% * var(--banner-flow-direction)), 4%) scale(0.92);
+  }
+
+  78% {
+    transform: translate(calc(4% * var(--banner-flow-direction)), -15%) scale(1.06);
   }
 }
 
