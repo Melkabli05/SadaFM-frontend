@@ -19,9 +19,9 @@ button {
 
   @include mat.button-overrides(
     (
-      tonal-container-color: var(--mat-sys-primary-container),
-      tonal-label-text-color: var(--mat-sys-on-primary-container),
-      tonal-state-layer-color: var(--mat-sys-on-primary-container),
+      tonal-container-color: var(--mat-sys-surface-container),
+      tonal-label-text-color: var(--mat-sys-on-surface-variant),
+      tonal-state-layer-color: var(--mat-sys-on-surface-variant),
     )
   );
 
@@ -34,9 +34,9 @@ button {
     border-radius: var(--r-l-inc);
     @include mat.button-overrides(
       (
-        tonal-container-color: var(--mat-sys-primary),
-        tonal-label-text-color: var(--mat-sys-on-primary),
-        tonal-state-layer-color: var(--mat-sys-on-primary),
+        tonal-container-color: var(--selected-bg),
+        tonal-label-text-color: var(--selected-ink),
+        tonal-state-layer-color: var(--selected-ink),
       )
     );
   }

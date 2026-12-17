@@ -11,13 +11,13 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
-    'identity actions'
+    'identity identity'
     'exchange exchange'
-    'match match';
+    'actions actions';
   align-items: center;
-  gap: 6px var(--sp-m);
+  gap: var(--sp-xxs) var(--sp-s);
   min-inline-size: 0;
-  padding: var(--sp-m) var(--sp-m) 10px;
+  padding: var(--sp-s) var(--sp-m);
   border-radius: var(--r-l);
   background: var(--mat-sys-surface-container-low);
   color: var(--mat-sys-on-surface);
@@ -49,7 +49,6 @@
   text-decoration: underline;
   text-underline-offset: 0.12em;
 }
-
 
 .person-avatar {
   flex: 0 0 2.75rem;
@@ -107,15 +106,23 @@
   white-space: nowrap;
 }
 
+.people-person-row,
+.person-card {
+  --user-list-follow-min: min(7rem, 34cqi);
+  --app-button-compact-padding-inline: var(--sp-s);
+}
+
 .person-actions {
   grid-area: actions;
   display: flex;
-  flex: 0 0 auto;
   align-items: center;
-  justify-self: end;
+  justify-content: flex-end;
+  gap: var(--sp-xxs);
   min-inline-size: 0;
-  /* Compact Following/Follow so identity keeps the width on narrow cards. */
-  --app-button-compact-padding-inline: 10px;
+
+  app-follow-button {
+    min-inline-size: var(--user-list-follow-min);
+  }
 }
 
 .person-exchange {
@@ -131,10 +138,7 @@
   display: inline-flex;
   flex-wrap: wrap;
   align-items: baseline;
-  padding: var(--sp-xs) var(--sp-s);
-  border-radius: var(--r-m);
-  background: var(--language-role-surface);
-  color: var(--language-role-ink);
+  color: var(--mat-sys-on-surface-variant);
   column-gap: var(--sp-xs);
   row-gap: 0;
   max-inline-size: 100%;
@@ -144,13 +148,11 @@
 }
 
 .person-spoken-language {
-  --language-role-surface: var(--mat-sys-primary-container);
-  --language-role-ink: var(--mat-sys-on-primary-container);
+  --language-role-ink: var(--mat-sys-primary);
 }
 
 .person-learning-language {
-  --language-role-surface: var(--mat-sys-secondary-container);
-  --language-role-ink: var(--mat-sys-on-secondary-container);
+  --language-role-ink: var(--mat-sys-secondary);
 }
 
 .person-language-label {
@@ -161,6 +163,7 @@
   overflow-wrap: anywhere;
   font: var(--mat-sys-body-small);
   font-weight: var(--type-weight-medium);
+  color: var(--language-role-ink);
 }
 
 .person-language-more {
@@ -183,38 +186,6 @@
   overflow-wrap: anywhere;
 }
 
-.person-match-row {
-  grid-area: match;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-xs) var(--sp-s);
-  min-inline-size: 0;
-}
-
-.person-match {
-  display: block;
-  min-inline-size: 0;
-  color: var(--mat-sys-on-surface-variant);
-  font: var(--mat-sys-body-small);
-}
-
-.person-match-info {
-  color: var(--mat-sys-on-surface-variant);
-  font: var(--mat-sys-body-small);
-}
-
-.person-match-info summary {
-  display: flex;
-  align-items: center;
-  min-block-size: var(--touch-min);
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 0.14em;
-}
-
-.person-match-info summary:focus-visible,
 .person-language-more summary:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
@@ -225,58 +196,8 @@
   justify-self: stretch;
 }
 
-:host([data-layout='row']) .person-card {
-  grid-template-columns: minmax(10rem, 1fr) minmax(12rem, 1.2fr) auto;
-  grid-template-areas:
-    'identity exchange actions'
-    'match match actions';
-  column-gap: var(--sp-l);
-}
-
-@container (max-width: 44rem) {
-  :host([data-layout='row']) .person-card {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      'identity actions'
-      'exchange exchange'
-      'match match';
-    column-gap: var(--sp-m);
-  }
-}
-
 @container (max-width: 22rem) {
   .person-card {
     padding: var(--sp-s);
-    gap: var(--sp-xs);
-  }
-
-  .person-language-group {
-    column-gap: var(--sp-xxs);
-    padding-inline: var(--sp-xs);
-  }
-}
-
-.person-card:has(.person-message-action) {
-  grid-template-areas:
-    'identity actions'
-    'exchange exchange'
-    'match match'
-    'message message';
-}
-.person-message-action {
-  grid-area: message;
-  min-inline-size: 0;
-}
-.person-message-action a {
-  inline-size: 100%;
-  min-block-size: var(--touch-min);
-}
-@container (max-width: 20rem) {
-  .person-card:has(.person-message-action) {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'identity' 'exchange' 'match' 'actions' 'message';
-  }
-  .person-actions {
-    justify-self: start;
   }
 }

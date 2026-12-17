@@ -27,16 +27,17 @@
     <app-segmented-control
       class="people-view-nav"
       [fullWidth]="true"
+      [slidingIndicator]="true"
       ariaLabel="People sections"
       [options]="peopleSections"
-      [slidingIndicator]="true"
       [value]="facade.view()"
       (valueChange)="selectPeopleSection($event)"
     />
 
     <div class="people-controls">
       <app-search-field
-        class="people-search-field search-field--pill"
+        class="people-search-field search-field--tonal"
+        appearance="fill"
         ariaLabel="Search people by name or username"
         placeholder="Search people"
         [maxLength]="50"

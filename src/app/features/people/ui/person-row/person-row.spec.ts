@@ -1,18 +1,18 @@
-import { provideZonelessChangeDetection } from "@angular/core";
-import { TestBed } from "@angular/core/testing";
-import { provideRouter } from "@angular/router";
-import { vi } from "vitest";
-import { DiscoveredUserResponse } from "../../../../core/auth/auth.models";
-import { PersonRow } from "./person-row";
+import { provideZonelessChangeDetection } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { vi } from 'vitest';
+import { DiscoveredUserResponse } from '../../../../core/auth/auth.models';
+import { PersonRow } from './person-row';
 
-describe("PersonRow", () => {
+describe('PersonRow', () => {
   const samplePerson: DiscoveredUserResponse = {
-    id: "p1",
-    displayName: "Amira",
-    username: "amira_lang",
+    id: 'p1',
+    displayName: 'Amira',
+    username: 'amira_lang',
     avatarUrl: null,
-    countryCode: "MA",
-    nativeLanguage: "ar",
+    countryCode: 'MA',
+    nativeLanguage: 'ar',
     followedByMe: false,
   };
 
@@ -23,62 +23,68 @@ describe("PersonRow", () => {
     }).compileComponents();
   });
 
-  it("renders identity, location, a native language and emits follow", () => {
+  it('renders identity, location, a native language and emits follow', () => {
     const fixture = TestBed.createComponent(PersonRow);
-    fixture.componentRef.setInput("person", samplePerson);
+    fixture.componentRef.setInput('person', samplePerson);
     const followSpy = vi.fn();
     fixture.componentInstance.followToggle.subscribe(followSpy);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain("Amira");
-    expect(fixture.nativeElement.textContent).toContain("@amira_lang");
-    expect(fixture.nativeElement.textContent).toContain("Morocco");
-    expect(fixture.nativeElement.textContent).toContain("Speaks");
-    expect(fixture.nativeElement.textContent).toContain("Arabic");
-    expect(fixture.nativeElement.querySelector(".person-match-info")).toBeNull();
-    fixture.nativeElement.querySelector("app-follow-button button")?.click();
+    expect(fixture.nativeElement.textContent).toContain('Amira');
+    expect(fixture.nativeElement.textContent).toContain('@amira_lang');
+    expect(fixture.nativeElement.textContent).toContain('Morocco');
+    expect(fixture.nativeElement.textContent).toContain('Speaks');
+    expect(fixture.nativeElement.textContent).toContain('Arabic');
+    expect(fixture.nativeElement.querySelector('.person-match-info')).toBeNull();
+    fixture.nativeElement.querySelector('app-follow-button button')?.click();
     expect(followSpy).toHaveBeenCalledWith(samplePerson);
   });
 
-  it("shows reciprocal language matches and removes repeated language explanations", () => {
+  it('shows reciprocal language matches and removes repeated language explanations', () => {
     const fixture = TestBed.createComponent(PersonRow);
-    fixture.componentRef.setInput("person", {
+    fixture.componentRef.setInput('person', {
       ...samplePerson,
       matchExplanation: {
         score: 82,
         reasons: [
-          { code: "NATIVE_TARGET_MATCH", values: ["en", "fr", "es"] },
-          { code: "TARGET_NATIVE_MATCH", values: ["ar"] },
-          { code: "SIMILAR_LEVEL", values: [] },
-          { code: "SHARED_INTERESTS", values: ["MUSIC"] },
+          { code: 'NATIVE_TARGET_MATCH', values: ['en', 'fr', 'es'] },
+          { code: 'TARGET_NATIVE_MATCH', values: ['ar'] },
+          { code: 'SIMILAR_LEVEL', values: [] },
+          { code: 'SHARED_INTERESTS', values: ['MUSIC'] },
         ],
       },
     });
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain("Speaks");
-    expect(fixture.nativeElement.textContent).toContain("English");
-    expect(fixture.nativeElement.textContent).toContain("Arabic");
-    expect(fixture.nativeElement.textContent).toContain("1 more");
-    expect(fixture.nativeElement.textContent).toContain(
-      "Similar learning levels",
-    );
+    expect(fixture.nativeElement.textContent).toContain('Speaks');
+    expect(fixture.nativeElement.textContent).toContain('English');
+    expect(fixture.nativeElement.textContent).toContain('Arabic');
+    expect(fixture.nativeElement.textContent).toContain('1 more');
+    expect(fixture.nativeElement.textContent).not.toContain('Similar learning levels');
+    expect(fixture.nativeElement.textContent).not.toContain('82% fit');
     expect(fixture.nativeElement.textContent).not.toContain(
-      "You both like music",
-    );
-    const details: HTMLDetailsElement = fixture.nativeElement.querySelector(".person-match-info");
-    expect(details.open).toBe(false);
-    expect(details.querySelector("summary")?.textContent).toContain("Match details");
-    expect(details.textContent).toContain("82% fit");
-    expect(fixture.nativeElement.querySelector(".match-score")).toBeNull();
-    expect(fixture.nativeElement.textContent).not.toContain(
-      "Speaks English, which you are learning",
+      'Speaks English, which you are learning',
     );
   });
 
-  it("opens the quick profile from identity and labels an existing follow state accessibly", () => {
+  it('keeps one verified reason when no reciprocal learning language is known', () => {
     const fixture = TestBed.createComponent(PersonRow);
-    fixture.componentRef.setInput("person", {
+    fixture.componentRef.setInput('person', {
+      ...samplePerson,
+      matchExplanation: {
+        score: 82,
+        reasons: [{ code: 'SIMILAR_LEVEL', values: [] }],
+      },
+    });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Similar learning levels');
+    expect(fixture.nativeElement.textContent).not.toContain('82% fit');
+  });
+
+  it('opens the quick profile from identity and labels an existing follow state accessibly', () => {
+    const fixture = TestBed.createComponent(PersonRow);
+    fixture.componentRef.setInput('person', {
       ...samplePerson,
       followedByMe: true,
     });
@@ -87,59 +93,63 @@ describe("PersonRow", () => {
     fixture.detectChanges();
 
     const profileButton = fixture.nativeElement.querySelector(
-      ".person-identity-button",
+      '.person-identity-button',
     ) as HTMLButtonElement;
     profileButton.click();
     const followButton = fixture.nativeElement.querySelector(
-      "app-follow-button button",
+      'app-follow-button button',
     ) as HTMLButtonElement;
-    expect(fixture.nativeElement.querySelector(".person-more-button")).toBeNull();
+    expect(fixture.nativeElement.querySelector('.person-more-button')).toBeNull();
     expect(openSpy).toHaveBeenCalledWith({
       ...samplePerson,
       followedByMe: true,
     });
-    expect(followButton.textContent).toContain("Following");
-    expect(followButton.getAttribute("aria-pressed")).toBe("true");
+    expect(followButton.textContent).toContain('Following');
+    expect(followButton.getAttribute('aria-pressed')).toBe('true');
   });
 
-  it("supports a compact search-row layout without changing profile or action behavior", () => {
+  it('supports a compact search-row layout without changing profile or action behavior', () => {
     const fixture = TestBed.createComponent(PersonRow);
-    fixture.componentRef.setInput("person", samplePerson);
-    fixture.componentRef.setInput("layout", "row");
+    fixture.componentRef.setInput('person', samplePerson);
+    fixture.componentRef.setInput('layout', 'row');
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.getAttribute("data-layout")).toBe("row");
+    expect(fixture.nativeElement.getAttribute('data-layout')).toBe('row');
+    expect(fixture.nativeElement.querySelector('app-user-list-item')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.person-card')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.person-exchange')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Arabic');
+    expect(fixture.nativeElement.textContent).toContain('Morocco');
+    expect(fixture.nativeElement.querySelector('.user-identity')).toBeTruthy();
     expect(
-      fixture.nativeElement.querySelector("app-user-list-item"),
-    ).toBeTruthy();
-    expect(fixture.nativeElement.querySelector(".person-card")).toBeNull();
-    expect(fixture.nativeElement.querySelector(".person-exchange")).toBeNull();
-    expect(fixture.nativeElement.textContent).toContain("Arabic");
-    expect(fixture.nativeElement.textContent).toContain("Morocco");
-    expect(fixture.nativeElement.querySelector(".user-identity")).toBeTruthy();
-    expect(
-      fixture.nativeElement.querySelector(".user-actions app-follow-button button"),
+      fixture.nativeElement.querySelector('.user-actions app-follow-button button'),
     ).toBeTruthy();
     const openSpy = vi.fn();
     fixture.componentInstance.openProfile.subscribe(openSpy);
-    fixture.nativeElement.querySelector(".user-identity").click();
+    fixture.nativeElement.querySelector('.user-identity').click();
     expect(openSpy).toHaveBeenCalledExactlyOnceWith(samplePerson);
-    expect(
-      fixture.nativeElement.querySelector(".user-actions .user-more-button"),
-    ).toBeNull();
+    expect(fixture.nativeElement.querySelector('.user-actions .user-more-button')).toBeNull();
   });
-  it.each(["card", "row"] as const)("opens a chat directly from the %s layout", (layout) => {
+  it.each(['card', 'row'] as const)('opens a chat directly from the %s layout', (layout) => {
     const fixture = TestBed.createComponent(PersonRow);
-    fixture.componentRef.setInput("person", samplePerson);
-    fixture.componentRef.setInput("layout", layout);
-    fixture.componentRef.setInput("showMessage", true);
+    fixture.componentRef.setInput('person', samplePerson);
+    fixture.componentRef.setInput('layout', layout);
+    fixture.componentRef.setInput('showMessage', true);
     fixture.detectChanges();
     const link: HTMLAnchorElement = fixture.nativeElement.querySelector('a[href*="/chats"]');
     expect(link).toBeTruthy();
-    expect(link.getAttribute("href")).toContain("recipientId=p1");
+    expect(link.getAttribute('href')).toContain('recipientId=p1');
     expect(fixture.componentInstance.chatInfo()).toEqual({
-      chatRecipient: { id: "p1", displayName: "Amira", avatarUrl: null, nativeLanguage: "ar" },
+      chatRecipient: { id: 'p1', displayName: 'Amira', avatarUrl: null, nativeLanguage: 'ar' },
     });
+    expect(link.getAttribute('aria-label')).toBe('Message Amira');
+    expect(link.classList.contains('is-primary')).toBe(false);
+    fixture.componentRef.setInput('person', { ...samplePerson, followedByMe: true });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('a[href*="/chats"]')).toBe(link);
+    expect(link.classList.contains('is-primary')).toBe(true);
+    expect(fixture.nativeElement.querySelector('app-follow-button button').textContent).toContain(
+      'Following',
+    );
   });
-
 });

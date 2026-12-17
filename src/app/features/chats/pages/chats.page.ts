@@ -168,6 +168,7 @@ interface EditSession {
 @Component({
   selector: 'app-chats-page',
   imports: [
+    AppButton,
     DatePipe,
     NgTemplateOutlet,
     InRoomBanner,
