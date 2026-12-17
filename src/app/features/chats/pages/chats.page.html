@@ -620,17 +620,24 @@
                           <div class="bubble" [class.correction-bubble]="msg.correction" [class.invitation-bubble]="msg.invitation">
                             <ng-container [ngTemplateOutlet]="quotedMessage" />
                             @if (msg.invitation; as invitation) {
-                              <div class="invitation-label">
-                                <mat-icon aria-hidden="true">headphones</mat-icon>
-                                <span>Room invitation</span>
+                              @let status = roomAvailability(invitation.roomId);
+                              <div #roomInvitationCard [attr.data-room-id]="invitation.roomId">
+                                <div class="invitation-label">
+                                  <mat-icon aria-hidden="true">headphones</mat-icon>
+                                  <span>Room invitation</span>
+                                </div>
+                                <div class="invitation-title" dir="auto">{{ invitation.title }}</div>
+                                <div class="invitation-language" dir="auto">{{ invitationLanguage(invitation.targetLanguage) }}</div>
+                                <div class="invitation-status">
+                                  <mat-icon aria-hidden="true">{{ status === 'available' ? 'sensors' : status === 'unavailable' ? 'event_busy' : 'schedule' }}</mat-icon>
+                                  <span>{{ status === 'available' ? 'Live now' : status === 'unavailable' ? 'Room unavailable' : 'Availability unknown' }}</span>
+                                </div>
+                                <button matButton="tonal" type="button" class="invitation-open"
+                                  [disabled]="offline() || status === 'unavailable'"
+                                  (click)="openInvitedRoom(invitation.roomId)">
+                                  {{ status === 'unavailable' ? 'Unavailable' : status === 'unknown' ? 'Open room' : app.activeRoomId() === invitation.roomId ? 'Return to room' : 'Join room' }}
+                                </button>
                               </div>
-                              <div class="invitation-title" dir="auto">{{ invitation.title }}</div>
-                              <div class="invitation-language" dir="auto">{{ invitationLanguage(invitation.targetLanguage) }}</div>
-                              <button matButton="tonal" type="button" class="invitation-open"
-                                [disabled]="offline()"
-                                (click)="openInvitedRoom(invitation.roomId)">
-                                {{ app.activeRoomId() === invitation.roomId ? 'Return to room' : 'Open room' }}
-                              </button>
                             } @else if (msg.correction; as correction) {
                               <div class="correction-label">
                                 <mat-icon aria-hidden="true">spellcheck</mat-icon>
@@ -1086,3 +1093,4 @@
     <button matButton="filled" [mat-dialog-close]="muteChoice()">Mute</button>
   </mat-dialog-actions>
 </ng-template>
+

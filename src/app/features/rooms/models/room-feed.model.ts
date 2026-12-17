@@ -21,3 +21,12 @@ export type RoomFeedEvent =
       readonly live: RoomLiveStats;
       readonly speakerProfiles?: readonly RoomSpeakerSummary[] | null;
     };
+
+
+export type RoomAvailabilityEvent =
+  | {
+      readonly type: 'ROOM_AVAILABILITY';
+      readonly roomIds: readonly string[];
+      readonly availableRoomIds: readonly string[];
+    }
+  | { readonly type: 'UNSUPPORTED' };

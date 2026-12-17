@@ -19,6 +19,7 @@ import {
   signal,
   untracked,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { OverlayContainer } from '@angular/cdk/overlay';
@@ -26,7 +27,7 @@ import { MatRadioModule } from '@angular/material/radio';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatBottomSheet, type MatBottomSheetRef } from '@angular/material/bottom-sheet';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, map } from 'rxjs';
 import { MessageComposer } from '../../../shared/ui/message-composer/message-composer';
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
@@ -73,6 +74,9 @@ import {
 import { ReportMessagePicker } from '../ui/message-actions/report-message';
 import { ChatVoiceNote } from '../ui/chat-voice-note';
 import { ChatRoomInvite } from '../ui/chat-room-invite';
+import { RoomsApi } from '../../rooms/data-access/rooms-api';
+import { MAX_AVAILABILITY_ROOMS } from '../../rooms/constants/rooms.constants';
+import { sameRoomIds, selectInvitationRooms, watchRoomAvailability } from '../data-access/chat-room-availability';
 import { ChatLearningDialog, correctionReplyText, type ChatLearningData, type ChatLearningKind } from '../ui/chat-learning-dialog';
 import { WordNotebookStorage } from '../../../shared/data-access/word-notebook-storage';
 import { PrivateChatAttention } from '../../../core/services/private-chat-attention';
@@ -523,6 +527,44 @@ export class ChatsPage {
     new Date(value).toDateString() === new Date(this.now()).toDateString();
   readonly unseen = signal(false);
   readonly offline = signal(this.doc.defaultView?.navigator.onLine === false);
+  private readonly roomsApi = inject(RoomsApi);
+  private readonly pageVisible = signal(this.doc.visibilityState === 'visible');
+  private readonly invitationCards = viewChildren<ElementRef<HTMLElement>>('roomInvitationCard');
+  private readonly nearbyInvitationIds = linkedSignal({
+    source: this.storeThreadScope,
+    computation: (): readonly string[] => [],
+  });
+  private readonly invitationRoomIds = computed(() => {
+    const scope = this.storeThreadScope();
+    if (!scope) return [];
+    return [...new Set(this.renderedMessages().toReversed().flatMap((message) =>
+      message.conversationId === scope.conversation && message.delivery === 'sent' &&
+      !message.deletedAt && !message.locallyDeleted && message.invitation
+        ? [message.invitation.roomId] : [],
+    ))];
+  }, { equal: sameRoomIds });
+  private readonly nearbyRooms = debounced(this.nearbyInvitationIds, 200);
+  private readonly availabilityParams = computed(() => {
+    const scope = this.storeThreadScope();
+    if (!scope || !this.supportBrowser || this.offline() || !this.pageVisible() || !this.log()) return undefined;
+    const ids = selectInvitationRooms(this.invitationRoomIds(), this.nearbyRooms.value() ?? []);
+    return ids.length ? { ...scope, ids } : undefined;
+  }, { equal: (a, b) => a === b || !!a && !!b &&
+    a.account === b.account && a.conversation === b.conversation && sameRoomIds(a.ids, b.ids) });
+  private readonly invitationAvailability = rxResource({
+    params: () => this.availabilityParams(),
+    stream: ({ params }) => watchRoomAvailability(this.roomsApi, params.ids).pipe(
+      map((available) => ({ scope: params, available })),
+    ),
+  });
+  private readonly invitationStatuses = computed(() => {
+    const scope = this.availabilityParams();
+    const result = this.invitationAvailability.hasValue() ? this.invitationAvailability.value() : undefined;
+    if (!scope || result?.scope !== scope || result.available === null) return new Map<string, 'available' | 'unavailable'>();
+    const available = result.available;
+    return new Map(scope.ids.map((id) => [id, available.has(id) ? 'available' : 'unavailable'] as const));
+  });
+
   readonly maxLength = MESSAGE_MAX_LENGTH;
   readonly canSend = computed(
     () => !!this.activeThreadScope() && this.store.activeDetails()?.canSend === true,
@@ -729,6 +771,29 @@ export class ChatsPage {
         this.id();
         this.store.accountId();
         this.privateAudio.set(null);
+      });
+      afterRenderEffect((onCleanup) => {
+        const scope = this.storeThreadScope();
+        const ids = this.invitationRoomIds();
+        const root = this.log()?.nativeElement;
+        if (!scope || ids.length <= MAX_AVAILABILITY_ROOMS || !root ||
+          typeof IntersectionObserver === 'undefined') return;
+        const cards = this.invitationCards();
+        const visible = new Set<Element>();
+        let active = true;
+        const observer = new IntersectionObserver((entries) => {
+          if (!active || this.storeThreadScope() !== scope) return;
+          for (const entry of entries) {
+            if (entry.isIntersecting) visible.add(entry.target);
+            else visible.delete(entry.target);
+          }
+          this.nearbyInvitationIds.set([...new Set([...visible].flatMap((element) => {
+            const id = element.getAttribute('data-room-id');
+            return id ? [id] : [];
+          }))].sort());
+        }, { root, rootMargin: '300px 0px' });
+        cards.forEach((card) => observer.observe(card.nativeElement));
+        onCleanup(() => { active = false; observer.disconnect(); });
       });
       afterRenderEffect(() => {
         const audio = this.privateAudio();
@@ -1697,6 +1762,7 @@ export class ChatsPage {
   }
 
   onConversationVisibilityChange(): void {
+    this.pageVisible.set(this.doc.visibilityState === 'visible');
     this.cancelMessageHold();
     this.recheckRead();
   }
@@ -1765,8 +1831,14 @@ export class ChatsPage {
     }
   }
 
+  roomAvailability(roomId: string): 'available' | 'unavailable' | 'unknown' {
+    return this.invitationStatuses().get(roomId) ?? 'unknown';
+  }
+
   openInvitedRoom(roomId: string): void {
-    if (!this.offline()) void this.router.navigate(['/room', roomId]);
+    if (!this.offline() && this.roomAvailability(roomId) !== 'unavailable') {
+      void this.router.navigate(['/room', roomId]);
+    }
   }
 
   private canSaveVocabulary(message: ChatItem): boolean {
@@ -2597,3 +2669,4 @@ function mutationStatus(error: unknown): number | undefined {
     ? error.status
     : undefined;
 }
+
