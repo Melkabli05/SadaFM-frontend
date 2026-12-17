@@ -109,7 +109,7 @@ describe('notification utils', () => {
     expect(matchesNotificationFilter(social, 'social')).toBe(true);
 
     expect(notificationTypeLabel('HOST_WENT_LIVE')).toBe('Went live');
-    expect(notificationTypeIcon('ROOM_DIRECT_INVITE')).toBe('chat_bubble_outline');
+    expect(notificationTypeIcon('ROOM_DIRECT_INVITE')).toBe('headphones');
     expect(notificationActionLabel('HOST_WENT_LIVE', 'live')).toBe('Join live room');
     expect(notificationActionLabel('HOST_WENT_LIVE', 'ended')).toBe('Room ended');
     expect(notificationActionLabel('ROOM_DIRECT_INVITE', 'ended')).toBe('Room ended');

@@ -1,21 +1,36 @@
 import {
-  EMPTY, type Observable, catchError, defer, distinctUntilChanged, endWith, fromEvent,
-  map, repeat, startWith, takeUntil, takeWhile, timeout, timer,
+  EMPTY,
+  type Observable,
+  catchError,
+  defer,
+  distinctUntilChanged,
+  endWith,
+  fromEvent,
+  map,
+  repeat,
+  startWith,
+  takeUntil,
+  takeWhile,
+  timeout,
+  timer,
 } from 'rxjs';
-import type { RoomsApi } from '../../rooms/data-access/rooms-api';
+import type { RoomsApi } from './rooms-api';
 import {
   MAX_AVAILABILITY_ROOMS,
   ROOMS_RECONNECT_BASE_DELAY_MS,
   ROOMS_RECONNECT_POLL_DELAY_MS,
   ROOMS_SSE_FIRST_EVENT_TIMEOUT_MS,
   ROOMS_SSE_IDLE_TIMEOUT_MS,
-} from '../../rooms/constants/rooms.constants';
+} from '../constants/rooms.constants';
 
 export const sameRoomIds = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((id, index) => id === b[index]);
 
 /** Watch nearby invitations first when the loaded history exceeds the bounded batch. */
-export function selectInvitationRooms(newest: readonly string[], nearby: readonly string[]): string[] {
+export function selectAvailabilityRoomIds(
+  newest: readonly string[],
+  nearby: readonly string[],
+): string[] {
   const current = new Set(newest);
   return [...new Set([...nearby.filter((id) => current.has(id)), ...newest])]
     .slice(0, MAX_AVAILABILITY_ROOMS)
@@ -38,10 +53,12 @@ export function watchRoomAvailability(
     const expected = new Set(roomIds);
     const events = defer(() => {
       const disconnect = new AbortController();
-      return api.roomAvailabilityFeed(roomIds, {
-        activity: () => undefined,
-        disconnected: () => disconnect.abort(),
-      }).pipe(takeUntil(fromEvent(disconnect.signal, 'abort')));
+      return api
+        .roomAvailabilityFeed(roomIds, {
+          activity: () => undefined,
+          disconnected: () => disconnect.abort(),
+        })
+        .pipe(takeUntil(fromEvent(disconnect.signal, 'abort')));
     });
     return events.pipe(
       timeout({ first: ROOMS_SSE_FIRST_EVENT_TIMEOUT_MS, each: ROOMS_SSE_IDLE_TIMEOUT_MS }),
@@ -50,9 +67,11 @@ export function watchRoomAvailability(
         return !unsupported;
       }),
       map((event): ReadonlySet<string> => {
-        if (event.type !== 'ROOM_AVAILABILITY' ||
+        if (
+          event.type !== 'ROOM_AVAILABILITY' ||
           event.roomIds.length !== expected.size ||
-          !event.roomIds.every((id) => expected.has(id))) {
+          !event.roomIds.every((id) => expected.has(id))
+        ) {
           throw new Error('Unexpected room availability scope');
         }
         attempt = 0;
@@ -61,15 +80,25 @@ export function watchRoomAvailability(
       catchError(() => EMPTY),
       endWith('unknown' as const),
       repeat({
-        delay: () => unsupported ? EMPTY : timer(Math.min(
-          ROOMS_RECONNECT_POLL_DELAY_MS,
-          ROOMS_RECONNECT_BASE_DELAY_MS * 2 ** Math.min(attempt++, 6),
-        )),
+        delay: () =>
+          unsupported
+            ? EMPTY
+            : timer(
+                Math.min(
+                  ROOMS_RECONNECT_POLL_DELAY_MS,
+                  ROOMS_RECONNECT_BASE_DELAY_MS * 2 ** Math.min(attempt++, 6),
+                ),
+              ),
       }),
       startWith('checking' as const),
-      distinctUntilChanged((previous, current) =>
-        previous === current || typeof previous !== 'string' && typeof current !== 'string' &&
-        previous.size === current.size && [...previous].every((id) => current.has(id))),
+      distinctUntilChanged(
+        (previous, current) =>
+          previous === current ||
+          (typeof previous !== 'string' &&
+            typeof current !== 'string' &&
+            previous.size === current.size &&
+            [...previous].every((id) => current.has(id))),
+      ),
     );
   });
 }

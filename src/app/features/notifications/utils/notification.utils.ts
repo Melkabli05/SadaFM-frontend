@@ -63,7 +63,7 @@ export function notificationTypeIcon(type: NotificationType): string {
     case 'HOST_WENT_LIVE':
       return 'graphic_eq';
     case 'ROOM_DIRECT_INVITE':
-      return 'chat_bubble_outline';
+      return 'headphones';
     case 'COMMENT_MENTION':
       return 'forum';
     case 'COMMENT_REPLY':

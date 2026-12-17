@@ -26,7 +26,7 @@
   role="listitem"
   [attr.data-type]="n.type"
   [class.unread]="!n.read"
-  [class.is-invitation]="n.type === 'ROOM_DIRECT_INVITE' && primary?.kind === 'join'"
+  [class.is-invitation]="isInvite()"
   [class.is-live]="status === 'live'"
   [class.is-ended]="status === 'ended'"
   [class.is-unclickable]="!canClick"
@@ -49,45 +49,90 @@
     </span>
   }
 
-  <button
-    type="button"
-    class="notif-row-trigger"
-    [disabled]="!canClick"
-    [attr.aria-disabled]="!canClick ? 'true' : null"
-    (click)="onRowClick()"
-  >
-    <span class="notif-copy">
-      <span class="notif-title">{{ displayTitle() }}</span>
-
-      @if (displayBody(); as body) {
-        @if (isCommentType()) {
-          <span class="notif-comment-quote">{{ body }}</span>
-        } @else {
-          <span class="notif-body">{{ body }}</span>
-        }
-      }
-
-      <span class="notif-meta">
-        @if (timeLabel(); as time) {
-          <span class="notif-time">{{ time }}</span>
-        }
-        @if (!n.read) {
-          <span class="sr-only">Unread notification</span>
-        }
-        @if (status === 'live') {
-          <span aria-hidden="true">·</span>
-          <app-count-badge class="notif-live-cue" status="live" variant="inline" />
-        } @else if (status === 'unavailable') {
-          <span>Room unavailable</span>
-        } @else if (status === 'ended') {
-          <span aria-hidden="true">·</span>
-          <app-count-badge class="notif-ended-cue" status="ended" variant="inline" />
+  @if (isInvite()) {
+    <div class="notif-invite-copy" #inviteFocus tabindex="-1">
+      <span class="notif-copy">
+        <span class="notif-title" dir="auto">{{ inviteTitle() }}</span>
+        @if (invitedBy(); as by) {
+          <span class="notif-body" dir="auto">{{ by }}</span>
         }
       </span>
-    </span>
-  </button>
+      <div class="notif-invite-action">
+        <span class="notif-meta">
+          @if (timeLabel(); as time) {
+            <span class="notif-time">{{ time }}</span>
+            <span aria-hidden="true">·</span>
+          }
+          <span [attr.aria-live]="announceInvite() ? 'polite' : null" aria-atomic="true">
+            @for (view of [inviteStatus()]; track view.status) {
+              <span
+                [class.notif-invite-live]="view.status === 'live'"
+                [animate.enter]="view.changed ? 'invite-status-enter' : []"
+                >{{ view.label }}</span
+              >
+            }
+          </span>
+          @if (!n.read) {
+            <span class="sr-only">Unread notification</span>
+          }
+        </span>
+        @if (primary) {
+          <app-button
+            variant="primary"
+            size="compact"
+            buttonClass="notif-quick-action-btn"
+            [busy]="primary.kind === 'joining'"
+            (clicked)="onRowClick()"
+            >{{ primary.label }}</app-button
+          >
+        } @else if (canCheckRoom()) {
+          <app-button variant="text" size="compact" (clicked)="onCheckRoom($event, inviteFocus)"
+            >Check room</app-button
+          >
+        }
+      </div>
+    </div>
+  } @else {
+    <button
+      type="button"
+      class="notif-row-trigger"
+      [disabled]="!canClick"
+      [attr.aria-disabled]="!canClick ? 'true' : null"
+      (click)="onRowClick()"
+    >
+      <span class="notif-copy">
+        <span class="notif-title">{{ displayTitle() }}</span>
 
-  @if (primary) {
+        @if (displayBody(); as body) {
+          @if (isCommentType()) {
+            <span class="notif-comment-quote">{{ body }}</span>
+          } @else {
+            <span class="notif-body">{{ body }}</span>
+          }
+        }
+
+        <span class="notif-meta">
+          @if (timeLabel(); as time) {
+            <span class="notif-time">{{ time }}</span>
+          }
+          @if (!n.read) {
+            <span class="sr-only">Unread notification</span>
+          }
+          @if (status === 'live') {
+            <span aria-hidden="true">·</span>
+            <app-count-badge class="notif-live-cue" status="live" variant="inline" />
+          } @else if (status === 'unavailable') {
+            <span>Room unavailable</span>
+          } @else if (status === 'ended') {
+            <span aria-hidden="true">·</span>
+            <app-count-badge class="notif-ended-cue" status="ended" variant="inline" />
+          }
+        </span>
+      </span>
+    </button>
+  }
+
+  @if (primary && !isInvite()) {
     <div class="notif-row-actions">
       @switch (primary.kind) {
         @case ('following') {
@@ -110,9 +155,7 @@
         }
         @default {
           <app-button
-            [variant]="
-              n.type === 'ROOM_DIRECT_INVITE' && primary.kind === 'join' ? 'primary' : 'tonal'
-            "
+            variant="tonal"
             size="compact"
             buttonClass="notif-quick-action-btn"
             [icon]="primary.icon"

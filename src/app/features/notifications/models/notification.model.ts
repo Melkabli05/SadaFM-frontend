@@ -34,7 +34,7 @@ export type PushCapability =
 
 export type NotificationFilter = 'all' | 'unread' | 'live' | 'social';
 
-export type NotificationRoomStatus = 'live' | 'ended' | 'unknown' | 'unavailable';
+export type NotificationRoomStatus = 'live' | 'ended' | 'unknown' | 'unavailable' | 'checking' | 'offline';
 
 export interface NotificationGroup {
   readonly key: 'today' | 'yesterday' | 'earlier';

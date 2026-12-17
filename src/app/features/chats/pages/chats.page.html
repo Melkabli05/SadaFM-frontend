@@ -749,7 +749,11 @@
                                 [returning]="app.activeRoomId() === invitation.roomId"
                                 [announceCheck]="invitationCheck()?.roomId === invitation.roomId"
                                 (action)="actOnInvitedRoom(invitation.roomId)"
-                              />
+                              >
+                                @if (showMetadata) {
+                                  <span invitationMetadata><ng-container [ngTemplateOutlet]="messageTimestamp" /></span>
+                                }
+                              </app-chat-invitation-message>
                             } @else if (msg.correction; as correction) {
                               <div class="correction-label">
                                 <mat-icon aria-hidden="true">spellcheck</mat-icon>
@@ -765,7 +769,7 @@
                                 msg.text || 'Message unavailable'
                               }}</span>
                             }
-                            @if (showMetadata) {
+                            @if (showMetadata && !msg.invitation) {
                               <ng-container [ngTemplateOutlet]="messageTimestamp" />
                             }
                           </div>

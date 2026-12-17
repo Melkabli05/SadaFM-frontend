@@ -1,8 +1,8 @@
 import { Observable, Subject } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RoomFeedTransportHooks } from '../../../core/http/room-feed-transport.token';
-import type { RoomAvailabilityEvent } from '../../rooms/models/room-feed.model';
-import { selectInvitationRooms, watchRoomAvailability } from './chat-room-availability';
+import type { RoomAvailabilityEvent } from '../models/room-feed.model';
+import { selectAvailabilityRoomIds, watchRoomAvailability } from './room-availability-feed';
 
 function feed() {
   const events = new Subject<RoomAvailabilityEvent>();
@@ -14,12 +14,16 @@ function feed() {
     }),
   };
   const updates: (ReadonlySet<string> | 'checking' | 'unknown')[] = [];
-  const subscription = watchRoomAvailability(api, ['room-a', 'room-b']).subscribe((value) => updates.push(value));
+  const subscription = watchRoomAvailability(api, ['room-a', 'room-b']).subscribe((value) =>
+    updates.push(value),
+  );
   return { api, events, updates, subscription, disconnect: () => hooks?.disconnected() };
 }
 
 const snapshot = (availableRoomIds: readonly string[]): RoomAvailabilityEvent => ({
-  type: 'ROOM_AVAILABILITY', roomIds: ['room-a', 'room-b'], availableRoomIds,
+  type: 'ROOM_AVAILABILITY',
+  roomIds: ['room-a', 'room-b'],
+  availableRoomIds,
 });
 
 describe('invitation availability', () => {
@@ -82,7 +86,9 @@ describe('invitation availability', () => {
 
   it('releases the transport when the conversation changes', () => {
     const release = vi.fn();
-    const api = { roomAvailabilityFeed: () => new Observable<RoomAvailabilityEvent>(() => release) };
+    const api = {
+      roomAvailabilityFeed: () => new Observable<RoomAvailabilityEvent>(() => release),
+    };
     const subscription = watchRoomAvailability(api, ['room-a']).subscribe();
     subscription.unsubscribe();
     expect(release).toHaveBeenCalledOnce();
@@ -90,10 +96,10 @@ describe('invitation availability', () => {
 
   it('prioritizes older visible invitations within one deduplicated batch', () => {
     const ids = Array.from({ length: 100 }, (_, i) => `room-${i}`);
-    const selected = selectInvitationRooms([...ids, ids[99]!], ['room-99', 'room-99', 'stale']);
+    const selected = selectAvailabilityRoomIds([...ids, ids[99]!], ['room-99', 'room-99', 'stale']);
     expect(selected).toHaveLength(64);
     expect(selected).toContain('room-99');
     expect(selected).not.toContain('stale');
-    expect(selectInvitationRooms(['b', 'a', 'b'], ['a'])).toEqual(['a', 'b']);
+    expect(selectAvailabilityRoomIds(['b', 'a', 'b'], ['a'])).toEqual(['a', 'b']);
   });
 });

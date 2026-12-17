@@ -1,5 +1,3 @@
-@use '@angular/material' as mat;
-
 :host {
   display: block;
   container-type: inline-size;
@@ -60,21 +58,12 @@
     }
   }
 
-  &.is-invitation,
-  &.is-invitation:hover,
-  &.is-invitation.unread,
-  &.is-invitation.unread:hover {
-    background: var(--mat-sys-tertiary-container);
-    color: var(--mat-sys-on-tertiary-container);
+  &.is-invitation {
+    grid-template-areas: 'avatar copy menu';
 
-    .notif-invite-action {
-      @include mat.button-overrides(
-        (
-          filled-container-color: var(--mat-sys-tertiary),
-          filled-label-text-color: var(--mat-sys-on-tertiary),
-          filled-state-layer-color: var(--mat-sys-on-tertiary),
-        )
-      );
+    .notif-unread-dot {
+      inset-block-start: var(--sp-xs);
+      inset-inline-end: var(--sp-xs);
     }
   }
 
@@ -148,7 +137,7 @@
   font-weight: var(--type-weight-medium);
   transition: box-shadow var(--motion-effects) var(--_ease);
 
-  .notif-row.is-live & {
+  .notif-row.is-live:not(.is-invitation) & {
     box-shadow:
       0 0 0 2px var(--surface),
       0 0 0 3.5px var(--positive);
@@ -175,12 +164,16 @@
     height: var(--_badge-icon);
   }
 
+  &[data-type='ROOM_DIRECT_INVITE'] {
+    background: var(--social-container);
+    color: var(--on-social-container);
+  }
+
   &[data-type='HOST_WENT_LIVE'] {
     background: var(--spoken-container);
     color: var(--on-spoken-container);
   }
 
-  &[data-type='ROOM_DIRECT_INVITE'],
   &[data-type='COMMENT_MENTION'],
   &[data-type='COMMENT_REPLY'] {
     background: var(--learning-container);
@@ -210,7 +203,6 @@
     height: 24px;
   }
 
-  &[data-type='ROOM_DIRECT_INVITE'],
   &[data-type='COMMENT_MENTION'],
   &[data-type='COMMENT_REPLY'] {
     background: var(--learning-container);
@@ -434,4 +426,45 @@
   background: var(--mat-sys-secondary-container);
   color: var(--mat-sys-on-secondary-container);
   font: var(--mat-sys-label-medium);
+}
+
+.notif-invite-copy {
+  grid-area: copy;
+  min-inline-size: 0;
+  padding: var(--sp-s) var(--sp-xs) var(--sp-xxs) var(--_pad-l);
+  border-radius: var(--r-xs);
+}
+
+.notif-invite-copy:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.notif-invite-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--sp-xs);
+  min-block-size: var(--touch-min);
+}
+
+.notif-invite-live {
+  color: var(--mat-sys-primary);
+  font-weight: var(--type-weight-medium);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .invite-status-enter {
+    animation: invite-status-reveal var(--motion-effects) var(--motion-standard-easing) both;
+  }
+}
+
+@keyframes invite-status-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }

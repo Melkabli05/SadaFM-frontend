@@ -10,6 +10,43 @@
   border-radius: var(--r-xs);
 }
 
+.heading {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-s);
+}
+
+.room-copy {
+  min-inline-size: 0;
+}
+
+.icon-tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  border-radius: var(--r-m) var(--r-xs);
+  color: var(--on-social-container);
+  background: var(--social-container);
+
+  :host([data-state='available']) & {
+    color: var(--on-spoken-container);
+    background: var(--spoken-container);
+  }
+
+  :host([data-state='unavailable']) & {
+    color: var(--mat-sys-on-surface-variant);
+    background: var(--mat-sys-surface-container-high);
+  }
+}
+
+.icon-tile mat-icon {
+  inline-size: var(--icon-s);
+  block-size: var(--icon-s);
+  font-size: var(--icon-s);
+}
+
 .title {
   display: block;
   color: var(--mat-sys-on-surface);
@@ -17,38 +54,50 @@
   overflow-wrap: anywhere;
 }
 
-.details {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 var(--sp-xs);
-  margin-block-start: var(--sp-xxs);
+.details,
+.status {
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-body-small);
 }
 
-mat-icon {
-  align-self: center;
-  flex: none;
-  inline-size: var(--icon-s);
-  block-size: var(--icon-s);
-  font-size: var(--icon-s);
-}
-
-.divider {
-  margin-inline-end: var(--sp-xxs);
+.details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--sp-s);
+  margin-block-start: var(--sp-xxs);
 }
 
 .live {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-xxs);
   color: var(--mat-sys-primary);
   font-weight: var(--type-weight-medium);
 }
 
+.live > span {
+  inline-size: 0.375rem;
+  block-size: 0.375rem;
+  border-radius: var(--r-full);
+  background: currentColor;
+}
+
 .action {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: 0 var(--sp-xs);
   min-block-size: var(--touch-min);
   margin-block-start: var(--sp-xxs);
+}
+
+.action.is-pending {
+  min-block-size: 0;
+}
+
+.status:empty {
+  display: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {

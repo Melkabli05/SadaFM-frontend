@@ -37,6 +37,7 @@ export function resolveNotificationAction(
     return null;
   }
   const comment = item.type === 'COMMENT_MENTION' || item.type === 'COMMENT_REPLY';
+  if (item.type === 'ROOM_DIRECT_INVITE' && state.room !== 'live') return null;
   if (state.joiningRoom) return ACTIONS.joining;
   if (state.inRoom) return comment ? ACTIONS.conversation : ACTIONS.return;
   if (state.room !== 'live') return null;

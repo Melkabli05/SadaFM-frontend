@@ -1,8 +1,25 @@
-/* Structured message cards */
+/* A warm invitation; Ocean is reserved for confirmed room availability. */
 .bubble.invitation-bubble {
   inline-size: min(17rem, 68vi);
   max-inline-size: 100%;
+  --bubble-surface: color-mix(in srgb, var(--social-container) 32%, var(--mat-sys-surface-container));
 }
+
+.bubble.invitation-bubble:has(app-chat-invitation-message[data-state='available']) {
+  --bubble-surface: color-mix(in srgb, var(--spoken-container) 45%, var(--mat-sys-surface-container));
+}
+
+.bubble.invitation-bubble:has(app-chat-invitation-message[data-state='unavailable']) {
+  --bubble-surface: var(--mat-sys-surface-container);
+}
+
+[invitationMetadata] {
+  margin-inline-start: auto;
+}
+[invitationMetadata] .bubble-timestamp {
+  margin-block-start: 0;
+}
+
 .correction-label {
   display: flex;
   align-items: center;

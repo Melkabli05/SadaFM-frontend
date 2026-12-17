@@ -9,6 +9,7 @@ import {
   inject,
   Injector,
   input,
+  linkedSignal,
   output,
   PLATFORM_ID,
   signal,
@@ -22,6 +23,10 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatDialog } from '@angular/material/dialog';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { map } from 'rxjs';
+import { RoomsApi } from '../../../rooms/data-access/rooms-api';
+import { sameRoomIds, selectAvailabilityRoomIds, watchRoomAvailability } from '../../../rooms/data-access/room-availability-feed';
 import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
 import { PageHeader } from '../../../../shared/ui/page-header/page-header';
@@ -35,6 +40,7 @@ import type {
   NotificationDto,
   NotificationFeedEntry,
   NotificationFilter,
+  NotificationRoomStatus,
 } from '../../models/notification.model';
 import { NotificationsStore } from '../../store/notifications.store';
 import {
@@ -103,6 +109,41 @@ export class NotificationInbox {
   readonly nowMs = signal(Date.now());
   private readonly expandedItemIds = signal<ReadonlySet<string>>(new Set());
   readonly liveAnnouncement = signal('');
+
+  private readonly online = signal(this.document.defaultView?.navigator.onLine !== false);
+  private readonly pageVisible = signal(this.document.visibilityState !== 'hidden');
+  readonly inviteCheck = linkedSignal({
+    source: () => this.store.accountId?.() ?? null,
+    computation: (): { id: string; attempt: number } | null => null,
+  });
+  private readonly inviteRoomIds = computed(() => this.store.filteredItems()
+    .flatMap((item) => item.type === 'ROOM_DIRECT_INVITE' && item.referenceId?.trim()
+      ? [item.referenceId.trim()] : []));
+  private readonly availabilityParams = computed(() => {
+    const account = this.store.accountId?.();
+    if (!account || !this.active() || !this.online() || !this.pageVisible() ||
+        !isPlatformBrowser(this.platformId)) return undefined;
+    const retry = this.inviteCheck();
+    const ids = selectAvailabilityRoomIds(this.inviteRoomIds(), retry ? [retry.id] : []);
+    return ids.length ? { account, ids, attempt: retry?.attempt ?? 0 } : undefined;
+  }, { equal: (a, b) => a === b || !!a && !!b && a.account === b.account &&
+    a.attempt === b.attempt && sameRoomIds(a.ids, b.ids) });
+  private readonly availability = rxResource({
+    params: () => this.availabilityParams(),
+    stream: ({ params }) => watchRoomAvailability(this.injector.get(RoomsApi), params.ids)
+      .pipe(map((status) => ({ scope: params, status }))),
+  });
+  private readonly inviteStatuses = computed(() => {
+    const scope = this.availabilityParams();
+    const statuses = new Map<string, NotificationRoomStatus>();
+    if (!scope) return statuses;
+    const snapshot = this.availability.hasValue() ? this.availability.value() : undefined;
+    const status = snapshot?.scope === scope ? snapshot.status : 'checking';
+    for (const id of scope.ids) {
+      statuses.set(id, typeof status === 'string' ? status : status.has(id) ? 'live' : 'unavailable');
+    }
+    return statuses;
+  });
 
   readonly showPushPrompt = computed(() => this.store.showInboxPushBanner());
 
@@ -223,6 +264,7 @@ export class NotificationInbox {
         });
         const timer = setInterval(() => this.nowMs.set(Date.now()), RELATIVE_TIME_TICK_MS);
         const onVisibilityChange = (): void => {
+          this.pageVisible.set(this.document.visibilityState !== 'hidden');
           if (this.document.visibilityState === 'visible') {
             this.nowMs.set(Date.now());
             this.store.syncOnFocus?.();
@@ -233,13 +275,20 @@ export class NotificationInbox {
           this.store.syncOnFocus?.();
         };
         const win = this.document.defaultView;
+        const onConnectivity = () => this.online.set(win?.navigator.onLine !== false);
+        onConnectivity();
+        this.pageVisible.set(this.document.visibilityState !== 'hidden');
         this.document.addEventListener('visibilitychange', onVisibilityChange);
         win?.addEventListener('focus', onWindowFocus);
+        win?.addEventListener('online', onConnectivity);
+        win?.addEventListener('offline', onConnectivity);
         onCleanup(() => {
           this.store.setNotificationsPageActive?.(false);
           clearInterval(timer);
           this.document.removeEventListener('visibilitychange', onVisibilityChange);
           win?.removeEventListener('focus', onWindowFocus);
+          win?.removeEventListener('online', onConnectivity);
+          win?.removeEventListener('offline', onConnectivity);
         });
       });
     }
@@ -410,8 +459,28 @@ export class NotificationInbox {
     }
   }
 
+  inviteStatus(item: NotificationDto): NotificationRoomStatus {
+    const fallback = this.store.roomStatusFor(item);
+    if (item.type !== 'ROOM_DIRECT_INVITE' || fallback === 'ended' || fallback === 'unavailable') return fallback;
+    if (!this.online()) return 'offline';
+    return this.inviteStatuses().get(item.referenceId?.trim() ?? '') ?? 'unknown';
+  }
+
+  checkInvite(item: NotificationDto): void {
+    const id = item.referenceId?.trim();
+    if (!id || item.type !== 'ROOM_DIRECT_INVITE' || this.inviteStatus(item) !== 'unknown' ||
+        !this.inviteRoomIds().includes(id)) return;
+    this.inviteCheck.update((previous) => ({ id, attempt: (previous?.attempt ?? 0) + 1 }));
+  }
+
   onOpenNotification(item: NotificationDto): void {
-    if (this.store.openNotification(item)) this.itemActivated.emit();
+    if (item.type === 'ROOM_DIRECT_INVITE') {
+      if (this.inviteStatus(item) === 'live' && this.store.openNotification(item, 'inbox', true)) {
+        this.itemActivated.emit();
+      }
+    } else if (this.store.openNotification(item)) {
+      this.itemActivated.emit();
+    }
   }
 
   onOpenActorProfile(item: NotificationDto): void {

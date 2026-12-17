@@ -70,7 +70,7 @@ describe('NotificationRow', () => {
       },
       {
         type: 'ROOM_DIRECT_INVITE',
-        icon: 'chat_bubble_outline',
+        icon: 'headphones',
         body: 'Evening Tea Lounge',
         expectedBody: 'Evening Tea Lounge',
         expectsQuote: false,
@@ -174,16 +174,19 @@ describe('NotificationRow', () => {
 
       const trigger: HTMLButtonElement | null =
         fixture.nativeElement.querySelector('.notif-row-trigger');
-      expect(trigger?.disabled).toBe(true);
+      if (type === 'ROOM_DIRECT_INVITE') {
+        expect(trigger).toBeNull();
+        expect(fixture.nativeElement.querySelector('.notif-invite-action button')).toBeNull();
+      } else {
+        expect(trigger?.disabled).toBe(true);
+      }
       trigger?.click();
       expect(openSpy).not.toHaveBeenCalled();
 
       expect(fixture.nativeElement.querySelector('.notif-action-cue')).toBeNull();
       expect(fixture.nativeElement.querySelector('.notif-ended-note')).toBeNull();
       expect(fixture.nativeElement.querySelector('.notif-row-aside-arrow')).toBeNull();
-      expect(fixture.nativeElement.querySelector('.notif-ended-cue')?.textContent).toContain(
-        'Room ended',
-      );
+      expect(fixture.nativeElement.textContent).toContain('Room ended');
 
       expect(fixture.nativeElement.querySelector('.notif-unread-dot')).toBeTruthy();
       expect(fixture.nativeElement.querySelector('.notif-more-btn')).toBeTruthy();
@@ -191,25 +194,40 @@ describe('NotificationRow', () => {
     }
   });
 
-  it('never offers Join for an unconfirmed invitation and removes it when the room ends', () => {
+  it('leads with the room and offers Check or confirmed Join without changing unread', () => {
     const fixture = TestBed.createComponent(NotificationRow);
     const invite = { ...SAMPLE, type: 'ROOM_DIRECT_INVITE' as const };
     fixture.componentRef.setInput('item', invite);
+    const retry = vi.fn();
+    const open = vi.fn();
+    const read = vi.fn();
+    fixture.componentInstance.checkRoom.subscribe(retry);
+    fixture.componentInstance.open.subscribe(open);
+    fixture.componentInstance.markRead.subscribe(read);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.notif-quick-action-btn')).toBeNull();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.notif-title')?.textContent).toContain(SAMPLE.body);
+    expect(host.textContent).toContain('Invited by Nadia');
+    expect(host.querySelector('.notif-quick-action-btn')).toBeNull();
+    host.querySelector<HTMLButtonElement>('.notif-invite-action button')?.click();
+    expect(retry).toHaveBeenCalledWith(invite);
+    expect(open).not.toHaveBeenCalled();
+    expect(read).not.toHaveBeenCalled();
 
+    fixture.componentRef.setInput('roomStatus', 'checking');
+    fixture.detectChanges();
+    expect(host.textContent).toContain('Checking room…');
+    expect(host.querySelector('.notif-invite-action button')).toBeNull();
     fixture.componentRef.setInput('roomStatus', 'live');
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.notif-row.is-invitation')).toBeTruthy();
-    expect(fixture.nativeElement.querySelector('.notif-quick-action-btn')?.textContent).toContain(
-      'Join room',
-    );
-    expect(fixture.nativeElement.textContent).not.toContain('Decline');
+    expect(host.querySelector('.notif-row.is-invitation')).toBeTruthy();
+    expect(host.querySelector('.notif-quick-action-btn')?.textContent).toContain('Join room');
 
-    fixture.componentRef.setInput('roomStatus', 'ended');
+    fixture.componentRef.setInput('roomStatus', 'unavailable');
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.notif-quick-action-btn')).toBeNull();
-    expect(fixture.nativeElement.textContent).toContain('Room ended');
+    expect(host.querySelector('.notif-invite-action button')).toBeNull();
+    expect(host.textContent).toContain('No longer available');
+    expect(host.querySelector('.notif-more-btn')).toBeTruthy();
   });
 
   it('transitions from join to joining to return and back to join in-place', () => {
@@ -363,5 +381,4 @@ describe('NotificationRow', () => {
     fixture.componentInstance.onMessageClick(new Event('click'));
     expect(message).toHaveBeenCalledTimes(1);
   });
-
 });

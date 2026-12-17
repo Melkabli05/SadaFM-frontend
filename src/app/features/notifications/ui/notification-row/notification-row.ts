@@ -1,5 +1,12 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  linkedSignal,
+  output,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
@@ -37,6 +44,7 @@ import { canOpenNotification, resolveNotificationAction } from '../../utils/noti
 })
 export class NotificationRow {
   readonly item = input.required<NotificationDto>();
+  readonly announceInvite = input(false);
   readonly roomStatus = input<NotificationRoomStatus>('unknown');
   readonly nowMs = input(Date.now());
   readonly isNew = input(false);
@@ -53,6 +61,7 @@ export class NotificationRow {
   readonly liveMuteBusy = input(false);
 
   readonly open = output<NotificationDto>();
+  readonly checkRoom = output<NotificationDto>();
   readonly openProfile = output<NotificationDto>();
   readonly messageActor = output<NotificationDto>();
   readonly followBack = output<NotificationDto>();
@@ -65,6 +74,32 @@ export class NotificationRow {
   readonly typeIcon = computed(() => notificationTypeIcon(this.item().type));
   readonly displayTitle = computed(() => formatNotificationTitle(this.item()));
   readonly displayBody = computed(() => formatNotificationBody(this.item()));
+  readonly isInvite = computed(() => this.item().type === 'ROOM_DIRECT_INVITE');
+  readonly inviteTitle = computed(() => this.displayBody() ?? this.displayTitle());
+  readonly invitedBy = computed(() =>
+    this.displayBody() ? `Invited by ${this.item().actorName?.trim() || 'someone'}` : null,
+  );
+  readonly canCheckRoom = computed(
+    () => this.isInvite() && this.roomStatus() === 'unknown' && !!this.item().referenceId?.trim(),
+  );
+  readonly inviteStatus = linkedSignal<
+    NotificationRoomStatus,
+    { status: NotificationRoomStatus; label: string; changed: boolean }
+  >({
+    source: this.roomStatus,
+    computation: (status, previous) => ({
+      status,
+      label: {
+        live: 'Live now',
+        checking: 'Checking room…',
+        unknown: 'Couldn’t confirm',
+        unavailable: 'No longer available',
+        ended: 'Room ended',
+        offline: 'You’re offline',
+      }[status],
+      changed: previous !== undefined,
+    }),
+  });
   readonly action = computed(() =>
     resolveNotificationAction(this.item(), {
       room: this.roomStatus(),
@@ -79,9 +114,11 @@ export class NotificationRow {
   readonly canOpenProfile = computed(
     () => this.actorAccessible() && Boolean(this.item().actorId?.trim()),
   );
-  readonly canMessage = computed(() =>
-    this.messagingAvailable() && this.canOpenProfile() &&
-    (this.item().type === 'NEW_FOLLOWER' || this.item().type === 'ROOM_DIRECT_INVITE'),
+  readonly canMessage = computed(
+    () =>
+      this.messagingAvailable() &&
+      this.canOpenProfile() &&
+      (this.item().type === 'NEW_FOLLOWER' || this.item().type === 'ROOM_DIRECT_INVITE'),
   );
   readonly isCommentType = computed(() => {
     const type = this.item().type;
@@ -98,6 +135,12 @@ export class NotificationRow {
     const titleInitial = this.displayTitle().trim().charAt(0).toUpperCase();
     return titleInitial || 'S';
   });
+
+  onCheckRoom(event: MouseEvent, target: HTMLElement): void {
+    if (!this.canCheckRoom()) return;
+    if (event.detail === 0) target.focus({ preventScroll: true });
+    this.checkRoom.emit(this.item());
+  }
 
   onRowClick(): void {
     if (!this.clickable()) return;

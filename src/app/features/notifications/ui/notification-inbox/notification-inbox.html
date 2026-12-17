@@ -28,7 +28,9 @@
   <ng-template #standardContent>
     <app-notification-row
       [item]="item"
-      [roomStatus]="store.roomStatusFor(item)"
+      [roomStatus]="inviteStatus(item)"
+      [announceInvite]="inviteCheck()?.id === item.referenceId"
+      (checkRoom)="checkInvite($event)"
       [nowMs]="nowMs()"
       [compact]="compact"
       [following]="context.following"

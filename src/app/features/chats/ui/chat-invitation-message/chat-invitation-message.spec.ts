@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
-import type { RoomInvitationStatus } from '../../data-access/chat-room-availability';
+import type { RoomInvitationStatus } from '../../../rooms/data-access/room-availability-feed';
 import { ChatInvitationMessage } from './chat-invitation-message';
 
 function render(status: RoomInvitationStatus) {

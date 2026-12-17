@@ -86,9 +86,9 @@ import { MAX_AVAILABILITY_ROOMS } from '../../rooms/constants/rooms.constants';
 import {
   type RoomInvitationStatus,
   sameRoomIds,
-  selectInvitationRooms,
+  selectAvailabilityRoomIds,
   watchRoomAvailability,
-} from '../data-access/chat-room-availability';
+} from '../../rooms/data-access/room-availability-feed';
 import { ChatInvitationMessage } from '../ui/chat-invitation-message/chat-invitation-message';
 import type { ChatLearningData, ChatLearningKind } from '../ui/chat-learning-dialog/chat-learning-dialog';
 import { WordNotebookStorage } from '../../../shared/data-access/word-notebook-storage';
@@ -628,7 +628,7 @@ export class ChatsPage {
     if (!scope || !this.supportBrowser || this.offline() || !this.pageVisible() || !this.log()) return undefined;
     const check = this.invitationCheck();
     const nearby = this.nearbyRooms.value() ?? [];
-    const ids = selectInvitationRooms(this.invitationRoomIds(), check ? [check.roomId, ...nearby] : nearby);
+    const ids = selectAvailabilityRoomIds(this.invitationRoomIds(), check ? [check.roomId, ...nearby] : nearby);
     return ids.length ? { ...scope, ids, attempt: check?.attempt ?? 0 } : undefined;
   }, { equal: (a, b) => a === b || !!a && !!b &&
     a.account === b.account && a.conversation === b.conversation && a.attempt === b.attempt &&

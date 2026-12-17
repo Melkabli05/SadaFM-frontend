@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { AppButton } from '../../../../shared/ui/app-button/app-button';
-import type { RoomInvitationStatus } from '../../data-access/chat-room-availability';
+import type { RoomInvitationStatus } from '../../../rooms/data-access/room-availability-feed';
 
 const STATUS_TEXT: Record<RoomInvitationStatus, string> = {
   available: 'Live now',
@@ -25,7 +25,12 @@ const STATUS_TEXT: Record<RoomInvitationStatus, string> = {
   imports: [MatIconModule, AppButton],
   templateUrl: './chat-invitation-message.html',
   styleUrl: './chat-invitation-message.scss',
-  host: { role: 'group', 'aria-label': 'Room invitation', tabindex: '-1' },
+  host: {
+    role: 'group',
+    'aria-label': 'Room invitation',
+    tabindex: '-1',
+    '[attr.data-state]': 'status()',
+  },
 })
 export class ChatInvitationMessage {
   readonly title = input.required<string>();

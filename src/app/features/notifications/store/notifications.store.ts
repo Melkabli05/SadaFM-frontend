@@ -163,6 +163,8 @@ export class NotificationsStore {
     () => isPlatformBrowser(this.platformId) && this.identity.hasProfile(),
   );
 
+  readonly accountId = computed(() => this.identity.userId?.() ?? null);
+
   private readonly unreadResource = this.api.unreadCountResource(() => this.enabled());
   private readonly inboxResource = this.api.inboxResource(() => this.enabled());
 
@@ -1089,8 +1091,12 @@ export class NotificationsStore {
     );
   }
 
-  openNotification(item: NotificationDto, source = 'inbox'): boolean {
-    const action = this.actionFor(item);
+  openNotification(item: NotificationDto, source = 'inbox', confirmedInvite = false): boolean {
+    const context = this.actionContextFor(item);
+    const action = resolveNotificationAction(item,
+      item.type === 'ROOM_DIRECT_INVITE' && confirmedInvite &&
+      context.room !== 'ended' && context.room !== 'unavailable'
+        ? { ...context, room: 'live' } : context);
     if (!canOpenNotification(action)) return false;
     this.analytics.sendEvent('notification_opened', {
       notification_type: item.type,
