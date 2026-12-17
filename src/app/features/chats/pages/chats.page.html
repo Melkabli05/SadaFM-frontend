@@ -314,6 +314,10 @@
                   [roomLanguage]="app.activeRoomLang()"
                   [participantId]="person.id"
                   [participantName]="person.displayName"
+                  [conversationId]="id()"
+                  [persistent]="media()?.persistentRoomInvites === true"
+                  [confirmedClientIds]="confirmedRoomInvitationIds()"
+                  (reconcile)="reconcileRoomInvitation($event)"
                   [disabled]="offline()"
                 />
               }
@@ -613,9 +617,21 @@
                             }
                           </div>
                         } @else {
-                          <div class="bubble" [class.correction-bubble]="msg.correction">
+                          <div class="bubble" [class.correction-bubble]="msg.correction" [class.invitation-bubble]="msg.invitation">
                             <ng-container [ngTemplateOutlet]="quotedMessage" />
-                            @if (msg.correction; as correction) {
+                            @if (msg.invitation; as invitation) {
+                              <div class="invitation-label">
+                                <mat-icon aria-hidden="true">headphones</mat-icon>
+                                <span>Room invitation</span>
+                              </div>
+                              <div class="invitation-title" dir="auto">{{ invitation.title }}</div>
+                              <div class="invitation-language" dir="auto">{{ invitationLanguage(invitation.targetLanguage) }}</div>
+                              <button matButton="tonal" type="button" class="invitation-open"
+                                [disabled]="offline()"
+                                (click)="openInvitedRoom(invitation.roomId)">
+                                {{ app.activeRoomId() === invitation.roomId ? 'Return to room' : 'Open room' }}
+                              </button>
+                            } @else if (msg.correction; as correction) {
                               <div class="correction-label">
                                 <mat-icon aria-hidden="true">spellcheck</mat-icon>
                                 <span>Suggested correction</span>

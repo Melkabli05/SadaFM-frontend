@@ -80,6 +80,7 @@ export interface MediaCapabilities {
   messageMutations?: boolean;
   messageReactions?: boolean;
   structuredCorrections?: boolean;
+  persistentRoomInvites?: boolean;
 }
 
 export interface MessageActionCapabilities {
@@ -120,6 +121,12 @@ export interface ChatCorrection {
   readonly explanation?: string | null;
 }
 
+export interface ChatRoomInvitation {
+  readonly roomId: string;
+  readonly title: string;
+  readonly targetLanguage: string;
+}
+
 export interface ChatMessage {
   id: string;
   conversationId: string;
@@ -132,6 +139,7 @@ export interface ChatMessage {
   voice?: ChatVoice | null;
   reply?: ChatReply | null;
   correction?: ChatCorrection | null;
+  invitation?: ChatRoomInvitation | null;
   reactions?: readonly ChatReaction[] | null;
   createdAt: string;
   editedAt: string | null;

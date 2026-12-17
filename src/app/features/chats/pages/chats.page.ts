@@ -529,6 +529,15 @@ export class ChatsPage {
   );
   readonly gifs = inject(KlipyGifSearch);
   readonly app = inject(AppStore);
+  readonly confirmedRoomInvitationIds = computed(() => {
+    const roomId = this.app.activeRoomId();
+    const account = this.store.accountId();
+    if (!roomId || !account) return new Set<string>();
+    return new Set(this.store.messages().filter(message =>
+      message.senderId === account && message.invitation?.roomId === roomId &&
+      message.delivery === 'sent' && !message.deletedAt && !message.locallyDeleted
+    ).map(message => message.clientMessageId));
+  });
   private readonly capabilityResource = httpResource<MediaCapabilities>(() =>
     this.store.accountId() ? this.api.mediaCapabilitiesRequest() : undefined,
   );
@@ -1744,10 +1753,26 @@ export class ChatsPage {
     );
   }
 
+  invitationLanguage(code: string): string {
+    return displayLanguageName(code);
+  }
+
+  reconcileRoomInvitation(conversationId: string): void {
+    if (conversationId !== this.store.activeId() || conversationId !== this.id()) return;
+    // The existing WATCH / revision stream already delivers committed messages for both members.
+    if (this.store.watchedConversationId() !== conversationId || !this.stream.streamHealthy()) {
+      this.store.onSync({ includeRequests: false, deltaConversationId: conversationId });
+    }
+  }
+
+  openInvitedRoom(roomId: string): void {
+    if (!this.offline()) void this.router.navigate(['/room', roomId]);
+  }
+
   private canSaveVocabulary(message: ChatItem): boolean {
     return !!this.store.accountId() && this.id() === this.store.activeId() &&
       message.conversationId === this.id() && message.delivery === 'sent' && !!message.id &&
-      (message.kind == null || message.kind === 'TEXT') && !!message.text?.trim() &&
+      (message.kind == null || message.kind === 'TEXT') && !message.invitation && !!message.text?.trim() &&
       !message.deletedAt && !message.locallyDeleted;
   }
 
@@ -2260,7 +2285,7 @@ export class ChatsPage {
   canBeginEdit(message: ChatItem): boolean {
     const composer = this.threadComposer();
     return (
-      !!this.messageActionsFor(message)?.canEdit &&
+      !!this.messageActionsFor(message)?.canEdit && !message.invitation && !message.correction &&
       this.canSend() &&
       !this.editMessage() &&
       !this.savingEdit() &&

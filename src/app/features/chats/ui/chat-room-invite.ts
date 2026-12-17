@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy, Component, DestroyRef, TemplateRef, computed, effect, inject,
-  input, linkedSignal, viewChild,
+  input, linkedSignal, output, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
@@ -10,6 +10,13 @@ import { MatIconModule } from '@angular/material/icon';
 import { VoiceRoomApi } from '../../room/data-access/voice-room-api';
 
 type InviteState = 'idle' | 'sending' | 'sent' | 'failed' | 'unknown';
+interface InviteScope {
+  account: string;
+  room: string;
+  participant: string;
+  conversation: string | null;
+  persistent: boolean;
+}
 
 @Component({
   selector: 'app-chat-room-invite',
@@ -41,16 +48,22 @@ type InviteState = 'idle' | 'sending' | 'sent' | 'failed' | 'unknown';
             }
           </div>
         </div>
-        <p>Request an alert inviting <bdi>{{ participantName() }}</bdi> to this room.</p>
+        @if (persistent()) {
+          <p>Send <bdi>{{ participantName() }}</bdi> a room invitation in this chat.</p>
+        } @else {
+          <p>Request an alert inviting <bdi>{{ participantName() }}</bdi> to this room.</p>
+        }
         @switch (state()) {
           @case ('sent') {
-            <p class="invite-success" role="status">Invitation request accepted.</p>
+            <p class="invite-success" role="status">{{ persistent() ? 'Invitation sent.' : 'Invitation request accepted.' }}</p>
           }
           @case ('sending') {
             <p role="status">Requesting invitation…</p>
           }
           @case ('unknown') {
-            <p class="invite-error" role="alert">Couldn’t confirm the request. Sending again may create another alert.</p>
+            <p class="invite-error" role="alert">{{ persistent()
+              ? 'Couldn’t confirm the invitation. Retry uses the same invitation ID.'
+              : 'Couldn’t confirm the request. Sending again may create another alert.' }}</p>
           }
           @case ('failed') {
             <p class="invite-error" role="alert">Couldn’t request the invitation. Try again.</p>
@@ -64,7 +77,7 @@ type InviteState = 'idle' | 'sending' | 'sent' | 'failed' | 'unknown';
             [disabled]="state() === 'sending' || disabled()"
             [attr.aria-busy]="state() === 'sending'"
             (click)="invite()">
-            {{ state() === 'unknown' ? 'Send again' : state() === 'failed' ? 'Try again' : 'Send invitation' }}
+            {{ state() === 'unknown' ? (persistent() ? 'Retry' : 'Send again') : state() === 'failed' ? 'Try again' : 'Send invitation' }}
           </button>
         }
       </mat-dialog-actions>
@@ -108,7 +121,7 @@ export class ChatRoomInvite {
   private readonly destroyRef = inject(DestroyRef);
   private readonly preview = viewChild.required<TemplateRef<unknown>>('preview');
   private previewRef?: MatDialogRef<unknown>;
-  private previewScope?: { account: string; room: string; participant: string };
+  private previewScope?: InviteScope;
   readonly accountId = input.required<string>();
   readonly roomId = input.required<string>();
   readonly roomTitle = input.required<string>();
@@ -116,14 +129,20 @@ export class ChatRoomInvite {
   readonly participantId = input.required<string>();
   readonly participantName = input.required<string>();
   readonly disabled = input(false);
-  private readonly scope = computed(() => ({
+  readonly conversationId = input<string | null>(null);
+  readonly persistent = input(false);
+  readonly confirmedClientIds = input<ReadonlySet<string>>(new Set());
+  readonly reconcile = output<string>();
+  private readonly scope = computed<InviteScope>(() => ({
     account: this.accountId(), room: this.roomId(), participant: this.participantId(),
+    conversation: this.conversationId(), persistent: this.persistent(),
   }));
+  private readonly clientMessageId = linkedSignal({ source: this.scope, computation: (): string | null => null });
   readonly state = linkedSignal({ source: this.scope, computation: (): InviteState => 'idle' });
   readonly inviteLabel = computed(() => {
     switch (this.state()) {
       case 'sending': return 'Inviting…';
-      case 'sent': return 'Invite requested';
+      case 'sent': return this.persistent() ? 'Invitation sent' : 'Invite requested';
       case 'failed': return 'Retry invite';
       case 'unknown': return 'Invite unconfirmed';
       default: return this.roomTitle() ? 'Invite to ' + this.roomTitle() : 'Invite to room';
@@ -140,7 +159,7 @@ export class ChatRoomInvite {
   });
   readonly compactLabel = computed(() => {
     switch (this.state()) {
-      case 'sent': return 'Requested';
+      case 'sent': return this.persistent() ? 'Sent' : 'Requested';
       case 'sending': return 'Inviting…';
       case 'failed': return 'Retry';
       case 'unknown': return 'Check';
@@ -150,7 +169,7 @@ export class ChatRoomInvite {
   readonly announcement = computed(() => {
     switch (this.state()) {
       case 'sending': return 'Requesting room invitation.';
-      case 'sent': return 'Room invitation request accepted.';
+      case 'sent': return this.persistent() ? 'Room invitation sent in this chat.' : 'Room invitation request accepted.';
       case 'failed': return 'Couldn’t request the invitation.';
       case 'unknown': return 'Couldn’t confirm the invitation request.';
       default: return '';
@@ -161,6 +180,12 @@ export class ChatRoomInvite {
     effect(() => {
       const scope = this.scope();
       if (this.previewScope && this.previewScope !== scope) this.previewRef?.close();
+    });
+    effect(() => {
+      const id = this.clientMessageId();
+      if (!id || !this.confirmedClientIds().has(id) || this.state() === 'sent') return;
+      this.state.set('sent');
+      this.previewRef?.close();
     });
     this.destroyRef.onDestroy(() => this.previewRef?.close());
   }
@@ -182,20 +207,35 @@ export class ChatRoomInvite {
     const scope = this.scope();
     if ((this.previewScope && this.previewScope !== scope) || this.disabled() || !scope.room || !scope.account || !scope.participant ||
         scope.account === scope.participant || this.state() === 'sending' || this.state() === 'sent') return;
+    if (scope.persistent && !scope.conversation) return;
+    const previouslyUnconfirmed = this.state() === 'unknown';
     this.state.set('sending');
-    this.api.inviteToRoom(scope.room, scope.participant)
+    const request = scope.persistent && scope.conversation
+      ? this.api.inviteToChat(scope.room, scope.participant, scope.conversation, this.invitationKey())
+      : this.api.inviteToRoom(scope.room, scope.participant);
+    request
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
-          if (this.scope() !== scope) return;
+          if (this.scope() !== scope || this.state() === 'sent') return;
           this.state.set('sent');
           this.previewRef?.close();
+          if (scope.persistent && scope.conversation) this.reconcile.emit(scope.conversation);
         },
         error: (error: unknown) => {
-          if (this.scope() !== scope) return;
-          this.state.set(error instanceof HttpErrorResponse && error.status >= 400 && error.status < 500 && error.status !== 408
-            ? 'failed' : 'unknown');
+          if (this.scope() !== scope || this.state() === 'sent') return;
+          const refused = error instanceof HttpErrorResponse && error.status >= 400 && error.status < 500 && error.status !== 408;
+          this.state.set(refused && !(scope.persistent && previouslyUnconfirmed) ? 'failed' : 'unknown');
+          if (scope.persistent && scope.conversation && this.state() === 'unknown') {
+            this.reconcile.emit(scope.conversation);
+          }
         },
       });
+  }
+
+  private invitationKey(): string {
+    const id = this.clientMessageId() ?? globalThis.crypto.randomUUID();
+    this.clientMessageId.set(id);
+    return id;
   }
 }

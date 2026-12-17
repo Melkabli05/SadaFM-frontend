@@ -1267,6 +1267,7 @@ export class ChatsStore {
             voice: null,
             reply: null,
             correction: null,
+            invitation: null,
             reactions: [],
           },
         ];
@@ -1425,6 +1426,7 @@ export class ChatsStore {
               voice: null,
               reply: null,
               correction: null,
+              invitation: null,
               reactions: [],
             },
           ];

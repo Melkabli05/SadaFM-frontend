@@ -9,9 +9,15 @@ describe('ChatRoomInvite', () => {
   function setup() {
     const response = new Subject<void>();
     const inviteToRoom = vi.fn(() => response.asObservable());
+    const inviteResponses: Subject<void>[] = [];
+    const inviteToChat = vi.fn((_room: string, _participant: string, _conversation: string, _clientMessageId: string) => {
+      const next = new Subject<void>();
+      inviteResponses.push(next);
+      return next.asObservable();
+    });
     TestBed.configureTestingModule({
       imports: [ChatRoomInvite],
-      providers: [{ provide: VoiceRoomApi, useValue: { inviteToRoom } }],
+      providers: [{ provide: VoiceRoomApi, useValue: { inviteToRoom, inviteToChat } }],
     });
     const fixture = TestBed.createComponent(ChatRoomInvite);
     fixture.componentRef.setInput('accountId', 'me');
@@ -21,7 +27,7 @@ describe('ChatRoomInvite', () => {
     fixture.componentRef.setInput('participantId', 'peer');
     fixture.componentRef.setInput('participantName', 'Peer');
     fixture.detectChanges();
-    return { fixture, inviteToRoom, response, component: fixture.componentInstance };
+    return { fixture, inviteToRoom, inviteToChat, inviteResponses, response, component: fixture.componentInstance };
   }
 
   it('previews the room and recipient without sending just by opening the dialog', () => {
@@ -73,6 +79,40 @@ describe('ChatRoomInvite', () => {
     response.error(new HttpErrorResponse({ status: 503 }));
     expect(component.state()).toBe('unknown');
     expect(component.inviteLabel()).toBe('Invite unconfirmed');
+  });
+
+  it('keeps one persistent invite id across uncertain retries, without falling back to alerts', () => {
+    const { fixture, component, inviteToRoom, inviteToChat, inviteResponses } = setup();
+    fixture.componentRef.setInput('persistent', true);
+    fixture.componentRef.setInput('conversationId', 'thread');
+    fixture.detectChanges();
+    component.invite();
+    component.invite();
+    const args = inviteToChat.mock.calls[0]!;
+    expect(args.slice(0, 3)).toEqual(['room', 'peer', 'thread']);
+    expect(inviteToChat).toHaveBeenCalledTimes(1);
+    inviteResponses[0]!.error(new HttpErrorResponse({ status: 503 }));
+    expect(component.state()).toBe('unknown');
+    component.invite();
+    expect(inviteToChat.mock.calls[1]).toEqual(args);
+    inviteResponses[1]!.error(new HttpErrorResponse({ status: 404 }));
+    expect(component.state()).toBe('unknown');
+    expect(inviteToRoom).not.toHaveBeenCalled();
+
+    // A persisted chat-history update can settle an ambiguous acknowledgement.
+    fixture.componentRef.setInput('confirmedClientIds', new Set([args[3]]));
+    fixture.detectChanges();
+    expect(component.state()).toBe('sent');
+    expect(component.inviteLabel()).toBe('Invitation sent');
+  });
+
+  it('does not send when persistent capability has no conversation', () => {
+    const { fixture, component, inviteToRoom, inviteToChat } = setup();
+    fixture.componentRef.setInput('persistent', true);
+    fixture.detectChanges();
+    component.invite();
+    expect(inviteToRoom).not.toHaveBeenCalled();
+    expect(inviteToChat).not.toHaveBeenCalled();
   });
 
   it('does not send when offline or targeting the signed-in user', () => {
