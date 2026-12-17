@@ -11,10 +11,8 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { RouterLink } from '@angular/router';
 import type {
   NewFollowerNotice,
   SocialStatsResponse,
@@ -25,6 +23,7 @@ import {
   PROFILE_AVATAR_MAX_BYTES,
 } from '../../constants/profile.constants';
 import type { ProfileConnectionList } from '../../models/profile.model';
+import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { LanguageSummary } from '../../../../shared/ui/language-summary/language-summary';
 import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
 import { validateAvatarFileSignature } from '../../utils/avatar-file.utils';
@@ -39,10 +38,9 @@ import {
 @Component({
   selector: 'app-profile-header',
   imports: [
-    MatButtonModule,
     MatIconModule,
     MatProgressSpinnerModule,
-    RouterLink,
+    AppButton,
     LanguageSummary,
     UserAvatar,
   ],
