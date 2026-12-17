@@ -1,5 +1,8 @@
 @let banner = state();
 <mat-card appearance="filled" class="banner-card">
+  @if (banner.variant !== 'greeting') {
+    <span class="banner-ink" aria-hidden="true"></span>
+  }
   <div class="banner-copy">
     <p class="banner-eyebrow">
       <span class="banner-mark" aria-hidden="true"

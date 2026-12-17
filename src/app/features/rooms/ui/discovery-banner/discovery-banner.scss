@@ -3,12 +3,12 @@
   --banner-accent: var(--spoken-container);
   --banner-on-accent: var(--on-spoken-container);
   --banner-companion: var(--learning-container);
-  --banner-sweep: 112deg;
+  --banner-rotation: normal;
   --banner-tone: var(--mat-sys-primary);
 }
 
 :host(:dir(rtl)) {
-  --banner-sweep: 248deg;
+  --banner-rotation: reverse;
 }
 
 :host([data-variant='starter']),
@@ -31,10 +31,6 @@
   --mat-card-filled-container-color: var(--mat-sys-surface-container-low);
 }
 
-:host([data-variant='greeting']) .banner-card::before {
-  content: none;
-}
-
 .banner-card {
   --banner-wash: color-mix(in oklab, var(--banner-accent) 85%, var(--banner-tone));
   --mat-card-filled-container-color: color-mix(
@@ -54,46 +50,56 @@
   color: var(--mat-sys-on-surface);
 }
 
-.banner-card::before {
-  --banner-edge: color-mix(in oklab, var(--banner-accent) 30%, var(--banner-companion));
-
-  // Fade just the decorative hue shift. Text and controls never move.
-  content: '';
+.banner-ink {
   position: absolute;
   z-index: -1;
   inset: 0;
+  overflow: hidden;
   border-radius: inherit;
+  container-type: size;
   pointer-events: none;
-  background-image: linear-gradient(
-    var(--banner-sweep) in oklab,
-    transparent 16%,
-    color-mix(in oklab, var(--banner-tone) 23%, var(--banner-edge))
+}
+
+.banner-ink::before {
+  --banner-edge: color-mix(in oklab, var(--banner-accent) 30%, var(--banner-companion));
+  --banner-light: color-mix(in oklab, var(--banner-tone) 23%, var(--banner-edge));
+
+  // An oversized color wheel rotates beneath the fixed content.
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  inline-size: max(145cqw, 145cqh);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  background: conic-gradient(
+    from 20deg in oklab,
+    transparent 6%,
+    var(--banner-light) 36%,
+    var(--banner-edge) 51%,
+    transparent 79%
   );
 }
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .banner-card::before {
-    animation: banner-color-bloom 4s ease-in-out infinite alternate;
+  .banner-ink::before {
+    animation: banner-color-orbit 9s linear infinite var(--banner-rotation);
   }
 
-  .banner-card:has(:focus-visible)::before {
+  .banner-card:has(:focus-visible) .banner-ink::before {
     animation-play-state: paused;
   }
 }
 
 @media (hover: hover) {
-  .banner-card:hover::before {
+  .banner-card:hover .banner-ink::before {
     animation-play-state: paused;
   }
 }
 
-@keyframes banner-color-bloom {
-  from {
-    opacity: 0.10;
-  }
-
+@keyframes banner-color-orbit {
   to {
-    opacity: 1;
+    transform: translate(-50%, -50%) rotate(1turn);
   }
 }
 
@@ -139,7 +145,7 @@ h2 {
 }
 
 @media (forced-colors: active) {
-  .banner-card::before {
-    content: none;
+  .banner-ink {
+    display: none;
   }
 }
