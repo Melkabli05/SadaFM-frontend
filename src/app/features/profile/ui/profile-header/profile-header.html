@@ -124,35 +124,24 @@
             {{ avatarUploading() ? 'Uploading photo…' : 'New photo ready' }}
           </span>
           <div class="phead-avatar-btns">
-            <button
-              matButton="text"
+            <app-button
+              variant="text"
               type="button"
-              id="avatarCancelBtn"
+              buttonId="avatarCancelBtn"
               [disabled]="avatarUploading()"
-              (click)="avatarCancelled.emit()"
+              (clicked)="avatarCancelled.emit()"
             >
               Cancel
-            </button>
-            <button
-              matButton="tonal"
+            </app-button>
+            <app-button
+              variant="tonal"
               type="button"
-              id="avatarSaveBtn"
-              [disabled]="avatarUploading()"
-              (click)="avatarSaved.emit()"
+              buttonId="avatarSaveBtn"
+              [busy]="avatarUploading()"
+              (clicked)="avatarSaved.emit()"
             >
-              @if (avatarUploading()) {
-                <mat-progress-spinner
-                  class="phead-spinner"
-                  mode="indeterminate"
-                  diameter="16"
-                  strokeWidth="2"
-                  aria-hidden="true"
-                />
-                <span>Saving…</span>
-              } @else {
-                <span>Save photo</span>
-              }
-            </button>
+              {{ avatarUploading() ? 'Saving…' : 'Save photo' }}
+            </app-button>
           </div>
         </div>
       }
@@ -252,21 +241,26 @@
   }
   @if (!compactEditor() && isOwner()) {
     <div class="phead-owner-actions">
-      <a matButton="tonal" routerLink="/profile/edit" class="phead-edit-btn" id="editProfileLink">
-        <mat-icon aria-hidden="true">edit</mat-icon>
-        <span>Edit profile</span>
-      </a>
-      <button
-        matButton="text"
+      <app-button
+        variant="tonal"
+        [routerLink]="'/profile/edit'"
+        class="phead-edit-btn"
+        buttonId="editProfileLink"
+        icon="edit"
+      >
+        Edit profile
+      </app-button>
+      <app-button
+        variant="text"
         type="button"
         class="phead-preview-btn"
-        id="previewProfileBtn"
-        aria-label="Preview public profile"
-        (click)="previewProfile.emit()"
+        buttonId="previewProfileBtn"
+        ariaLabel="Preview public profile"
+        icon="visibility"
+        (clicked)="previewProfile.emit()"
       >
-        <mat-icon aria-hidden="true">visibility</mat-icon>
-        <span>Preview profile</span>
-      </button>
+        Preview profile
+      </app-button>
     </div>
   }
 </section>
