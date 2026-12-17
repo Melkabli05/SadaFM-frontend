@@ -1,0 +1,28 @@
+<strong class="title" dir="auto">{{ title() }}</strong>
+<div class="details">
+  <mat-icon aria-hidden="true">headphones</mat-icon>
+  <bdi>{{ language() }}</bdi>
+  <span class="status" [attr.aria-live]="announceCheck() ? 'polite' : null" aria-atomic="true">
+    @for (view of [statusPresentation()]; track view.status) {
+      @if (view.text) {
+        <span
+          [class.live]="view.status === 'available'"
+          [animate.enter]="view.changed ? 'invite-status-enter' : []"
+          ><span class="divider" aria-hidden="true">·</span> {{ view.text }}</span
+        >
+      }
+    }
+  </span>
+</div>
+@if (status() !== 'pending') {
+  <div class="action">
+    @if (actionLabel(); as label) {
+      <app-button
+        [variant]="status() === 'available' ? 'primary' : 'text'"
+        size="compact"
+        (clicked)="activate($event)"
+        >{{ label }}</app-button
+      >
+    }
+  </div>
+}

@@ -22,11 +22,16 @@ export function selectInvitationRooms(newest: readonly string[], nearby: readonl
     .sort();
 }
 
-/** null means unknown, never unavailable. Every reconnect starts with a fresh server snapshot. */
+export type RoomInvitationStatus =
+  'pending' | 'offline' | 'checking' | 'unknown' | 'available' | 'unavailable';
+
+type RoomAvailability = 'checking' | 'unknown' | ReadonlySet<string>;
+
+/** A disconnected stream is unknown until a fresh, authorized snapshot arrives. */
 export function watchRoomAvailability(
   api: Pick<RoomsApi, 'roomAvailabilityFeed'>,
   roomIds: readonly string[],
-): Observable<ReadonlySet<string> | null> {
+): Observable<RoomAvailability> {
   return defer(() => {
     let attempt = 0;
     let unsupported = false;
@@ -54,16 +59,16 @@ export function watchRoomAvailability(
         return new Set(event.availableRoomIds);
       }),
       catchError(() => EMPTY),
-      startWith(null),
-      endWith(null),
+      endWith('unknown' as const),
       repeat({
         delay: () => unsupported ? EMPTY : timer(Math.min(
           ROOMS_RECONNECT_POLL_DELAY_MS,
           ROOMS_RECONNECT_BASE_DELAY_MS * 2 ** Math.min(attempt++, 6),
         )),
       }),
+      startWith('checking' as const),
       distinctUntilChanged((previous, current) =>
-        previous === current || !!previous && !!current &&
+        previous === current || typeof previous !== 'string' && typeof current !== 'string' &&
         previous.size === current.size && [...previous].every((id) => current.has(id))),
     );
   });

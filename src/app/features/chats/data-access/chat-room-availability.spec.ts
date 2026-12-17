@@ -13,7 +13,7 @@ function feed() {
       return events.asObservable();
     }),
   };
-  const updates: (ReadonlySet<string> | null)[] = [];
+  const updates: (ReadonlySet<string> | 'checking' | 'unknown')[] = [];
   const subscription = watchRoomAvailability(api, ['room-a', 'room-b']).subscribe((value) => updates.push(value));
   return { api, events, updates, subscription, disconnect: () => hooks?.disconnected() };
 }
@@ -29,15 +29,16 @@ describe('invitation availability', () => {
     vi.useFakeTimers();
     const { api, events, updates, subscription, disconnect } = feed();
     try {
-      expect(updates).toEqual([null]);
+      expect(updates).toEqual(['checking']);
       events.next(snapshot(['room-a']));
       expect(updates.at(-1)).toEqual(new Set(['room-a']));
       events.next(snapshot([]));
       expect(updates.at(-1)).toEqual(new Set());
       disconnect();
-      expect(updates.at(-1)).toBeNull();
+      expect(updates.at(-1)).toBe('unknown');
       vi.advanceTimersByTime(1500);
       expect(api.roomAvailabilityFeed).toHaveBeenCalledTimes(2);
+      expect(updates.at(-1)).toBe('unknown');
       events.next(snapshot(['room-b']));
       expect(updates.at(-1)).toEqual(new Set(['room-b']));
     } finally {
@@ -50,7 +51,7 @@ describe('invitation availability', () => {
     const { api, events, updates, subscription } = feed();
     events.next({ type: 'UNSUPPORTED' });
     vi.advanceTimersByTime(120_000);
-    expect(updates).toEqual([null]);
+    expect(updates).toEqual(['checking', 'unknown']);
     expect(api.roomAvailabilityFeed).toHaveBeenCalledTimes(1);
     expect(subscription.closed).toBe(true);
   });
@@ -61,7 +62,7 @@ describe('invitation availability', () => {
     try {
       events.next(snapshot(['room-a']));
       events.next({ type: 'ROOM_AVAILABILITY', roomIds: ['room-a'], availableRoomIds: [] });
-      expect(updates.at(-1)).toBeNull();
+      expect(updates.at(-1)).toBe('unknown');
     } finally {
       subscription.unsubscribe();
     }
@@ -73,7 +74,7 @@ describe('invitation availability', () => {
     try {
       events.next(snapshot(['room-a']));
       vi.advanceTimersByTime(45_000);
-      expect(updates.at(-1)).toBeNull();
+      expect(updates.at(-1)).toBe('unknown');
     } finally {
       subscription.unsubscribe();
     }

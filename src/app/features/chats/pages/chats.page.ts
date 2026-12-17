@@ -83,7 +83,13 @@ import { ChatRoomInvite, type ChatRoomInviteState } from '../ui/chat-room-invite
 import { VoiceRoomApi } from '../../room/data-access/voice-room-api';
 import { RoomsApi } from '../../rooms/data-access/rooms-api';
 import { MAX_AVAILABILITY_ROOMS } from '../../rooms/constants/rooms.constants';
-import { sameRoomIds, selectInvitationRooms, watchRoomAvailability } from '../data-access/chat-room-availability';
+import {
+  type RoomInvitationStatus,
+  sameRoomIds,
+  selectInvitationRooms,
+  watchRoomAvailability,
+} from '../data-access/chat-room-availability';
+import { ChatInvitationMessage } from '../ui/chat-invitation-message/chat-invitation-message';
 import type { ChatLearningData, ChatLearningKind } from '../ui/chat-learning-dialog/chat-learning-dialog';
 import { WordNotebookStorage } from '../../../shared/data-access/word-notebook-storage';
 import { PrivateChatAttention } from '../../../core/services/private-chat-attention';
@@ -176,6 +182,7 @@ interface EditSession {
     SkeletonLoader,
     PageHeader,
     MessageComposer,
+    ChatInvitationMessage,
     ChatVoiceNote,
     ChatRoomInvite,
     ChatGifMedia,
@@ -592,7 +599,7 @@ export class ChatsPage {
   readonly offline = signal(this.doc.defaultView?.navigator.onLine === false);
   private readonly roomsApi = inject(RoomsApi);
   private readonly pageVisible = signal(this.doc.visibilityState === 'visible');
-  private readonly invitationCards = viewChildren<ElementRef<HTMLElement>>('roomInvitationCard');
+  private readonly invitationCards = viewChildren('roomInvitationCard', { read: ElementRef<HTMLElement> });
   private readonly nearbyInvitationIds = linkedSignal({
     source: this.storeThreadScope,
     computation: (): readonly string[] => [],
@@ -612,13 +619,20 @@ export class ChatsPage {
     return [...ids];
   }, { equal: sameRoomIds });
   private readonly nearbyRooms = debounced(this.nearbyInvitationIds, 200);
+  readonly invitationCheck = linkedSignal({
+    source: this.storeThreadScope,
+    computation: (): { roomId: string; attempt: number } | null => null,
+  });
   private readonly availabilityParams = computed(() => {
     const scope = this.storeThreadScope();
     if (!scope || !this.supportBrowser || this.offline() || !this.pageVisible() || !this.log()) return undefined;
-    const ids = selectInvitationRooms(this.invitationRoomIds(), this.nearbyRooms.value() ?? []);
-    return ids.length ? { ...scope, ids } : undefined;
+    const check = this.invitationCheck();
+    const nearby = this.nearbyRooms.value() ?? [];
+    const ids = selectInvitationRooms(this.invitationRoomIds(), check ? [check.roomId, ...nearby] : nearby);
+    return ids.length ? { ...scope, ids, attempt: check?.attempt ?? 0 } : undefined;
   }, { equal: (a, b) => a === b || !!a && !!b &&
-    a.account === b.account && a.conversation === b.conversation && sameRoomIds(a.ids, b.ids) });
+    a.account === b.account && a.conversation === b.conversation && a.attempt === b.attempt &&
+    sameRoomIds(a.ids, b.ids) });
   private readonly invitationAvailability = rxResource({
     params: () => this.availabilityParams(),
     stream: ({ params }) => watchRoomAvailability(this.roomsApi, params.ids).pipe(
@@ -627,10 +641,16 @@ export class ChatsPage {
   });
   readonly invitationStatuses = computed(() => {
     const scope = this.availabilityParams();
+    const statuses = new Map<string, RoomInvitationStatus>();
+    if (!scope) return statuses;
     const result = this.invitationAvailability.hasValue() ? this.invitationAvailability.value() : undefined;
-    if (!scope || result?.scope !== scope || result.available === null) return new Map<string, 'available' | 'unavailable'>();
-    const available = result.available;
-    return new Map(scope.ids.map((id) => [id, available.has(id) ? 'available' : 'unavailable'] as const));
+    const available = result?.scope === scope ? result.available : 'checking';
+    for (const id of scope.ids) {
+      statuses.set(id, typeof available === 'string'
+        ? available
+        : available.has(id) ? 'available' : 'unavailable');
+    }
+    return statuses;
   });
 
   readonly maxLength = MESSAGE_MAX_LENGTH;
@@ -2053,9 +2073,13 @@ export class ChatsPage {
     }
   }
 
-  openInvitedRoom(roomId: string): void {
-    if (!this.offline() && this.invitationStatuses().get(roomId) !== 'unavailable') {
+  actOnInvitedRoom(roomId: string): void {
+    if (this.offline() || !this.invitationRoomIds().includes(roomId)) return;
+    const status = this.invitationStatuses().get(roomId);
+    if (status === 'available') {
       void this.router.navigate(['/room', roomId]);
+    } else if (!status || status === 'unknown') {
+      this.invitationCheck.update((previous) => ({ roomId, attempt: (previous?.attempt ?? 0) + 1 }));
     }
   }
 

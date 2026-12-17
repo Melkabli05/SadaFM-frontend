@@ -740,28 +740,16 @@
                               <ng-container [ngTemplateOutlet]="quotedMessage" />
                             }
                             @if (msg.invitation; as invitation) {
-                              @let status = (invitationStatuses().get(invitation.roomId) ?? 'unknown');
-                              <div #roomInvitationCard [attr.data-room-id]="invitation.roomId">
-                                <div class="invitation-label">
-                                  <mat-icon aria-hidden="true">headphones</mat-icon>
-                                  <span>Room invitation</span>
-                                </div>
-                                <div class="invitation-title" dir="auto">{{ invitation.title }}</div>
-                                <div class="invitation-language" dir="auto">{{ invitationLanguage(invitation.targetLanguage) }}</div>
-                                <div class="invitation-status">
-                                  <mat-icon aria-hidden="true">{{ status === 'available' ? 'sensors' : status === 'unavailable' ? 'event_busy' : 'schedule' }}</mat-icon>
-                                  <span>{{ status === 'available' ? 'Live now' : status === 'unavailable' ? 'Room unavailable' : 'Availability unknown' }}</span>
-                                </div>
-                                <app-button
-                                  variant="tonal"
-                                  type="button"
-                                  class="invitation-open"
-                                  [disabled]="offline() || status === 'unavailable'"
-                                  (clicked)="openInvitedRoom(invitation.roomId)"
-                                >
-                                  {{ status === 'unavailable' ? 'Unavailable' : status === 'unknown' ? 'Open room' : app.activeRoomId() === invitation.roomId ? 'Return to room' : 'Join room' }}
-                                </app-button>
-                              </div>
+                              <app-chat-invitation-message
+                                #roomInvitationCard
+                                [attr.data-room-id]="invitation.roomId"
+                                [title]="invitation.title"
+                                [language]="invitationLanguage(invitation.targetLanguage)"
+                                [status]="msg.delivery !== 'sent' ? 'pending' : offline() ? 'offline' : invitationStatuses().get(invitation.roomId) ?? 'unknown'"
+                                [returning]="app.activeRoomId() === invitation.roomId"
+                                [announceCheck]="invitationCheck()?.roomId === invitation.roomId"
+                                (action)="actOnInvitedRoom(invitation.roomId)"
+                              />
                             } @else if (msg.correction; as correction) {
                               <div class="correction-label">
                                 <mat-icon aria-hidden="true">spellcheck</mat-icon>

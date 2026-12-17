@@ -1,0 +1,67 @@
+:host {
+  display: block;
+  min-inline-size: min(100%, 11rem);
+  white-space: normal;
+}
+
+:host:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: var(--sp-xxs);
+  border-radius: var(--r-xs);
+}
+
+.title {
+  display: block;
+  color: var(--mat-sys-on-surface);
+  font-weight: var(--type-title-emphasized);
+  overflow-wrap: anywhere;
+}
+
+.details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--sp-xs);
+  margin-block-start: var(--sp-xxs);
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
+mat-icon {
+  align-self: center;
+  flex: none;
+  inline-size: var(--icon-s);
+  block-size: var(--icon-s);
+  font-size: var(--icon-s);
+}
+
+.divider {
+  margin-inline-end: var(--sp-xxs);
+}
+
+.live {
+  color: var(--mat-sys-primary);
+  font-weight: var(--type-weight-medium);
+}
+
+.action {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--touch-min);
+  margin-block-start: var(--sp-xxs);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .invite-status-enter {
+    animation: invite-status-reveal var(--motion-effects) var(--motion-standard-easing) both;
+  }
+}
+
+@keyframes invite-status-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
