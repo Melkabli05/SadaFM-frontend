@@ -60,7 +60,7 @@ export class AppButton {
   readonly size = input<AppButtonSize>('regular');
   readonly type = input<AppButtonType>('button');
   readonly href = input<string | null>(null);
-  readonly routerLink = input<string | readonly unknown[] | null>(null);
+  readonly routerLink = input<string | unknown[] | null>(null);
   readonly target = input<AppButtonLinkTarget>('_self');
   readonly rel = input<string | null>(null);
   readonly iconOnly = input(false);
@@ -84,6 +84,15 @@ export class AppButton {
 
   readonly isLink = computed(() => this.href() !== null || this.routerLink() !== null);
   readonly isBusy = computed(() => this.loading() || this.busy());
+
+  onLinkClick(event: MouseEvent): void {
+    if (this.isDisabled()) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    this.clicked.emit(event);
+  }
   readonly isDisabled = computed(() => this.disabled() || this.isBusy());
 
   readonly appearance = computed<MatButtonAppearance>(() => {
