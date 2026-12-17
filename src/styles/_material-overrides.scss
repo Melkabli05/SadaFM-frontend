@@ -405,3 +405,12 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+
+// Mobile controls use a denser Material layout while retaining the 16px
+// input text floor and independent 48px touch targets where configured.
+@media (max-width: 47.99rem) {
+  :root {
+    @include mat.form-field-density(-2);
+  }
+}
