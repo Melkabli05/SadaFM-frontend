@@ -4,7 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenu, MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatTooltipModule, type MatTooltipPosition } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 
 export type AppButtonVariant = 'primary' | 'tonal' | 'outlined' | 'text' | 'destructive';
@@ -69,6 +69,8 @@ export class AppButton {
   readonly iconOnly = input(false);
   readonly menu = input<MatMenu | null>(null);
   readonly tooltip = input<string | null>(null);
+  readonly tooltipDisabled = input(false);
+  readonly tooltipPosition = input<MatTooltipPosition>('below');
   /** Material icon name; omit for a label-only button. */
   readonly icon = input<string | null>(null);
   readonly iconPosition = input<AppButtonIconPosition>('start');
