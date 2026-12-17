@@ -30,7 +30,7 @@ export class DeleteAccountDialog {
   readonly canDelete = computed(() => this.confirmModel().trim() === 'DELETE');
 
   cancel(): void {
-    this.dialogRef.close(false);
+    this.dialogRef.close();
   }
 
   onConfirm(): void {
