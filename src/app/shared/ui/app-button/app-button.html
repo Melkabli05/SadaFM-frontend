@@ -1,21 +1,4 @@
-<button
-  class="app-button"
-  [ngClass]="buttonClass()"
-  [class.is-primary]="variant() === 'primary'"
-  [class.is-tonal]="variant() === 'tonal'"
-  [class.is-outlined]="variant() === 'outlined'"
-  [class.is-text]="variant() === 'text'"
-  [class.is-destructive]="variant() === 'destructive'"
-  [class.is-low-emphasis]="lowEmphasis()"
-  [matButton]="appearance()"
-  [type]="type()"
-  [attr.id]="buttonId()"
-  [disabled]="isDisabled()"
-  [attr.aria-busy]="isBusy() || null"
-  [attr.aria-pressed]="ariaPressed()"
-  [attr.aria-label]="ariaLabel()"
-  (click)="clicked.emit($event)"
->
+<ng-template #content>
   @if (isBusy()) {
     <mat-progress-spinner
       class="app-button-spinner"
@@ -32,5 +15,54 @@
       >{{ iconName }}</mat-icon
     >
   }
-  <span class="app-button-label"><ng-content /></span>
-</button>
+  <span class="app-button-label" [class.sr-only]="iconOnly()"><ng-content /></span>
+</ng-template>
+
+@if (isLink()) {
+  <a
+    class="app-button"
+    [ngClass]="buttonClass()"
+    [class.is-primary]="variant() === 'primary'"
+    [class.is-tonal]="variant() === 'tonal'"
+    [class.is-outlined]="variant() === 'outlined'"
+    [class.is-text]="variant() === 'text'"
+    [class.is-destructive]="variant() === 'destructive'"
+    [class.is-low-emphasis]="lowEmphasis()"
+    [class.is-icon-only]="iconOnly()"
+    [matButton]="appearance()"
+    [routerLink]="routerLink()"
+    [attr.href]="routerLink() ? null : href()"
+    [attr.target]="target() === '_self' ? null : target()"
+    [attr.rel]="target() === '_blank' ? (rel() || 'noopener noreferrer') : rel()"
+    [attr.id]="buttonId()"
+    [attr.aria-label]="ariaLabel()"
+    [attr.aria-busy]="isBusy() || null"
+    [attr.aria-disabled]="isDisabled() || null"
+    [attr.tabindex]="isDisabled() ? -1 : null"
+    (click)="onLinkClick($event)"
+  >
+    <ng-container [ngTemplateOutlet]="content" />
+  </a>
+} @else {
+  <button
+    class="app-button"
+    [ngClass]="buttonClass()"
+    [class.is-primary]="variant() === 'primary'"
+    [class.is-tonal]="variant() === 'tonal'"
+    [class.is-outlined]="variant() === 'outlined'"
+    [class.is-text]="variant() === 'text'"
+    [class.is-destructive]="variant() === 'destructive'"
+    [class.is-low-emphasis]="lowEmphasis()"
+    [class.is-icon-only]="iconOnly()"
+    [matButton]="appearance()"
+    [type]="type()"
+    [attr.id]="buttonId()"
+    [disabled]="isDisabled()"
+    [attr.aria-busy]="isBusy() || null"
+    [attr.aria-pressed]="ariaPressed()"
+    [attr.aria-label]="ariaLabel()"
+    (click)="clicked.emit($event)"
+  >
+    <ng-container [ngTemplateOutlet]="content" />
+  </button>
+}
