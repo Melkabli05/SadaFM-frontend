@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { vi } from 'vitest';
@@ -16,18 +17,23 @@ describe('ChatRoomInvite', () => {
     fixture.componentRef.setInput('accountId', 'me');
     fixture.componentRef.setInput('roomId', 'room');
     fixture.componentRef.setInput('roomTitle', 'Language café');
+    fixture.componentRef.setInput('roomLanguage', 'English');
     fixture.componentRef.setInput('participantId', 'peer');
     fixture.componentRef.setInput('participantName', 'Peer');
     fixture.detectChanges();
     return { fixture, inviteToRoom, response, component: fixture.componentInstance };
   }
 
-  it('names the room on the trigger without sending just by opening the menu', () => {
+  it('previews the room and recipient without sending just by opening the dialog', () => {
     const { fixture, inviteToRoom } = setup();
     const trigger = fixture.nativeElement.querySelector('.invite-trigger') as HTMLButtonElement;
     expect(trigger.querySelector('.invite-label')?.textContent?.trim()).toBe('Invite to Language café');
     expect(trigger.getAttribute('aria-label')).toBe('Invite to Language café for Peer');
     trigger.click();
+    fixture.detectChanges();
+    const preview = document.querySelector('mat-dialog-container .room-preview');
+    expect(preview?.textContent).toContain('Language café');
+    expect(preview?.textContent).toContain('English');
     expect(inviteToRoom).not.toHaveBeenCalled();
   });
 
@@ -40,6 +46,7 @@ describe('ChatRoomInvite', () => {
     response.next();
     response.complete();
     expect(component.state()).toBe('sent');
+    expect(component.inviteLabel()).toBe('Invite requested');
     component.invite();
     expect(inviteToRoom).toHaveBeenCalledTimes(1);
   });
@@ -56,8 +63,16 @@ describe('ChatRoomInvite', () => {
   it('exposes an inline retry state without claiming success', () => {
     const { component, response } = setup();
     component.invite();
-    response.error(new Error('Unavailable'));
+    response.error(new HttpErrorResponse({ status: 403 }));
     expect(component.state()).toBe('failed');
+  });
+
+  it('distinguishes uncertain delivery from a rejected request', () => {
+    const { component, response } = setup();
+    component.invite();
+    response.error(new HttpErrorResponse({ status: 503 }));
+    expect(component.state()).toBe('unknown');
+    expect(component.inviteLabel()).toBe('Invite unconfirmed');
   });
 
   it('does not send when offline or targeting the signed-in user', () => {

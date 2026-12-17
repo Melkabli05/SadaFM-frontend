@@ -7,6 +7,15 @@
   min-width: 0;
 }
 
+.composer-mode-enter {
+  animation: composer-mode-enter var(--motion-effects) var(--motion-standard-easing) both;
+}
+
+@keyframes composer-mode-enter {
+  from { opacity: 0; translate: 0 var(--sp-xxs); }
+  to { opacity: 1; translate: 0 0; }
+}
+
 .composer {
   display: flex;
   align-items: flex-end;
@@ -239,7 +248,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .reply-banner {
+  .reply-banner,
+  .composer-mode-enter {
     animation: none;
   }
 

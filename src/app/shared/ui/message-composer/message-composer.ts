@@ -65,6 +65,7 @@ export class MessageComposer {
   readonly charCountThreshold = input(400);
   readonly blockImages = input(true);
   readonly autosize = input(false);
+  readonly enterToSend = input(true);
   readonly sendIcon = input('arrow_upward');
   readonly voiceEnabled = input(false);
   readonly voiceSending = input(false);
@@ -84,9 +85,9 @@ export class MessageComposer {
       !this.value().trim() &&
       isVoiceRecordingSupported(),
   );
-  private readonly primary = viewChild('primaryAction', {
-    read: ElementRef,
-  });
+  private readonly primary = viewChild<ElementRef<HTMLButtonElement>>('primaryAction');
+  private readonly gifPicker = viewChild(GifPickerMenu);
+  private readonly removeGif = viewChild<ElementRef<HTMLButtonElement>>('removeGif');
   private readonly injector = inject(Injector);
   readonly submitVoice = output<VoiceDraft>();
 
@@ -97,9 +98,17 @@ export class MessageComposer {
   finishVoice(): void {
     this.voiceOpen.set(false);
     if (this.voiceDraft()) this.voiceDraftChange.emit(null);
-    afterNextRender(() => this.primary()?.nativeElement.focus({ preventScroll: true }), {
-      injector: this.injector,
-    });
+    afterNextRender(() => this.focusAfterMedia(), { injector: this.injector });
+  }
+
+  private focusAfterMedia(preferGif = false): void {
+    if (preferGif && this.gifPicker()) {
+      this.gifPicker()?.focusTrigger();
+      return;
+    }
+    const primary = this.primary()?.nativeElement;
+    if (primary && !primary.disabled) primary.focus({ preventScroll: true });
+    else this.textareaRef()?.nativeElement.focus({ preventScroll: true });
   }
 
   readonly contextLabel = input<string | null>(null);
@@ -117,9 +126,10 @@ export class MessageComposer {
     if (this.gifSelection() === 'immediate') this.gifSelect.emit(item);
     else {
       this.selectedGif.set(item);
-      afterNextRender(() => this.primary()?.nativeElement.focus({ preventScroll: true }), {
-        injector: this.injector,
-      });
+      afterNextRender(() => {
+        const primary = this.primary()?.nativeElement;
+        (primary && !primary.disabled ? primary : this.removeGif()?.nativeElement)?.focus({ preventScroll: true });
+      }, { injector: this.injector });
     }
   }
 
@@ -132,9 +142,7 @@ export class MessageComposer {
 
   clearSelectedGif(): void {
     this.selectedGif.set(null);
-    afterNextRender(() => this.textareaRef()?.nativeElement.focus({ preventScroll: true }), {
-      injector: this.injector,
-    });
+    afterNextRender(() => this.focusAfterMedia(true), { injector: this.injector });
   }
   readonly gifResults = input<readonly GifItem[]>([]);
   readonly gifLoading = input(false);
@@ -173,11 +181,11 @@ export class MessageComposer {
     const textarea = this.textareaRef()?.nativeElement;
     if (!textarea) return;
     if (caretPosition === undefined) {
-      textarea.focus();
+      textarea.focus({ preventScroll: true });
       return;
     }
     queueMicrotask(() => {
-      textarea.focus();
+      textarea.focus({ preventScroll: true });
       if (typeof textarea.setSelectionRange === 'function') {
         textarea.setSelectionRange(caretPosition, caretPosition);
       }
@@ -205,8 +213,13 @@ export class MessageComposer {
     this.inputKeydown.emit(event);
     if (event.defaultPrevented) return;
 
-    if (event.key === 'Enter' && !event.shiftKey) {
-      this.onSubmit(event);
+    if (
+      event.key === 'Enter' && !event.shiftKey && !event.altKey &&
+      (this.enterToSend() || event.ctrlKey || event.metaKey)
+    ) {
+      // Suppress auto-repeat, but preserve native newlines when Enter is configured for writing.
+      if (event.repeat) event.preventDefault();
+      else this.onSubmit(event);
     } else if (event.key === 'Escape' && !this.sending()) {
       this.contextDismiss.emit();
     }
@@ -220,6 +233,14 @@ export class MessageComposer {
   onDrop(event: DragEvent): void {
     if (!this.blockImages()) return;
     blockDroppedImage(event);
+  }
+
+  keepTextFocus(event: PointerEvent): void {
+    const textarea = this.textareaRef()?.nativeElement;
+    if (textarea && event.isPrimary && event.button === 0 && this.canSubmit() && textarea.ownerDocument.activeElement === textarea) {
+      // A direct send tap should not dismiss a mobile keyboard or move desktop caret focus.
+      event.preventDefault();
+    }
   }
 
   onPrimaryAction(event: MouseEvent): void {

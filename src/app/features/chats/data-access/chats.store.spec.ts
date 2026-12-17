@@ -247,6 +247,27 @@ describe('ChatsStore', () => {
     await settleResources();
   });
 
+  it('queues a correction as an ordinary text reply without consuming an existing draft or reply', async () => {
+    await connected();
+    const source = store.messages()[0]!;
+    store.setDraft('An unrelated draft');
+    expect(store.selectReply(source)).toBe(true);
+    expect(store.enqueueTextReply({ ...source, conversationId: 'other' }, 'Suggested correction')).toBe(false);
+    expect(store.enqueueTextReply({ ...source, locallyDeleted: true }, 'Suggested correction')).toBe(false);
+    expect(store.enqueueTextReply(source, 'Suggested correction:\nHello there')).toBe(true);
+    const command = commands.expectOne('SEND');
+    expect(command.command.send).toMatchObject({
+      text: 'Suggested correction:\nHello there',
+      replyToMessageId: source.id,
+    });
+    expect(store.draft()).toBe('An unrelated draft');
+    expect(store.replyDraft()?.messageId).toBe(source.id);
+    command.flush(null, { status: 429, statusText: 'Too Many Requests' });
+    expect(store.messages().at(-1)?.delivery).toBe('failed');
+    expect(store.draft()).toBe('An unrelated draft');
+    expect(store.replyDraft()?.messageId).toBe(source.id);
+  });
+
   it('carries the reply target with GIF and voice without touching the text draft', async () => {
     await connected();
     const original = store.messages()[0]!;

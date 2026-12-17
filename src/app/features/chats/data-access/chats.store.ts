@@ -1588,7 +1588,7 @@ export class ChatsStore {
     );
   }
 
-  selectReply(message: ChatItem): boolean {
+  private replyFor(message: ChatItem): ChatReply | null {
     const id = this.active();
     if (
       !id ||
@@ -1600,18 +1600,24 @@ export class ChatsStore {
       message.locallyDeleted ||
       message.delivery !== 'sent'
     )
-      return false;
-    const messageId = message.id;
+      return null;
+    return {
+      available: true,
+      messageId: message.id,
+      senderId: message.senderId,
+      kind: message.kind ?? 'TEXT',
+      text: message.text?.slice(0, 160) ?? null,
+    };
+  }
+
+  selectReply(message: ChatItem): boolean {
+    const id = this.active();
+    const reply = this.replyFor(message);
+    if (!id || !reply) return false;
     this.replies.update((drafts) => {
       const updated = new Map(drafts);
       updated.delete(id);
-      updated.set(id, {
-        available: true,
-        messageId,
-        senderId: message.senderId,
-        kind: message.kind ?? 'TEXT',
-        text: message.text?.slice(0, 160) ?? null,
-      });
+      updated.set(id, reply);
       if (updated.size > 30) {
         const oldest = updated.keys().next().value;
         if (oldest) updated.delete(oldest);
@@ -1642,6 +1648,19 @@ export class ChatsStore {
     if (!item) return complete(false);
     this.setDraft('');
     this.deliver(item, complete);
+  }
+
+  /** Queue a contextual reply without consuming another unsent draft or its reply target. */
+  enqueueTextReply(message: ChatItem, value: string): boolean {
+    const id = this.active();
+    const account = this.account();
+    const reply = this.replyFor(message);
+    const text = value.trim();
+    if (!id || !account || !reply || !text || text.length > MESSAGE_MAX_LENGTH) return false;
+    const item = this.queueMessage({ text }, id, account, reply);
+    if (!item) return false;
+    this.deliver(item);
+    return true;
   }
 
   enqueueGif(providerId: string, preview?: ChatGif): boolean {
@@ -1711,13 +1730,14 @@ export class ChatsStore {
     >,
     id: string,
     account: string,
+    replyOverride?: ChatReply,
   ): ChatItem | null {
     if (this.outbox().size >= MAX_PENDING) {
       this.actionError.set('Retry an unsent message before sending more.');
       return null;
     }
     const clientMessageId = globalThis.crypto.randomUUID();
-    const reply = this.replyDraft();
+    const reply = replyOverride ?? this.replyDraft();
     const item: ChatItem = {
       ...content,
       ...(reply ? { reply } : {}),
@@ -1733,7 +1753,7 @@ export class ChatsStore {
       sequence: null,
     };
     this.putOutbox(item);
-    if (reply) this.clearReply();
+    if (reply && !replyOverride) this.clearReply();
     return item;
   }
 

@@ -50,6 +50,41 @@ describe('MessageComposer', () => {
     expect(submit).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps Return available for multiline writing on touch layouts and supports a keyboard shortcut', () => {
+    const fixture = TestBed.createComponent(MessageComposer);
+    const submit = vi.fn();
+    fixture.componentInstance.submitMessage.subscribe(submit);
+    fixture.componentRef.setInput('enterToSend', false);
+    fixture.componentInstance.value.set('Hello');
+    fixture.detectChanges();
+    const textarea = fixture.nativeElement.querySelector('textarea') as HTMLTextAreaElement;
+    expect(textarea.getAttribute('enterkeyhint')).toBe('enter');
+    const newline = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
+    textarea.dispatchEvent(newline);
+    expect(newline.defaultPrevented).toBe(false);
+    expect(submit).not.toHaveBeenCalled();
+    textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, cancelable: true }));
+    expect(submit).toHaveBeenCalledExactlyOnceWith('Hello');
+    const repeat = new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, repeat: true, cancelable: true });
+    textarea.dispatchEvent(repeat);
+    expect(repeat.defaultPrevented).toBe(true);
+    expect(submit).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps an active text field focused during a primary pointer action', () => {
+    const fixture = TestBed.createComponent(MessageComposer);
+    fixture.componentInstance.value.set('Hello');
+    fixture.detectChanges();
+    const textarea = fixture.nativeElement.querySelector('textarea') as HTMLTextAreaElement;
+    const pointer = { isPrimary: true, button: 0, preventDefault: vi.fn() } as unknown as PointerEvent;
+    textarea.focus();
+    fixture.componentInstance.keepTextFocus(pointer);
+    expect(pointer.preventDefault).toHaveBeenCalledOnce();
+    textarea.blur();
+    fixture.componentInstance.keepTextFocus(pointer);
+    expect(pointer.preventDefault).toHaveBeenCalledOnce();
+  });
+
   it('does not send Enter during IME composition', () => {
     const fixture = TestBed.createComponent(MessageComposer);
     const submit = vi.fn();

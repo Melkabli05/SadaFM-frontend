@@ -53,6 +53,29 @@ describe('message action surfaces', () => {
     expect(host.textContent).not.toContain('Block user');
   });
 
+  it('offers learning actions as contextual non-destructive actions', () => {
+    const dismiss = vi.fn();
+    TestBed.configureTestingModule({
+      imports: [MessageActionsSheet],
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: MAT_BOTTOM_SHEET_DATA, useValue: {
+          model: signal<MessageActionModel>({ ...model, actions: ['correct', 'save'] }), copy: vi.fn(),
+        } },
+        { provide: MatBottomSheetRef, useValue: { dismiss } },
+      ],
+    });
+    const fixture = TestBed.createComponent(MessageActionsSheet);
+    fixture.detectChanges();
+    const buttons = [...fixture.nativeElement.querySelectorAll('button.action')] as HTMLButtonElement[];
+    expect(buttons.map((button) => button.textContent?.trim())).toEqual([
+      expect.stringContaining('Suggest correction'), expect.stringContaining('Save to notebook'),
+    ]);
+    expect(buttons.every((button) => !button.classList.contains('destructive'))).toBe(true);
+    buttons[0]?.click();
+    expect(dismiss).toHaveBeenCalledExactlyOnceWith({ kind: 'correct' });
+  });
+
   it('updates sheet options in place and invokes copy before dismissal', () => {
     const current = signal<MessageActionModel>({ ...model, actions: ['copy'], loading: true });
     const copy = vi.fn();

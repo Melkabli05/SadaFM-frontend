@@ -73,6 +73,8 @@ import {
 import { ReportMessagePicker } from '../ui/message-actions/report-message';
 import { ChatVoiceNote } from '../ui/chat-voice-note';
 import { ChatRoomInvite } from '../ui/chat-room-invite';
+import { ChatLearningDialog, correctionReplyText, type ChatLearningData, type ChatLearningKind } from '../ui/chat-learning-dialog';
+import { WordNotebookStorage } from '../../../shared/data-access/word-notebook-storage';
 import { PrivateChatAttention } from '../../../core/services/private-chat-attention';
 import { MessagingAttentionService } from '../../notifications/data-access/messaging-attention.service';
 import { BrowserStorage } from '../../../core/services/browser-storage';
@@ -201,6 +203,7 @@ export class ChatsPage {
   private readonly threadComposer = viewChild<MessageComposer>('threadComposer');
   private lastReviewedRequest = '';
   private readonly liveAnnouncer = inject(LiveAnnouncer);
+  private readonly notebook = inject(WordNotebookStorage);
   private readonly overlay = inject(OverlayContainer);
   private readonly dialog = inject(MatDialog);
   private readonly renderInjector = inject(Injector);
@@ -220,6 +223,7 @@ export class ChatsPage {
   private readonly desktopLayout = computed(
     () => this.layoutBreakpoints()?.breakpoints['(min-width: 800px)'] === true,
   );
+  readonly enterToSend = computed(() => this.layoutBreakpoints()?.breakpoints['(pointer: coarse)'] !== true);
   readonly useMessageActionSheet = computed(
     () =>
       !this.desktopLayout() || this.layoutBreakpoints()?.breakpoints['(pointer: coarse)'] === true,
@@ -513,6 +517,7 @@ export class ChatsPage {
   private openedActions?: OpenMessageActions;
   private deferredMenuAction?: { key: string; panel: HTMLElement; run: () => void };
   private openedReportPicker?: { dismiss: () => void; valid: () => boolean };
+  private openedLearningPicker?: { dismiss: () => void; valid: () => boolean };
   readonly actionLabels = MESSAGE_ACTIONS;
   readonly isToday = (value: string) =>
     new Date(value).toDateString() === new Date(this.now()).toDateString();
@@ -659,6 +664,7 @@ export class ChatsPage {
       this.deferredMenuAction = undefined;
       this.dismissMessageActions();
       this.openedReportPicker?.dismiss();
+      this.openedLearningPicker?.dismiss();
     });
     let olderLoaded = this.store.olderLoaded();
     effect(() => {
@@ -690,6 +696,9 @@ export class ChatsPage {
       this.incoming();
       if (this.openedReportPicker && !this.openedReportPicker.valid()) {
         this.openedReportPicker.dismiss();
+      }
+      if (this.openedLearningPicker && !this.openedLearningPicker.valid()) {
+        this.openedLearningPicker.dismiss();
       }
     });
     if (this.supportBrowser) {
@@ -756,6 +765,7 @@ export class ChatsPage {
         this.deferredMenuAction = undefined;
         this.dismissMessageActions();
         this.openedReportPicker?.dismiss();
+        this.openedLearningPicker?.dismiss();
         mediaListening.abort();
         clearTimeout(this.detailsRefreshTimer);
         clearTimeout(this.copyFeedbackTimer);
@@ -1734,10 +1744,24 @@ export class ChatsPage {
     );
   }
 
+  private canSaveVocabulary(message: ChatItem): boolean {
+    return !!this.store.accountId() && this.id() === this.store.activeId() &&
+      message.conversationId === this.id() && message.delivery === 'sent' && !!message.id &&
+      (message.kind == null || message.kind === 'TEXT') && !!message.text?.trim() &&
+      !message.deletedAt && !message.locallyDeleted;
+  }
+
+  private canSuggestCorrection(message: ChatItem): boolean {
+    return this.canSaveVocabulary(message) && !this.offline() &&
+      message.senderId !== this.store.accountId() && this.canReplyTo(message);
+  }
+
   actionModel(message: ChatItem): MessageActionModel {
     const actions: MessageStandardAction[] = [];
     if (this.canReplyTo(message)) actions.push('reply');
     if (message.text) actions.push('copy');
+    if (this.canSuggestCorrection(message)) actions.push('correct');
+    if (this.canSaveVocabulary(message)) actions.push('save');
     if (this.canBeginEdit(message)) actions.push('edit');
     const deletion = this.messageActionsFor(message);
     if (!this.deletingMessage() && (deletion?.canDeleteForMe || deletion?.canDeleteForEveryone)) {
@@ -1843,7 +1867,7 @@ export class ChatsPage {
   ): void {
     const valid = this.scopeForMessage(message);
     if (!valid()) return;
-    if (choice.kind !== 'delete' && choice.kind !== 'report') {
+    if (choice.kind !== 'delete' && choice.kind !== 'report' && choice.kind !== 'correct' && choice.kind !== 'save') {
       void this.applyMessageAction(choice, message, valid);
       return;
     }
@@ -1883,6 +1907,10 @@ export class ChatsPage {
       case 'copy':
         if (message.text) await this.copyMessage(message.text);
         break;
+      case 'correct':
+      case 'save':
+        this.openLearningPicker(message, choice.kind, valid);
+        break;
       case 'edit':
         this.beginEdit(message);
         break;
@@ -1899,6 +1927,51 @@ export class ChatsPage {
         break;
       }
     }
+  }
+
+  private openLearningPicker(message: ChatItem, kind: ChatLearningKind, scoped: () => boolean): void {
+    const account = this.store.accountId();
+    const current = () => this.renderedMessages().find((row) => row.key === message.key);
+    const valid = () => {
+      const row = current();
+      return !!account && scoped() && !!row && row.text === message.text && row.editedAt === message.editedAt &&
+        (kind === 'correct' ? this.canSuggestCorrection(row) : this.canSaveVocabulary(row));
+    };
+    if (!account || !message.text || !valid() || this.openedLearningPicker) return;
+    const data: ChatLearningData = {
+      kind,
+      original: message.text,
+      valid,
+      submit: (phrase, note) => {
+        if (!valid()) return 'This message changed. Close and try again.';
+        if (kind === 'correct') {
+          const target = current();
+          if (!target || !this.store.enqueueTextReply(target, correctionReplyText(phrase, note)))
+            return 'Couldn’t queue your suggestion. Try again.';
+          this.followOutgoingMessage();
+        } else {
+          if (this.notebook.has(account, phrase)) {
+            this.reportNotice.set('Already saved in your notebook.');
+          } else {
+            const saved = this.notebook.save(account, phrase, note, 'Private chat');
+            if (!saved) return 'Couldn’t save to notebook. Check available space and try again.';
+            this.reportNotice.set('Saved to your notebook.');
+          }
+        }
+        return null;
+      },
+    };
+    const ref = this.dialog.open(ChatLearningDialog, {
+      data,
+      autoFocus: this.useMessageActionSheet() ? 'first-heading' : 'first-tabbable',
+      width: 'min(440px, calc(100vw - 24px))',
+      maxWidth: 'calc(100vw - 24px)',
+    });
+    const modal = { valid, dismiss: () => ref.close() };
+    this.openedLearningPicker = modal;
+    ref.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (this.openedLearningPicker === modal) this.openedLearningPicker = undefined;
+    });
   }
 
   reportRequest(id: string, text: string | null, trigger: MatMenuTrigger): void {

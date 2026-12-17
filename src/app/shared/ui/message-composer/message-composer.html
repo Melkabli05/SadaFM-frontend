@@ -31,7 +31,7 @@
       <img [src]="still" alt="" referrerpolicy="no-referrer" />
     }
     <span class="reply-banner-copy" role="status">GIF ready to send</span>
-    <button matIconButton type="button" aria-label="Remove GIF" (click)="clearSelectedGif()">
+    <button #removeGif matIconButton type="button" aria-label="Remove GIF" (click)="clearSelectedGif()">
       <mat-icon aria-hidden="true">close</mat-icon>
     </button>
     <button
@@ -48,6 +48,7 @@
   </div>
 } @else if (voiceOpen() || voiceDraft()) {
   <app-voice-recorder
+    animate.enter="composer-mode-enter"
     [class.composer-voice--tonal]="appearance() === 'tonal'"
     [mayRecord]="voiceEnabled() && !disabled()"
     [sending]="voiceSending()"
@@ -61,6 +62,7 @@
   />
 } @else {
   <form
+    animate.enter="composer-mode-enter"
     class="composer"
     [class.is-tonal]="appearance() === 'tonal'"
     [attr.id]="formId()"
@@ -94,7 +96,7 @@
         [attr.aria-activedescendant]="comboboxControlsId() ? comboboxActiveDescendant() : null"
         [attr.aria-autocomplete]="comboboxControlsId() ? 'list' : null"
         autocomplete="off"
-        enterkeyhint="send"
+        [attr.enterkeyhint]="enterToSend() ? 'send' : 'enter'"
       ></textarea>
 
       @if (!disabled() && gifEnabled()) {
@@ -119,6 +121,7 @@
         canStartVoice() ? 'Record voice note' : sendAriaLabel()
       "
       [attr.aria-busy]="sending()"
+      (pointerdown)="keepTextFocus($event)"
       (click)="onPrimaryAction($event)"
     >
       <mat-icon aria-hidden="true">{{
