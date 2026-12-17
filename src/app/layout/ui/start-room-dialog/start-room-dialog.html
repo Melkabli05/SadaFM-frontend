@@ -243,22 +243,17 @@
   </mat-dialog-content>
 
   <mat-dialog-actions class="sr-actions">
-    <button
-      matButton="filled"
+    <app-button
+      variant="primary"
       type="submit"
-      id="srOpenRoomBtn"
-      [attr.aria-label]="opening ? 'Opening…' : 'Open room'"
-      [disabled]="roomForm().invalid() || opening"
+      buttonId="srOpenRoomBtn"
+      [ariaLabel]="opening ? 'Opening…' : 'Open room'"
+      [disabled]="roomForm().invalid()"
+      [busy]="opening"
+      class="sr-open-room-btn"
+      icon="graphic_eq"
     >
-      <span class="sr-action-content">
-        @if (opening) {
-          <mat-spinner diameter="18" aria-hidden="true" />
-          Opening…
-        } @else {
-          <mat-icon aria-hidden="true">graphic_eq</mat-icon>
-          Open room
-        }
-      </span>
-    </button>
+      <span class="sr-action-content">{{ opening ? 'Opening…' : 'Open room' }}</span>
+    </app-button>
   </mat-dialog-actions>
 </form>
