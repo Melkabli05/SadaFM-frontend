@@ -13,8 +13,8 @@ import {
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import type { ChatGif } from '../../data-access/chats.api';
-import { gifRenditionSize } from '../../chats.utils';
-import { ChatGifPlayback } from './chat-gif-playback';
+import { gifRenditionSize } from '../../utils/chats.utils';
+import { ChatGifPlayback } from '../../data-access/chat-gif-playback';
 
 interface GifRendition {
   readonly url: string;

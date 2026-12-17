@@ -1,0 +1,39 @@
+@if (actions.canDeleteForMe && !actions.canDeleteForEveryone) {
+  <h2 mat-dialog-title>Delete for me?</h2>
+  <mat-dialog-content>This removes the message from your view only.</mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button matButton type="button" mat-dialog-close>Cancel</button>
+    <button
+      matButton="filled"
+      type="button"
+      class="btn-danger-filled"
+      [mat-dialog-close]="'for-me'"
+    >
+      Delete for me
+    </button>
+  </mat-dialog-actions>
+} @else {
+  <h2 mat-dialog-title>Delete message?</h2>
+  <mat-dialog-content>
+    @if (actions.canDeleteForMe) {
+      <button matButton="tonal" type="button" class="choice" [mat-dialog-close]="'for-me'">
+        <span>Delete for me</span>
+        <small>Remove it from your view only.</small>
+      </button>
+    }
+    @if (actions.canDeleteForEveryone) {
+      <button
+        matButton="tonal"
+        type="button"
+        class="choice shared"
+        [mat-dialog-close]="'for-everyone'"
+      >
+        <span>Delete for everyone</span>
+        <small>Remove it from both participants’ views.</small>
+      </button>
+    }
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button matButton type="button" mat-dialog-close>Cancel</button>
+  </mat-dialog-actions>
+}

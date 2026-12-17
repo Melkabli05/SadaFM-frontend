@@ -62,25 +62,28 @@ import { UsersApi } from '../../../core/auth/users-api';
 import { ChatsAvailability } from '../../../core/services/chats-availability';
 import { ChatSocketService } from '../data-access/chat-socket.service';
 import { ChatsStore, type ChatItem } from '../data-access/chats.store';
-import { ChatGifPlayback } from '../ui/chat-gif-media/chat-gif-playback';
+import { ChatGifPlayback } from '../data-access/chat-gif-playback';
 import { ChatGifMedia } from '../ui/chat-gif-media/chat-gif-media';
+import { ChatsRecipientPicker } from '../ui/chats-recipient-picker/chats-recipient-picker';
+import { createRecipientSearch, type PickerRecipient } from '../data-access/chat-recipient-suggestions';
+import { PEOPLE_PICKER_SHEET } from '../../../shared/utils/people-picker-sheet';
 import {
   MESSAGE_ACTIONS,
-  DeleteChatMessageDialog,
   MessageActionsSheet,
   type MessageActionChoice,
   type MessageActionsSheetData,
   type MessageActionModel,
   type MessageStandardAction,
 } from '../ui/message-actions/message-actions';
-import { ReportMessagePicker } from '../ui/message-actions/report-message';
-import { ChatVoiceNote } from '../ui/chat-voice-note';
-import { ChatRoomInvite, type ChatRoomInviteState } from '../ui/chat-room-invite';
+import { DeleteChatMessageDialog } from '../ui/delete-chat-message-dialog/delete-chat-message-dialog';
+import { ReportMessagePicker } from '../ui/report-message/report-message';
+import { ChatVoiceNote } from '../ui/chat-voice-note/chat-voice-note';
+import { ChatRoomInvite, type ChatRoomInviteState } from '../ui/chat-room-invite/chat-room-invite';
 import { VoiceRoomApi } from '../../room/data-access/voice-room-api';
 import { RoomsApi } from '../../rooms/data-access/rooms-api';
 import { MAX_AVAILABILITY_ROOMS } from '../../rooms/constants/rooms.constants';
 import { sameRoomIds, selectInvitationRooms, watchRoomAvailability } from '../data-access/chat-room-availability';
-import type { ChatLearningData, ChatLearningKind } from '../ui/chat-learning-dialog';
+import type { ChatLearningData, ChatLearningKind } from '../ui/chat-learning-dialog/chat-learning-dialog';
 import { WordNotebookStorage } from '../../../shared/data-access/word-notebook-storage';
 import { PrivateChatAttention } from '../../../core/services/private-chat-attention';
 import { MessagingAttentionService } from '../../notifications/data-access/messaging-attention.service';
@@ -105,7 +108,7 @@ import {
   mayHoldMessage,
   messageHoldMoved,
   replySwipeDistance,
-} from '../chats.utils';
+} from '../utils/chats.utils';
 import { KlipyGifSearch } from '../../../shared/data-access/klipy-gifs';
 import type { GifItem } from '../../../shared/models/gif.model';
 import type { VoiceDraft } from '../../../shared/ui/voice-message/voice-recorder';
@@ -173,6 +176,7 @@ interface EditSession {
     ChatVoiceNote,
     ChatRoomInvite,
     ChatGifMedia,
+    ChatsRecipientPicker,
     MatProgressBarModule,
     CountBadge,
     UserAvatar,
@@ -230,7 +234,12 @@ export class ChatsPage {
   private readonly supportBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly formatTimestamp = createInboxTimestampFormatter(inject(LOCALE_ID));
   private readonly now = signal(Date.now());
-  readonly timestamp = (value: string) => this.formatTimestamp(value, this.now());
+  readonly inboxTimestamps = computed(() => {
+    const now = this.now();
+    return new Map(this.store.inbox().map((row) =>
+      [row.conversationId, this.formatTimestamp(row.lastActivityAt, now)] as const,
+    ));
+  });
   readonly inboxSearch = this.store.inboxSearchText;
   private readonly debouncedSearch = debounced(this.inboxSearch, 300);
   private readonly breakpoints = inject(BreakpointObserver);
@@ -256,6 +265,9 @@ export class ChatsPage {
   private restoredInboxKey: string | null = null;
   private readonly heading = viewChild<ElementRef<HTMLElement>>('threadHeading');
   readonly id = computed(() => this.params()?.get('conversationId') ?? null);
+  private readonly inboxByParticipant = computed(() =>
+    new Map(this.store.inbox().map((row) => [row.participant.id, row])),
+  );
   readonly recipient = computed(() => this.query()?.get('recipientId') ?? null);
   readonly recipientProfile = computed(() => {
     const id = this.recipient();
@@ -273,7 +285,7 @@ export class ChatsPage {
     const recipient = info?.chatRecipient;
     return recipient?.id === id
       ? recipient
-      : this.store.inbox().find((row) => row.participant.id === id)?.participant;
+      : this.inboxByParticipant().get(id)?.participant;
   });
   readonly recipientName = computed(() => this.recipientProfile()?.displayName || 'New message');
   readonly spokenLanguage = computed(() =>
@@ -519,12 +531,7 @@ export class ChatsPage {
     return !!key && this.storage.getString('local', key) === '1';
   });
   readonly showStarters = computed(() => !this.startersDismissed() && this.draftStart() === '');
-  readonly hasMessageActions = computed(
-    () =>
-      this.id() === this.store.activeId() &&
-      this.store.activeStatus() === 'ACTIVE' &&
-      this.renderedMessages().some((msg) => this.canActOnMessage(msg)),
-  );
+  readonly hasMessageActions = computed(() => this.messageControls().size > 0);
   private readonly conversationMenuTrigger = viewChild<MatMenuTrigger>('conversationMenuTrigger');
   private heldGifFrame: Element | null = null;
   private messageHold?: {
@@ -541,8 +548,20 @@ export class ChatsPage {
   private openedReportPicker?: { dismiss: () => void; valid: () => boolean };
   private openedLearningPicker?: { dismiss: () => void; valid: () => boolean };
   readonly actionLabels = MESSAGE_ACTIONS;
-  readonly isToday = (value: string) =>
-    new Date(value).toDateString() === new Date(this.now()).toDateString();
+  readonly todayMessageKeys = computed(() => {
+    const today = new Date(this.now()).toDateString();
+    return new Set(this.messageRows().filter(({ message, startsDay }) =>
+      startsDay && new Date(message.createdAt).toDateString() === today,
+    ).map(({ message }) => message.key));
+  });
+  readonly messageControls = computed(() => {
+    const controls = new Map<string, { reply: boolean }>();
+    if (this.id() !== this.store.activeId() || this.store.activeStatus() !== 'ACTIVE') return controls;
+    for (const msg of this.renderedMessages()) {
+      if (this.canActOnMessage(msg)) controls.set(msg.key, { reply: this.canReplyTo(msg) });
+    }
+    return controls;
+  });
   readonly unseen = signal(false);
   readonly offline = signal(this.doc.defaultView?.navigator.onLine === false);
   private readonly roomsApi = inject(RoomsApi);
@@ -715,6 +734,13 @@ export class ChatsPage {
   private lastDetailsRefresh = 0;
 
   constructor() {
+    effect(() => {
+      if (!this.recipientPicker.sameAccount() && this.recipientPickerClose) {
+        untracked(() => this.closeRecipientPicker());
+      }
+    });
+    this.destroyRef.onDestroy(() => this.closeRecipientPicker());
+
     this.store.bindAccount(this.availability.accountId, this.availability.readSnapshots);
     effect(() => {
       const account = this.store.accountId();
@@ -1272,38 +1298,79 @@ export class ChatsPage {
     }
   }
 
-  async chooseRecipient(): Promise<void> {
+  readonly recipientPicker = createRecipientSearch();
+  private readonly recipientPickerTemplate = viewChild.required<TemplateRef<unknown>>('recipientPickerContent');
+  private recipientPickerClose?: (person?: PickerRecipient) => void;
+
+  chooseRecipient(): void {
     const account = this.store.accountId();
-    if (!account) return;
-    const { openChatsRecipientPicker } = await import('./chats-recipient-overlay');
-    if (this.destroyRef.destroyed || account !== this.store.accountId()) return;
-    const recent = this.store
-      .recentInbox()
+    if (!account || this.recipientPickerClose) return;
+    const recent = this.store.recentInbox()
       .filter((row) => row.status !== 'RESTRICTED')
       .map((row) => row.participant);
-    const person = await firstValueFrom(
-      openChatsRecipientPicker(this.dialog, this.bottomSheet, this.breakpoints, recent),
-    );
-    if (!person || this.destroyRef.destroyed || account !== this.store.accountId()) return;
-    const existing = this.store
-      .inbox()
-      .find((row) => row.participant.id === person.id && row.status !== 'RESTRICTED');
-    if (existing) {
+    this.recipientPicker.open(account, recent);
+    const template = this.recipientPickerTemplate();
+    let close: (person?: PickerRecipient) => void;
+    let dismissed;
+    if (this.breakpoints.isMatched('(max-width: 47.99rem)')) {
+      const ref = this.bottomSheet.open<unknown, unknown, PickerRecipient>(template, {
+        ...PEOPLE_PICKER_SHEET, ariaLabel: 'New message',
+      });
+      close = (person) => ref.dismiss(person);
+      dismissed = ref.afterDismissed();
+    } else {
+      const ref = this.dialog.open<unknown, unknown, PickerRecipient>(template, {
+        width: 'min(460px, 92vw)', maxWidth: '92vw', maxHeight: '82dvh',
+        ariaLabel: 'New message', autoFocus: 'input[type="search"]',
+      });
+      close = (person) => ref.close(person);
+      dismissed = ref.afterClosed();
+    }
+    let closing = false;
+    const dismiss = (person?: PickerRecipient) => {
+      if (closing) return;
+      closing = true;
+      close(person);
+    };
+    this.recipientPickerClose = dismiss;
+    void firstValueFrom(dismissed, { defaultValue: undefined }).then((person) => {
+      if (this.recipientPickerClose !== dismiss) return;
+      this.recipientPickerClose = undefined;
+      this.recipientPicker.close();
+      if (person && !this.destroyRef.destroyed && account === this.store.accountId()) {
+        this.openRecipientConversation(person);
+      }
+    });
+  }
+
+  closeRecipientPicker(): void {
+    this.recipientPicker.close();
+    this.recipientPickerClose?.();
+  }
+
+  selectRecipient(person: PickerRecipient): void {
+    if (this.recipientPicker.canSelect(person)) this.recipientPickerClose?.(person);
+  }
+
+  private openRecipientConversation(person: PickerRecipient): void {
+    const existing = this.inboxByParticipant().get(person.id);
+    if (existing && existing.status !== 'RESTRICTED') {
       void this.router.navigate(['/chats', existing.conversationId], {
         queryParams: this.inboxParams(),
       });
       return;
     }
+    const { id, displayName, avatarUrl } = person;
     void this.router.navigate(['/chats'], {
-      queryParams: { ...this.inboxParams(), recipientId: person.id },
-      info: { chatRecipient: person },
+      queryParams: { ...this.inboxParams(), recipientId: id },
+      info: { chatRecipient: { id, displayName, avatarUrl } },
     });
   }
 
   requestName(id: string): string {
     return (
       this.requesterProfiles().get(id)?.displayName ??
-      this.store.inbox().find((row) => row.participant.id === id)?.participant.displayName ??
+      this.inboxByParticipant().get(id)?.participant.displayName ??
       'Message request'
     );
   }
@@ -2170,7 +2237,7 @@ export class ChatsPage {
         (kind === 'correct' ? this.canSuggestCorrection(row) : this.canSaveVocabulary(row));
     };
     if (!account || !message.text || !valid() || this.openedLearningPicker) return;
-    const { ChatLearningDialog, correctionReplyText } = await import('../ui/chat-learning-dialog');
+    const { ChatLearningDialog, correctionReplyText } = await import('../ui/chat-learning-dialog/chat-learning-dialog');
     if (!valid() || this.openedLearningPicker) return;
     const data: ChatLearningData = {
       kind,

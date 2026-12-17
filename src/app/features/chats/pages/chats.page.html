@@ -225,7 +225,7 @@
                       }
                     </span>
                     <span class="meta">
-                      @if (timestamp(row.lastActivityAt); as stamp) {
+                      @if (inboxTimestamps().get(row.conversationId); as stamp) {
                         <time
                           [attr.datetime]="stamp.dateTime"
                           [attr.aria-label]="stamp.accessibleLabel"
@@ -520,7 +520,8 @@
                   @let msg = row.message;
                   @let own = msg.senderId === store.accountId();
                   @let deleted = row.deleted;
-                  @let canAct = hasMessageActions() && canActOnMessage(msg);
+                  @let controls = messageControls().get(msg.key);
+                  @let canAct = !!controls;
                   @let inFlight = msg.delivery === 'pending' || msg.delivery === 'uploading';
                   @let showTimestamp = msg.delivery === 'sent' && !row.connectsAfter;
                   @let showMetadata =
@@ -535,7 +536,7 @@
                   @if (row.startsDay) {
                     <li class="message-date">
                       <time [attr.datetime]="msg.createdAt">{{
-                        isToday(msg.createdAt) ? 'Today' : (msg.createdAt | date: 'mediumDate')
+                        todayMessageKeys().has(msg.key) ? 'Today' : (msg.createdAt | date: 'mediumDate')
                       }}</time>
                     </li>
                   }
@@ -555,7 +556,7 @@
                     [hidden]="deleted && !row.tombstone"
                     [class.tombstone-changing]="tombstoneMoving"
                     [class.actions-selected]="selectedMessageActions() === msg.key"
-                    [class.swipe-reply]="canAct && canReplyTo(msg)"
+                    [class.swipe-reply]="controls?.reply"
                     [class.has-actions]="canAct"
                     [class.voice-message]="mediaMessage && msg.kind === 'VOICE'"
                     (pointerdown)="canAct && startMessageHold($event, msg)"
@@ -699,7 +700,7 @@
                           </div>
                         }
                       </div>
-                      @if (canAct && canReplyTo(msg)) {
+                      @if (controls?.reply) {
                         <mat-icon class="swipe-reply-indicator" aria-hidden="true">reply</mat-icon>
                       }
                       @if (canAct) {
@@ -1171,4 +1172,24 @@
       Delete for me
     </button>
   </mat-dialog-actions>
+</ng-template>
+
+<ng-template #recipientPickerContent>
+  <app-chats-recipient-picker
+    [query]="recipientPicker.query()"
+    [term]="recipientPicker.term()"
+    [canSearch]="recipientPicker.canSearch()"
+    [recent]="recipientPicker.recent()"
+    [followed]="recipientPicker.followed()"
+    [loadingSuggestions]="recipientPicker.loadingSuggestions()"
+    [suggestionsFailed]="recipientPicker.suggestionsFailed()"
+    [loading]="recipientPicker.loading()"
+    [failed]="recipientPicker.failed()"
+    [recipients]="recipientPicker.recipients()"
+    (queryChange)="recipientPicker.query.set($event)"
+    (recipientSelected)="selectRecipient($event)"
+    (closed)="closeRecipientPicker()"
+    (retrySearch)="recipientPicker.retrySearch()"
+    (retrySuggestions)="recipientPicker.retrySuggestions()"
+  />
 </ng-template>

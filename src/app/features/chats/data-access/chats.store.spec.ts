@@ -1716,6 +1716,43 @@ describe('ChatsStore', () => {
     expect(store.activeDetails()?.canSend).toBe(false);
   });
 
+  it('reconciles overlapping reconnect history and marks only loaded peer sequences as read', async () => {
+    await connected();
+    const peer = message(3, 'live-peer', 'peer');
+    expect(store.applyLiveUpdates('me', 'room', { messages: [peer], hasMore: false })).toBe(true);
+    store.markRead(99);
+    commands.expectNone('READ');
+
+    // A reconnect can overlap committed history and omit a message removed while offline.
+    store.onSync({ revalidateHistory: true, includeRequests: false });
+    await settleResources();
+    inbox([{ ...row, unreadCount: 4 }]);
+    TestBed.tick();
+    http.expectOne(url).flush({
+      messages: [message(6, 'caught-up', 'peer'), message(4, 'own-send'), message(2, 'existing', 'peer')],
+    });
+    await settleResources();
+
+    expect(store.messages().map((item) => item.sequence)).toEqual([2, 4, 6]);
+    expect(store.incomingAnnouncement()).toEqual({ count: 1, revision: 1 });
+    expect(store.canReactToMessage(peer.id)).toBe(false);
+    store.markRead(3);
+    store.markRead(4);
+    store.markRead(5);
+    commands.expectNone('READ');
+    expect(store.inbox()[0]?.unreadCount).toBe(4);
+
+    store.markRead(6);
+    const read = commands.expectOne('READ');
+    expect(read.command.read).toEqual({ throughSequence: 6 });
+    expect(store.inbox()[0]?.unreadCount).toBe(4);
+    read.flush({ lastReadSequence: 6, unreadCount: 2 });
+    await settleResources();
+    expect(store.inbox()[0]?.unreadCount).toBe(2);
+    expect(store.recentInbox()[0]?.unreadCount).toBe(2);
+    http.expectNone(conversation);
+  });
+
   it('does not resubmit a cursor already confirmed by details', async () => {
     await connected();
     store.adoptDetails('me', { ...row, canSend: true, lastReadSequence: 2 });

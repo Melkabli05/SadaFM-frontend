@@ -11,11 +11,12 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule } from '@angular/material/dialog';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { DialogHeader } from '../../../shared/ui/dialog-header/dialog-header';
-import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
-import { SearchField } from '../../../shared/ui/search-field/search-field';
-import { UserAvatar } from '../../../shared/ui/user-avatar/user-avatar';
-import type { PickerRecipient } from '../data-access/chat-recipient-suggestions';
+import { DialogHeader } from '../../../../shared/ui/dialog-header/dialog-header';
+import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
+import { SearchField } from '../../../../shared/ui/search-field/search-field';
+import { keepPeoplePickerAboveKeyboard } from '../../../../shared/utils/people-picker-sheet';
+import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
+import type { PickerRecipient } from '../../data-access/chat-recipient-suggestions';
 
 @Component({
   selector: 'app-chats-recipient-picker',
@@ -52,19 +53,26 @@ export class ChatsRecipientPicker {
   readonly retrySuggestions = output<void>();
 
   private readonly resultButtons = viewChildren('resultButton', { read: ElementRef });
-  protected readonly repeatedNames = computed(() => {
-    const seen = new Set<string>();
+  protected readonly repeatedRecipients = computed(() => {
+    const seen = new Map<string, string>();
     const repeated = new Set<string>();
-    for (const { displayName } of [...this.recent(), ...this.followed()]) {
-      const key = this.nameKey(displayName);
-      if (seen.has(key)) repeated.add(key);
-      seen.add(key);
+    for (const group of [this.recent(), this.followed()]) {
+      for (const { displayName, id } of group) {
+        const key = displayName.trim().toLowerCase();
+        const previous = seen.get(key);
+        if (previous === undefined) {
+          seen.set(key, id);
+        } else {
+          repeated.add(previous);
+          repeated.add(id);
+        }
+      }
     }
     return repeated;
   });
 
-  protected nameKey(displayName: string): string {
-    return displayName.trim().toLowerCase();
+  constructor() {
+    keepPeoplePickerAboveKeyboard();
   }
 
   protected focusResults(event: Event): void {

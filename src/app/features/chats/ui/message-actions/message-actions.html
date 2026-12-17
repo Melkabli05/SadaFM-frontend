@@ -1,0 +1,60 @@
+<div class="heading">
+  <h2 tabindex="-1">Message actions</h2>
+  <button matIconButton type="button" aria-label="Close message actions" (click)="close()">
+    <mat-icon aria-hidden="true">close</mat-icon>
+  </button>
+</div>
+<div class="choices">
+  @if (model().reactions.length) {
+    <div class="reactions" role="group" aria-label="Reactions">
+      @for (reaction of model().reactions; track reaction.emoji) {
+        <button
+          matIconButton
+          type="button"
+          class="reaction"
+          [class.selected]="model().selectedReaction === reaction.emoji"
+          [attr.aria-label]="reaction.label"
+          [attr.aria-pressed]="model().selectedReaction === reaction.emoji"
+          (click)="chooseAction({ kind: 'reaction', emoji: reaction.emoji })"
+        >
+          <span class="emoji" aria-hidden="true">{{ reaction.emoji }}</span>
+        </button>
+      }
+    </div>
+  }
+  @if (model().actions.length) {
+    <ul class="actions">
+      @for (action of model().actions; track action; let index = $index) {
+        @let detail = labels[action];
+        <li
+          [class.first-destructive]="
+            detail.destructive && index > 0 && !labels[model().actions[index - 1]!].destructive
+          "
+        >
+          <button
+            matButton
+            type="button"
+            class="action"
+            [class.destructive]="detail.destructive"
+            [disabled]="
+              (action === 'delete' && model().deleteDisabled === true) ||
+              (action === 'edit' && model().editDisabled === true)
+            "
+            (click)="chooseAction({ kind: action })"
+          >
+            <mat-icon aria-hidden="true">{{ detail.icon }}</mat-icon>
+            {{ action === 'delete' && model().deleteForMeOnly ? 'Delete for me' : detail.label }}
+            @if (action === 'delete' && model().reconnectToDelete) {
+              <small class="delete-reconnect">Reconnect to delete</small>
+            }
+          </button>
+        </li>
+      }
+    </ul>
+  }
+  @if (model().loading) {
+    <p class="sr-only" role="status">Checking message options…</p>
+  } @else if (!model().actions.length && !model().reactions.length) {
+    <p class="feedback">No actions available.</p>
+  }
+</div>

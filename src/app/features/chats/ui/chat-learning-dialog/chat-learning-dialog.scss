@@ -1,0 +1,37 @@
+mat-dialog-content {
+  display: grid;
+  gap: var(--sp-m);
+  min-inline-size: 0;
+}
+mat-form-field {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+textarea,
+input {
+  font-size: 1rem;
+}
+.original {
+  background: var(--mat-sys-surface-container);
+  border-radius: var(--shape-m);
+  padding: var(--sp-m);
+  min-inline-size: 0;
+}
+.original > span {
+  font: var(--mat-sys-label-medium);
+  color: var(--mat-sys-on-surface-variant);
+}
+blockquote {
+  margin: var(--sp-xs) 0 0;
+  max-block-size: 8rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.error {
+  margin: 0;
+  color: var(--mat-sys-error);
+}
+mat-dialog-actions button {
+  min-block-size: var(--touch-min);
+}

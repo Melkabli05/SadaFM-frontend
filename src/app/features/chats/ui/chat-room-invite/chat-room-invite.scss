@@ -1,0 +1,82 @@
+:host {
+  display: inline-flex;
+  flex: none;
+}
+.invite-trigger {
+  min-block-size: var(--touch-min);
+  padding-inline: var(--sp-s);
+}
+.invite-label {
+  display: block;
+  max-inline-size: 7rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.invite-label-compact {
+  display: none;
+}
+.room-preview {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-s);
+  padding: var(--sp-m);
+  border-radius: var(--shape-l);
+  background: var(--mat-sys-surface-container);
+}
+.room-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: var(--touch-min);
+  block-size: var(--touch-min);
+  border-radius: var(--shape-m);
+  color: var(--mat-sys-on-primary-container);
+  background: var(--mat-sys-primary-container);
+}
+.room-copy {
+  display: grid;
+  gap: var(--sp-xxs);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.room-copy > span {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+.room-copy > strong {
+  font-weight: 500;
+}
+p {
+  margin-block: var(--sp-m) 0;
+  overflow-wrap: anywhere;
+}
+.invite-error {
+  color: var(--mat-sys-error);
+}
+.invite-success {
+  color: var(--positive-ink);
+}
+mat-dialog-actions button {
+  min-block-size: var(--touch-min);
+}
+@media (width < 480px) {
+  .invite-label {
+    display: none;
+  }
+  .invite-label-compact {
+    display: block;
+  }
+}
+@media (width < 360px) {
+  .invite-label-compact {
+    display: none;
+  }
+  .invite-trigger {
+    min-inline-size: var(--touch-min);
+    padding-inline: var(--sp-xs);
+  }
+  .invite-trigger mat-icon {
+    margin: 0;
+  }
+}

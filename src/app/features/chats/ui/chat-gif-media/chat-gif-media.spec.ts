@@ -1,7 +1,7 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, vi } from 'vitest';
-import { ChatGifPlayback } from './chat-gif-playback';
+import { ChatGifPlayback } from '../../data-access/chat-gif-playback';
 import type { ChatGif } from '../../data-access/chats.api';
 import { ChatGifMedia } from './chat-gif-media';
 

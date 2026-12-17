@@ -2,7 +2,11 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { vi } from 'vitest';
-import { ChatLearningDialog, correctionReplyText, type ChatLearningKind } from './chat-learning-dialog';
+import {
+  ChatLearningDialog,
+  correctionReplyText,
+  type ChatLearningKind,
+} from './chat-learning-dialog';
 
 describe('ChatLearningDialog', () => {
   function setup(kind: ChatLearningKind, original: string, failure: string | null = null) {

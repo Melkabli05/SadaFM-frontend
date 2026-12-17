@@ -87,10 +87,7 @@
             <app-user-avatar [src]="person.avatarUrl" [name]="person.displayName" size="md" />
             <span class="recipient-label">
               <strong dir="auto">{{ person.displayName }}</strong>
-              @if (
-                person.username &&
-                (showUsername || repeatedNames().has(nameKey(person.displayName)))
-              ) {
+              @if (person.username && (showUsername || repeatedRecipients().has(person.id))) {
                 <span dir="auto">{{ person.username }}</span>
               }
             </span>

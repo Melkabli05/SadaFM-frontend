@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ChatItem } from './data-access/chats.store';
+import type { ChatItem } from '../data-access/chats.store';
 import {
   createInboxTimestampFormatter,
   describeChatUpdate,

@@ -1,0 +1,15 @@
+<h2 tabindex="-1">Report message</h2>
+@if (data.preview; as preview) {
+  <blockquote dir="auto">{{ preview }}</blockquote>
+}
+<form (submit)="submit($event)">
+  <mat-radio-group aria-label="Report reason" (change)="selected.set($event.value)">
+    @for (reason of reasons; track reason.value) {
+      <mat-radio-button [value]="reason.value">{{ reason.label }}</mat-radio-button>
+    }
+  </mat-radio-group>
+  <div class="controls">
+    <button matButton type="button" (click)="close()">Cancel</button>
+    <button matButton="filled" type="submit" [disabled]="!selected()">Submit report</button>
+  </div>
+</form>

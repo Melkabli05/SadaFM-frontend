@@ -1,4 +1,4 @@
-import type { ChatItem } from './data-access/chats.store';
+import type { ChatItem } from '../data-access/chats.store';
 
 interface DeliveryAnnouncement {
   kind: 'TEXT' | 'GIF' | 'VOICE';

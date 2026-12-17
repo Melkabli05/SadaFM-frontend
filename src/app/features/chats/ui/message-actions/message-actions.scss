@@ -1,0 +1,126 @@
+:host {
+  display: block;
+  padding-block-end: env(safe-area-inset-bottom, 0px);
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-xs);
+  margin-block-end: var(--sp-xs);
+}
+
+h2 {
+  margin: 0;
+  font: var(--mat-sys-title-medium);
+}
+
+.heading button {
+  inline-size: var(--touch-min);
+  block-size: var(--touch-min);
+  flex: none;
+}
+
+.choices {
+  min-inline-size: 0;
+}
+
+.reactions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding-block-end: var(--sp-xxs);
+}
+
+.reaction {
+  display: grid;
+  place-items: center;
+  inline-size: var(--touch-min);
+  block-size: var(--touch-min);
+  flex: 0 0 var(--touch-min);
+  padding: 0;
+  transition:
+    border-radius var(--motion-standard) var(--motion-standard-easing),
+    background-color var(--motion-effects) var(--motion-standard-easing),
+    color var(--motion-effects) var(--motion-standard-easing);
+}
+
+.reaction.selected {
+  color: var(--mat-sys-on-primary-container);
+  background: var(--mat-sys-primary-container);
+  border-radius: var(--shape-m);
+}
+
+.emoji {
+  font-size: 1.3rem;
+  line-height: 1;
+}
+
+.actions {
+  list-style: none;
+  padding: 0;
+  margin: var(--sp-xs) 0 0;
+}
+
+.action {
+  justify-content: flex-start;
+  inline-size: 100%;
+  min-block-size: var(--touch-min);
+  border-radius: var(--r-s);
+  padding-block: var(--sp-xxs);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--mat-sys-on-surface);
+}
+
+.action mat-icon {
+  /* A missing icon font must not let a ligature wrap over other controls. */
+  block-size: 1em;
+  line-height: 1;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.delete-reconnect {
+  display: block;
+  font: var(--mat-sys-body-small);
+}
+
+.action.destructive:not(:disabled) {
+  color: var(--mat-sys-error);
+}
+
+.first-destructive {
+  padding-block-start: var(--sp-xxs);
+  margin-block-start: var(--sp-xxs);
+  border-block-start: 1px solid var(--mat-sys-outline-variant);
+}
+
+button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.feedback {
+  margin: var(--sp-xs) var(--sp-s) 0;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reaction {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .reaction.selected {
+    border: 2px solid Highlight;
+  }
+
+  button:focus-visible {
+    outline-color: Highlight;
+  }
+}

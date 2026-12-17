@@ -1,0 +1,61 @@
+<h2 mat-dialog-title>{{ correcting() ? 'Suggest correction' : 'Save to notebook' }}</h2>
+<mat-dialog-content>
+  @if (correcting() || originalNeedsSelection) {
+    <div class="original">
+      <span>Original message</span>
+      <blockquote dir="auto">{{ data.original }}</blockquote>
+    </div>
+  }
+  <mat-form-field appearance="outline">
+    <mat-label>{{ correcting() ? 'Suggested wording' : 'Word or phrase' }}</mat-label>
+    @if (correcting()) {
+      <textarea
+        matInput
+        #word
+        dir="auto"
+        rows="3"
+        [value]="phrase()"
+        [maxLength]="maxMessageLength"
+        (input)="phrase.set(word.value)"
+      ></textarea>
+    } @else {
+      <input
+        matInput
+        #word
+        dir="auto"
+        [value]="phrase()"
+        [maxLength]="maxPhraseLength"
+        (input)="phrase.set(word.value)"
+      />
+    }
+    @if (!correcting()) {
+      <mat-hint align="end">{{ phrase().length }} / {{ maxPhraseLength }}</mat-hint>
+    }
+  </mat-form-field>
+  <mat-form-field appearance="outline">
+    <mat-label>{{
+      correcting() ? 'Explanation (optional)' : 'Meaning or note (optional)'
+    }}</mat-label>
+    <textarea
+      matInput
+      #noteInput
+      dir="auto"
+      rows="2"
+      [maxLength]="maxNoteLength"
+      [value]="note()"
+      (input)="note.set(noteInput.value)"
+    ></textarea>
+    @if (correcting()) {
+      <mat-hint align="end">{{ reply().length }} / {{ maxMessageLength }}</mat-hint>
+    }
+  </mat-form-field>
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button matButton type="button" mat-dialog-close>Cancel</button>
+  <button matButton="filled" type="button" [disabled]="!canSubmit()" (click)="submit()">
+    {{ correcting() ? 'Send suggestion' : 'Save' }}
+  </button>
+</mat-dialog-actions>

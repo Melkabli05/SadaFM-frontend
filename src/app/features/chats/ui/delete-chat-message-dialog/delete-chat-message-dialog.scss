@@ -1,0 +1,20 @@
+.choice {
+  inline-size: 100%;
+  min-block-size: var(--touch-min);
+  margin-block-end: var(--sp-xs);
+  padding-block: var(--sp-xs);
+  white-space: normal;
+  text-align: start;
+  justify-content: flex-start;
+}
+.choice small {
+  display: block;
+  font: var(--mat-sys-body-small);
+}
+.shared {
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+}
+mat-dialog-actions button {
+  min-block-size: var(--touch-min);
+}

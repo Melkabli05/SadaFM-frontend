@@ -310,12 +310,15 @@ export class ChatsStore {
     computation: (): ChatItem[] => [],
   });
   private readonly historyKeys = computed(() => new Set(this.history().map((item) => item.key)));
-  private readonly visibleReactionMessages = computed(() => {
-    const rows = new Map<string, ChatItem>();
+  private readonly historyIndex = computed(() => {
+    const byId = new Map<string, ChatItem>();
+    const peerSequences = new Set<number>();
+    const account = this.account();
     for (const row of this.history()) {
-      if (row.id && !row.deletedAt && !row.locallyDeleted) rows.set(row.id, row);
+      if (row.id) byId.set(row.id, row);
+      if (row.sequence != null && row.senderId !== account) peerSequences.add(row.sequence);
     }
-    return rows;
+    return { byId, peerSequences };
   });
   // Only latest intent per committed message overlays authoritative history.
   private readonly reactionIntents = signal(
@@ -823,18 +826,16 @@ export class ChatsStore {
   }
 
   canReactToMessage(messageId: string): boolean {
-    return (
-      !!this.active() &&
-      this.activeStatus() === 'ACTIVE' &&
-      this.visibleReactionMessages().has(messageId)
-    );
+    if (!this.active() || this.activeStatus() !== 'ACTIVE') return false;
+    const row = this.historyIndex().byId.get(messageId);
+    return !!row && !row.deletedAt && !row.locallyDeleted;
   }
 
   toggleReaction(messageId: string, emoji: ChatReactionEmoji): void {
     const id = this.active();
     if (!id || !this.canReactToMessage(messageId)) return;
     const historyEpoch = this.historyEpoch;
-    const row = this.visibleReactionMessages().get(messageId);
+    const row = this.historyIndex().byId.get(messageId);
     const intents = this.reactionIntents();
     const existing = intents.get(messageId);
     const selected =
@@ -949,7 +950,7 @@ export class ChatsStore {
         this.denied().has(id) || this.loadingHistory() || this.loadingOlder() ||
         this.revalidateHistoryPending || this.pendingHistory || this.pendingRefresh()?.history === true)
       return false;
-    const current = this.history().find(row => row.id === messageId);
+    const current = this.historyIndex().byId.get(messageId);
     if (message && current && !message.deletedAt &&
         (current.deletedAt || current.locallyDeleted ||
           (current.editedAt && (!message.editedAt || compareInstant(current.editedAt, message.editedAt) > 0))))
@@ -1238,8 +1239,8 @@ export class ChatsStore {
       this.denied().has(conversationId)
     )
       return;
+    const row = this.historyIndex().byId.get(messageId);
     this.history.update((items) => {
-      const row = items.find((item) => item.id === messageId);
       if (
         !row ||
         row.deletedAt ||
@@ -2084,7 +2085,7 @@ export class ChatsStore {
       this.activeStatus() !== 'ACTIVE' ||
       !Number.isSafeInteger(throughSequence) ||
       throughSequence <= (this.advanced.get(id) ?? 0) ||
-      !this.history().some((item) => item.sequence === throughSequence && item.senderId !== account)
+      !this.historyIndex().peerSequences.has(throughSequence)
     )
       return;
     const epoch = this.epoch;

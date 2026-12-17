@@ -1,25 +1,21 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, input } from '@angular/core';
-import { VoicePlayer } from '../../../shared/ui/voice-message/voice-player';
+import { VoicePlayer } from '../../../../shared/ui/voice-message/voice-player';
 
 @Component({
   selector: 'app-chat-voice-note',
   imports: [VoicePlayer],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <app-voice-player
-      [loadSource]="loadSource"
-      [durationMs]="durationMs()"
-      [waveform]="waveform()"
-    />
-  `,
+  templateUrl: './chat-voice-note.html',
+  styleUrl: './chat-voice-note.scss',
 })
 export class ChatVoiceNote {
   private readonly destroyRef = inject(DestroyRef);
   private objectUrl: string | null = null;
   private readonly lifetime = new AbortController();
-  readonly loadRecording = input.required<
-    (conversationId: string, messageId: string, signal: AbortSignal) => Promise<Blob>
-  >();
+  readonly loadRecording =
+    input.required<
+      (conversationId: string, messageId: string, signal: AbortSignal) => Promise<Blob>
+    >();
   readonly conversationId = input.required<string>();
   readonly messageId = input<string | null>(null);
   readonly recording = input<Blob | undefined>();
@@ -27,7 +23,10 @@ export class ChatVoiceNote {
   readonly waveform = input<readonly number[]>([]);
 
   constructor() {
-    this.destroyRef.onDestroy(() => { this.lifetime.abort(); this.releaseUrl(); });
+    this.destroyRef.onDestroy(() => {
+      this.lifetime.abort();
+      this.releaseUrl();
+    });
   }
 
   readonly loadSource = async (): Promise<string> => {
@@ -36,10 +35,7 @@ export class ChatVoiceNote {
     const local = this.recording();
     const room = this.conversationId();
     const blob =
-      local ??
-      (message
-        ? await this.loadRecording()(room, message, this.lifetime.signal)
-        : null);
+      local ?? (message ? await this.loadRecording()(room, message, this.lifetime.signal) : null);
     if (!blob || room !== this.conversationId() || (message && message !== this.messageId())) {
       throw new Error('Voice note unavailable');
     }

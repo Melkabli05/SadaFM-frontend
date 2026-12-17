@@ -1,0 +1,89 @@
+<button
+  matButton="tonal"
+  type="button"
+  class="invite-trigger"
+  [disabled]="disabled()"
+  [attr.aria-label]="inviteLabel() + ' for ' + participantName()"
+  [attr.aria-busy]="state() === 'sending'"
+  aria-haspopup="dialog"
+  [title]="inviteLabel()"
+  (click)="openPreview()"
+>
+  <mat-icon aria-hidden="true">{{ inviteIcon() }}</mat-icon>
+  <span class="invite-label" dir="auto">{{ inviteLabel() }}</span>
+  <span class="invite-label-compact" aria-hidden="true">{{ compactLabel() }}</span>
+</button>
+<span class="sr-only" role="status" aria-atomic="true">{{ announcement() }}</span>
+
+<ng-template #preview>
+  <h2 mat-dialog-title>Invite to room</h2>
+  <mat-dialog-content>
+    <div class="room-preview">
+      <span class="room-icon"><mat-icon aria-hidden="true">headphones</mat-icon></span>
+      <div class="room-copy">
+        <strong dir="auto">{{ roomTitle() || 'Live room' }}</strong>
+        @if (roomLanguage()) {
+          <span dir="auto">{{ roomLanguage() }}</span>
+        }
+      </div>
+    </div>
+    @if (persistent()) {
+      <p>
+        Send <bdi>{{ participantName() }}</bdi> a room invitation in this chat.
+      </p>
+    } @else {
+      <p>
+        Request an alert inviting <bdi>{{ participantName() }}</bdi> to this room.
+      </p>
+    }
+    @switch (state()) {
+      @case ('sent') {
+        <p class="invite-success" role="status">
+          {{ persistent() ? 'Invitation sent.' : 'Invitation request accepted.' }}
+        </p>
+      }
+      @case ('sending') {
+        <p role="status">Requesting invitation…</p>
+      }
+      @case ('unknown') {
+        <p class="invite-error" role="alert">
+          {{
+            persistent()
+              ? 'Couldn’t confirm the invitation. Retry uses the same invitation ID.'
+              : 'Couldn’t confirm the request. Sending again may create another alert.'
+          }}
+        </p>
+      }
+      @case ('unavailable') {
+        <p class="invite-error" role="alert">Can’t invite this person.</p>
+      }
+      @case ('failed') {
+        <p class="invite-error" role="alert">Couldn’t request the invitation. Try again.</p>
+      }
+    }
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button matButton type="button" mat-dialog-close>
+      {{ state() === 'sending' || state() === 'sent' ? 'Close' : 'Cancel' }}
+    </button>
+    @if (state() !== 'sent' && state() !== 'unavailable') {
+      <button
+        matButton="filled"
+        type="button"
+        [disabled]="state() === 'sending' || disabled()"
+        [attr.aria-busy]="state() === 'sending'"
+        (click)="requestSend()"
+      >
+        {{
+          state() === 'unknown'
+            ? persistent()
+              ? 'Retry'
+              : 'Send again'
+            : state() === 'failed'
+              ? 'Try again'
+              : 'Send invitation'
+        }}
+      </button>
+    }
+  </mat-dialog-actions>
+</ng-template>

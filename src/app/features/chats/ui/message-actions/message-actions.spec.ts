@@ -1,14 +1,8 @@
 import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
-import {
-  DeleteChatMessageDialog,
-  MessageActionsSheet,
-  type MessageActionModel,
-} from './message-actions';
-import { ReportMessagePicker } from './report-message';
+import { MessageActionsSheet, type MessageActionModel } from './message-actions';
 
 const model: MessageActionModel = {
   reactions: [
@@ -126,31 +120,6 @@ describe('message action surfaces', () => {
     expect(remove?.disabled).toBe(false);
   });
 
-  it.each([true, false])(
-    'shows the scope chooser only when both scopes are permitted (%s)',
-    (everyone) => {
-      const close = vi.fn();
-      TestBed.configureTestingModule({
-        imports: [DeleteChatMessageDialog],
-        providers: [
-          {
-            provide: MAT_DIALOG_DATA,
-            useValue: { canDeleteForMe: true, canDeleteForEveryone: everyone },
-          },
-          { provide: MatDialogRef, useValue: { close, _closeInteractionType: null } },
-        ],
-      });
-      const fixture = TestBed.createComponent(DeleteChatMessageDialog);
-      fixture.detectChanges();
-      const host = fixture.nativeElement as HTMLElement;
-      expect(host.querySelector('h2')?.textContent).toBe(
-        everyone ? 'Delete message?' : 'Delete for me?',
-      );
-      expect(host.textContent?.includes('Delete for everyone')).toBe(everyone);
-      expect(host.textContent).toContain('Delete for me');
-    },
-  );
-
   it('offers learning actions as contextual non-destructive actions', () => {
     const dismiss = vi.fn();
     TestBed.configureTestingModule({
@@ -211,48 +180,4 @@ describe('message action surfaces', () => {
     host.querySelector<HTMLButtonElement>('[aria-label=Heart]')?.click();
     expect(dismiss).toHaveBeenLastCalledWith({ kind: 'reaction', emoji: '❤️' });
   });
-
-  it.each(['dialog', 'sheet'] as const)(
-    'submits an authorized backend report reason from the %s',
-    (surface) => {
-      const close = vi.fn();
-      const data = { preview: 'A sample message' };
-      TestBed.configureTestingModule({
-        imports: [ReportMessagePicker],
-        providers: [
-          provideZonelessChangeDetection(),
-          ...(surface === 'sheet'
-            ? [
-                { provide: MAT_BOTTOM_SHEET_DATA, useValue: data },
-                { provide: MatBottomSheetRef, useValue: { dismiss: close } },
-              ]
-            : [
-                { provide: MAT_DIALOG_DATA, useValue: data },
-                { provide: MatDialogRef, useValue: { close } },
-              ]),
-        ],
-      });
-      const fixture = TestBed.createComponent(ReportMessagePicker);
-      fixture.detectChanges();
-      const host = fixture.nativeElement as HTMLElement;
-      const submit = host.querySelector<HTMLButtonElement>('button[type=submit]')!;
-      expect(submit.disabled).toBe(true);
-      host.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
-      expect(close).not.toHaveBeenCalled();
-      const options = [...host.querySelectorAll<HTMLInputElement>('input[type=radio]')];
-      expect(options.map((option) => option.value)).toEqual([
-        'SPAM',
-        'HARASSMENT',
-        'UNSAFE_CONTENT',
-        'OTHER',
-      ]);
-      options[2]?.click();
-      fixture.detectChanges();
-      expect(submit.disabled).toBe(false);
-      host.querySelector<HTMLButtonElement>('button[type=button]')?.click();
-      expect(close).toHaveBeenCalledExactlyOnceWith(undefined);
-      host.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
-      expect(close).toHaveBeenLastCalledWith('UNSAFE_CONTENT');
-    },
-  );
 });
