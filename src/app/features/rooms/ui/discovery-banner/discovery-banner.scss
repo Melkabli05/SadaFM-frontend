@@ -2,7 +2,7 @@
   display: block;
   --banner-accent: var(--spoken-container);
   --banner-on-accent: var(--on-spoken-container);
-  --banner-companion: var(--learning-container);
+  --banner-shift: var(--brand-shift-ocean);
   --banner-flow-direction: 1;
   --banner-tone: var(--mat-sys-primary);
 }
@@ -16,6 +16,7 @@
   --banner-accent: var(--social-container);
   --banner-on-accent: var(--on-social-container);
   --banner-tone: var(--mat-sys-secondary);
+  --banner-shift: var(--brand-shift-coral);
 }
 
 :host([data-variant='language']),
@@ -24,13 +25,13 @@
   --banner-accent: var(--learning-container);
   --banner-on-accent: var(--on-learning-container);
   --banner-tone: var(--mat-sys-tertiary);
-  --banner-companion: var(--spoken-container);
+  --banner-shift: var(--brand-shift-lavender);
 }
 
 :host([data-color-context='joining']) {
   --banner-accent: var(--spoken-container);
   --banner-on-accent: var(--on-spoken-container);
-  --banner-companion: var(--spoken-container);
+  --banner-shift: var(--brand-shift-ocean);
   --banner-tone: var(--mat-sys-primary);
   --banner-wash-strength: 74%;
 }
@@ -88,10 +89,13 @@
 }
 
 .banner-ink::after {
-  --banner-halo: color-mix(in oklab, var(--banner-companion) 75%, var(--banner-accent));
+  --banner-halo: light-dark(
+    color-mix(in oklab, var(--banner-shift) 72%, var(--banner-accent)),
+    color-mix(in oklab, var(--banner-shift) 14%, var(--banner-accent))
+  );
   background: radial-gradient(
     ellipse 40% 46% at 49% 54% in oklab,
-    light-dark(var(--banner-halo), color-mix(in oklab, var(--banner-halo) 60%, transparent)) 0%,
+    light-dark(var(--banner-halo), color-mix(in oklab, var(--banner-halo) 56%, transparent)) 0%,
     transparent 100%
   );
   transform: translate(calc(-12% * var(--banner-flow-direction)), -11%) scale(0.92);

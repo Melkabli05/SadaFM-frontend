@@ -27,6 +27,11 @@
   --on-learning-container: var(--mat-sys-on-tertiary-container);
   --social-container: var(--mat-sys-secondary-container);
   --on-social-container: var(--mat-sys-on-secondary-container);
+
+  // Decorative hue-shift endpoints. Never use as text or status colors.
+  --brand-shift-ocean: #7ad9f1;
+  --brand-shift-coral: #f6a5b1;
+  --brand-shift-lavender: #b4b9fa;
   --error-solid: var(--mat-sys-error);
   --on-error-solid: var(--mat-sys-on-error);
   --focus-ring: var(--mat-sys-primary);
