@@ -701,6 +701,26 @@ describe('ChatsStore', () => {
     expect(complete).toHaveBeenCalledExactlyOnceWith(null);
   });
 
+  it('reuses the first-message idempotency key after a different recipient is contacted', async () => {
+    await connected();
+    const complete = vi.fn();
+    store.start('alice', 'Hello Alice', complete);
+    const alice = commands.expectOne('START');
+    alice.flush(null, { status: 503, statusText: 'Service Unavailable' });
+    store.start('bob', 'Hello Bob', complete);
+    const bob = commands.expectOne('START');
+    bob.flush(null, { status: 503, statusText: 'Service Unavailable' });
+    store.start('alice', 'Hello Alice', complete);
+    const retry = commands.expectOne('START');
+    expect(retry.command.start).toEqual(alice.command.start);
+    expect(retry.command.start.clientMessageId).not.toBe(bob.command.start.clientMessageId);
+    retry.flush(null, { status: 503, statusText: 'Service Unavailable' });
+    store.start('alice', 'Different wording', complete);
+    const changed = commands.expectOne('START');
+    expect(changed.command.start.clientMessageId).not.toBe(alice.command.start.clientMessageId);
+    changed.flush(null, { status: 400, statusText: 'Bad Request' });
+  });
+
   it('keeps new-message drafts per recipient and clears them on account switch', async () => {
     await connected();
     store.setRecipientDraft('alice', 'Draft for Alice');
