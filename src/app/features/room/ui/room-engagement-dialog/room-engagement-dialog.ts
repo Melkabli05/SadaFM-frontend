@@ -27,6 +27,7 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import type { EngagementMode } from '../../../../shared/models/voice-room.model';
 import { SearchField } from '../../../../shared/ui/search-field/search-field';
 import { PreferencesStore } from '../../../../core/preferences/preferences.store';
+import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { SectionHeader } from '../../../../shared/ui/section-header/section-header';
 import { supportsTriviaCategory } from '../../data-access/engagement-trivia-categories';
 import {
@@ -153,6 +154,7 @@ export function openEngagementStudio(
   selector: 'app-room-engagement-dialog',
   imports: [
     EngagementIcon,
+    AppButton,
     SearchField,
     SectionHeader,
     MatButtonModule,
@@ -903,7 +905,7 @@ export class RoomEngagementDialog implements OnInit {
   readonly dialogTitle = computed(() => {
     const replacement = this.replacementConfirmation();
     if (replacement) return replacement.title;
-    if (this.studioView() === 'activities') return 'Activities';
+    if (this.studioView() === 'activities') return 'Games';
     if (this.studioView() === 'prompts') {
       return this.promptBrowserTitle();
     }
@@ -941,7 +943,7 @@ export class RoomEngagementDialog implements OnInit {
         : 'Back to questions'
       : this.studioView() === 'packs' || this.studioView() === 'prompts'
         ? 'Back to setup'
-        : 'Activities',
+        : 'Back to games',
   );
 
   readonly truthsHasDuplicate = computed(() =>

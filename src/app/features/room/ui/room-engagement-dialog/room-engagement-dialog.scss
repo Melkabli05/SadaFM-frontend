@@ -106,84 +106,8 @@
 
 .studio-activity-launcher {
   display: grid;
-  gap: var(--sp-m);
+  gap: var(--sp-s);
   min-inline-size: 0;
-}
-
-.studio-featured-activity {
-  --mode-accent: var(--mat-sys-primary);
-  --mode-container: var(--mat-sys-primary-container);
-  --on-mode-container: var(--mat-sys-on-primary-container);
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  min-inline-size: 0;
-  padding: var(--sp-m);
-  border-radius: var(--r-xl);
-  background: var(--mode-container);
-  color: var(--on-mode-container);
-}
-
-.studio-featured-activity[data-mode='HOT_SEAT'] {
-  --mode-container: var(--activity-hot-seat-container);
-  --on-mode-container: var(--activity-hot-seat-on-container);
-}
-
-.studio-featured-activity[data-mode='QUIZ_ROUND'] {
-  --mode-container: var(--activity-quiz-container);
-  --on-mode-container: var(--activity-quiz-on-container);
-}
-
-.studio-featured-activity[data-mode='WORD_CHALLENGE'] {
-  --mode-container: var(--activity-word-container);
-  --on-mode-container: var(--activity-word-on-container);
-}
-
-.studio-featured-activity[data-mode='FINISH_SENTENCE'] {
-  --mode-container: var(--activity-story-container);
-  --on-mode-container: var(--activity-story-on-container);
-}
-
-.studio-featured-activity[data-mode='TWO_TRUTHS'] {
-  --mode-container: var(--activity-truths-container);
-  --on-mode-container: var(--activity-truths-on-container);
-}
-
-.studio-featured-copy {
-  display: grid;
-  gap: 4px;
-  min-inline-size: 0;
-}
-
-.studio-featured-kicker {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: inherit;
-}
-
-.studio-featured-copy h3 {
-  margin: 0;
-  font-size: 1.125rem;
-  font-weight: var(--type-title-emphasized);
-  line-height: 1.25;
-}
-
-.studio-featured-copy p {
-  margin: 0;
-  font-size: 0.875rem;
-  line-height: 1.4;
-}
-
-.studio-featured-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  margin-block-start: 6px;
-}
-
-.studio-featured-actions button {
-  min-block-size: 48px;
 }
 
 .studio-replace-confirmation {
@@ -226,11 +150,12 @@
 }
 
 .studio-mic-launcher {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--sp-s);
+  gap: var(--sp-2xs, 4px) var(--sp-s);
   min-inline-size: 0;
-  padding: 12px 14px;
+  padding: var(--sp-s);
   border-radius: var(--r-l);
   background: var(--mat-sys-surface-container);
 }
@@ -258,7 +183,8 @@
 }
 
 .studio-mic-manage {
-  min-block-size: 48px;
+  grid-column: 2 / -1;
+  justify-self: start;
 }
 
 .studio-chain-summary {
@@ -407,18 +333,6 @@
     align-items: flex-start;
   }
 
-  .studio-featured-activity {
-    align-items: flex-start;
-    padding: 16px;
-  }
-
-  .studio-mic-launcher {
-    flex-wrap: wrap;
-  }
-
-  .studio-mic-manage {
-    margin-inline-start: auto;
-  }
 }
 
 .studio-icebreaker-chips {

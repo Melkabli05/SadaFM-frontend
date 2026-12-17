@@ -48,7 +48,7 @@
         matIconButton
         type="button"
         mat-dialog-close
-        aria-label="Close activities"
+        aria-label="Close games picker"
       >
         <mat-icon aria-hidden="true">close</mat-icon>
       </button>
@@ -81,55 +81,28 @@
       <p id="studioReplaceMessage">{{ confirmation.message }}</p>
     </section>
   } @else if (canModerate() && studioView() === 'activities' && activeTab() === 'warmup') {
-    <section class="studio-activity-launcher" aria-labelledby="studioActivityHeading">
-      <div class="studio-featured-activity" [attr.data-mode]="suggestedActivity().mode">
-        <app-engagement-icon [kind]="suggestedActivity().mode" size="xl" [selected]="true" />
-        <div class="studio-featured-copy">
-          <span class="studio-featured-kicker">Suggested for this room</span>
-          <h3 id="studioActivityHeading">{{ suggestedActivity().title }}</h3>
-          <p dir="auto">{{ suggestedActivityDetail() }}</p>
-          <div class="studio-featured-actions">
-            @if (!hasActivityToReplace()) {
-              <button
-                matButton="filled"
-                type="button"
-                id="quickStartSuggestedActivityBtn"
-                (click)="quickStartSuggestedActivity()"
-              >
-                <mat-icon aria-hidden="true">play_arrow</mat-icon>
-                Quick start
-              </button>
-            }
-            <button
-              matButton="text"
-              type="button"
-              (click)="selectActivity(suggestedActivity().mode)"
-            >
-              Customize
-            </button>
-          </div>
-        </div>
-      </div>
-      <app-engagement-studio-game-picker (modeSelect)="selectActivity($event)" />
+    <section class="studio-activity-launcher" aria-label="Games and room tools">
+      <app-engagement-studio-game-picker
+        [recommendedMode]="suggestedActivity().mode"
+        [recommendedDetail]="suggestedActivityDetail()"
+        [canQuickStart]="!hasActivityToReplace()"
+        (quickStart)="quickStartSuggestedActivity()"
+        (modeSelect)="selectActivity($event)"
+      />
       <section class="studio-mic-launcher" aria-labelledby="studioMicHeading">
-        <app-engagement-icon kind="MIC" size="md" />
+        <app-engagement-icon kind="MIC" size="sm" />
         <div class="studio-mic-launcher-copy">
           <h3 id="studioMicHeading">30-second mic</h3>
-          <p>Let listeners take a turn.</p>
+          <p>Let listeners take a turn</p>
         </div>
-        <button
-          matButton="text"
-          type="button"
-          class="studio-mic-manage"
-          (click)="openMicSettings()"
-        >
-          Invite listeners
-        </button>
         <mat-slide-toggle
           [checked]="microMicEnabled()"
           (change)="onMicroMicToggle($event.checked)"
           aria-label="Enable 30-second mic turns"
         />
+        <app-button variant="text" size="compact" class="studio-mic-manage"
+          (clicked)="openMicSettings()"
+        >Invite listeners</app-button>
       </section>
     </section>
   } @else if (studioView() === 'prompts') {
