@@ -8,7 +8,7 @@
   --page-header-title-size: 0.96875rem;
   --page-header-title-display: -webkit-box;
   --page-header-title-overflow: hidden;
-  --page-header-title-lines: 1;
+  --page-header-title-lines: 2;
   --page-header-title-line-height: 1.25rem;
   --page-header-title-letter-spacing: -0.015em;
   --page-header-title-meta-margin-inline-start: auto;
@@ -148,6 +148,12 @@
   align-items: center;
   gap: 2px;
   flex: 0 0 auto;
+}
+
+// Coral makes the one invitation action easy to spot without adding a banner.
+.room-invite-action {
+  --app-button-tonal-bg: var(--mat-sys-secondary-container);
+  --app-button-tonal-ink: var(--mat-sys-on-secondary-container);
 }
 
 .room-header-actions .room-header-icon-btn {

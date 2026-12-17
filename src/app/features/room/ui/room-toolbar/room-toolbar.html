@@ -97,14 +97,16 @@
     }
 
     <app-button
-      variant="text"
+      class="room-invite-action"
+      variant="tonal"
       buttonId="inviteRoomBtn"
       icon="person_add"
       [iconOnly]="true"
       ariaLabel="Invite people"
       tooltip="Invite people"
       (clicked)="invitePeople.emit()"
-    >Invite</app-button>
+      >Invite</app-button
+    >
 
     @if (isHost() || canUseMiniPlayer()) {
       <button

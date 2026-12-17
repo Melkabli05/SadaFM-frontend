@@ -13,18 +13,20 @@
         <button
           matIconButton
           type="button"
-          aria-label="Edit pinned topic"
+          [attr.aria-label]="pinnedTopic() ? 'Edit pinned topic' : 'Pin chat topic'"
+          aria-controls="roomDiscussionTopic"
           [attr.aria-expanded]="editingTopic()"
           [matTooltip]="pinnedTopic() ? 'Edit pinned topic' : 'Pin chat topic'"
           (click)="editingTopic.set(!editingTopic())"
         >
-          <mat-icon>edit_note</mat-icon>
+          <mat-icon aria-hidden="true">edit_note</mat-icon>
         </button>
       }
     </div>
   </div>
 
   <app-room-discussion-topic
+    id="roomDiscussionTopic"
     [pinnedTopic]="pinnedTopic()"
     [canModerate]="effectiveCanModerate()"
     [canReply]="canSend()"
@@ -48,6 +50,9 @@
     #discScroll
     class="disc-messages-scroll"
     id="discScroll"
+    role="region"
+    aria-label="Chat history"
+    [attr.tabindex]="hasMessages ? 0 : null"
     [hidden]="hasError && !isLoading && !hasMessages"
     [attr.aria-busy]="isLoading"
     (scroll)="onScrollMessages()"

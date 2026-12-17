@@ -1,6 +1,6 @@
 <div
   class="view view-room"
-  [class.is-keyboard-open]="keyboardOffset() > 0"
+  [class.is-keyboard-open]="keyboardOpen()"
   [class.has-expanded-activity]="hasExpandedActivity()"
   [style.--room-kb-offset.px]="keyboardOffset()"
 >
@@ -139,40 +139,6 @@
           (tryPinnedMicroMic)="onTryPinnedMicroMic()"
         />
 
-        @if (
-          facade.participantCount() === 1 &&
-          keyboardOffset() === 0 &&
-          !facade.engagement()?.activity &&
-          !facade.engagement()?.poll
-        ) {
-          <mat-card
-            class="room-waiting-card"
-            appearance="filled"
-            aria-labelledby="roomWaitingTitle"
-          >
-            <div class="room-waiting-heading">
-              <span class="room-waiting-mark" aria-hidden="true"><mat-icon>person_add</mat-icon></span>
-              <h2 id="roomWaitingTitle">
-                {{ facade.isHost() ? 'Room is open' : "You're here first" }}
-              </h2>
-            </div>
-            <div class="room-waiting-actions">
-              <app-button
-                variant="text"
-                size="compact"
-                buttonId="copyRoomWaitingBtn"
-                (clicked)="facade.copyRoomLink()"
-              >Copy link</app-button>
-              <app-button
-                size="compact"
-                buttonId="inviteRoomWaitingBtn"
-                ariaLabel="Invite people"
-                (clicked)="openRoomInviteDialog()"
-              >Invite</app-button>
-            </div>
-          </mat-card>
-        }
-
         <app-room-engagement-panel
           [showActivityLauncher]="false"
           [contentSuggestions]="facade.engagementContentSuggestions()"
@@ -195,7 +161,7 @@
           [roomTopic]="facade.effectiveRoomTopic()"
           [practiseLang]="facade.practiseLangLabel()"
           [targetLanguageCode]="facade.targetLanguageCode()"
-          [keyboardOpen]="isCompactMobile() && keyboardOffset() > 0"
+          [keyboardOpen]="isCompactMobile() && keyboardOpen()"
           [hideBarStandings]="isCompactMobile()"
           (cardsCollapsedChange)="engagementCardsCollapsed.set($event)"
           (mobileFocusChange)="mobilePeekFocus.set($event)"
