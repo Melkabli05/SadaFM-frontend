@@ -25,16 +25,15 @@
         <span headerTitleMeta class="rooms-live-count">{{ visibleRooms.length }} live</span>
       }
       @if (!bannerStartsRoom && visibleRooms.length > 0) {
-        <button
+        <app-button
           headerActions
-          matButton="filled"
+          variant="primary"
           class="rooms-start-btn"
-          type="button"
-          (click)="startRoom()"
+          icon="add"
+          (clicked)="startRoom()"
         >
-          <mat-icon aria-hidden="true">add</mat-icon>
           Start a room
-        </button>
+        </app-button>
       }
     </app-page-header>
 
@@ -64,15 +63,14 @@
                 You're offline. These rooms may have ended.
               }
             </p>
-            <button
-              matButton="outlined"
-              type="button"
+            <app-button
+              variant="outlined"
+              icon="refresh"
               [disabled]="!roomConnectionAvailable()"
-              (click)="retryRooms()"
+              (clicked)="retryRooms()"
             >
-              <mat-icon aria-hidden="true">refresh</mat-icon>
               Try again
-            </button>
+            </app-button>
           </div>
         }
         @for (room of displayedRooms(); track room.id) {
@@ -103,15 +101,14 @@
               [title]="roomConnectionAvailable() ? 'Couldn’t load rooms' : 'You’re offline'"
               [headingLevel]="3"
             >
-              <button
-                matButton="tonal"
-                type="button"
+              <app-button
+                variant="tonal"
+                icon="refresh"
                 [disabled]="!roomConnectionAvailable()"
-                (click)="retryRooms()"
+                (clicked)="retryRooms()"
               >
-                <mat-icon aria-hidden="true">refresh</mat-icon>
                 Try again
-              </button>
+              </app-button>
             </app-empty-state>
           } @else if (selectedFilter() !== 'all') {
             <app-empty-state
@@ -120,15 +117,15 @@
               [title]="'No ' + selectedLanguageLabel() + ' rooms right now'"
               [headingLevel]="3"
             >
-              <button matButton="tonal" type="button" (click)="onFilterChange('all')">
+              <app-button variant="tonal" (clicked)="onFilterChange('all')">
                 All languages
-              </button>
+              </app-button>
             </app-empty-state>
           } @else {
             <div class="rooms-quiet-state" id="roomsEmptyHint">
               <p role="status">No rooms live right now</p>
               @if (!bannerStartsRoom) {
-                <button matButton="text" type="button" (click)="startRoom()">Start a room</button>
+                <app-button variant="text" (clicked)="startRoom()">Start a room</app-button>
               }
             </div>
           }
