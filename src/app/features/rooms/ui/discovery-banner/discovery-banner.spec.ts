@@ -35,9 +35,11 @@ describe('DiscoveryBanner', () => {
     expect(el.getAttribute('data-color-context')).toBe('language-filter');
     expect(el.querySelector('h2')?.textContent).toContain(starter.headline);
 
-    fixture.componentRef.setInput('state', { ...starter, variant: 'social', ctaLabel: 'Join room' });
-    fixture.detectChanges();
-    expect(el.getAttribute('data-color-context')).toBeNull();
+    for (const variant of ['social', 'for-you', 'welcome'] as const) {
+      fixture.componentRef.setInput('state', { ...starter, variant, ctaLabel: 'Join room' });
+      fixture.detectChanges();
+      expect(el.getAttribute('data-color-context')).toBe('live');
+    }
 
     fixture.componentRef.setInput('joining', true);
     fixture.detectChanges();
@@ -46,6 +48,6 @@ describe('DiscoveryBanner', () => {
 
     fixture.componentRef.setInput('joining', false);
     fixture.detectChanges();
-    expect(el.getAttribute('data-color-context')).toBeNull();
+    expect(el.getAttribute('data-color-context')).toBe('live');
   });
 });

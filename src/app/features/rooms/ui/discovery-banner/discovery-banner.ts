@@ -46,8 +46,7 @@ export class DiscoveryBanner {
   protected readonly colorContext = computed(() => {
     if (this.joining()) return 'joining';
     const { variant } = this.state();
-    return this.browsingLanguage() && variant !== 'social' && variant !== 'greeting'
-      ? 'language-filter'
-      : null;
+    if (variant === 'social' || variant === 'for-you' || variant === 'welcome') return 'live';
+    return this.browsingLanguage() && variant !== 'greeting' ? 'language-filter' : null;
   });
 }

@@ -18,12 +18,6 @@
   --banner-shift: var(--brand-shift-coral);
 }
 
-// The ocean surface signals a live room; coral still identifies the social source.
-:host([data-variant='social']) .banner-mark {
-  background: var(--social-container);
-  color: var(--on-social-container);
-}
-
 :host([data-variant='language']),
 :host([data-variant='activity']),
 :host([data-color-context='language-filter']) {
@@ -31,6 +25,13 @@
   --banner-on-accent: var(--on-learning-container);
   --banner-tone: var(--mat-sys-tertiary);
   --banner-shift: var(--brand-shift-lavender);
+}
+
+:host([data-color-context='live']) {
+  --banner-accent: var(--rooms-live-orange-container);
+  --banner-on-accent: var(--rooms-on-live-orange-container);
+  --banner-tone: var(--rooms-live-orange);
+  --banner-shift: var(--rooms-live-orange-shift);
 }
 
 :host([data-color-context='joining']) {

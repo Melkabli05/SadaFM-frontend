@@ -32,6 +32,12 @@
   --brand-shift-ocean: #7ad9f1;
   --brand-shift-coral: #f6a5b1;
   --brand-shift-lavender: #b4b9fa;
+
+  // Featured live-room banner only, not a global status color.
+  --rooms-live-orange: light-dark(#a64c13, #ffb784);
+  --rooms-live-orange-container: light-dark(#ffd5b3, #62351e);
+  --rooms-on-live-orange-container: light-dark(#562607, #ffdbc4);
+  --rooms-live-orange-shift: #ffd17d;
   --error-solid: var(--mat-sys-error);
   --on-error-solid: var(--mat-sys-on-error);
   --focus-ring: var(--mat-sys-primary);
