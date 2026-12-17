@@ -1,7 +1,7 @@
 .swipe-reveal {
   // The ordinary row remains the foreground and owns its layout.
   --swipe-reveal-direction: -1;
-  --swipe-reveal-reveal: 64px;
+  --swipe-reveal-progress: 0;
   position: relative;
   min-inline-size: 0;
   overflow: clip;
@@ -22,7 +22,8 @@
 }
 
 .is-swipe-reveal-open {
-  --swipe-reveal-offset: var(--swipe-reveal-reveal);
+  --swipe-reveal-offset: var(--swipe-reveal-width);
+  --swipe-reveal-progress: 1;
 }
 
 .is-swipe-reveal-dragging .swipe-reveal-content {
@@ -35,13 +36,13 @@
   inset-inline-end: var(--sp-xxs);
   display: grid;
   place-items: center;
-  inline-size: calc(var(--swipe-reveal-reveal) - var(--sp-xxs) * 2);
+  inline-size: calc(var(--swipe-reveal-width) - var(--sp-xxs) * 2);
   min-block-size: var(--touch-min);
   border: 0;
   border-radius: var(--r-l-inc);
   background: var(--mat-sys-error);
   color: var(--mat-sys-on-error);
-  opacity: 0;
+  opacity: min(1, calc(var(--swipe-reveal-progress) * 1.6));
   cursor: pointer;
   touch-action: manipulation;
   transition:
@@ -49,11 +50,22 @@
     border-radius var(--motion-fast) var(--motion-standard-easing);
 
   mat-icon {
+    --icon-scale: calc(0.85 + 0.15 * var(--swipe-reveal-progress));
     pointer-events: none;
+    transform: translateX(
+        calc(-6px * var(--swipe-reveal-direction) * (1 - var(--swipe-reveal-progress)))
+      )
+      scale(var(--icon-scale));
+    transition: transform var(--motion-standard) var(--motion-spring-easing);
   }
 
   &:active:not(:disabled) {
     border-radius: var(--r-m);
+
+    mat-icon {
+      --icon-scale: 0.92;
+      transition-duration: var(--motion-fast);
+    }
   }
 
   &:focus-visible {
@@ -62,13 +74,21 @@
   }
 }
 
-:is(.is-swipe-reveal-open, .is-swipe-reveal-dragging) .swipe-reveal-delete {
-  opacity: 1;
+.is-swipe-reveal-dragging {
+  .swipe-reveal-delete,
+  .swipe-reveal-delete mat-icon {
+    transition: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .swipe-reveal-content,
   .swipe-reveal-delete {
+    transition: none;
+  }
+
+  .swipe-reveal-delete mat-icon {
+    transform: none;
     transition: none;
   }
 }

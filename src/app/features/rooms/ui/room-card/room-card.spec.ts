@@ -104,7 +104,7 @@ describe('RoomCard', () => {
     expect(fixture.nativeElement.querySelector('.room-activity')?.textContent).toContain(
       'Hot Seat',
     );
-    expect(fixture.nativeElement.querySelector('.room-activity')?.classList).toContain(
+    expect(fixture.nativeElement.querySelector('.room-status .room-activity')?.classList).toContain(
       'activity-hot-seat',
     );
 
@@ -123,13 +123,36 @@ describe('RoomCard', () => {
     fixture.componentInstance.join.subscribe(joinSpy);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('.room-status')?.textContent).toContain(
-      'In this room',
-    );
-    expect(fixture.nativeElement.querySelector('.join-btn')?.textContent).toContain('Return');
+    expect(fixture.nativeElement.querySelector('.room-distinct-status')).toBeNull();
+    expect(
+      fixture.nativeElement
+        .querySelector('.room-people .join-btn button')
+        ?.getAttribute('aria-label'),
+    ).toBe('Return: Coffee in Paris');
     fixture.nativeElement.querySelector('.join-btn button')?.click();
 
     expect(joinSpy).toHaveBeenCalledWith(sampleRoom);
+  });
+
+  it('visually quiets the solo count without removing it from assistive technology', () => {
+    const fixture = TestBed.createComponent(RoomCard);
+    fixture.componentRef.setInput('room', {
+      ...sampleRoom,
+      speakers: ['host'],
+      participantCount: 1,
+    });
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement.querySelector('.room-host-copy');
+    const count = host?.querySelector('.sr-only');
+    expect(count?.textContent).toContain('1 person');
+    expect(count?.getAttribute('aria-hidden')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.room-participants')).toBeNull();
+
+    fixture.componentRef.setInput('room', sampleRoom);
+    fixture.detectChanges();
+    expect(host?.querySelector('.sr-only')).toBeNull();
+    expect(host?.textContent).toContain('6 people');
   });
 
   it('does not attempt a join or retry while offline, but keeps Return for the current room', () => {

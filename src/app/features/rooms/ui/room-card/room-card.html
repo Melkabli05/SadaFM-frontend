@@ -1,5 +1,6 @@
 @let item = room(); @let state = roomState(); @let unknown = hasUnknownAvailability();
 @let activity = currentActivity();
+@let participants = avatars();
 @let reason = recommendation();
 
 <mat-card
@@ -8,8 +9,6 @@
   role="group"
   [attr.aria-label]="item.title"
   [attr.aria-busy]="state === 'joining'"
-  [class.is-current-room]="isCurrentRoom()"
-  [class.is-availability-unknown]="unknown"
 >
   <div class="room-top">
     <h3 class="room-title" dir="auto">{{ item.title }}</h3>
@@ -43,11 +42,17 @@
 
   <div class="room-status">
     <app-language-chip [code]="item.targetLanguage" tone="neutral" variant="inline" />
-    @if (statusLabel(); as label) {
+    @if (unknown) {
       <span class="room-distinct-status">
-        <mat-icon aria-hidden="true">{{ statusIcon() }}</mat-icon>{{ label }}
+        <mat-icon aria-hidden="true">wifi_off</mat-icon>Live status unknown
       </span>
-    } @else if (reason) {
+    } @else if (activity) {
+      <span class="room-activity" [class]="activity.colorClass">
+        <mat-icon aria-hidden="true">{{ activity.icon }}</mat-icon>
+        <span>{{ activity.label }}</span>
+      </span>
+    }
+    @if (!unknown && !isCurrentRoom() && reason) {
       <span class="room-reason" [attr.data-kind]="reason.kind">{{ reason.label }}</span>
     }
     @if (pinned()) {
@@ -79,17 +84,36 @@
         </button>
         <div class="room-host-copy">
           <strong dir="auto">{{ host.displayName }}</strong>
-          <span>Host · {{ unknown ? 'Last known: ' : '' }}{{ participantsLabel() }}</span>
+          <span>
+            Host
+            @if (unknown || item.participantCount !== 1) {
+              · {{ unknown ? 'Last known: ' : '' }}{{ participantsLabel() }}
+            } @else {
+              <span class="sr-only"> · {{ participantsLabel() }}</span>
+            }
+          </span>
         </div>
       </div>
     } @else {
       <p class="room-count">{{ unknown ? 'Last known: ' : '' }}{{ participantsLabel() }}</p>
     }
+    <app-button
+      class="join-btn"
+      [variant]="actionVariant()"
+      [icon]="actionIcon()"
+      [iconPosition]="state === 'current' ? 'end' : 'start'"
+      [busy]="state === 'joining'"
+      [disabled]="state === 'unknown' && !canRetry()"
+      [ariaLabel]="actionLabel() + ': ' + item.title"
+      (clicked)="onPrimaryAction()"
+    >
+      {{ actionLabel() }}
+    </app-button>
   </div>
 
-  <div class="room-foot">
+  @if (participants.length) {
     <div class="room-participants" role="group" aria-label="Participant preview">
-      @for (avatar of avatars(); track avatar.userId) {
+      @for (avatar of participants; track avatar.userId) {
         <button
           type="button"
           class="room-avatar"
@@ -108,7 +132,7 @@
           />
         </button>
       }
-      @if (avatars().length > 0 && moreCount(); as more) {
+      @if (moreCount(); as more) {
         <app-count-badge
           class="room-avatar-more"
           [count]="more"
@@ -118,25 +142,5 @@
         />
       }
     </div>
-    <div class="room-context">
-      @if (!unknown && activity) {
-        <span class="room-activity" [class]="activity.colorClass">
-          <mat-icon aria-hidden="true">{{ activity.icon }}</mat-icon>
-          <span>{{ activity.label }}</span>
-        </span>
-      }
-    </div>
-
-    <app-button
-      class="join-btn"
-      [variant]="actionVariant()"
-      [icon]="actionIcon()"
-      [busy]="state === 'joining'"
-      [disabled]="state === 'unknown' && !canRetry()"
-      [ariaLabel]="actionLabel() + ': ' + item.title"
-      (clicked)="onPrimaryAction()"
-    >
-      {{ actionLabel() }}
-    </app-button>
-  </div>
+  }
 </mat-card>

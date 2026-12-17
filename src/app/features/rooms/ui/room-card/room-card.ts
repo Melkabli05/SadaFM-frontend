@@ -102,18 +102,6 @@ export class RoomCard {
     return 'join';
   });
 
-  readonly statusLabel = computed(() => {
-    if (this.isCurrentRoom()) return 'In this room';
-    if (this.hasUnknownAvailability()) return 'Live status unknown';
-    return null;
-  });
-
-  readonly statusIcon = computed(() => {
-    if (this.isCurrentRoom()) return 'headphones';
-    if (this.hasUnknownAvailability()) return 'wifi_off';
-    return 'graphic_eq';
-  });
-
   readonly actionLabel = computed(() => {
     switch (this.roomState()) {
       case 'joining':

@@ -1,4 +1,13 @@
-import { DestroyRef, Directive, ElementRef, inject, input, output, signal } from '@angular/core';
+import {
+  DestroyRef,
+  Directive,
+  ElementRef,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
 const REVEAL = 64;
 const COMMIT = 36;
@@ -14,6 +23,7 @@ interface Drag {
   direction: number;
   wasOpen: boolean;
   offset: number;
+  origin: number;
   moving: boolean;
 }
 
@@ -23,7 +33,9 @@ interface Drag {
   host: {
     '[class.is-swipe-reveal-open]': 'open()',
     '[class.is-swipe-reveal-dragging]': 'offset() !== null',
+    '[style.--swipe-reveal-width]': 'revealWidth + "px"',
     '[style.--swipe-reveal-offset]': 'offset() === null ? null : offset() + "px"',
+    '[style.--swipe-reveal-progress]': 'progress()',
     '(pointerdown)': 'start($event)',
     '(pointermove)': 'move($event)',
     '(pointerup)': 'finish($event)',
@@ -38,6 +50,11 @@ export class SwipeReveal {
   readonly swipeRevealDisabled = input(false);
   readonly openChange = output<boolean>();
   readonly offset = signal<number | null>(null);
+  readonly revealWidth = REVEAL;
+  readonly progress = computed(() => {
+    const offset = this.offset();
+    return offset === null ? null : offset / REVEAL;
+  });
 
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private gesture?: Drag;
@@ -78,6 +95,7 @@ export class SwipeReveal {
       direction: view.getComputedStyle(this.element).direction === 'rtl' ? 1 : -1,
       wasOpen,
       offset: wasOpen ? REVEAL : 0,
+      origin: wasOpen ? REVEAL : 0,
       moving: false,
     };
     this.element.ownerDocument.addEventListener('pointerdown', this.watchTouches, true);
@@ -99,10 +117,11 @@ export class SwipeReveal {
         this.cancel(event);
         return;
       }
+      drag.origin = this.visibleOffset(drag.origin);
       drag.moving = true;
       this.element.setPointerCapture?.(event.pointerId);
     }
-    drag.offset = Math.max(0, Math.min(REVEAL, (drag.wasOpen ? REVEAL : 0) + dx));
+    drag.offset = Math.max(0, Math.min(REVEAL, drag.origin + dx));
     this.offset.set(drag.offset);
   }
 
@@ -141,6 +160,17 @@ export class SwipeReveal {
     event.preventDefault();
     event.stopPropagation();
     this.openChange.emit(false);
+  }
+
+  private visibleOffset(fallback: number): number {
+    // Sample once when a swipe begins, so catching a settling row doesn't snap it.
+    const view = this.element.ownerDocument.defaultView;
+    const row = this.element.querySelector('.swipe-reveal-content');
+    if (!row || !view?.DOMMatrixReadOnly) return fallback;
+    const matrix = view.getComputedStyle(row).transform;
+    return matrix.startsWith('matrix')
+      ? Math.abs(new view.DOMMatrixReadOnly(matrix).m41)
+      : fallback;
   }
 
   private readonly watchTouches = (event: PointerEvent): void => {

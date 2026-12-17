@@ -583,6 +583,6 @@ button[mat-icon-button] {
   --swipe-row-radius: var(--r-l);
 }
 
-.chat-swipe:is(.is-swipe-reveal-open, .is-swipe-reveal-dragging) .row:not([aria-current]) {
+.chat-swipe .swipe-reveal-content {
   background: var(--mat-sys-surface);
 }

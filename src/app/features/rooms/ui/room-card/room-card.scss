@@ -1,7 +1,6 @@
 :host {
   display: block;
   min-inline-size: 0;
-  container: room-card / inline-size;
 }
 
 .room-card {
@@ -20,8 +19,6 @@
 .room-people,
 .room-host,
 .room-participants,
-.room-foot,
-.room-context,
 .room-count,
 .room-activity {
   display: flex;
@@ -60,12 +57,12 @@
 .room-people {
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: var(--sp-s) var(--sp-m);
+  gap: var(--sp-xs) var(--sp-s);
 }
 
 .room-host {
-  flex: 1 1 8rem;
-  gap: var(--sp-s);
+  flex: 1 1 7.5rem;
+  gap: var(--sp-xs);
 }
 
 .room-host-copy {
@@ -131,32 +128,9 @@
   --count-badge-bg: var(--mat-sys-surface-container-high);
 }
 
-.room-foot {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: var(--sp-xs);
-}
-
-.room-foot .room-activity {
-  grid-column: 1 / -1;
-  grid-row: 2;
-  justify-self: start;
-}
-
-.room-foot .join-btn {
-  grid-column: 2;
-  grid-row: 1;
-}
-
-.room-context {
-  display: contents;
-  flex: 1 1 auto;
-  flex-wrap: wrap;
-  gap: var(--sp-xs) var(--sp-s);
-}
-
 .room-count {
+  flex: 1 1 7.5rem;
+  overflow-wrap: anywhere;
   gap: var(--sp-xs);
   margin: 0;
   color: var(--mat-sys-on-surface-variant);
@@ -164,8 +138,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.room-status mat-icon,
-.room-count mat-icon {
+.room-distinct-status mat-icon {
   flex-shrink: 0;
   inline-size: 18px;
   block-size: 18px;
@@ -198,20 +171,6 @@
   min-block-size: var(--touch-min);
   max-inline-size: 100%;
   margin-inline-start: auto;
-}
-
-.is-current-room {
-  background: var(--mat-sys-surface-container-high);
-}
-
-.is-availability-unknown .room-status {
-  color: var(--mat-sys-on-surface-variant);
-}
-
-@container room-card (max-width: 22rem) {
-  .room-host {
-    flex-basis: 100%;
-  }
 }
 
 .room-reason,

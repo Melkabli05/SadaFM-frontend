@@ -153,10 +153,14 @@ describe('NotificationInbox', () => {
     expect(remove.disabled).toBe(true);
 
     touch('pointerdown', 210, 80);
-    touch('pointermove', 140, 80);
-    touch('pointercancel', 140, 80);
+    touch('pointermove', 186, 80);
+    fixture.detectChanges();
+    expect(row.style.getPropertyValue('--swipe-reveal-progress')).toBe('0.375');
+    expect(remove.disabled).toBe(true);
+    touch('pointercancel', 186, 80);
     fixture.detectChanges();
     expect(remove.disabled).toBe(true);
+    expect(row.style.getPropertyValue('--swipe-reveal-progress')).toBe('');
 
     touch('pointerdown', 210, 80);
     touch('pointermove', 180, 82);
