@@ -11,8 +11,9 @@
     <section class="connections-list-panel" [attr.aria-label]="pageTitle()">
       @if (!isBlocks()) {
         <app-segmented-control
-          class="connections-tabs segmented-control--compact"
-          [fullWidth]="false"
+          class="connections-tabs"
+          [fullWidth]="true"
+          [slidingIndicator]="true"
           ariaLabel="Connection lists"
           [options]="connectionTabs()"
           [value]="activeList()"

@@ -46,8 +46,9 @@
               (valueChange)="inboxSearch.set($event)"
             />
             <app-segmented-control
-              class="inbox-views segmented-control--compact"
-              [fullWidth]="false"
+              class="inbox-views"
+              [fullWidth]="true"
+              [slidingIndicator]="true"
               [disabled]="!media()?.inboxFilters"
               ariaLabel="Chat views"
               [options]="inboxViews()"
