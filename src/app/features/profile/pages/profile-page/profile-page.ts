@@ -9,7 +9,6 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -69,7 +68,6 @@ function fragmentToSectionId(fragment: string | null): ProfileSectionId | null {
 @Component({
   selector: 'app-profile-page',
   imports: [
-    MatButtonModule,
     MatCardModule,
     MatIconModule,
     MatProgressSpinnerModule,
