@@ -147,19 +147,15 @@
   <mat-card class="golive-card" appearance="filled" aria-labelledby="golive-h">
     <h2 id="golive-h">Go live</h2>
     <p>Open a room and start talking.</p>
-    <button
-      matButton="tonal"
-      class="btn-lg-pill golive-cta"
-      type="button"
-      matTooltip="Start a room"
-      matTooltipPosition="right"
-      [matTooltipDisabled]="!collapsed()"
-      aria-label="Start a room"
-      (click)="closeNotifications.emit(); startRoom.emit()"
+    <app-button
+      variant="tonal"
+      buttonClass="btn-lg-pill golive-cta"
+      icon="add"
+      ariaLabel="Start a room"
+      (clicked)="closeNotifications.emit(); startRoom.emit()"
     >
-      <mat-icon aria-hidden="true">add</mat-icon>
       <span class="golive-cta-label">Start a room</span>
-    </button>
+    </app-button>
   </mat-card>
 }
 
