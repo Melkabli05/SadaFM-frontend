@@ -9,9 +9,9 @@ import {
   output,
   viewChild,
 } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule, type MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { firstValueFrom } from 'rxjs';
 
 export type ChatRoomInviteState =
@@ -19,7 +19,7 @@ export type ChatRoomInviteState =
 
 @Component({
   selector: 'app-chat-room-invite',
-  imports: [MatButtonModule, MatIconModule, MatDialogModule],
+  imports: [AppButton, MatIconModule, MatDialogModule],
   templateUrl: './chat-room-invite.html',
   styleUrl: './chat-room-invite.scss',
 })
@@ -113,6 +113,10 @@ export class ChatRoomInvite {
       }
     });
     inject(DestroyRef).onDestroy(() => this.previewRef?.close());
+  }
+
+  protected closePreview(): void {
+    this.previewRef?.close();
   }
 
   protected requestSend(): void {
