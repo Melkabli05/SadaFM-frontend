@@ -1,3 +1,5 @@
+@use '@angular/material' as mat;
+
 :host {
   display: block;
   min-width: 0;
@@ -177,7 +179,7 @@
   overflow-wrap: anywhere;
 }
 
-.phead-avatar-btns button,
+.phead-avatar-btns app-button,
 .phead-count-btn {
   min-height: var(--touch-min);
 }
@@ -258,6 +260,7 @@
 }
 
 .phead-preview-btn {
+  @include mat.button-overrides((text-label-text-color: var(--mat-sys-on-surface-variant)));
   flex: 0 0 auto;
   min-inline-size: var(--touch-min);
   min-block-size: var(--touch-min);
