@@ -15,6 +15,7 @@ import {
 import {
   ChatsApi,
   type ChatMessage,
+  type ChatCorrection,
   type ChatReplyContext,
   type ChatReaction,
   type ChatReactionEmoji,
@@ -1265,6 +1266,7 @@ export class ChatsStore {
             gif: null,
             voice: null,
             reply: null,
+            correction: null,
             reactions: [],
           },
         ];
@@ -1422,6 +1424,7 @@ export class ChatsStore {
               gif: null,
               voice: null,
               reply: null,
+              correction: null,
               reactions: [],
             },
           ];
@@ -1651,13 +1654,14 @@ export class ChatsStore {
   }
 
   /** Queue a contextual reply without consuming another unsent draft or its reply target. */
-  enqueueTextReply(message: ChatItem, value: string): boolean {
+  enqueueTextReply(message: ChatItem, value: string, correction?: ChatCorrection): boolean {
     const id = this.active();
     const account = this.account();
     const reply = this.replyFor(message);
     const text = value.trim();
     if (!id || !account || !reply || !text || text.length > MESSAGE_MAX_LENGTH) return false;
-    const item = this.queueMessage({ text }, id, account, reply);
+    if (correction && (message.senderId === account || (message.kind ?? 'TEXT') !== 'TEXT')) return false;
+    const item = this.queueMessage({ text, ...(correction ? { correction } : {}) }, id, account, reply);
     if (!item) return false;
     this.deliver(item);
     return true;
@@ -1726,7 +1730,7 @@ export class ChatsStore {
   private queueMessage(
     content: Pick<
       ChatItem,
-      'text' | 'kind' | 'gifProviderId' | 'gif' | 'voice' | 'recording' | 'uploadWaveform'
+      'text' | 'kind' | 'gifProviderId' | 'gif' | 'voice' | 'recording' | 'uploadWaveform' | 'correction'
     >,
     id: string,
     account: string,
@@ -1855,6 +1859,7 @@ export class ChatsStore {
         clientMessageId: item.clientMessageId,
         text: item.text ?? '',
         ...(replyToMessageId ? { replyToMessageId } : {}),
+        ...(item.correction ? { correction: item.correction } : {}),
       }, finish, signal);
     }
   }

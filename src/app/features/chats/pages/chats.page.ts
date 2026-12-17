@@ -1752,7 +1752,7 @@ export class ChatsPage {
   }
 
   private canSuggestCorrection(message: ChatItem): boolean {
-    return this.canSaveVocabulary(message) && !this.offline() &&
+    return this.canSaveVocabulary(message) && !message.correction && !this.offline() &&
       message.senderId !== this.store.accountId() && this.canReplyTo(message);
   }
 
@@ -1940,13 +1940,16 @@ export class ChatsPage {
     if (!account || !message.text || !valid() || this.openedLearningPicker) return;
     const data: ChatLearningData = {
       kind,
-      original: message.text,
+      original: message.correction?.wording ?? message.text,
       valid,
       submit: (phrase, note) => {
         if (!valid()) return 'This message changed. Close and try again.';
         if (kind === 'correct') {
           const target = current();
-          if (!target || !this.store.enqueueTextReply(target, correctionReplyText(phrase, note)))
+          const correction = this.media()?.structuredCorrections === true
+            ? { wording: phrase, ...(note ? { explanation: note } : {}) }
+            : undefined;
+          if (!target || !this.store.enqueueTextReply(target, correctionReplyText(phrase, note), correction))
             return 'Couldn’t queue your suggestion. Try again.';
           this.followOutgoingMessage();
         } else {

@@ -268,6 +268,24 @@ describe('ChatsStore', () => {
     expect(store.replyDraft()?.messageId).toBe(source.id);
   });
 
+  it('retries a typed correction with the identical metadata and client message id', async () => {
+    await connected();
+    const source = store.messages()[0]!;
+    const correction = { wording: 'Hello there', explanation: 'A friendly greeting.' };
+    const text = 'Suggested correction:\nHello there\n\nA friendly greeting.';
+    expect(store.enqueueTextReply({ ...source, senderId: 'me' }, text, correction)).toBe(false);
+    expect(store.enqueueTextReply(source, text, correction)).toBe(true);
+    const command = commands.expectOne('SEND');
+    const payload = command.command.send as DraftPayload;
+    expect(payload).toMatchObject({ text, replyToMessageId: source.id, correction });
+    expect(store.messages().at(-1)?.correction).toEqual(correction);
+    command.flush(null, { status: 429, statusText: 'Too Many Requests' });
+    store.retry(payload.clientMessageId);
+    const repeated = commands.expectOne('SEND');
+    expect(repeated.command.send).toEqual(payload);
+    repeated.flush(null, { status: 400, statusText: 'Bad Request' });
+  });
+
   it('carries the reply target with GIF and voice without touching the text draft', async () => {
     await connected();
     const original = store.messages()[0]!;

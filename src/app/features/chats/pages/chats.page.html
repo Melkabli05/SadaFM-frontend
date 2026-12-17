@@ -613,11 +613,22 @@
                             }
                           </div>
                         } @else {
-                          <div class="bubble">
+                          <div class="bubble" [class.correction-bubble]="msg.correction">
                             <ng-container [ngTemplateOutlet]="quotedMessage" />
-                            <span class="message-text" dir="auto">{{
-                              msg.text || 'Message unavailable'
-                            }}</span>
+                            @if (msg.correction; as correction) {
+                              <div class="correction-label">
+                                <mat-icon aria-hidden="true">spellcheck</mat-icon>
+                                <span>Suggested correction</span>
+                              </div>
+                              <div class="correction-wording" dir="auto">{{ correction.wording }}</div>
+                              @if (correction.explanation) {
+                                <div class="correction-explanation" dir="auto">{{ correction.explanation }}</div>
+                              }
+                            } @else {
+                              <span class="message-text" dir="auto">{{
+                                msg.text || 'Message unavailable'
+                              }}</span>
+                            }
                             @if (showMetadata) {
                               <ng-container [ngTemplateOutlet]="messageTimestamp" />
                             }
