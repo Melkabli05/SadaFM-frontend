@@ -41,18 +41,18 @@ import {
 } from '../data-access/chat-recipient-suggestions';
 
 export type ChatsRecipient = Pick<UserSummaryResponse, 'id' | 'displayName' | 'avatarUrl'>;
-type PickerRecipient = ChatsRecipient & Partial<Pick<UserSummaryResponse, 'username'>>;
+type PickerRecipient = ChatsRecipient & { readonly username?: string | null };
 
 const RECENT_LIMIT = 6;
 
 export function openChatsRecipientPicker(
   dialog: MatDialog,
   breakpoints: BreakpointObserver,
-  recent: readonly ChatsRecipient[] = [],
+  recent: readonly PickerRecipient[] = [],
 ) {
   const compact = breakpoints.isMatched('(max-width: 47.99rem)');
   return dialog
-    .open<ChatsRecipientPicker, readonly ChatsRecipient[], ChatsRecipient>(ChatsRecipientPicker, {
+    .open<ChatsRecipientPicker, readonly PickerRecipient[], ChatsRecipient>(ChatsRecipientPicker, {
       data: recent,
       width: compact ? '100%' : 'min(460px, 92vw)',
       maxWidth: compact ? '100%' : '92vw',
@@ -107,7 +107,7 @@ export class ChatsRecipientPicker {
       : undefined;
   });
   private readonly usersApi = inject(UsersApi);
-  private readonly prepassedRecent = inject<readonly ChatsRecipient[]>(MAT_DIALOG_DATA, {
+  private readonly prepassedRecent = inject<readonly PickerRecipient[]>(MAT_DIALOG_DATA, {
     optional: true,
   });
   private readonly following = inject(ChatRecipientSuggestions);
@@ -122,6 +122,16 @@ export class ChatsRecipientPicker {
       this.following.people(),
       this.recent().map(({ id }) => id),
     ).slice(0, RECIPIENT_FOLLOWING_LIMIT);
+  });
+  protected readonly repeatedNames = computed(() => {
+    const seen = new Set<string>();
+    const repeated = new Set<string>();
+    for (const { displayName } of [...this.recent(), ...this.followed()]) {
+      const key = this.nameKey(displayName);
+      if (seen.has(key)) repeated.add(key);
+      seen.add(key);
+    }
+    return repeated;
   });
   protected readonly loadingSuggestions = computed(() => this.following.loading());
   protected readonly suggestionsFailed = computed(() => Boolean(this.following.error()));
@@ -185,6 +195,10 @@ export class ChatsRecipientPicker {
       seen.add(id);
       return true;
     });
+  }
+
+  protected nameKey(displayName: string): string {
+    return displayName.trim().toLowerCase();
   }
 
   protected retrySuggestions(): void {

@@ -113,14 +113,9 @@
   flex: 0 0 auto;
   align-items: center;
   justify-self: end;
-  gap: var(--sp-xxs);
   min-inline-size: 0;
   /* Compact Following/Follow so identity keeps the width on narrow cards. */
   --app-button-compact-padding-inline: 10px;
-}
-
-.person-more-button {
-  flex: 0 0 auto;
 }
 
 .person-exchange {
@@ -253,10 +248,6 @@
   .person-card {
     padding: var(--sp-s);
     gap: var(--sp-xs);
-  }
-
-  .person-actions {
-    gap: 0;
   }
 
   .person-language-group {

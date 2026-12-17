@@ -55,17 +55,10 @@
   display: grid;
   flex: 0 0 auto;
   place-items: center;
-  padding: var(--sp-xxs);
-  border-radius: var(--r-xs) var(--r-m);
+  padding: var(--sp-xs);
+  border-radius: var(--r-s);
   background: var(--banner-accent);
   color: var(--banner-on-accent);
-}
-
-.banner-mark mat-icon {
-  inline-size: var(--icon-s);
-  block-size: var(--icon-s);
-  font-size: var(--icon-s);
-  line-height: 1;
 }
 
 h2 {

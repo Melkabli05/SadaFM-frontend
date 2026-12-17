@@ -1,7 +1,6 @@
 import { Component, computed, input, output } from "@angular/core";
 import { MatButtonModule } from "@angular/material/button";
 import { MatIconModule } from "@angular/material/icon";
-import { MatMenuModule } from "@angular/material/menu";
 import { RouterLink } from "@angular/router";
 import { DiscoveredUserResponse } from "../../../../core/auth/auth.models";
 import {
@@ -19,7 +18,6 @@ import { UserListItem } from "../../../../shared/ui/user-list-item/user-list-ite
   imports: [
     MatButtonModule,
     MatIconModule,
-    MatMenuModule,
     RouterLink,
     UserAvatar,
     FollowButton,
@@ -43,7 +41,6 @@ export class PersonRow {
     return { chatRecipient: { id, displayName, avatarUrl, nativeLanguage } };
   });
   readonly followToggle = output<DiscoveredUserResponse>();
-  readonly blockUser = output<DiscoveredUserResponse>();
   readonly openProfile = output<DiscoveredUserResponse>();
 
   private readonly partnerLanguages = computed(() => {

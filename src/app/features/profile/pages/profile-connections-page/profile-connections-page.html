@@ -105,10 +105,9 @@
               [openLabel]="
                 isBlocks() ? account.displayName : 'View ' + account.displayName + ' profile'
               "
-              [showBlock]="!isBlocks() && !isSelf(account)"
+              [showMenu]="false"
               (openProfile)="openAccount(account)"
               (actionSelected)="isBlocks() ? unblock(account) : toggleFollowFor(account)"
-              (blockSelected)="block(account)"
             />
           </li>
         } @empty {
@@ -283,6 +282,19 @@
                       ? 'Follow back'
                       : 'Follow'
                 }}
+              </button>
+            }
+            @if (!profileData()?.isYou) {
+              <button
+                matButton="text"
+                type="button"
+                class="member-block-button"
+                [disabled]="store.blockingIds().has(member.id)"
+                [attr.aria-label]="'Block ' + member.displayName"
+                (click)="block(member)"
+              >
+                <mat-icon aria-hidden="true">block</mat-icon>
+                {{ store.blockingIds().has(member.id) ? 'Blocking…' : 'Block' }}
               </button>
             }
           </div>

@@ -93,6 +93,7 @@ describe("PersonRow", () => {
     const followButton = fixture.nativeElement.querySelector(
       "app-follow-button button",
     ) as HTMLButtonElement;
+    expect(fixture.nativeElement.querySelector(".person-more-button")).toBeNull();
     expect(openSpy).toHaveBeenCalledWith({
       ...samplePerson,
       followedByMe: true,
@@ -119,9 +120,13 @@ describe("PersonRow", () => {
     expect(
       fixture.nativeElement.querySelector(".user-actions app-follow-button button"),
     ).toBeTruthy();
+    const openSpy = vi.fn();
+    fixture.componentInstance.openProfile.subscribe(openSpy);
+    fixture.nativeElement.querySelector(".user-identity").click();
+    expect(openSpy).toHaveBeenCalledExactlyOnceWith(samplePerson);
     expect(
       fixture.nativeElement.querySelector(".user-actions .user-more-button"),
-    ).toBeTruthy();
+    ).toBeNull();
   });
   it.each(["card", "row"] as const)("opens a chat directly from the %s layout", (layout) => {
     const fixture = TestBed.createComponent(PersonRow);

@@ -291,7 +291,8 @@ export class ProfileConnectionsPage {
     return account.id === this.identity.userId();
   }
 
-  async block(account: UserSummaryResponse | ConnectionUserResponse): Promise<void> {
+  async block(account: Pick<UserSummaryResponse, 'id' | 'displayName'>): Promise<void> {
+    if (this.isBlocks() || this.profile()?.id !== account.id || account.id === this.identity.userId()) return;
     const blocked = await this.store.block(account.id, account.displayName);
     if (blocked && this.selectedProfileId() === account.id) this.backToList();
   }

@@ -237,6 +237,15 @@ app-profile-connections-page {
   }
 
   .connections-loading,
+  .member-block-button {
+    min-block-size: var(--touch-min);
+    justify-self: start;
+
+    &:not(:disabled) {
+      color: var(--mat-sys-error);
+    }
+  }
+
   .member-detail-loading {
     display: grid;
     place-items: center;

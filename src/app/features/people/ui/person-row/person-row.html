@@ -9,11 +9,10 @@
   [language]="languageSummary()"
   [action]="p.followedByMe ? 'following' : 'follow'"
   [busy]="busy()"
-  [showBlock]="true"
+  [showMenu]="false"
   [openLabel]="'Open quick profile for ' + p.displayName"
   (openProfile)="openProfile.emit(p)"
   (actionSelected)="followToggle.emit(p)"
-  (blockSelected)="blockUser.emit(p)"
 >
   <ng-container userSecondaryAction>
     @if (showMessage()) {
@@ -60,15 +59,6 @@
       [name]="p.displayName"
       (clicked)="followToggle.emit(p)"
     />
-    <button
-      matIconButton
-      type="button"
-      class="person-more-button"
-      [attr.aria-label]="'More options for ' + p.displayName"
-      [matMenuTriggerFor]="personMenu"
-    >
-      <mat-icon aria-hidden="true">more_vert</mat-icon>
-    </button>
   </div>
 
   @if (showMessage()) {
@@ -129,19 +119,6 @@
     </details>
   </div>
   }
-
-  <mat-menu #personMenu="matMenu" class="SadaFM-menu" xPosition="before">
-    <button
-      mat-menu-item
-      class="menu-item-danger"
-      type="button"
-      [disabled]="busy()"
-      (click)="blockUser.emit(p)"
-    >
-      <mat-icon aria-hidden="true">block</mat-icon>
-      <span>Block &#64;{{ p.username }}</span>
-    </button>
-  </mat-menu>
 </div>
 }
 

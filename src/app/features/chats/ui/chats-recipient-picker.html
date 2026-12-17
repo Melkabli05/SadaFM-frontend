@@ -14,10 +14,7 @@
       @if (recent().length) {
         <h3 class="picker-group-title">Recent chats</h3>
         <ng-container
-          *ngTemplateOutlet="
-            recipientList;
-            context: { $implicit: recent(), label: 'Recent chats', recent: true }
-          "
+          *ngTemplateOutlet="recipientList; context: { $implicit: recent(), label: 'Recent chats' }"
         />
       }
       @if (followed().length) {
@@ -68,15 +65,15 @@
       <ng-container
         *ngTemplateOutlet="
           recipientList;
-          context: { $implicit: recipients(), label: 'People found' }
+          context: { $implicit: recipients(), label: 'People found', showUsername: true }
         "
       />
     }
   </div>
 </mat-dialog-content>
 
-<ng-template #recipientList let-people let-label="label" let-recent="recent">
-  <ul class="recipient-list" [class.recipient-list--recent]="recent" [attr.aria-label]="label">
+<ng-template #recipientList let-people let-label="label" let-showUsername="showUsername">
+  <ul class="recipient-list" [attr.aria-label]="label">
     @for (person of people; track person.id) {
       <li>
         <button
@@ -90,7 +87,10 @@
             <app-user-avatar [src]="person.avatarUrl" [name]="person.displayName" size="md" />
             <span class="recipient-label">
               <strong dir="auto">{{ person.displayName }}</strong>
-              @if (person.username) {
+              @if (
+                person.username &&
+                (showUsername || repeatedNames().has(nameKey(person.displayName)))
+              ) {
                 <span dir="auto">{{ person.username }}</span>
               }
             </span>

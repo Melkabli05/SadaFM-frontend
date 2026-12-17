@@ -28,7 +28,7 @@ describe('ChatsRecipientPicker', () => {
         {
           provide: MAT_DIALOG_DATA,
           useValue: [
-            { id: 'recent', displayName: 'Recent' },
+            { id: 'recent', displayName: 'Recent', username: 'recent-contact' },
             { id: 'me', displayName: 'Me' },
             { id: 'blocked', displayName: 'Blocked' },
             { id: 'recent', displayName: 'Duplicate recent' },
@@ -138,16 +138,12 @@ describe('ChatsRecipientPicker', () => {
     });
 
     const host = fixture.nativeElement as HTMLElement;
-    expect(
-      host
-        .querySelector('ul[aria-label="Recent chats"]')
-        ?.classList.contains('recipient-list--recent'),
-    ).toBe(true);
-    expect(
-      host
-        .querySelector('ul[aria-label="People you follow"]')
-        ?.classList.contains('recipient-list--recent'),
-    ).toBe(false);
+    const groups = [...host.querySelectorAll('.picker-results ul')];
+    expect(groups.map((group) => group.getAttribute('aria-label'))).toEqual([
+      'Recent chats',
+      'People you follow',
+    ]);
+    expect(groups.every((group) => group.matches('.recipient-list'))).toBe(true);
     expect([...host.querySelectorAll('h3')].map((heading) => heading.textContent?.trim())).toEqual([
       'Recent chats',
       'People you follow',
@@ -167,6 +163,26 @@ describe('ChatsRecipientPicker', () => {
       displayName: 'Other',
       avatarUrl: undefined,
     });
+    http.verify();
+  });
+
+  it('shows handles only when they help distinguish suggested people', async () => {
+    const fixture = TestBed.createComponent(ChatsRecipientPicker);
+    const http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    TestBed.tick();
+    http
+      .expectOne((request) => request.url === '/api/v1/users/me/following')
+      .flush({
+        content: [
+          { id: 'other-recent', displayName: 'RECENT', username: 'other-contact' },
+          { id: 'unique', displayName: 'Unique', username: 'unique-contact' },
+        ],
+      });
+    await fixture.whenStable();
+    expect(fixture.nativeElement.textContent).toContain('recent-contact');
+    expect(fixture.nativeElement.textContent).toContain('other-contact');
+    expect(fixture.nativeElement.textContent).not.toContain('unique-contact');
     http.verify();
   });
 
@@ -274,6 +290,10 @@ describe('ChatsRecipientPicker', () => {
         '.recipient-row',
       );
       expect(results.length).toBe(1);
+      expect(results[0]?.textContent).toContain('jamil');
+      expect(fixture.nativeElement.querySelector('[aria-label="Recent chats"]')).toBeNull();
+      expect(fixture.nativeElement.querySelector('[aria-label="People you follow"]')).toBeNull();
+      expect(fixture.nativeElement.querySelector('[aria-label="People found"]')).toBeTruthy();
       input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
       expect(document.activeElement).toBe(results[0]);
       results.item(0).click();
