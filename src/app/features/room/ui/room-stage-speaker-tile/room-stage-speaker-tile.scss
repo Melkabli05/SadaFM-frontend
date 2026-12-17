@@ -240,7 +240,10 @@
 }
 
 .speaker-role-tag.is-host {
-  color: var(--positive-ink);
+  padding-inline: var(--sp-xs);
+  border-radius: var(--r-full);
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
 }
 
 .speaker-role-tag.is-micro-mic {

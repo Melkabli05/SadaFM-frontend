@@ -166,7 +166,7 @@ export class RoomStageSpeakerTile {
   readonly roleLabel = computed(() => {
     const sp = this.speaker();
     if (sp.reconnecting) return 'Reconnecting…';
-    if (sp.role === 'host') return sp.isYou ? 'You · Host' : 'Host';
+    if (sp.role === 'host') return 'Host';
     if (sp.seatMode === 'MICRO_MIC') {
       const intentText = this.microMicIntent() ? microMicIntentLabel(this.microMicIntent()) : '';
       if (intentText) {

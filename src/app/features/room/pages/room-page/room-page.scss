@@ -109,8 +109,31 @@
   margin: 0 var(--sp-s) var(--sp-s);
   padding: 8px 12px;
   border: 0;
-  border-radius: 16px;
-  background: var(--mat-sys-surface-container);
+  border-radius: var(--r-l);
+  background: color-mix(in srgb, var(--mat-sys-secondary-container) 24%, var(--mat-sys-surface-container-low));
+}
+
+.room-waiting-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-xs);
+  min-inline-size: 0;
+}
+
+.room-waiting-mark {
+  display: grid;
+  flex: 0 0 28px;
+  block-size: 28px;
+  place-items: center;
+  border-radius: 12px 12px 12px 5px;
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+
+  mat-icon {
+    inline-size: 16px;
+    block-size: 16px;
+    font-size: 16px;
+  }
 }
 
 .room-waiting-card h2 {
@@ -125,6 +148,16 @@
   flex-wrap: wrap;
   gap: var(--sp-xs);
   justify-content: flex-end;
+}
+
+@media (max-width: 22rem) {
+  .room-waiting-card {
+    gap: var(--sp-2xs, 4px);
+  }
+
+  .room-waiting-mark {
+    display: none;
+  }
 }
 
 .room-top-col {

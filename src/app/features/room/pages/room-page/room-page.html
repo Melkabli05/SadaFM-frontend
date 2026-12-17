@@ -150,9 +150,12 @@
             appearance="filled"
             aria-labelledby="roomWaitingTitle"
           >
-            <h2 id="roomWaitingTitle">
-              {{ facade.isHost() ? 'Your room is ready' : "You're the first one here" }}
-            </h2>
+            <div class="room-waiting-heading">
+              <span class="room-waiting-mark" aria-hidden="true"><mat-icon>person_add</mat-icon></span>
+              <h2 id="roomWaitingTitle">
+                {{ facade.isHost() ? 'Room is open' : "You're here first" }}
+              </h2>
+            </div>
             <div class="room-waiting-actions">
               <app-button
                 variant="text"

@@ -141,12 +141,10 @@
 
 .disc-head h2 {
   margin: 0;
-  font-size: 0.8125rem;
-  line-height: 1.25rem;
-  font-weight: 540;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
+  font-size: var(--mat-sys-title-small-size);
+  line-height: var(--mat-sys-title-small-line-height);
+  font-weight: var(--type-title-emphasized);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .disc-head-actions {
