@@ -101,65 +101,6 @@
   margin: 6px 10px;
 }
 
-.room-waiting-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--sp-s);
-  margin: 0 var(--sp-s) var(--sp-s);
-  padding: 8px 12px;
-  border: 0;
-  border-radius: var(--r-l);
-  background: color-mix(in srgb, var(--mat-sys-secondary-container) 24%, var(--mat-sys-surface-container-low));
-}
-
-.room-waiting-heading {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-xs);
-  min-inline-size: 0;
-}
-
-.room-waiting-mark {
-  display: grid;
-  flex: 0 0 28px;
-  block-size: 28px;
-  place-items: center;
-  border-radius: 12px 12px 12px 5px;
-  background: var(--mat-sys-secondary-container);
-  color: var(--mat-sys-on-secondary-container);
-
-  mat-icon {
-    inline-size: 16px;
-    block-size: 16px;
-    font-size: 16px;
-  }
-}
-
-.room-waiting-card h2 {
-  margin: 0;
-  font-size: var(--mat-sys-body-medium-size);
-  font-weight: var(--type-title-emphasized);
-  line-height: 1.25;
-}
-
-.room-waiting-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-xs);
-  justify-content: flex-end;
-}
-
-@media (max-width: 22rem) {
-  .room-waiting-card {
-    gap: var(--sp-2xs, 4px);
-  }
-
-  .room-waiting-mark {
-    display: none;
-  }
-}
-
 .room-top-col {
   flex: 0 0 auto;
   display: flex;
@@ -226,8 +167,16 @@
     flex: 0 0 clamp(6.75rem, 18dvh, 9rem);
   }
 
-  .view-room.is-keyboard-open .room-chat-col {
-    flex-basis: min(var(--room-preview-min-block), 52%);
+  .view-room.is-keyboard-open {
+    .room-top-col {
+      max-block-size: 25%;
+    }
+
+    .room-chat-col {
+      flex: 1 1 0%;
+      // Reuse the shared composer's short-viewport sizing; longer drafts scroll.
+      container: chat-workspace / size;
+    }
   }
 }
 
@@ -292,13 +241,6 @@
   }
 }
 
-@media (max-width: 47.99rem) {
-  .room-waiting-card {
-    margin-bottom: 8px;
-    padding: 6px 8px;
-  }
-}
-
 @media (min-width: 64.0625rem) {
   .room-layout {
     grid-template-columns: minmax(0, 1fr) clamp(356px, 28vw, 420px);
@@ -352,6 +294,10 @@
     padding: 0;
     gap: 0;
     scrollbar-width: thin;
+  }
+
+  .view-room.is-keyboard-open .room-top-col {
+    max-block-size: none;
   }
 
   .room-chat-col {

@@ -42,6 +42,29 @@ describe('RoomDiscussion', () => {
     expect(fixture.nativeElement.querySelector('.chat-starter-btn')).not.toBeNull();
   });
 
+  it('adds a keyboard scroll stop only for populated chat and names the topic action by state', () => {
+    const fixture = TestBed.createComponent(RoomDiscussion);
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.componentRef.setInput('chatError', false);
+    fixture.componentRef.setInput('messages', []);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const history = root.querySelector('#discScroll');
+    const topic = root.querySelector('button[aria-controls="roomDiscussionTopic"]');
+    expect(history?.getAttribute('tabindex')).toBeNull();
+    expect(topic?.getAttribute('aria-label')).toBe('Pin chat topic');
+    expect(root.querySelector('#roomDiscussionTopic')).not.toBeNull();
+
+    fixture.componentRef.setInput('messages', sampleMessages);
+    fixture.componentRef.setInput('pinnedTopic', 'Travel');
+    fixture.detectChanges();
+
+    expect(history?.getAttribute('tabindex')).toBe('0');
+    expect(history?.getAttribute('aria-label')).toBe('Chat history');
+    expect(topic?.getAttribute('aria-label')).toBe('Edit pinned topic');
+  });
+
   it('should render messages and emit sendMessage on non-empty submit', () => {
     const fixture = TestBed.createComponent(RoomDiscussion);
     fixture.componentRef.setInput('messages', sampleMessages);

@@ -16,7 +16,6 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatBottomSheet, type MatBottomSheetRef } from '@angular/material/bottom-sheet';
-import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
@@ -57,7 +56,6 @@ import {
   selector: 'app-room-page',
   providers: [RoomDialogController, StageInviteDialogController, RoomInviteSuggestions],
   imports: [
-    AppButton,
     MatButtonModule,
     MatCardModule,
     MatIconModule,
@@ -88,6 +86,7 @@ export class RoomPage {
   private inviteSheet?: MatBottomSheetRef<RoomInviteDialog>;
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   private readonly roomStageRef = viewChild<RoomStage>('roomStage');
   private readonly discussion = viewChild(RoomDiscussion);
@@ -96,7 +95,9 @@ export class RoomPage {
     read: ElementRef,
   });
 
-  readonly keyboardOffset = signal(0);
+  private readonly keyboardViewport = signal({ open: false, offset: 0 });
+  readonly keyboardOpen = computed(() => this.keyboardViewport().open);
+  readonly keyboardOffset = computed(() => this.keyboardViewport().offset);
   readonly engagementCardsCollapsed = signal(false);
   readonly mobilePeekFocus = signal<'activity' | 'poll'>('activity');
   readonly activeTurnSpeakerId = signal<string | null>(null);
@@ -109,7 +110,7 @@ export class RoomPage {
   );
   readonly activeActivityMode = computed(() => this.facade.engagement()?.activity?.type ?? null);
   readonly compactMobileStage = computed(
-    () => this.isCompactMobile() && (this.keyboardOffset() > 0 || this.hasExpandedActivity()),
+    () => this.isCompactMobile() && (this.keyboardOpen() || this.hasExpandedActivity()),
   );
   readonly storyComposerRoundKey = computed(() => {
     const activity = this.facade.engagement()?.activity;
@@ -143,9 +144,11 @@ export class RoomPage {
   readonly inviteReturnLabel = computed(() => {
     this.id();
     const origin = this.facade.invitationOrigin();
-    return origin?.[0] === '/chats' ? 'Back to chat'
-      : origin?.[0] === '/notifications' ? 'Back to alerts'
-      : 'Back to rooms';
+    return origin?.[0] === '/chats'
+      ? 'Back to chat'
+      : origin?.[0] === '/notifications'
+        ? 'Back to alerts'
+        : 'Back to rooms';
   });
 
   readonly isCurrentUserOnStage = computed(() => {
@@ -246,11 +249,14 @@ export class RoomPage {
     };
 
     if (this.isCompactMobile()) {
-      const sheet = this.bottomSheet.open<RoomInviteDialog, RoomInviteDialogData>(RoomInviteDialog, {
-        ...PEOPLE_PICKER_SHEET,
-        ariaLabel: 'Invite people',
-        data,
-      });
+      const sheet = this.bottomSheet.open<RoomInviteDialog, RoomInviteDialogData>(
+        RoomInviteDialog,
+        {
+          ...PEOPLE_PICKER_SHEET,
+          ariaLabel: 'Invite people',
+          data,
+        },
+      );
       this.inviteSheet = sheet;
       sheet.afterDismissed().subscribe(() => {
         if (this.inviteSheet === sheet) this.inviteSheet = undefined;
@@ -379,7 +385,7 @@ export class RoomPage {
       const panel = this.engagementPanel();
       panel?.selectMobileCard(live);
       panel?.expandCards();
-      if (this.keyboardOffset() > 0 && typeof document !== 'undefined') {
+      if (this.keyboardOpen() && typeof document !== 'undefined') {
         const active = document.activeElement;
         if (active instanceof HTMLElement) active.blur();
       }
@@ -461,32 +467,53 @@ export class RoomPage {
   private bindVisualViewportKeyboard(): void {
     if (typeof window === 'undefined' || !window.visualViewport) return;
     const vv = window.visualViewport;
-    const updateOffset = () => {
-      // Keyboard height = how much the visual viewport shrank. Do NOT subtract
-      // vv.offsetTop: on iOS Safari the browser pans the visual viewport down by
-      // roughly the keyboard height to keep the focused input visible, so
-      // subtracting offsetTop cancels the keyboard out and the offset stays 0 —
-      // that is what left the composer behind the keyboard. This page never
-      // scrolls the document (fixed full-screen layout), so there is no
-      // page-scroll offset to account for.
-      const diff = Math.max(0, window.innerHeight - vv.height);
-      this.keyboardOffset.set(diff > KEYBOARD_OFFSET_THRESHOLD_PX ? Math.round(diff) : 0);
+    let restingHeight = window.innerHeight;
+    let restingWidth = window.innerWidth;
+    let frame = 0;
+
+    const update = () => {
+      const active = document.activeElement;
+      const editing =
+        active !== null &&
+        this.host.nativeElement.contains(active) &&
+        active.matches(
+          'textarea, input:not([type=checkbox]):not([type=radio]), [contenteditable=true]',
+        ) &&
+        !active.matches(':disabled, [readonly], [inputmode=none]');
+
+      // Android can resize the layout viewport itself; Safari can leave it in
+      // place. Only the latter needs padding, but both need the typing layout.
+      if (!editing || restingWidth !== window.innerWidth) {
+        restingHeight = window.innerHeight;
+        restingWidth = window.innerWidth;
+      }
+      const offset = Math.round(window.innerHeight - vv.height);
+      const open =
+        editing &&
+        Math.abs(vv.scale - 1) < 0.02 &&
+        restingHeight - vv.height > KEYBOARD_OFFSET_THRESHOLD_PX;
+      const padding = open && offset > KEYBOARD_OFFSET_THRESHOLD_PX ? offset : 0;
+      const current = this.keyboardViewport();
+      if (current.open !== open || current.offset !== padding) {
+        this.keyboardViewport.set({ open, offset: padding });
+      }
     };
-    const updateSoon = () => {
-      // The keyboard animates in/out; recompute on the next frame too, so the
-      // offset tracks the animation even if a resize event is missed.
-      updateOffset();
-      requestAnimationFrame(updateOffset);
+
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(update);
     };
-    vv.addEventListener('resize', updateOffset);
-    vv.addEventListener('scroll', updateOffset);
-    window.addEventListener('focusin', updateSoon);
-    window.addEventListener('focusout', updateSoon);
+    update();
+    vv.addEventListener('resize', schedule);
+    window.addEventListener('resize', schedule);
+    window.addEventListener('focusin', schedule);
+    window.addEventListener('focusout', schedule);
     this.destroyRef.onDestroy(() => {
-      vv.removeEventListener('resize', updateOffset);
-      vv.removeEventListener('scroll', updateOffset);
-      window.removeEventListener('focusin', updateSoon);
-      window.removeEventListener('focusout', updateSoon);
+      cancelAnimationFrame(frame);
+      vv.removeEventListener('resize', schedule);
+      window.removeEventListener('resize', schedule);
+      window.removeEventListener('focusin', schedule);
+      window.removeEventListener('focusout', schedule);
     });
   }
 }
