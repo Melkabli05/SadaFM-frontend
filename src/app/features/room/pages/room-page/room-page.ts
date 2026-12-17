@@ -16,6 +16,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatBottomSheet, type MatBottomSheetRef } from '@angular/material/bottom-sheet';
+import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
@@ -56,6 +57,7 @@ import {
   selector: 'app-room-page',
   providers: [RoomDialogController, StageInviteDialogController, RoomInviteSuggestions],
   imports: [
+    AppButton,
     MatButtonModule,
     MatCardModule,
     MatIconModule,

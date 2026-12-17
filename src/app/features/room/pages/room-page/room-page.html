@@ -150,37 +150,22 @@
             appearance="filled"
             aria-labelledby="roomWaitingTitle"
           >
-            <span class="room-waiting-icon" aria-hidden="true"><mat-icon>group_add</mat-icon></span>
-            <div class="room-waiting-copy">
-              <h2 id="roomWaitingTitle">
-                {{
-                  facade.isHost()
-                    ? 'Your room is ready'
-                    : "You're the first one
-            here"
-                }}
-              </h2>
-            </div>
+            <h2 id="roomWaitingTitle">
+              {{ facade.isHost() ? 'Your room is ready' : "You're the first one here" }}
+            </h2>
             <div class="room-waiting-actions">
-              <button
-                matButton="outlined"
-                type="button"
-                id="copyRoomWaitingBtn"
-                (click)="facade.copyRoomLink()"
-              >
-                <mat-icon aria-hidden="true">link</mat-icon>
-                Copy link
-              </button>
-              <button
-                matButton="filled"
-                type="button"
-                id="inviteRoomWaitingBtn"
-                aria-label="Invite people"
-                (click)="openRoomInviteDialog()"
-              >
-                <mat-icon aria-hidden="true">person_add</mat-icon>
-                Invite
-              </button>
+              <app-button
+                variant="text"
+                size="compact"
+                buttonId="copyRoomWaitingBtn"
+                (clicked)="facade.copyRoomLink()"
+              >Copy link</app-button>
+              <app-button
+                size="compact"
+                buttonId="inviteRoomWaitingBtn"
+                ariaLabel="Invite people"
+                (clicked)="openRoomInviteDialog()"
+              >Invite</app-button>
             </div>
           </mat-card>
         }

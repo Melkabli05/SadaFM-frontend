@@ -1,18 +1,15 @@
 <div class="room-controls" role="group" aria-label="Voice room controls">
   <div class="room-controls-group">
     @if (canModerate() || hasLiveActivity()) {
-      <button
-        matButton="tonal"
-        type="button"
+      <app-button
+        variant="tonal"
+        size="compact"
         class="ctrl-activities-btn"
-        id="roomActivitiesBtn"
-        aria-label="Activities"
-        matTooltip="Activities"
-        (click)="openActivities.emit()"
-      >
-        <mat-icon aria-hidden="true">auto_awesome</mat-icon>
-        <span>Activities</span>
-      </button>
+        buttonId="roomActivitiesBtn"
+        icon="sports_esports"
+        ariaLabel="Games"
+        (clicked)="openActivities.emit()"
+      >Games</app-button>
     }
 
     @if (audioFailed()) {
@@ -73,49 +70,27 @@
     }
 
     @if (canUseMic()) {
-      <button
-        matButton="filled"
-        type="button"
+      <app-button
+        [variant]="muted() ? 'tonal' : 'primary'"
+        [lowEmphasis]="muted()"
+        size="compact"
         class="ctrl-mic-btn"
-        id="muteBtn"
-        [class.is-muted]="muted()"
-        [attr.aria-label]="muted() ? 'Muted. Unmute mic' : 'Mic on. Mute mic'"
-        [matTooltip]="micError() || (muted() ? 'Unmute mic' : 'Mute mic')"
-        (click)="toggleMute.emit()"
-      >
-        <mat-icon aria-hidden="true">
-          {{ muted() ? 'mic_off' : 'mic' }}
-        </mat-icon>
-        <span class="ctrl-mic-label" id="muteLabel">
-          {{ muted() ? 'Muted' : 'Mic on' }}
-        </span>
-      </button>
+        buttonId="muteBtn"
+        [icon]="muted() ? 'mic_off' : 'mic'"
+        [ariaLabel]="muted() ? 'Muted. Unmute mic' : 'Mic on. Mute mic'"
+        [tooltip]="micError() || (muted() ? 'Unmute mic' : 'Mute mic')"
+        (clicked)="toggleMute.emit()"
+      ><span id="muteLabel">{{ muted() ? 'Muted' : 'Mic on' }}</span></app-button>
     } @else if (mutedByHost()) {
-      <button
-        matButton="filled"
-        type="button"
-        class="ctrl-mic-btn is-muted is-locked"
-        id="hostMutedBtn"
-        disabled
-        aria-label="Muted by host"
-        matTooltip="Muted by the host"
-      >
-        <mat-icon aria-hidden="true">mic_off</mat-icon>
-        <span class="ctrl-mic-label">Muted by host</span>
-      </button>
+      <app-button variant="tonal" size="compact" class="ctrl-mic-btn"
+        buttonId="hostMutedBtn" icon="mic_off" [disabled]="true"
+        ariaLabel="Muted by host" tooltip="Muted by the host"
+      >Muted by host</app-button>
     } @else if (micLockedByTurn()) {
-      <button
-        matButton="filled"
-        type="button"
-        class="ctrl-mic-btn is-muted is-locked"
-        id="hotSeatMicLockedBtn"
-        disabled
-        aria-label="Mic locked until your turn"
-        matTooltip="Your mic opens when it's your Hot Seat turn"
-      >
-        <mat-icon aria-hidden="true">mic_off</mat-icon>
-        <span class="ctrl-mic-label">Wait your turn</span>
-      </button>
+      <app-button variant="tonal" size="compact" class="ctrl-mic-btn"
+        buttonId="hotSeatMicLockedBtn" icon="mic_off" [disabled]="true"
+        ariaLabel="Mic locked until your turn" tooltip="Your mic opens when it's your Hot Seat turn"
+      >Wait your turn</app-button>
     }
   </div>
 

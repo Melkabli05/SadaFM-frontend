@@ -103,7 +103,7 @@
 
 .room-waiting-card {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--sp-s);
   margin: 0 var(--sp-s) var(--sp-s);
@@ -113,27 +113,7 @@
   background: var(--mat-sys-surface-container);
 }
 
-.room-waiting-icon {
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
-  border-radius: 12px 12px 12px 4px;
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
-}
-
-.room-waiting-icon mat-icon {
-  width: 20px;
-  height: 20px;
-  font-size: 20px;
-}
-
-.room-waiting-copy {
-  min-width: 0;
-}
-
-.room-waiting-copy h2 {
+.room-waiting-card h2 {
   margin: 0;
   font-size: var(--mat-sys-body-medium-size);
   font-weight: var(--type-title-emphasized);
@@ -145,12 +125,6 @@
   flex-wrap: wrap;
   gap: var(--sp-xs);
   justify-content: flex-end;
-}
-
-.room-waiting-actions button {
-  min-height: 48px;
-  border-radius: var(--r-full);
-  white-space: nowrap;
 }
 
 .room-top-col {
@@ -274,17 +248,6 @@
   .room-waiting-card {
     margin-bottom: 8px;
     padding: 6px 8px;
-  }
-}
-
-@media (max-width: 22.49rem) {
-  .room-waiting-card {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-
-  .room-waiting-actions {
-    grid-column: 1 / -1;
-    justify-content: flex-end;
   }
 }
 

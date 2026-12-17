@@ -39,12 +39,21 @@
   justify-content: space-between;
 }
 
+.ctrl-activities-btn,
+.ctrl-mic-btn {
+  --button-height-compact: 40px;
+  --app-button-compact-icon-display: inline-flex;
+  --app-button-compact-padding-inline: 10px;
+  flex: 0 1 auto;
+  min-inline-size: var(--touch-min);
+}
+
 .ctrl-activities-btn {
-  flex: 1 1 0;
-  min-width: 48px;
-  min-height: 48px;
-  white-space: nowrap;
   order: 2;
+}
+
+.ctrl-mic-btn {
+  order: 1;
 }
 
 .ctrl-retry-audio-btn,
@@ -133,57 +142,11 @@
   line-height: 18px !important;
 }
 
-.ctrl-mic-btn {
-  order: 1;
-  flex: 1 1 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  min-height: 48px;
-  min-width: 48px;
-  padding: 0 clamp(12px, 3.2vw, 18px);
-  border: 0;
-  border-radius: var(--r-l);
-  background: var(--primary-btn);
-  color: var(--on-primary-btn);
-  font: inherit;
-  font-size: 0.8125rem;
-  font-weight: 540;
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background-color 0.16s ease,
-    color 0.16s ease,
-    transform 0.14s ease;
-}
-
-.ctrl-mic-btn mat-icon {
-  width: 20px !important;
-  height: 20px !important;
-  font-size: 20px !important;
-  line-height: 20px !important;
-}
-
-.ctrl-mic-btn.is-muted {
-  background: var(--mic-muted-bg);
-  color: var(--mic-muted-ink);
-}
-
-.ctrl-mic-btn.is-locked {
-  opacity: 0.9;
-}
-
-.ctrl-mic-btn:active {
-  transform: scale(0.96);
-}
-
 @media (min-width: 30rem) {
   .ctrl-leave-btn,
   .ctrl-hand-btn,
   .ctrl-retry-audio-btn,
-  .ctrl-join-stage-btn,
-  .ctrl-mic-btn {
+  .ctrl-join-stage-btn {
     font-size: 0.875rem;
   }
 
@@ -197,15 +160,12 @@
 }
 
 @media (max-width: 22.49rem) {
-  .ctrl-activities-btn span,
   .ctrl-retry-audio-btn span,
   .ctrl-join-stage-btn span,
-  .ctrl-hand-btn span,
-  .ctrl-mic-label {
+  .ctrl-hand-btn span {
     display: none;
   }
 
-  .ctrl-activities-btn,
   .ctrl-join-stage-btn {
     flex: 0 0 48px;
     width: 48px;

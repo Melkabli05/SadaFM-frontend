@@ -22,7 +22,11 @@ describe('RoomControls', () => {
     fixture.componentInstance.openActivities.subscribe(openSpy);
     fixture.detectChanges();
 
-    fixture.nativeElement.querySelector('#roomActivitiesBtn').click();
+    const games = fixture.nativeElement.querySelector('#roomActivitiesBtn') as HTMLButtonElement;
+    expect(games.getAttribute('aria-label')).toBe('Games');
+    expect(games.querySelector('mat-icon')?.textContent?.trim()).toBe('sports_esports');
+    expect(games.closest('app-button')?.classList.contains('is-compact')).toBe(true);
+    games.click();
     expect(openSpy).toHaveBeenCalledTimes(1);
 
     fixture.componentRef.setInput('canModerate', false);

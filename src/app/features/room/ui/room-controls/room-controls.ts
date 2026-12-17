@@ -1,4 +1,5 @@
 import { Component, computed, input, output, viewChild } from '@angular/core';
+import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
@@ -12,7 +13,7 @@ import { RoomReactionPicker } from '../room-reaction-picker/room-reaction-picker
 
 @Component({
   selector: 'app-room-controls',
-  imports: [MatButtonModule, MatIconModule, MatMenuModule, MatTooltipModule, RoomReactionPicker],
+  imports: [AppButton, MatButtonModule, MatIconModule, MatMenuModule, MatTooltipModule, RoomReactionPicker],
   templateUrl: './room-controls.html',
   styleUrl: './room-controls.scss',
 })

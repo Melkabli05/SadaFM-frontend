@@ -1,4 +1,5 @@
 import { Component, computed, input, output } from '@angular/core';
+import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
@@ -28,6 +29,7 @@ export interface RoomAudioPillConfig {
 @Component({
   selector: 'app-room-toolbar',
   imports: [
+    AppButton,
     MatButtonModule,
     MatDividerModule,
     MatIconModule,

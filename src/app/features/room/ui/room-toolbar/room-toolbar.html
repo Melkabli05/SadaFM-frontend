@@ -96,18 +96,15 @@
       />
     }
 
-    <button
-      matButton="tonal"
-      class="room-header-invite-btn"
-      id="inviteRoomBtn"
-      type="button"
-      aria-label="Invite people"
-      matTooltip="Invite people"
-      (click)="invitePeople.emit()"
-    >
-      <mat-icon aria-hidden="true">person_add</mat-icon>
-      <span class="room-header-invite-label">Invite</span>
-    </button>
+    <app-button
+      variant="text"
+      buttonId="inviteRoomBtn"
+      icon="person_add"
+      [iconOnly]="true"
+      ariaLabel="Invite people"
+      tooltip="Invite people"
+      (clicked)="invitePeople.emit()"
+    >Invite</app-button>
 
     @if (isHost() || canUseMiniPlayer()) {
       <button

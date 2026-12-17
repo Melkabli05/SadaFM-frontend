@@ -150,16 +150,6 @@
   flex: 0 0 auto;
 }
 
-.room-header-invite-btn {
-  min-height: var(--touch-min);
-  flex: 0 0 auto;
-  border-radius: var(--r-full) !important;
-}
-
-.room-header-invite-label {
-  display: inline;
-}
-
 .room-header-actions .room-header-icon-btn {
   width: var(--touch-min) !important;
   height: var(--touch-min) !important;
@@ -204,18 +194,6 @@
 
   .room-header-actions {
     gap: 4px;
-  }
-}
-
-@media (max-width: 30rem) {
-  .room-header-invite-btn {
-    width: var(--touch-min);
-    min-width: var(--touch-min) !important;
-    padding-inline: 0 !important;
-  }
-
-  .room-header-invite-label {
-    display: none;
   }
 }
 

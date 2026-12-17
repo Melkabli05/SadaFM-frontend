@@ -162,7 +162,7 @@
 
 /* Narrow rows keep the label and drop the icon, as the rows did. */
 @media (max-width: 22rem) {
-  :host(.is-compact) .app-button-icon {
-    display: none;
+  :host(.is-compact:not(.is-icon-only)) .app-button-icon {
+    display: var(--app-button-compact-icon-display, none);
   }
 }
