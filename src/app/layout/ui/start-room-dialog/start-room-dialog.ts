@@ -15,7 +15,6 @@ import {
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { LANGUAGE_CATALOG } from '../../../core/utils/language-codes';
 import { GoogleAnalyticsService } from '../../../core/services/google-analytics';
@@ -58,7 +57,6 @@ export function defaultRoomTitleForLanguage(code: string): string {
     MatDialogModule,
     MatFormFieldModule,
     MatInputModule,
-    MatProgressSpinnerModule,
     AppButton,
     MatButtonModule,
     MatIconModule,
