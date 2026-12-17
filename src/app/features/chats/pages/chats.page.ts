@@ -1693,11 +1693,7 @@ export class ChatsPage {
 
   beginReply(message: ChatItem): void {
     if (!this.selectReply(message)) return;
-    this.doc.defaultView?.requestAnimationFrame(() => {
-      if (!this.destroyRef.destroyed && this.store.replyDraft()?.messageId === message.id) {
-        this.threadComposer()?.focus();
-      }
-    });
+    this.focusTextComposer(() => this.store.replyDraft()?.messageId === message.id);
   }
 
   private selectReply(message: ChatItem): boolean {
@@ -1930,7 +1926,8 @@ export class ChatsPage {
     const actions: MessageStandardAction[] = [];
     if (this.canReplyTo(message)) actions.push('reply');
     if (message.text) actions.push('copy');
-    if (this.canBeginEdit(message)) actions.push('edit');
+    const showEdit = this.canOfferEdit(message);
+    if (showEdit) actions.push('edit');
     if (this.canSuggestCorrection(message)) actions.push('correct');
     if (this.canSaveVocabulary(message)) actions.push('save');
     const showDelete = this.canOfferMutation(message);
@@ -1942,6 +1939,11 @@ export class ChatsPage {
       selectedReaction: this.selectedReaction(message) ?? null,
       actions,
       loading: this.messageActionsLoading(message),
+      editDisabled: showEdit && !deletion?.canEdit,
+      deleteForMeOnly: message.senderId !== this.store.accountId() ||
+        (deletion?.canDeleteForMe === true && deletion.canDeleteForEveryone === false),
+      reconnectToDelete: showDelete && (!this.stream.streamHealthy() || this.offline()) &&
+        (deletion == null || deletion.canDeleteForMe || deletion.canDeleteForEveryone),
       deleteDisabled: showDelete && (
         !this.canRetryMessageDeletion() || !(deletion?.canDeleteForMe || deletion?.canDeleteForEveryone)
       ),
@@ -1991,8 +1993,8 @@ export class ChatsPage {
     const valid = this.scopeForMessage(message);
     if (!valid()) return;
     this.selectedMessageActions.set(message.key);
-    if (event.currentTarget instanceof HTMLElement)
-      event.currentTarget.focus({ preventScroll: true });
+    const origin = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    origin?.focus({ preventScroll: true });
     this.selectMutationTarget(message);
     const currentMessage = () => this.renderedMessages().find(({ key }) => key === message.key);
     const model = computed(() => {
@@ -2007,6 +2009,7 @@ export class ChatsPage {
       MessageActionChoice
     >(MessageActionsSheet, {
       ariaLabel: 'Message actions',
+      restoreFocus: false,
       data: {
         model,
         copy: () => {
@@ -2025,8 +2028,14 @@ export class ChatsPage {
       this.selectedMessageActions.set(null);
       this.heldGifFrame = null;
       const current = currentMessage();
-      if (choice && current && valid() && choice.kind !== 'copy') {
-        void this.applyMessageAction(choice, current, valid);
+      if (valid()) {
+        if (!this.doc.activeElement || this.doc.activeElement === this.doc.body) {
+          if (origin?.isConnected) origin.focus({ preventScroll: true });
+          else if (!this.focusMessageAction(message.id)) this.restoreMessageActionsFocus();
+        }
+        if (choice && current && choice.kind !== 'copy') {
+          void this.applyMessageAction(choice, current, valid);
+        }
       }
       this.mutationTarget.set(null);
     });
@@ -2429,10 +2438,11 @@ export class ChatsPage {
     return this.mutationTarget()?.message === message.id && this.mutationActions.isLoading();
   }
 
-  canBeginEdit(message: ChatItem): boolean {
+  private canOfferEdit(message: ChatItem): boolean {
     const composer = this.threadComposer();
     return (
-      !!this.messageActionsFor(message)?.canEdit && !message.invitation && !message.correction &&
+      this.canOfferMutation(message) && message.senderId === this.store.accountId() &&
+      !message.invitation && !message.correction &&
       this.canSend() &&
       !this.editMessage() &&
       !this.savingEdit() &&
@@ -2446,7 +2456,7 @@ export class ChatsPage {
 
   beginEdit(message: ChatItem): void {
     const value = this.readMessageActions(message);
-    if (!value?.actions || !message.text || !this.canBeginEdit(message)) return;
+    if (!value?.actions.canEdit || !message.text || !this.canOfferEdit(message)) return;
     const expectedEditedAt = value.actions.editedAt ?? null;
     if (expectedEditedAt !== (message.editedAt ?? null)) {
       this.reportNotice.set('This message changed. Open its actions again once it refreshes.');
@@ -2455,11 +2465,33 @@ export class ChatsPage {
     }
     this.reportNotice.set('');
     this.editMessage.set({ target: value.target, text: message.text, expectedEditedAt });
-    this.focusTextComposer();
+    this.focusTextComposer(() => this.editMessage()?.target === value.target, message.text.length);
   }
 
-  private focusTextComposer(): void {
-    afterNextRender(() => this.threadComposer()?.focus(), { injector: this.renderInjector });
+  private focusTextComposer(valid: () => boolean = () => true, caret?: number): void {
+    const account = this.store.accountId();
+    const conversation = this.id();
+    afterNextRender(() => {
+      if (!this.destroyRef.destroyed && account === this.store.accountId() &&
+          conversation === this.id() && valid()) {
+        this.threadComposer()?.focus(caret);
+      }
+    }, { injector: this.renderInjector });
+  }
+
+  private focusMessageAction(messageId?: string | null): boolean {
+    if (!messageId) return false;
+    const log = this.log()?.nativeElement;
+    if (!log) return false;
+    const row = [...log.querySelectorAll<HTMLElement>('[data-message-id]')]
+      .find((candidate) => candidate.dataset['messageId'] === messageId);
+    const trigger = row?.querySelector<HTMLButtonElement>('.media-actions');
+    if (!trigger) return false;
+    const { top, bottom } = trigger.getBoundingClientRect();
+    const viewport = log.getBoundingClientRect();
+    if (bottom <= viewport.top || top >= viewport.bottom) return false;
+    trigger.focus({ preventScroll: true });
+    return true;
   }
 
   changeComposerText(text: string): void {
@@ -2473,14 +2505,16 @@ export class ChatsPage {
   }
 
   dismissComposerContext(): void {
-    if (this.editMessage()) {
+    const edit = this.editMessage();
+    const source = edit?.target.message ?? this.store.replyDraft()?.messageId;
+    if (edit) {
       if (this.savingEdit()) return;
       this.editMessage.set(null);
       this.reportNotice.set('');
-      this.focusTextComposer();
     } else {
       this.store.clearReply();
     }
+    if (!this.focusMessageAction(source)) this.focusTextComposer();
   }
 
   submitComposer(text: string): void {
@@ -2556,13 +2590,20 @@ export class ChatsPage {
       const ref = this.dialog.open<DeleteChatMessageDialog, MessageActionCapabilities, MessageDeleteScope>(
         DeleteChatMessageDialog, {
           data: actions,
-          autoFocus: 'first-heading',
+          autoFocus: 'first-tabbable',
+          restoreFocus: false,
           maxWidth: 'min(28rem, calc(100vw - 2rem))',
         },
       );
       const scope = await firstValueFrom(ref.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)));
-      if (!scope || !this.mutationScopeCurrent(target) ||
-          (scope === 'for-me' ? !actions.canDeleteForMe : !actions.canDeleteForEveryone)) {
+      if (!this.mutationScopeCurrent(target)) {
+        finish();
+        return;
+      }
+      if (this.doc.activeElement === this.doc.body && !this.focusMessageAction(target.message)) {
+        this.restoreMessageActionsFocus();
+      }
+      if (!scope || (scope === 'for-me' ? !actions.canDeleteForMe : !actions.canDeleteForEveryone)) {
         finish();
         return;
       }

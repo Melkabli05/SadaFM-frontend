@@ -11,6 +11,7 @@
   min-block-size: 0;
   max-block-size: none;
   overflow: hidden;
+  padding-inline: var(--dialog-pad);
   padding-block-end: max(var(--sp-s), env(safe-area-inset-bottom));
 }
 

@@ -777,7 +777,7 @@
                               mat-menu-item
                               type="button"
                               [class.menu-item-danger]="actionLabels[action].destructive && !(action === 'delete' && model.deleteDisabled)"
-                              [disabled]="action === 'delete' && model.deleteDisabled === true"
+                              [disabled]="(action === 'delete' && model.deleteDisabled === true) || (action === 'edit' && model.editDisabled === true)"
                               (click)="
                                 chooseDesktopMessageAction(
                                   { kind: action },
@@ -789,11 +789,14 @@
                               <mat-icon aria-hidden="true">{{
                                 actionLabels[action].icon
                               }}</mat-icon>
-                              {{ actionLabels[action].label }}
+                              {{ action === 'delete' && model.deleteForMeOnly ? 'Delete for me' : actionLabels[action].label }}
+                              @if (action === 'delete' && model.reconnectToDelete) {
+                                <small class="message-delete-reconnect">Reconnect to delete</small>
+                              }
                             </button>
                           }
                           @if (model.loading) {
-                            <p role="status" class="message-action-loading">
+                            <p role="status" class="sr-only">
                               Loading message options…
                             </p>
                           }

@@ -5,7 +5,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import type { ChatReactionEmoji, MessageActionCapabilities } from '../../data-access/chats.api';
 
-export type MessageStandardAction = 'reply' | 'copy' | 'correct' | 'save' | 'edit' | 'delete' | 'report';
+export type MessageStandardAction =
+  'reply' | 'copy' | 'correct' | 'save' | 'edit' | 'delete' | 'report';
 
 export type MessageActionChoice =
   | { readonly kind: MessageStandardAction }
@@ -17,6 +18,9 @@ export interface MessageActionModel {
   readonly actions: readonly MessageStandardAction[];
   readonly loading?: boolean;
   readonly deleteDisabled?: boolean;
+  readonly editDisabled?: boolean;
+  readonly deleteForMeOnly?: boolean;
+  readonly reconnectToDelete?: boolean;
 }
 
 export interface MessageActionsSheetData {
@@ -86,18 +90,26 @@ export const MESSAGE_ACTIONS = {
                 type="button"
                 class="action"
                 [class.destructive]="detail.destructive"
-                [disabled]="action === 'delete' && model().deleteDisabled === true"
+                [disabled]="
+                  (action === 'delete' && model().deleteDisabled === true) ||
+                  (action === 'edit' && model().editDisabled === true)
+                "
                 (click)="chooseAction({ kind: action })"
               >
                 <mat-icon aria-hidden="true">{{ detail.icon }}</mat-icon>
-                {{ detail.label }}
+                {{
+                  action === 'delete' && model().deleteForMeOnly ? 'Delete for me' : detail.label
+                }}
+                @if (action === 'delete' && model().reconnectToDelete) {
+                  <small class="delete-reconnect">Reconnect to delete</small>
+                }
               </button>
             </li>
           }
         </ul>
       }
       @if (model().loading) {
-        <p class="feedback" role="status">Checking message options…</p>
+        <p class="sr-only" role="status">Checking message options…</p>
       } @else if (!model().actions.length && !model().reactions.length) {
         <p class="feedback">No actions available.</p>
       }
@@ -189,6 +201,11 @@ export const MESSAGE_ACTIONS = {
       white-space: nowrap;
     }
 
+    .delete-reconnect {
+      display: block;
+      font: var(--mat-sys-body-small);
+    }
+
     .action.destructive:not(:disabled) {
       color: var(--mat-sys-error);
     }
@@ -254,37 +271,47 @@ export class MessageActionsSheet {
   imports: [MatButtonModule, MatDialogModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h2 mat-dialog-title>Delete message?</h2>
-    <mat-dialog-content>
-      @if (actions.canDeleteForMe && actions.canDeleteForEveryone) {
-        <p>Choose where to remove this message.</p>
-      }
-      @if (actions.canDeleteForMe) {
-        <button matButton="tonal" type="button" class="choice" [mat-dialog-close]="'for-me'">
-          <span>Delete for me</span>
-          <small>Remove it from your view only.</small>
-        </button>
-      }
-      @if (actions.canDeleteForEveryone) {
+    @if (actions.canDeleteForMe && !actions.canDeleteForEveryone) {
+      <h2 mat-dialog-title>Delete for me?</h2>
+      <mat-dialog-content>This removes the message from your view only.</mat-dialog-content>
+      <mat-dialog-actions align="end">
+        <button matButton type="button" mat-dialog-close>Cancel</button>
         <button
-          matButton="tonal"
+          matButton="filled"
           type="button"
-          class="choice shared"
-          [mat-dialog-close]="'for-everyone'"
+          class="btn-danger-filled"
+          [mat-dialog-close]="'for-me'"
         >
-          <span>Delete for everyone</span>
-          <small>Remove it from both participants’ views.</small>
+          Delete for me
         </button>
-      }
-    </mat-dialog-content>
-    <mat-dialog-actions align="end">
-      <button matButton type="button" mat-dialog-close>Cancel</button>
-    </mat-dialog-actions>
+      </mat-dialog-actions>
+    } @else {
+      <h2 mat-dialog-title>Delete message?</h2>
+      <mat-dialog-content>
+        @if (actions.canDeleteForMe) {
+          <button matButton="tonal" type="button" class="choice" [mat-dialog-close]="'for-me'">
+            <span>Delete for me</span>
+            <small>Remove it from your view only.</small>
+          </button>
+        }
+        @if (actions.canDeleteForEveryone) {
+          <button
+            matButton="tonal"
+            type="button"
+            class="choice shared"
+            [mat-dialog-close]="'for-everyone'"
+          >
+            <span>Delete for everyone</span>
+            <small>Remove it from both participants’ views.</small>
+          </button>
+        }
+      </mat-dialog-content>
+      <mat-dialog-actions align="end">
+        <button matButton type="button" mat-dialog-close>Cancel</button>
+      </mat-dialog-actions>
+    }
   `,
   styles: `
-    p {
-      margin-block: 0 var(--sp-s);
-    }
     .choice {
       inline-size: 100%;
       min-block-size: var(--touch-min);

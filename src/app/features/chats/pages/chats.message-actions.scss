@@ -59,11 +59,9 @@
   color: var(--selected-ink);
 }
 
-.message-action-loading {
-  padding: var(--sp-xs) var(--sp-m);
-  margin: 0;
-  color: var(--mat-sys-on-surface-variant);
-  font-size: var(--type-size-label);
+.message-delete-reconnect {
+  display: block;
+  font: var(--mat-sys-body-small);
 }
 
 .reaction-chip:active > span {

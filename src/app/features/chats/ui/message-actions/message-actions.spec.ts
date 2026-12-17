@@ -3,7 +3,11 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
-import { MessageActionsSheet, type MessageActionModel } from './message-actions';
+import {
+  DeleteChatMessageDialog,
+  MessageActionsSheet,
+  type MessageActionModel,
+} from './message-actions';
 import { ReportMessagePicker } from './report-message';
 
 const model: MessageActionModel = {
@@ -70,7 +74,9 @@ describe('message action surfaces', () => {
     });
     const fixture = TestBed.createComponent(MessageActionsSheet);
     fixture.detectChanges();
-    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.action')!;
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '.action',
+    )!;
     expect(button.textContent).toContain('Delete');
     expect(button.disabled).toBe(true);
     button.click();
@@ -84,23 +90,91 @@ describe('message action surfaces', () => {
     expect(dismiss).toHaveBeenCalledExactlyOnceWith({ kind: 'delete' });
   });
 
+  it('labels a private deletion and keeps the row while the connection recovers', () => {
+    const current = signal<MessageActionModel>({
+      ...model,
+      actions: ['reply', 'edit', 'delete'],
+      editDisabled: true,
+      deleteDisabled: true,
+      deleteForMeOnly: true,
+      reconnectToDelete: true,
+    });
+    TestBed.configureTestingModule({
+      imports: [MessageActionsSheet],
+      providers: [
+        { provide: MAT_BOTTOM_SHEET_DATA, useValue: { model: current, copy: vi.fn() } },
+        { provide: MatBottomSheetRef, useValue: { dismiss: vi.fn() } },
+      ],
+    });
+    const fixture = TestBed.createComponent(MessageActionsSheet);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const [reply, edit, remove] = host.querySelectorAll<HTMLButtonElement>('.action');
+    expect(remove?.textContent).toContain('Delete for me');
+    expect(remove?.textContent).toContain('Reconnect to delete');
+    expect(edit?.disabled).toBe(true);
+    current.update((value) => ({
+      ...value,
+      editDisabled: false,
+      deleteDisabled: false,
+      reconnectToDelete: false,
+    }));
+    fixture.detectChanges();
+    expect([...host.querySelectorAll('.action')]).toEqual([reply, edit, remove]);
+    expect(remove?.textContent).not.toContain('Reconnect to delete');
+    expect(edit?.disabled).toBe(false);
+    expect(remove?.disabled).toBe(false);
+  });
+
+  it.each([true, false])(
+    'shows the scope chooser only when both scopes are permitted (%s)',
+    (everyone) => {
+      const close = vi.fn();
+      TestBed.configureTestingModule({
+        imports: [DeleteChatMessageDialog],
+        providers: [
+          {
+            provide: MAT_DIALOG_DATA,
+            useValue: { canDeleteForMe: true, canDeleteForEveryone: everyone },
+          },
+          { provide: MatDialogRef, useValue: { close, _closeInteractionType: null } },
+        ],
+      });
+      const fixture = TestBed.createComponent(DeleteChatMessageDialog);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('h2')?.textContent).toBe(
+        everyone ? 'Delete message?' : 'Delete for me?',
+      );
+      expect(host.textContent?.includes('Delete for everyone')).toBe(everyone);
+      expect(host.textContent).toContain('Delete for me');
+    },
+  );
+
   it('offers learning actions as contextual non-destructive actions', () => {
     const dismiss = vi.fn();
     TestBed.configureTestingModule({
       imports: [MessageActionsSheet],
       providers: [
         provideZonelessChangeDetection(),
-        { provide: MAT_BOTTOM_SHEET_DATA, useValue: {
-          model: signal<MessageActionModel>({ ...model, actions: ['correct', 'save'] }), copy: vi.fn(),
-        } },
+        {
+          provide: MAT_BOTTOM_SHEET_DATA,
+          useValue: {
+            model: signal<MessageActionModel>({ ...model, actions: ['correct', 'save'] }),
+            copy: vi.fn(),
+          },
+        },
         { provide: MatBottomSheetRef, useValue: { dismiss } },
       ],
     });
     const fixture = TestBed.createComponent(MessageActionsSheet);
     fixture.detectChanges();
-    const buttons = [...fixture.nativeElement.querySelectorAll('button.action')] as HTMLButtonElement[];
+    const buttons = [
+      ...fixture.nativeElement.querySelectorAll('button.action'),
+    ] as HTMLButtonElement[];
     expect(buttons.map((button) => button.textContent?.trim())).toEqual([
-      expect.stringContaining('Suggest correction'), expect.stringContaining('Save to notebook'),
+      expect.stringContaining('Suggest correction'),
+      expect.stringContaining('Save to notebook'),
     ]);
     expect(buttons.every((button) => !button.classList.contains('destructive'))).toBe(true);
     buttons[0]?.click();
