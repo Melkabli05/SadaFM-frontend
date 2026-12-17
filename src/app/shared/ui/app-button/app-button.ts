@@ -1,13 +1,16 @@
-import { NgClass } from '@angular/common';
+import { NgClass, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MatMenu, MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { RouterLink } from '@angular/router';
 
 export type AppButtonVariant = 'primary' | 'tonal' | 'outlined' | 'text' | 'destructive';
 export type AppButtonSize = 'compact' | 'regular';
 export type AppButtonType = 'button' | 'submit';
 export type AppButtonIconPosition = 'start' | 'end';
+export type AppButtonLinkTarget = '_self' | '_blank' | '_parent' | '_top';
 
 type MatButtonAppearance = 'filled' | 'tonal' | 'outlined' | 'text';
 
@@ -34,20 +37,22 @@ type MatButtonAppearance = 'filled' | 'tonal' | 'outlined' | 'text';
  * the 48px touch target. The label is projected; `icon` is a Material
  * icon name rendered before it (or after it with `iconPosition="end"`).
  *
- * This is a button, not a link: anchor actions (`routerLink`), icon-only
- * buttons, menu triggers, chips and toggles stay on their own Material
- * primitives. `buttonId`, `buttonClass` and `ariaPressed` exist so
+ * Supports native buttons and semantic anchor navigation (`href` or `routerLink`),
+ * including icon-only actions with an accessible label. Menu triggers, chips
+ * and selection toggles remain on their own Material primitives.
+ * `buttonId`, `buttonClass` and `ariaPressed` exist so
  * composed actions (FollowButton) and existing ids/classes/specs keep
  * landing on the native button element.
  */
 @Component({
   selector: 'app-button',
-  imports: [NgClass, MatButtonModule, MatIconModule, MatProgressSpinnerModule],
+  imports: [NgClass, NgTemplateOutlet, MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatMenuModule, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[class.is-compact]': "size() === 'compact'",
     '[class.is-regular]': "size() === 'regular'",
     '[class.is-full-width]': 'fullWidth()',
+    '[class.is-icon-only]': 'iconOnly()',
   },
   templateUrl: './app-button.html',
   styleUrl: './app-button.scss',
@@ -56,6 +61,12 @@ export class AppButton {
   readonly variant = input<AppButtonVariant>('primary');
   readonly size = input<AppButtonSize>('regular');
   readonly type = input<AppButtonType>('button');
+  readonly href = input<string | null>(null);
+  readonly routerLink = input<string | unknown[] | null>(null);
+  readonly target = input<AppButtonLinkTarget>('_self');
+  readonly rel = input<string | null>(null);
+  readonly iconOnly = input(false);
+  readonly menu = input<MatMenu | null>(null);
   /** Material icon name; omit for a label-only button. */
   readonly icon = input<string | null>(null);
   readonly iconPosition = input<AppButtonIconPosition>('start');
@@ -74,7 +85,17 @@ export class AppButton {
 
   readonly clicked = output<MouseEvent>();
 
+  readonly isLink = computed(() => this.href() !== null || this.routerLink() !== null);
   readonly isBusy = computed(() => this.loading() || this.busy());
+
+  onLinkClick(event: MouseEvent): void {
+    if (this.isDisabled()) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    this.clicked.emit(event);
+  }
   readonly isDisabled = computed(() => this.disabled() || this.isBusy());
 
   readonly appearance = computed<MatButtonAppearance>(() => {
