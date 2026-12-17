@@ -43,7 +43,10 @@
         role="status"
         [class.is-connected]="audioStatus() === 'connected'"
       >
-        {{ connectionSummary() }}
+        @if (audioStatus() === 'connected') {
+          <span class="banner-room-status-indicator" aria-hidden="true"></span>
+        }
+        <span class="banner-room-status-label">{{ connectionSummary() }}</span>
       </span>
     </div>
     <div class="banner-actions">
