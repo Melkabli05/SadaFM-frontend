@@ -34,30 +34,6 @@
       <mat-icon headerActions aria-hidden="true">group_add</mat-icon>
     </app-section-header>
 
-    @if (invitedPeople().length) {
-      <section class="room-invite-confirmed" aria-labelledby="roomInviteConfirmedTitle">
-        <h4 class="room-invite-list-label" id="roomInviteConfirmedTitle">Invited</h4>
-        <ul class="room-invite-people" aria-labelledby="roomInviteConfirmedTitle">
-          @for (person of invitedPeople(); track person.id) {
-            <li class="room-invite-person">
-              <app-user-list-item
-                [displayName]="person.displayName"
-                [username]="person.username"
-                [avatarUrl]="person.avatarUrl"
-                [fallbackText]="personInitial(person)"
-                [language]="languageLabel(person.nativeLanguage)"
-                [country]="person.countryCode ? countryLabel(person.countryCode) : null"
-                [interactive]="false"
-                [showMenu]="false"
-                action="invited"
-                [actionDisabled]="true"
-              />
-            </li>
-          }
-        </ul>
-      </section>
-    }
-
     <app-search-field
       class="room-invite-search-field"
       label="Search by name or username"
@@ -68,6 +44,30 @@
     <span class="sr-only" role="status">{{ statusAnnouncement() }}</span>
 
     <div class="room-invite-results" aria-live="polite" [attr.aria-busy]="listLoading()">
+      @if (visiblePeople().length) {
+        <ul class="room-invite-people" aria-label="People and invitation status">
+          @for (person of visiblePeople(); track person.id) {
+            <li class="room-invite-person">
+              <app-user-list-item
+                [displayName]="person.displayName"
+                [username]="person.username"
+                [avatarUrl]="person.avatarUrl"
+                [fallbackText]="personInitial(person)"
+                [language]="languageLabel(person.nativeLanguage)"
+                [country]="person.countryCode ? countryLabel(person.countryCode) : null"
+                [relationship]="failureLabel(person.id)"
+                relationshipIcon="error"
+                [interactive]="false"
+                [showMenu]="false"
+                [action]="isInvited(person.id) ? 'invited' : 'invite'"
+                [actionDisabled]="isInvited(person.id)"
+                [busy]="isSending(person.id)"
+                (actionSelected)="invite(person)"
+              />
+            </li>
+          }
+        </ul>
+      }
       @if (queryLength() === 1) {
         <p class="room-invite-state">Enter at least 2 characters to search.</p>
       } @else if (eligibilityError()) {
@@ -99,36 +99,6 @@
               : 'No available people match that search.'
           }}
         </p>
-      } @else {
-        @if (showingSuggestions()) {
-          <p class="room-invite-list-label">Suggested · People you follow</p>
-        }
-        <ul
-          class="room-invite-people"
-          [attr.aria-label]="
-            showingSuggestions() ? 'Suggested people you follow' : 'People matching your search'
-          "
-        >
-          @for (person of visiblePeople(); track person.id) {
-            <li class="room-invite-person">
-              <app-user-list-item
-                [displayName]="person.displayName"
-                [username]="person.username"
-                [avatarUrl]="person.avatarUrl"
-                [fallbackText]="personInitial(person)"
-                [language]="languageLabel(person.nativeLanguage)"
-                [country]="person.countryCode ? countryLabel(person.countryCode) : null"
-                [relationship]="failureLabel(person.id)"
-                relationshipIcon="error"
-                [interactive]="false"
-                [showMenu]="false"
-                action="invite"
-                [busy]="isSending(person.id)"
-                (actionSelected)="invite(person)"
-              />
-            </li>
-          }
-        </ul>
       }
     </div>
   </section>

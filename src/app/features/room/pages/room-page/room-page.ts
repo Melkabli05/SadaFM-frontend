@@ -9,6 +9,7 @@ import {
   ElementRef,
   inject,
   input,
+  linkedSignal,
   signal,
   untracked,
   viewChild,
@@ -20,6 +21,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { map } from 'rxjs';
 import { ToastNotifier } from '../../../../core/services/toast-notifier';
+import type { UserSummaryResponse } from '../../../../core/auth/auth.models';
 import { BackendReaction } from '../../../../shared/models/voice-room.model';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import { KEYBOARD_OFFSET_THRESHOLD_PX } from '../../constants/room.constants';
@@ -71,6 +73,10 @@ import {
 export class RoomPage {
   readonly id = input.required<string>();
   readonly facade = inject(RoomFacade);
+  private readonly roomInviteHistory = linkedSignal({
+    source: () => ({ room: this.id(), account: this.facade.currentUserId() }),
+    computation: () => signal<ReadonlyMap<string, UserSummaryResponse>>(new Map()),
+  });
   private readonly dialogs = inject(RoomDialogController);
   private readonly stageInviteDialogs = inject(StageInviteDialogController);
   private readonly dialog = inject(MatDialog);
@@ -216,6 +222,7 @@ export class RoomPage {
       practiseLang: this.facade.practiseLangLabel(),
       currentUserId: this.facade.currentUserId(),
       excludedUserIds: activeParticipantIds,
+      confirmedInvites: this.roomInviteHistory(),
       onCopyLink: () => this.facade.copyRoomLink(),
       onShareLink: () => this.facade.shareRoomLink(),
     };

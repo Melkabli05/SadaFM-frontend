@@ -1,6 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Component, computed, DestroyRef, debounced, inject, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  debounced,
+  inject,
+  signal,
+  type WritableSignal,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -25,6 +33,8 @@ export interface RoomInviteDialogData {
   readonly currentUserId: string;
   /** Everyone already in the room (speakers, listeners and the inviter). */
   readonly excludedUserIds: ReadonlySet<string>;
+  /** Confirmed sends owned by this room page, not by an individual picker instance. */
+  readonly confirmedInvites: WritableSignal<ReadonlyMap<string, UserSummaryResponse>>;
   readonly onCopyLink: () => void;
   readonly onShareLink: () => void;
 }
@@ -69,8 +79,7 @@ export class RoomInviteDialog {
   readonly data = inject<RoomInviteDialogData>(MAT_DIALOG_DATA);
   readonly query = signal('');
   readonly pendingUserIds = signal<ReadonlySet<string>>(new Set());
-  private readonly confirmedInvites = signal<ReadonlyMap<string, UserSummaryResponse>>(new Map());
-  readonly invitedPeople = computed(() => [...this.confirmedInvites().values()].reverse());
+  private readonly confirmedInvites = this.data.confirmedInvites;
   private readonly refusedUserIds = signal<ReadonlySet<string>>(new Set());
   /** Per-person failure message; the row stays invitable so it can retry. */
   readonly failedInvites = signal<ReadonlyMap<string, string>>(new Map());
@@ -159,13 +168,17 @@ export class RoomInviteDialog {
   });
   readonly eligibilityError = computed(() => !!this.eligibility.error());
   readonly visiblePeople = computed(() => {
-    if (!this.eligibility.hasValue()) return [];
+    const invited = this.confirmedInvites();
+    const pinned = [...invited.values()].reverse();
+    if (this.eligibility.isLoading() || !this.eligibility.hasValue()) return pinned;
     const eligible = new Set(this.eligibility.value());
     const refused = this.refusedUserIds();
-    const invited = this.confirmedInvites();
-    return this.candidates().filter(
-      ({ id }) => eligible.has(id) && !refused.has(id) && !invited.has(id),
-    );
+    return [
+      ...pinned,
+      ...this.candidates().filter(
+        ({ id }) => eligible.has(id) && !refused.has(id) && !invited.has(id),
+      ),
+    ];
   });
   readonly listLoading = computed(
     () =>
@@ -247,6 +260,10 @@ export class RoomInviteDialog {
 
   isSending(userId: string): boolean {
     return this.pendingUserIds().has(userId);
+  }
+
+  isInvited(userId: string): boolean {
+    return this.confirmedInvites().has(userId);
   }
 
   /** Clear per-person failure line, or null when the last attempt did not fail. */

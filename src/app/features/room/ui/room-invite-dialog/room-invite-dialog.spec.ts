@@ -1,8 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
+import type { UserSummaryResponse } from '../../../../core/auth/auth.models';
 import { UsersApi } from '../../../../core/auth/users-api';
 import { ToastNotifier } from '../../../../core/services/toast-notifier';
 import { VoiceRoomApi } from '../../data-access/voice-room-api';
@@ -39,6 +41,7 @@ describe('RoomInviteDialog eligibility', () => {
             practiseLang: 'English',
             currentUserId: 'me',
             excludedUserIds: new Set<string>(),
+            confirmedInvites: signal<ReadonlyMap<string, UserSummaryResponse>>(new Map()),
             onCopyLink: vi.fn(),
             onShareLink: vi.fn(),
           },
@@ -77,26 +80,37 @@ describe('RoomInviteDialog eligibility', () => {
     expect(component.visiblePeople().map(({ id }) => id)).toEqual(['bob']);
   });
 
-  it('keeps the confirmed recipient at the top even when the eligibility refresh excludes them', async () => {
+  it('keeps the confirmed person at the top of the same list after closing and reopening', async () => {
     const { fixture, inviteToRoom, setEligible } = await setup(false);
-    const component = fixture.componentInstance;
-    const person = component.visiblePeople()[0]!;
-    component.invite(person);
+    const person = fixture.componentInstance.visiblePeople()[0]!;
+    fixture.componentInstance.invite(person);
     fixture.detectChanges();
     await fixture.whenStable();
-    const confirmed: HTMLElement = fixture.nativeElement.querySelector('.room-invite-confirmed');
-    expect(confirmed.textContent).toContain('Alice');
-    expect(confirmed.textContent).toContain('Invited');
-    expect(component.visiblePeople()).toEqual([]);
 
-    setEligible(['bob']);
-    component.refreshEligibility();
-    fixture.detectChanges();
-    await fixture.whenStable();
-    expect(component.invitedPeople().map(({ id }) => id)).toEqual(['alice']);
-    expect(component.visiblePeople().map(({ id }) => id)).toEqual(['bob']);
-    component.invite(person);
+    setEligible(['bob']); // The backend excludes room invites already sent.
+    fixture.destroy();
+    const reopened = TestBed.createComponent(RoomInviteDialog);
+    reopened.detectChanges();
+    await reopened.whenStable();
+
+    expect(reopened.componentInstance.visiblePeople().map(({ id }) => id)).toEqual([
+      'alice',
+      'bob',
+    ]);
+    const host: HTMLElement = reopened.nativeElement;
+    expect(host.querySelectorAll('.room-invite-people')).toHaveLength(1);
+    const rows = host.querySelectorAll('.room-invite-person');
+    expect(rows[0]?.textContent).toContain('Alice');
+    expect(rows[0]?.textContent).toContain('Invited');
+    expect(rows[1]?.textContent).toContain('Bob');
+    reopened.componentInstance.invite(person);
     expect(inviteToRoom).toHaveBeenCalledTimes(1);
+
+    setEligible([]);
+    reopened.componentInstance.refreshEligibility();
+    reopened.detectChanges();
+    await reopened.whenStable();
+    expect(reopened.componentInstance.visiblePeople().map(({ id }) => id)).toEqual(['alice']);
   });
 
   it('removes a refused recipient without disclosing their preferences', async () => {

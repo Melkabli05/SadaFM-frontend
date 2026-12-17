@@ -82,7 +82,7 @@ export class UserListItem {
       case 'invite':
         return this.busy() ? 'Sending' : 'Invite';
       case 'invited':
-        return 'Sent';
+        return 'Invited';
       default:
         return 'Follow';
     }
@@ -114,7 +114,7 @@ export class UserListItem {
       case 'invite':
         return `Invite ${this.displayName()} to the room`;
       case 'invited':
-        return `Invite sent to ${this.displayName()}`;
+        return `Invited ${this.displayName()}`;
       default:
         return `Follow ${this.displayName()}`;
     }

@@ -75,9 +75,9 @@ describe('UserListItem', () => {
     const identity = fixture.nativeElement.querySelector('.user-identity');
     expect(identity.tagName).toBe('DIV');
     const button = fixture.nativeElement.querySelector('.user-action-button') as HTMLButtonElement;
-    expect(button.textContent).toContain('Sent');
+    expect(button.textContent).toContain('Invited');
     expect(button.disabled).toBe(true);
-    expect(button.getAttribute('aria-label')).toBe('Invite sent to Marisel V');
+    expect(button.getAttribute('aria-label')).toBe('Invited Marisel V');
     expect(button.hasAttribute('aria-pressed')).toBe(false);
   });
 

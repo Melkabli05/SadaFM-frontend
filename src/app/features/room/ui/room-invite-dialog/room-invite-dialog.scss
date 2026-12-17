@@ -74,18 +74,6 @@
   overflow: auto;
 }
 
-.room-invite-list-label {
-  margin: 0;
-  padding: var(--sp-xs);
-  color: var(--mat-sys-on-surface-variant);
-  font: var(--mat-sys-label-medium);
-}
-
-.room-invite-confirmed {
-  display: grid;
-  gap: var(--sp-xxs);
-}
-
 .room-invite-state {
   margin: 0;
   padding: var(--sp-s) var(--sp-xs);
