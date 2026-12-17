@@ -1,37 +1,27 @@
 <div class="room-controls" role="group" aria-label="Voice room controls">
   <div class="room-controls-group">
-    @if (canModerate() || hasLiveActivity()) {
+    @if (canUseMic()) {
       <app-button
-        variant="tonal"
+        [variant]="muted() ? 'tonal' : 'primary'"
         size="compact"
-        class="ctrl-activities-btn"
-        buttonId="roomActivitiesBtn"
-        icon="sports_esports"
-        ariaLabel="Games"
-        (clicked)="openActivities.emit()"
-      >Games</app-button>
+        class="ctrl-mic-btn ctrl-mic-toggle"
+        buttonId="muteBtn"
+        [icon]="muted() ? 'mic_off' : 'mic'"
+        [ariaLabel]="muted() ? 'Muted. Unmute mic' : 'Mic on. Mute mic'"
+        [tooltip]="micError() || (muted() ? 'Unmute mic' : 'Mute mic')"
+        (clicked)="toggleMute.emit()"
+      ><span id="muteLabel">{{ muted() ? 'Muted' : 'Mic on' }}</span></app-button>
+    } @else if (mutedByHost()) {
+      <app-button variant="tonal" size="compact" class="ctrl-mic-btn"
+        buttonId="hostMutedBtn" icon="mic_off" [disabled]="true"
+        ariaLabel="Muted by host" tooltip="Muted by the host"
+      >Muted by host</app-button>
+    } @else if (micLockedByTurn()) {
+      <app-button variant="tonal" size="compact" class="ctrl-mic-btn"
+        buttonId="hotSeatMicLockedBtn" icon="mic_off" [disabled]="true"
+        ariaLabel="Mic locked until your turn" tooltip="Your mic opens when it's your Hot Seat turn"
+      >Wait your turn</app-button>
     }
-
-    @if (audioFailed()) {
-      <button
-        matButton="tonal"
-        type="button"
-        class="ctrl-retry-audio-btn"
-        id="retryAudioBtn"
-        [attr.aria-label]="reconnectingAudio() ? 'Reconnecting audio' : 'Retry audio'"
-        [matTooltip]="reconnectingAudio() ? 'Reconnecting audio' : 'Retry audio'"
-        [disabled]="reconnectingAudio()"
-        (click)="reconnectAudio.emit()"
-      >
-        <mat-icon aria-hidden="true">refresh</mat-icon>
-        <span>{{ reconnectingAudio() ? 'Reconnecting…' : 'Retry audio' }}</span>
-      </button>
-    }
-
-    <app-room-reaction-picker
-      variant="control"
-      (reactionPicked)="reactionPicked.emit($event.code)"
-    />
 
     @if (canClaimStageSeat()) {
       <button
@@ -69,29 +59,38 @@
       </button>
     }
 
-    @if (canUseMic()) {
+    @if (canModerate() || hasLiveActivity()) {
       <app-button
-        [variant]="muted() ? 'tonal' : 'primary'"
-        [lowEmphasis]="muted()"
+        variant="tonal"
         size="compact"
-        class="ctrl-mic-btn"
-        buttonId="muteBtn"
-        [icon]="muted() ? 'mic_off' : 'mic'"
-        [ariaLabel]="muted() ? 'Muted. Unmute mic' : 'Mic on. Mute mic'"
-        [tooltip]="micError() || (muted() ? 'Unmute mic' : 'Mute mic')"
-        (clicked)="toggleMute.emit()"
-      ><span id="muteLabel">{{ muted() ? 'Muted' : 'Mic on' }}</span></app-button>
-    } @else if (mutedByHost()) {
-      <app-button variant="tonal" size="compact" class="ctrl-mic-btn"
-        buttonId="hostMutedBtn" icon="mic_off" [disabled]="true"
-        ariaLabel="Muted by host" tooltip="Muted by the host"
-      >Muted by host</app-button>
-    } @else if (micLockedByTurn()) {
-      <app-button variant="tonal" size="compact" class="ctrl-mic-btn"
-        buttonId="hotSeatMicLockedBtn" icon="mic_off" [disabled]="true"
-        ariaLabel="Mic locked until your turn" tooltip="Your mic opens when it's your Hot Seat turn"
-      >Wait your turn</app-button>
+        class="ctrl-activities-btn"
+        buttonId="roomActivitiesBtn"
+        icon="sports_esports"
+        ariaLabel="Games"
+        (clicked)="openActivities.emit()"
+      >Games</app-button>
     }
+
+    @if (audioFailed()) {
+      <button
+        matButton="tonal"
+        type="button"
+        class="ctrl-retry-audio-btn"
+        id="retryAudioBtn"
+        [attr.aria-label]="reconnectingAudio() ? 'Reconnecting audio' : 'Retry audio'"
+        [matTooltip]="reconnectingAudio() ? 'Reconnecting audio' : 'Retry audio'"
+        [disabled]="reconnectingAudio()"
+        (click)="reconnectAudio.emit()"
+      >
+        <mat-icon aria-hidden="true">refresh</mat-icon>
+        <span>{{ reconnectingAudio() ? 'Reconnecting…' : 'Retry audio' }}</span>
+      </button>
+    }
+
+    <app-room-reaction-picker
+      variant="control"
+      (reactionPicked)="reactionPicked.emit($event.code)"
+    />
   </div>
 
   @if (isHost() ? canLeaveQuietly() : canLeaveStage() || canLeaveQuietly()) {

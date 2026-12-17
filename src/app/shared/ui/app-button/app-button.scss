@@ -107,9 +107,9 @@
 .app-button.is-tonal {
   @include mat.button-overrides(
     (
-      tonal-container-color: var(--mat-sys-primary-container),
-      tonal-label-text-color: var(--mat-sys-on-primary-container),
-      tonal-state-layer-color: var(--mat-sys-on-primary-container),
+      tonal-container-color: var(--app-button-tonal-bg, var(--mat-sys-primary-container)),
+      tonal-label-text-color: var(--app-button-tonal-ink, var(--mat-sys-on-primary-container)),
+      tonal-state-layer-color: var(--app-button-tonal-ink, var(--mat-sys-on-primary-container)),
       tonal-container-shape: var(--app-button-shape, var(--r-full)),
     )
   );

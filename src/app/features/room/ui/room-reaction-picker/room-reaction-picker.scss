@@ -8,7 +8,8 @@
   align-items: center;
   justify-content: center;
   flex: 0 0 48px;
-  order: 3;
+  order: var(--room-reaction-control-order, 3);
+  margin-inline-start: var(--room-reaction-control-margin-start, 0);
 }
 
 .ctrl-react-shell .ctrl-action-btn {

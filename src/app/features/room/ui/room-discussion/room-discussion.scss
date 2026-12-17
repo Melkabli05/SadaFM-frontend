@@ -239,6 +239,13 @@
   background: var(--mat-sys-surface);
 }
 
+@media (max-width: 47.99rem) {
+  .disc-footer {
+    padding: var(--sp-s) var(--room-bottom-inset, 10px) var(--sp-xxs);
+    background: var(--room-bottom-surface, var(--mat-sys-surface));
+  }
+}
+
 .new-msgs-wrap {
   position: absolute;
   inset-inline: 0;

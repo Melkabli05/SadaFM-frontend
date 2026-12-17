@@ -39,6 +39,28 @@ describe('RoomControls', () => {
     expect(openSpy).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps the mic button in place and exposes each mic state', () => {
+    const fixture = TestBed.createComponent(RoomControls);
+    fixture.componentRef.setInput('canUseMic', true);
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.componentRef.setInput('muted', true);
+    fixture.componentRef.setInput('handRaised', false);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const mic = root.querySelector<HTMLButtonElement>('#muteBtn');
+    const games = root.querySelector<HTMLButtonElement>('#roomActivitiesBtn');
+    expect(mic?.getAttribute('aria-label')).toBe('Muted. Unmute mic');
+    expect(mic?.classList.contains('is-tonal')).toBe(true);
+    expect(mic!.compareDocumentPosition(games!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    fixture.componentRef.setInput('muted', false);
+    fixture.detectChanges();
+    expect(root.querySelector('#muteBtn')).toBe(mic);
+    expect(mic?.getAttribute('aria-label')).toBe('Mic on. Mute mic');
+    expect(mic?.classList.contains('is-primary')).toBe(true);
+  });
+
   it('should emit toggleMute when on stage and toggleHand when audience can raise hand', () => {
     const fixture = TestBed.createComponent(RoomControls);
     fixture.componentRef.setInput('muted', false);
@@ -219,7 +241,7 @@ describe('RoomControls', () => {
     const leaveBtn = fixture.nativeElement.querySelector(
       '#leaveRoomBtn',
     ) as HTMLButtonElement | null;
-    expect(leaveBtn?.textContent).toContain('Leave');
+    expect(leaveBtn?.getAttribute('aria-label')).toBe('Leave room');
     leaveBtn?.click();
     expect(leaveSpy).toHaveBeenCalledTimes(1);
   });
