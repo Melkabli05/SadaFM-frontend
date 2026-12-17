@@ -1,4 +1,5 @@
 import { NgClass, NgTemplateOutlet } from '@angular/common';
+import { A11yModule } from '@angular/cdk/a11y';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -47,7 +48,7 @@ type MatButtonAppearance = 'filled' | 'tonal' | 'outlined' | 'text';
  */
 @Component({
   selector: 'app-button',
-  imports: [NgClass, NgTemplateOutlet, MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatMenuModule, MatTooltipModule, RouterLink],
+  imports: [A11yModule, NgClass, NgTemplateOutlet, MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatMenuModule, MatTooltipModule, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[class.is-compact]': "size() === 'compact'",
@@ -67,6 +68,8 @@ export class AppButton {
   readonly target = input<AppButtonLinkTarget>('_self');
   readonly rel = input<string | null>(null);
   readonly iconOnly = input(false);
+  /** Requests initial keyboard focus when the action is rendered in an overlay. */
+  readonly focusInitial = input(false);
   readonly menu = input<MatMenu | null>(null);
   readonly tooltip = input<string | null>(null);
   readonly tooltipDisabled = input(false);
