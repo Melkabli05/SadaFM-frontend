@@ -35,11 +35,15 @@ import {
   PEOPLE_SEARCH_DEBOUNCE_MS,
 } from '../../people/constants/people.constants';
 
+import {
+  ChatRecipientSuggestions,
+  RECIPIENT_FOLLOWING_LIMIT,
+} from '../data-access/chat-recipient-suggestions';
+
 export type ChatsRecipient = Pick<UserSummaryResponse, 'id' | 'displayName' | 'avatarUrl'>;
 type PickerRecipient = ChatsRecipient & Partial<Pick<UserSummaryResponse, 'username'>>;
 
 const RECENT_LIMIT = 6;
-const FOLLOWING_LIMIT = 12;
 
 export function openChatsRecipientPicker(
   dialog: MatDialog,
@@ -54,7 +58,9 @@ export function openChatsRecipientPicker(
       maxWidth: compact ? '100%' : '92vw',
       maxHeight: compact ? '90dvh' : '82dvh',
       autoFocus: compact ? 'dialog' : 'input[type="search"]',
-      ...(compact ? { panelClass: ['spd-sheet-panel', 'chat-recipient-sheet'], position: { bottom: '0px' } } : {}),
+      ...(compact
+        ? { panelClass: ['spd-sheet-panel', 'chat-recipient-sheet'], position: { bottom: '0px' } }
+        : {}),
     })
     .afterClosed();
 }
@@ -104,29 +110,20 @@ export class ChatsRecipientPicker {
   private readonly prepassedRecent = inject<readonly ChatsRecipient[]>(MAT_DIALOG_DATA, {
     optional: true,
   });
-  private readonly following = this.usersApi.connectionsResource(() => {
-    const userId = this.accountId;
-    return userId && this.sameAccount()
-      ? { userId, list: 'following', page: 0, size: FOLLOWING_LIMIT }
-      : undefined;
-  });
+  private readonly following = inject(ChatRecipientSuggestions);
   protected readonly recent = computed(() =>
     this.sameAccount()
       ? this.visibleRecipients(this.prepassedRecent ?? []).slice(0, RECENT_LIMIT)
       : [],
   );
   protected readonly followed = computed(() => {
-    if (!this.sameAccount() || !this.following.hasValue()) return [];
-    const result = this.following.value();
-    if (!result || !('content' in result)) return [];
+    if (!this.sameAccount()) return [];
     return this.visibleRecipients(
-      [...result.content].sort(
-        (first, second) => Number(second.followsMe) - Number(first.followsMe),
-      ),
+      this.following.people(),
       this.recent().map(({ id }) => id),
-    ).slice(0, FOLLOWING_LIMIT);
+    ).slice(0, RECIPIENT_FOLLOWING_LIMIT);
   });
-  protected readonly loadingSuggestions = computed(() => this.following.isLoading());
+  protected readonly loadingSuggestions = computed(() => this.following.loading());
   protected readonly suggestionsFailed = computed(() => Boolean(this.following.error()));
   private readonly search = this.usersApi.searchResource(this.queryToRequest);
   protected readonly loading = computed(
@@ -141,6 +138,7 @@ export class ChatsRecipientPicker {
   );
 
   constructor() {
+    if (this.accountId && this.sameAccount()) this.following.open(this.accountId);
     effect(() => {
       if (!this.sameAccount()) this.dialogRef.close();
     });
@@ -190,7 +188,7 @@ export class ChatsRecipientPicker {
   }
 
   protected retrySuggestions(): void {
-    this.following.reload();
+    this.following.refresh();
   }
 
   protected retry(): void {

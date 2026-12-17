@@ -68,7 +68,7 @@ const STARTERS: Readonly<Record<string, readonly string[]>> = {
     'What app do you use every day?',
     'How might AI change the way we work?',
     'What do you enjoy about your work or studies?',
-    'Is remote work a good fit for everyone?',
+    'Who is remote work a good fit for?',
     'How do you get around when you travel?',
     'What do you like doing with your friends?',
   ],

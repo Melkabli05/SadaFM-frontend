@@ -118,3 +118,22 @@ app-empty-state {
     scroll-margin-bottom: var(--mobile-tabbar-clearance);
   }
 }
+
+
+.rooms-quiet-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-xs) var(--sp-m);
+  padding: var(--sp-s) var(--sp-xs);
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-medium);
+
+  p {
+    margin: 0;
+  }
+
+  button {
+    min-block-size: var(--touch-min);
+  }
+}

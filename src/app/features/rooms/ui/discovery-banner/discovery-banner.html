@@ -1,19 +1,25 @@
 @let banner = state();
 <mat-card appearance="filled" class="banner-card">
   <div class="banner-copy">
-    <p class="banner-eyebrow">{{ banner.eyebrow }}</p>
+    <p class="banner-eyebrow">
+      <span class="banner-mark" aria-hidden="true"
+        ><mat-icon>{{ banner.icon }}</mat-icon></span
+      >
+      <span>{{ banner.eyebrow }}</span>
+    </p>
     <h2 [attr.lang]="banner.headlineLanguage ?? null" dir="auto">{{ banner.headline }}</h2>
-    <p class="banner-meta" [attr.lang]="banner.metaLanguage ?? null" dir="auto">{{ banner.meta }}</p>
-    <app-button
-      variant="primary"
-      buttonClass="banner-cta"
-      [busy]="joining()"
-      (clicked)="action.emit()"
-    >
-      {{ joining() ? 'Joining…' : banner.ctaLabel }}
-    </app-button>
+    @if (banner.meta) {
+      <p class="banner-meta" [attr.lang]="banner.metaLanguage ?? null" dir="auto">
+        {{ banner.meta }}
+      </p>
+    }
   </div>
-  <div class="banner-art" aria-hidden="true">
-    <mat-icon>{{ banner.icon }}</mat-icon>
-  </div>
+  <app-button
+    variant="primary"
+    buttonClass="banner-cta"
+    [busy]="joining()"
+    (clicked)="action.emit()"
+  >
+    {{ joining() ? 'Joining…' : banner.ctaLabel }}
+  </app-button>
 </mat-card>

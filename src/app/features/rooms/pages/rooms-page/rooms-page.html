@@ -2,14 +2,20 @@
 @let hasLoaded = facade.hasLoaded();
 @let visibleRooms = displayedRooms();
 @let availabilityUnknown = roomAvailabilityUnknown();
-@let bannerStartsRoom = banner()?.state.ctaLabel === 'Start a room';
+@let bannerStartsRoom = shownBanner()?.state.ctaLabel === 'Start a room';
 <div class="view view-rooms">
   <h1 class="sr-only">Rooms</h1>
-  @if (banner(); as currentBanner) {
+  @if (shownBanner(); as currentBanner) {
     <app-discovery-banner
       [state]="currentBanner.state"
       [joining]="currentBanner.room !== null && joiningRoomId() === currentBanner.room.id"
-      (action)="onBannerAction()"
+      (action)="onBannerAction(currentBanner)"
+      (focusin)="bannerFocused.set(true)"
+      (focusout)="bannerFocused.set(false)"
+      (pointerdown)="bannerPressed.set(true)"
+      (pointerup)="bannerPressed.set(false)"
+      (pointercancel)="bannerPressed.set(false)"
+      (pointerleave)="bannerPressed.set(false)"
     />
   }
 
@@ -119,16 +125,12 @@
               </button>
             </app-empty-state>
           } @else {
-            <app-empty-state
-              id="roomsEmptyHint"
-              icon="mic"
-              title="It’s quiet right now"
-              [headingLevel]="3"
-            >
+            <div class="rooms-quiet-state" id="roomsEmptyHint">
+              <p role="status">No rooms live right now</p>
               @if (!bannerStartsRoom) {
-                <button matButton="tonal" type="button" (click)="startRoom()">Start a room</button>
+                <button matButton="text" type="button" (click)="startRoom()">Start a room</button>
               }
-            </app-empty-state>
+            </div>
           }
         }
       }

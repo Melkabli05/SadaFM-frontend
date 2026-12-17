@@ -66,7 +66,7 @@ export class RoomLauncher {
   openStartRoom(
     destroyRef?: DestroyRef,
     preferredTargetLanguage?: string | null,
-    suggestedTitle?: string | null,
+    suggestedTopic?: string | null,
   ): void {
     if (this.creatingRoom || this.openingRoomForm) return;
 
@@ -94,7 +94,7 @@ export class RoomLauncher {
         }
         const defaults = this.resolveDefaults(
           preferredTargetLanguage,
-          suggestedTitle,
+          suggestedTopic,
         );
         let handledInDialog = false;
         const profile = this.identity.me();
@@ -175,7 +175,7 @@ export class RoomLauncher {
 
   private resolveDefaults(
     preferredTargetLanguage?: string | null,
-    suggestedTitle?: string | null,
+    suggestedTopic?: string | null,
   ): StartRoomDialogData['defaults'] {
     const saved = this.storage.getJson<SavedRoomPrefs | null>(
       'local',
@@ -203,9 +203,10 @@ export class RoomLauncher {
           ? 'es'
           : 'en'
         : nativeCandidate;
+    const prompt = suggestedTopic?.trim();
     return {
-      ...(suggestedTitle?.trim()
-        ? { title: suggestedTitle.trim().slice(0, 80) }
+      ...(prompt
+        ? { title: prompt.slice(0, 80), topic: prompt.slice(0, 255) }
         : savedTitle
           ? { title: savedTitle }
           : {}),

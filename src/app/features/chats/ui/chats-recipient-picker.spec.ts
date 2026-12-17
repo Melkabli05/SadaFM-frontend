@@ -170,6 +170,57 @@ describe('ChatsRecipientPicker', () => {
     http.verify();
   });
 
+  it('reuses one in-flight suggestions request and refreshes a stale list without hiding it', async () => {
+    const time = vi.spyOn(Date, 'now').mockReturnValue(10_000);
+    try {
+      const http = TestBed.inject(HttpTestingController);
+      const open = () => {
+        const fixture = TestBed.createComponent(ChatsRecipientPicker);
+        fixture.detectChanges();
+        TestBed.tick();
+        return fixture;
+      };
+      const following = '/api/v1/users/me/following';
+      const first = open();
+      const pending = http.expectOne((request) => request.url === following);
+      first.destroy();
+      const reopened = open();
+      expect(pending.cancelled).toBe(false);
+      http.expectNone((request) => request.url === following);
+      pending.flush({ content: [{ id: 'alice', displayName: 'Alice' }] });
+      await reopened.whenStable();
+      reopened.destroy();
+
+      const warm = open();
+      expect(warm.nativeElement.textContent).toContain('Alice');
+      http.expectNone((request) => request.url === following);
+      warm.destroy();
+
+      time.mockReturnValue(31_000);
+      const stale = open();
+      expect(stale.nativeElement.textContent).toContain('Alice');
+      expect(stale.nativeElement.textContent).not.toContain('Loading suggestions');
+      http
+        .expectOne((request) => request.url === following)
+        .flush({ content: [{ id: 'bob', displayName: 'Bob' }] });
+      await stale.whenStable();
+      expect(stale.nativeElement.textContent).toContain('Bob');
+      expect(stale.nativeElement.textContent).not.toContain('Alice');
+      stale.destroy();
+
+      userId.set('new-account');
+      TestBed.tick();
+      const switched = open();
+      expect(switched.nativeElement.textContent).not.toContain('Bob');
+      http
+        .expectOne((request) => request.url === '/api/v1/users/new-account/following')
+        .flush({ content: [] });
+      http.verify();
+    } finally {
+      time.mockRestore();
+    }
+  });
+
   async function settleSearch() {
     await vi.advanceTimersByTimeAsync(PEOPLE_SEARCH_DEBOUNCE_MS + 100);
     TestBed.tick();

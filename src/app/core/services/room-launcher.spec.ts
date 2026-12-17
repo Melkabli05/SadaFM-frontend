@@ -186,6 +186,7 @@ describe('RoomLauncher', () => {
     await vi.waitFor(() => expect(dialogSpy.open).toHaveBeenCalledTimes(1));
     expect(dialogSpy.open.mock.calls[0]?.[1]?.data?.defaults).toMatchObject({
       title: 'Quel lieu veux-tu visiter ?',
+      topic: 'Quel lieu veux-tu visiter ?',
       targetLanguage: 'fr',
     });
     http.expectNone((request) => request.method === 'POST' && request.url.includes('/voice-rooms'));

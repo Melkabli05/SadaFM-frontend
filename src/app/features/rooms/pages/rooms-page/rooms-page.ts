@@ -71,6 +71,11 @@ function stableBannerRoom(source: () => readonly VoiceRoomDto[]) {
   });
 }
 
+interface RoomBannerSelection {
+  readonly state: DiscoveryBannerState;
+  readonly room: VoiceRoomDto | null;
+}
+
 @Component({
   selector: 'app-rooms-page',
   imports: [
@@ -300,7 +305,7 @@ export class RoomsPage {
     );
   });
 
-  readonly banner = computed<{ state: DiscoveryBannerState; room: VoiceRoomDto | null } | null>(() => {
+  readonly banner = computed<RoomBannerSelection | null>(() => {
     const now = this.bannerDate();
     const period = timePeriodFor(now);
     const time = { timePeriod: period };
@@ -358,13 +363,15 @@ export class RoomsPage {
       const eyebrow = type === 'EXPRESSION' ? `Expression of the day · ${label}`
         : type === 'ACTIVITY' ? 'Try an activity'
         : type === 'CULTURAL_DISCOVERY' ? `Cultural discovery · ${label}`
-        : `Today's conversation · ${label}`;
-      const meta = card.description ?? (card.language === language
-        ? category?.label ?? 'Conversation'
-        : `Topic in ${langLabel(card.language)}`);
+        : `Today · ${label}`;
+      const description = card.description?.trim();
+      const meta = description && description !== category?.label
+        ? description
+        : card.language === language ? '' : `Topic in ${langLabel(card.language)}`;
       return { room: null, state: { ...time, variant: resultVariant, eyebrow,
         headline: card.title, headlineLanguage: card.language, meta, metaLanguage: card.descriptionLanguage,
-        ctaLabel: 'Start a room', icon: category?.icon ?? (type === 'EXPRESSION' ? 'translate' : 'sports_esports'),
+        ctaLabel: 'Start a room', icon: resultVariant === 'starter' ? 'chat_bubble_outline'
+          : type === 'EXPRESSION' ? 'translate' : category?.icon ?? 'sports_esports',
         language, topic: card.action.payload.title, category: category ? card.visualKey : resultVariant } };
     }
     if (variant === 'language' && supportsDailyContent(language)) {
@@ -388,19 +395,31 @@ export class RoomsPage {
     };
     const starter = conversationStarterFor(language, now, 0, mePrefs);
     const meta = starter.language === language
-      ? starter.categoryLabel
+      ? ''
       : `Topic in ${langLabel(starter.language)}`;
     return { room: null, state: { ...time, variant: 'starter',
-      eyebrow: `Today's conversation · ${langLabel(language)}`,
+      eyebrow: `Today · ${langLabel(language)}`,
       headline: starter.topic, headlineLanguage: starter.language, meta,
-      ctaLabel: 'Start a room', icon: starter.icon,
+      ctaLabel: 'Start a room', icon: 'chat_bubble_outline',
       language, topic: starter.topic, category: starter.category } };
+  });
+
+  readonly bannerFocused = signal(false);
+  readonly bannerPressed = signal(false);
+  // Hold a daily prompt during interaction; live destinations still obey current availability.
+  readonly shownBanner = linkedSignal<
+    { candidate: RoomBannerSelection | null; held: boolean },
+    RoomBannerSelection | null
+  >({
+    source: () => ({ candidate: this.banner(), held: this.bannerFocused() || this.bannerPressed() }),
+    computation: ({ candidate, held }, previous) =>
+      held && candidate && previous?.value?.state.topic ? previous.value : candidate,
   });
 
   private readonly reportedBannerKeys = new Set<string>();
 
   private bannerEvent(name: string, preference = this.bannerPreference()): boolean {
-    const state = this.banner()?.state;
+    const state = this.shownBanner()?.state;
     try {
       return this.analytics.sendEvent(name, {
         variant: state?.variant ?? 'none', category: state?.category ?? 'none',
@@ -491,7 +510,7 @@ export class RoomsPage {
     });
 
     effect(() => {
-      const banner = this.banner();
+      const banner = this.shownBanner();
       if (!banner) return;
       const key = `${banner.state.variant}:${banner.state.category ?? ''}:${this.bannerDate().toDateString()}`;
       if (this.reportedBannerKeys.has(key)) return;
@@ -574,8 +593,7 @@ export class RoomsPage {
     });
   }
 
-  onBannerAction(): void {
-    const banner = this.banner();
+  onBannerAction(banner = this.shownBanner()): void {
     if (!banner) return;
     this.bannerEvent('banner_action_selected');
     if (banner.state.topic && banner.state.language) {

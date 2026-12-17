@@ -34,7 +34,7 @@ export interface StartRoomDialogData {
   readonly defaults?: Partial<
     Pick<
       CreateVoiceRoomPayload,
-      'title' | 'targetLanguage' | 'nativeLanguage' | 'maxStageSeats'
+      'title' | 'topic' | 'targetLanguage' | 'nativeLanguage' | 'maxStageSeats'
     >
   >;
   readonly preferredLanguageCodes?: readonly string[];
@@ -111,7 +111,7 @@ export class StartRoomDialog {
 
   readonly model = signal({
     title: this.initialTitle || defaultRoomTitleForLanguage(this.initialTarget),
-    topic: 'Just chatting',
+    topic: this.data?.defaults?.topic?.trim() || 'Just chatting',
     targetLanguage: this.initialTarget,
     nativeLanguage: this.initialNative,
     maxStageSeats:

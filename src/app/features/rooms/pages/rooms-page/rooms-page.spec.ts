@@ -221,6 +221,47 @@ describe('RoomsPage', () => {
     expect(page.banner()?.state).toEqual(starter);
   });
 
+  it('keeps the daily starter in place while focused and starts only prefilled setup', async () => {
+    TestBed.inject(IdentityStore).setProfile({
+      id: 'me', username: 'mina', displayName: 'Mina', nativeLanguage: 'ar',
+      nativeLanguages: ['ar'], learningLanguages: [{ languageCode: 'fr' }],
+      createdAt: '2026-01-01T00:00:00Z',
+    });
+    const relationships = TestBed.inject(SocialRelationshipStore);
+    relationships.remember('host', { following: true });
+    const harness = await RouterTestingHarness.create();
+    const page = await harness.navigateByUrl('/rooms', RoomsPage);
+    const setup = vi.spyOn(page.facade, 'startRoomWithTopic').mockImplementation(() => undefined);
+    const join = vi.spyOn(page.facade, 'joinRoom').mockResolvedValue(true);
+    page.facade.applyFeedEvent({ type: 'SNAPSHOT', rooms: [] });
+    harness.detectChanges();
+
+    const daily = page.shownBanner()?.state;
+    const root = harness.routeNativeElement!;
+    expect(daily?.eyebrow).toBe('Today · French');
+    expect(daily?.meta).toBe('');
+    expect(root.querySelector('#roomsEmptyHint')?.textContent).toContain('No rooms live right now');
+    expect(root.querySelector('#roomsEmptyHint button')).toBeNull();
+
+    const button = root.querySelector<HTMLButtonElement>('.banner-cta')!;
+    button.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    page.facade.applyFeedEvent({
+      type: 'ROOM_OPENED',
+      room: { id: 'r1', hostId: 'host', title: 'French practice', targetLanguage: 'fr', nativeLanguage: 'ar',
+        maxStageSeats: 6, speakers: ['host'], participantCount: 1, handRaiseCount: 0 },
+    });
+    harness.detectChanges();
+    expect(page.banner()?.state.variant).toBe('social');
+    expect(page.shownBanner()?.state).toEqual(daily);
+
+    button.click();
+    expect(setup).toHaveBeenCalledExactlyOnceWith(daily?.topic, 'fr', expect.anything());
+    expect(join).not.toHaveBeenCalled();
+    button.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    harness.detectChanges();
+    expect(page.shownBanner()?.state.variant).toBe('social');
+  });
+
   it('uses curated content from the existing own-profile response when the date matches', async () => {
     const identity = TestBed.inject(IdentityStore);
     const now = new Date();
