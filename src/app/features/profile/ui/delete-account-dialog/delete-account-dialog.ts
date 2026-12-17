@@ -1,10 +1,10 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { form, FormField } from '@angular/forms/signals';
-import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatIconModule } from '@angular/material/icon';
+import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { DialogHeader } from '../../../../shared/ui/dialog-header/dialog-header';
 
 @Component({
@@ -14,8 +14,8 @@ import { DialogHeader } from '../../../../shared/ui/dialog-header/dialog-header'
     MatDialogModule,
     MatFormFieldModule,
     MatInputModule,
-    MatButtonModule,
     MatIconModule,
+    AppButton,
     DialogHeader,
   ],
   templateUrl: './delete-account-dialog.html',
@@ -28,6 +28,10 @@ export class DeleteAccountDialog {
   readonly confirmField = form(this.confirmModel);
 
   readonly canDelete = computed(() => this.confirmModel().trim() === 'DELETE');
+
+  cancel(): void {
+    this.dialogRef.close(false);
+  }
 
   onConfirm(): void {
     if (!this.canDelete()) return;
