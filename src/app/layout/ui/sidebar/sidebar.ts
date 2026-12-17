@@ -9,6 +9,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
 import type { ColorScheme } from '../../../core/models/theme.model';
 import type { AppView } from '../../models/layout.model';
 import { CountBadge } from '../../../shared/ui/count-badge/count-badge';
+import { AppButton } from '../../../shared/ui/app-button/app-button';
 import { UserIdentity } from '../../../shared/ui/user-identity/user-identity';
 
 @Component({
@@ -17,6 +18,7 @@ import { UserIdentity } from '../../../shared/ui/user-identity/user-identity';
     RouterLink,
     RouterLinkActive,
     MatButtonModule,
+    AppButton,
     MatCardModule,
     MatIconModule,
     MatListModule,
