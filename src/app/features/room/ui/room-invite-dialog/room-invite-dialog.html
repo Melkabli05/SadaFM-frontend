@@ -100,7 +100,7 @@
       } @else if (showingSuggestions() && suggestionsError(); as error) {
         <div class="room-invite-state-row">
           <p class="room-invite-state room-invite-state-error" role="alert">{{ error }}</p>
-          <button matButton="text" type="button" (click)="refreshEligibility()">Try again</button>
+          <app-button variant="text" type="button" (clicked)="refreshEligibility()">Try again</app-button>
         </div>
       } @else if (searchError(); as error) {
         <p class="room-invite-state room-invite-state-error" role="alert">
