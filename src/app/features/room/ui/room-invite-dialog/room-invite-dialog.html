@@ -46,10 +46,10 @@
     <div class="room-invite-results" aria-live="polite" [attr.aria-busy]="listLoading()">
       @if (queryLength() === 1) {
         <p class="room-invite-state">Enter at least 2 characters to search.</p>
-      } @else if (blocksError(); as error) {
+      } @else if (eligibilityError()) {
         <div class="room-invite-state-row">
-          <p class="room-invite-state room-invite-state-error" role="alert">{{ error }}</p>
-          <button matButton="text" type="button" (click)="retrySuggestions()">Try again</button>
+          <p class="room-invite-state room-invite-state-error" role="alert">Couldn’t check who can be invited.</p>
+          <button matButton="text" type="button" (click)="refreshEligibility()">Try again</button>
         </div>
       } @else if (listLoading()) {
         <div class="room-invite-loading" role="status">

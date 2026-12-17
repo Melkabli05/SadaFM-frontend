@@ -70,11 +70,15 @@ export class VoiceRoomApi {
     return this.mutate('POST', roomId, 'keepalive');
   }
 
+  roomInviteCandidates(roomId: string, recipientIds: readonly string[]): Observable<readonly string[]> {
+    return this.http.post<readonly string[]>(this.url(roomId, 'invite-candidates'), { recipientIds });
+  }
+
   inviteToRoom(roomId: string, targetUserId: string): Observable<void> {
     return this.mutate('POST', roomId, 'invites', { targetUserId });
   }
 
-  /** A successful acknowledgement means the message was committed, not that the recipient joined. */
+  /** A successful acknowledgement means an invitation exists; retries do not create another one. */
   inviteToChat(roomId: string, targetUserId: string, conversationId: string, clientMessageId: string): Observable<void> {
     return this.mutate('POST', roomId, 'chat-invites', { targetUserId, conversationId, clientMessageId });
   }

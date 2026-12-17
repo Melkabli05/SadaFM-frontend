@@ -178,6 +178,7 @@ interface EditSession {
   templateUrl: './chats.page.html',
   styleUrls: [
     './chats.page.scss',
+    './chats.structured-messages.scss',
     './chats.thread.scss',
     './chats.mobile.scss',
     './chats.message-actions.scss',

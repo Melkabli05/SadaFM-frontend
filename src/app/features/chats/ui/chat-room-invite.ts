@@ -9,7 +9,7 @@ import { MatDialog, MatDialogModule, type MatDialogRef } from '@angular/material
 import { MatIconModule } from '@angular/material/icon';
 import { VoiceRoomApi } from '../../room/data-access/voice-room-api';
 
-type InviteState = 'idle' | 'sending' | 'sent' | 'failed' | 'unknown';
+type InviteState = 'idle' | 'sending' | 'sent' | 'failed' | 'unknown' | 'unavailable';
 interface InviteScope {
   account: string;
   room: string;
@@ -65,6 +65,9 @@ interface InviteScope {
               ? 'Couldn’t confirm the invitation. Retry uses the same invitation ID.'
               : 'Couldn’t confirm the request. Sending again may create another alert.' }}</p>
           }
+          @case ('unavailable') {
+            <p class="invite-error" role="alert">Can’t invite this person.</p>
+          }
           @case ('failed') {
             <p class="invite-error" role="alert">Couldn’t request the invitation. Try again.</p>
           }
@@ -72,7 +75,7 @@ interface InviteScope {
       </mat-dialog-content>
       <mat-dialog-actions align="end">
         <button matButton type="button" mat-dialog-close>{{ state() === 'sending' || state() === 'sent' ? 'Close' : 'Cancel' }}</button>
-        @if (state() !== 'sent') {
+        @if (state() !== 'sent' && state() !== 'unavailable') {
           <button matButton="filled" type="button"
             [disabled]="state() === 'sending' || disabled()"
             [attr.aria-busy]="state() === 'sending'"
@@ -143,6 +146,7 @@ export class ChatRoomInvite {
     switch (this.state()) {
       case 'sending': return 'Inviting…';
       case 'sent': return this.persistent() ? 'Invitation sent' : 'Invite requested';
+      case 'unavailable': return 'Invite unavailable';
       case 'failed': return 'Retry invite';
       case 'unknown': return 'Invite unconfirmed';
       default: return this.roomTitle() ? 'Invite to ' + this.roomTitle() : 'Invite to room';
@@ -152,6 +156,7 @@ export class ChatRoomInvite {
     switch (this.state()) {
       case 'sent': return 'check';
       case 'sending': return 'schedule';
+      case 'unavailable':
       case 'failed': return 'error_outline';
       case 'unknown': return 'help_outline';
       default: return 'person_add';
@@ -161,6 +166,7 @@ export class ChatRoomInvite {
     switch (this.state()) {
       case 'sent': return this.persistent() ? 'Sent' : 'Requested';
       case 'sending': return 'Inviting…';
+      case 'unavailable': return 'Unavailable';
       case 'failed': return 'Retry';
       case 'unknown': return 'Check';
       default: return 'Invite';
@@ -170,6 +176,7 @@ export class ChatRoomInvite {
     switch (this.state()) {
       case 'sending': return 'Requesting room invitation.';
       case 'sent': return this.persistent() ? 'Room invitation sent in this chat.' : 'Room invitation request accepted.';
+      case 'unavailable': return 'Can’t invite this person.';
       case 'failed': return 'Couldn’t request the invitation.';
       case 'unknown': return 'Couldn’t confirm the invitation request.';
       default: return '';
@@ -206,7 +213,7 @@ export class ChatRoomInvite {
   invite(): void {
     const scope = this.scope();
     if ((this.previewScope && this.previewScope !== scope) || this.disabled() || !scope.room || !scope.account || !scope.participant ||
-        scope.account === scope.participant || this.state() === 'sending' || this.state() === 'sent') return;
+        scope.account === scope.participant || this.state() === 'sending' || this.state() === 'sent' || this.state() === 'unavailable') return;
     if (scope.persistent && !scope.conversation) return;
     const previouslyUnconfirmed = this.state() === 'unknown';
     this.state.set('sending');
@@ -224,6 +231,10 @@ export class ChatRoomInvite {
         },
         error: (error: unknown) => {
           if (this.scope() !== scope || this.state() === 'sent') return;
+          if (error instanceof HttpErrorResponse && error.status === 403) {
+            this.state.set('unavailable');
+            return;
+          }
           const refused = error instanceof HttpErrorResponse && error.status >= 400 && error.status < 500 && error.status !== 408;
           this.state.set(refused && !(scope.persistent && previouslyUnconfirmed) ? 'failed' : 'unknown');
           if (scope.persistent && scope.conversation && this.state() === 'unknown') {

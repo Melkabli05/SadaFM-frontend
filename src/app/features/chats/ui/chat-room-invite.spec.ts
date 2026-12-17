@@ -10,7 +10,7 @@ describe('ChatRoomInvite', () => {
     const response = new Subject<void>();
     const inviteToRoom = vi.fn(() => response.asObservable());
     const inviteResponses: Subject<void>[] = [];
-    const inviteToChat = vi.fn((_room: string, _participant: string, _conversation: string, _clientMessageId: string) => {
+    const inviteToChat = vi.fn<(room: string, participant: string, conversation: string, clientMessageId: string) => ReturnType<Subject<void>['asObservable']>>(() => {
       const next = new Subject<void>();
       inviteResponses.push(next);
       return next.asObservable();
@@ -66,11 +66,14 @@ describe('ChatRoomInvite', () => {
     expect(component.state()).toBe('idle');
   });
 
-  it('exposes an inline retry state without claiming success', () => {
-    const { component, response } = setup();
+  it('shows a neutral refusal without retry when the invite is not permitted', () => {
+    const { component, inviteToRoom, response } = setup();
     component.invite();
     response.error(new HttpErrorResponse({ status: 403 }));
-    expect(component.state()).toBe('failed');
+    expect(component.state()).toBe('unavailable');
+    expect(component.announcement()).toBe('Can’t invite this person.');
+    component.invite();
+    expect(inviteToRoom).toHaveBeenCalledTimes(1);
   });
 
   it('distinguishes uncertain delivery from a rejected request', () => {

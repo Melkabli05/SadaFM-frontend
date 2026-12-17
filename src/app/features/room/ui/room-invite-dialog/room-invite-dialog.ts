@@ -1,4 +1,5 @@
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { HttpErrorResponse } from '@angular/common/http';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Component, computed, DestroyRef, debounced, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
@@ -57,6 +58,7 @@ const SUGGESTION_PAGE_SIZE = 30;
   ],
   templateUrl: './room-invite-dialog.html',
   styleUrl: './room-invite-dialog.scss',
+  host: { '(window:focus)': 'refreshEligibility()' },
 })
 export class RoomInviteDialog {
   private readonly destroyRef = inject(DestroyRef);
@@ -68,6 +70,7 @@ export class RoomInviteDialog {
   readonly query = signal('');
   readonly pendingUserIds = signal<ReadonlySet<string>>(new Set());
   readonly invitedUserIds = signal<ReadonlySet<string>>(new Set());
+  private readonly refusedUserIds = signal<ReadonlySet<string>>(new Set());
   /** Per-person failure message; the row stays invitable so it can retry. */
   readonly failedInvites = signal<ReadonlyMap<string, string>>(new Map());
   /** Latest per-person outcome, announced to assistive technology. */
@@ -93,31 +96,9 @@ export class RoomInviteDialog {
         }
       : undefined,
   );
-  private readonly blocks = this.usersApi.connectionsResource(() =>
-    this.data.currentUserId
-      ? { userId: this.data.currentUserId, list: 'blocks' as const, page: 0, size: SUGGESTION_PAGE_SIZE }
-      : undefined,
-  );
-
   readonly queryLength = computed(() => this.normalizedQuery().length);
   /** Empty search shows suggestions; 1 character asks for more; 2+ searches. */
   readonly showingSuggestions = computed(() => this.queryLength() === 0);
-
-  private readonly blockedUserIds = computed<ReadonlySet<string>>(() => {
-    if (!this.blocks.hasValue()) return new Set();
-    const value = this.blocks.value();
-    const rows = Array.isArray(value) ? value : value.content;
-    return new Set(rows.map((person) => person.id));
-  });
-  /** Blocked people must never be offered, so lists wait for this to settle. */
-  readonly blocksLoading = computed(
-    () => this.blocks.status() === 'loading' || this.blocks.status() === 'reloading',
-  );
-  readonly blocksError = computed(() =>
-    this.blocks.error()
-      ? errorMessage(this.blocks.error(), "Couldn't load your blocked list. Try again.")
-      : null,
-  );
 
   readonly searchLoading = computed(() => {
     if (this.queryLength() < MIN_SEARCH_LENGTH) return false;
@@ -165,21 +146,39 @@ export class RoomInviteDialog {
     return this.inviteable(Array.isArray(value) ? value : value.content);
   });
 
-  readonly visiblePeople = computed<readonly UserSummaryResponse[]>(() =>
+  private readonly candidates = computed<readonly UserSummaryResponse[]>(() =>
     this.showingSuggestions() ? this.suggestedPeople() : this.people(),
   );
-  readonly listLoading = computed(
-    () =>
-      this.blocksLoading() ||
-      (this.showingSuggestions() ? this.suggestionsLoading() : this.searchLoading()),
+  private readonly eligibility = rxResource({
+    params: () => {
+      const people = this.candidates();
+      return people.length ? people.map(({ id }) => id) : undefined;
+    },
+    stream: ({ params }) => this.roomApi.roomInviteCandidates(this.data.roomId, params),
+  });
+  readonly eligibilityError = computed(() => !!this.eligibility.error());
+  readonly visiblePeople = computed(() => {
+    if (!this.eligibility.hasValue()) return [];
+    const eligible = new Set(this.eligibility.value());
+    const refused = this.refusedUserIds();
+    return this.candidates().filter(({ id }) => eligible.has(id) && !refused.has(id));
+  });
+  readonly listLoading = computed(() =>
+    this.eligibility.isLoading() ||
+    (this.showingSuggestions() ? this.suggestionsLoading() : this.searchLoading()),
   );
+
+  refreshEligibility(): void {
+    this.eligibility.reload();
+  }
 
   onQueryChange(value: string): void {
     this.query.set(value);
   }
 
   invite(person: UserSummaryResponse): void {
-    if (this.pendingUserIds().has(person.id) || this.invitedUserIds().has(person.id)) return;
+    if (this.pendingUserIds().has(person.id) || this.invitedUserIds().has(person.id)
+      || !this.visiblePeople().some(({ id }) => id === person.id)) return;
 
     // Keep the dialog open and the search text untouched: the row itself
     // moves through Sending -> Sent (or Failed, ready to retry).
@@ -194,11 +193,18 @@ export class RoomInviteDialog {
           this.pendingUserIds.update((ids) => this.withoutId(ids, person.id));
           this.invitedUserIds.update((ids) => new Set(ids).add(person.id));
           this.statusAnnouncement.set(`Invite sent to ${person.displayName}.`);
-          this.toast.show(`Invite request sent to ${person.displayName}.`);
+          this.toast.show(`Invited ${person.displayName}.`);
         },
         error: (error: unknown) => {
-          const message = errorMessage(error, "Couldn't send the invite. Try again.");
           this.pendingUserIds.update((ids) => this.withoutId(ids, person.id));
+          if (error instanceof HttpErrorResponse && error.status === 403) {
+            this.refusedUserIds.update((ids) => new Set(ids).add(person.id));
+            const message = 'Can’t invite this person.';
+            this.statusAnnouncement.set(message);
+            this.toast.show(message);
+            return;
+          }
+          const message = errorMessage(error, "Couldn't send the invite. Try again.");
           this.failedInvites.update((failed) => new Map(failed).set(person.id, message));
           this.statusAnnouncement.set(`Invite to ${person.displayName} failed. ${message}`);
         },
@@ -207,7 +213,7 @@ export class RoomInviteDialog {
 
   retrySuggestions(): void {
     this.following.reload();
-    this.blocks.reload();
+    this.refreshEligibility();
   }
 
   copyLink(): void {
@@ -245,14 +251,12 @@ export class RoomInviteDialog {
   }
 
   private inviteable(people: readonly UserSummaryResponse[]): readonly UserSummaryResponse[] {
-    const blocked = this.blockedUserIds();
     const seen = new Set<string>();
     return people.filter((person) => {
       if (
         seen.has(person.id) ||
         person.id === this.data.currentUserId ||
-        this.data.excludedUserIds.has(person.id) ||
-        blocked.has(person.id)
+        this.data.excludedUserIds.has(person.id)
       ) {
         return false;
       }
