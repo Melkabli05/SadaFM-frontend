@@ -85,6 +85,18 @@ Positive/live status values are exact and central in `src/styles/_tokens.scss` (
 
 Use `outline` for meaningful component boundaries, not `outline-variant`. On the strongest neutral container, use `on-surface-variant` for an essential boundary: the standard light outline is only 2.84:1 there. Keep a visible keyboard focus cue, preserve browser forced colors, and verify labels and icons against their actual surfaces. A disabled, translucent or image-backed state needs its own check. Overlays inherit the root color scheme; use Material's public menu, dialog, sheet, tooltip and snackbar APIs, not an overlay-specific palette.
 
+#### Conversation energy
+
+Google's AI-era identity work treats energy as a signal for useful, active interaction, while keeping utility content clear. SadaFM applies that principle to conversation, without copying Google's palette or implying that ordinary interface behavior is AI.
+
+- Keep Ocean, Coral and Lavender tied to their existing semantic roles. Use one dominant role at a time; do not turn the product into a multicolor gradient system.
+- Use a brief shape or motion change only when it clarifies a user action or a real conversation state. Keep titles, participant details and controls legible.
+- Keep status meaning explicit in text or icon as well as color. The green live/positive tokens remain for live states elsewhere in the app; Alerts use neutral unread surfaces and muted live status cues, with the event type carrying its semantic accent.
+- Use hand-selected, contrast-checked color pairings before introducing gradients. Do not derive decorative gradients by freely mixing the brand roles.
+- Let distinctive shapes and icons preserve meaning when color is unavailable. Motion is a short cue, never a looping substitute for status.
+
+The shared `--motion-energy` token is reserved for brief, user-triggered emphasis. The discovery banner demonstrates it with a small shape response on pointer hover or keyboard focus.
+
 ### 3.3 Activity color extensions
 
 The single source for activity roles is `src/styles/_activity-colors.scss`. Hot Seat uses the Coral secondary roles, Quiz the Lavender tertiary roles, and Word Clue the Aqua primary roles. The extensions below are activity-only; each column lists accent / on-accent / container / on-container.
@@ -227,7 +239,7 @@ If implemented, use contextual Save actions, private saved items, compact vocabu
 - Preserve prior content during refresh; distinguish loading, empty, offline, error, permission denied, stale and reconnecting states. Empty states explain the next action without blame.
 - Retry safe reads when appropriate; never blindly retry non-idempotent mutations. Preserve input and use actual server responses for success/rollback.
 - Avoid confirmations for ordinary reversible actions when undo is supported and safe; confirm irreversible or sensitive operations. Do not silently auto-follow, publish, share, unmute or join.
-- Use CSS/Material motion for meaningful state transitions, from the central motion tokens only: `--motion-fast` 120ms, `--motion-effects` 180ms, `--motion-standard` 220ms, `--motion-spatial` 300ms (aliases `--motion-duration-*`), `--motion-standard-easing` `cubic-bezier(0.2, 0, 0, 1)` and `--motion-spring-easing` `cubic-bezier(0.34, 1.28, 0.64, 1)` (aliases `--motion-easing-*`); all durations collapse to 0ms under `prefers-reduced-motion`. No perpetual decorative animations, layout jumps or large motion for routine operations — except the home page ambient float/wave/EQ pulse, which are deliberate brand motion: keep them, transform-only, paused by the motion toggle and disabled under `prefers-reduced-motion`.
+- Use CSS/Material motion for meaningful state transitions, from the central motion tokens only: `--motion-fast` 120ms, `--motion-effects` 180ms, `--motion-standard` 220ms, `--motion-spatial` 300ms (aliases `--motion-duration-*`), `--motion-standard-easing` `cubic-bezier(0.2, 0, 0, 1)` and `--motion-spring-easing` `cubic-bezier(0.34, 1.28, 0.64, 1)` (aliases `--motion-easing-*`). Use `--motion-energy` only for brief, user-triggered emphasis; all durations collapse to 0ms under `prefers-reduced-motion`. No perpetual decorative animations, layout jumps or large motion for routine operations — except the home page ambient float/wave/EQ pulse, which are deliberate brand motion: keep them, transform-only, paused by the motion toggle and disabled under `prefers-reduced-motion`.
 - Make high-value state changes perceptible with a small persistent shape or icon as well as color. For example, the in-room audio-connected state uses a green dot and a single spring arrival cue; the dot remains visible when motion is reduced or unavailable. Never loop a status pulse.
 - Use concise, localized, human copy. Prefer “Couldn’t join the room. Try again.” over internal error codes. Show helpful details without leaking implementation or private data.
 
@@ -310,6 +322,8 @@ Read this file and repository instructions before any UI task. Read `UX_WRITING.
 
 - [Material Design 3](https://m3.material.io/)
 - [Google Design — Expressive design research](https://design.google/library/expressive-material-design-google-research)
+- [Google Design — Google in the AI Era](https://design.google/library/google-ai-era-visual-identity)
+- [Material Design 3 — Motion](https://m3.material.io/styles/motion/overview/how-it-works)
 - [Angular Material — Theming](https://material.angular.dev/guide/theming)
 - [Angular Material — Theming your components](https://material.angular.dev/guide/theming-your-components)
 - [Angular Material component documentation](https://material.angular.dev/components/categories)

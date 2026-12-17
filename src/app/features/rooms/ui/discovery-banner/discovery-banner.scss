@@ -59,6 +59,32 @@
   border-radius: var(--r-s);
   background: var(--banner-accent);
   color: var(--banner-on-accent);
+  transition:
+    border-radius var(--motion-energy),
+    transform var(--motion-energy);
+}
+
+@media (hover: hover) {
+  .banner-card:hover .banner-mark {
+    border-radius: var(--r-l);
+    transform: scale(1.04);
+  }
+}
+
+.banner-card:focus-within .banner-mark {
+  border-radius: var(--r-l);
+  transform: scale(1.04);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .banner-mark {
+    transition: none;
+  }
+
+  .banner-card:hover .banner-mark,
+  .banner-card:focus-within .banner-mark {
+    transform: none;
+  }
 }
 
 h2 {
