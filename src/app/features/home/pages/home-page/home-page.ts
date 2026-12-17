@@ -2,7 +2,6 @@ import { afterNextRender, Component, computed, DestroyRef, effect, inject, signa
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { sanitizeReturnUrl } from '../../../../core/auth/auth.utils';
 import { IdentityStore } from '../../../../core/auth/identity';
@@ -11,11 +10,12 @@ import { PwaService } from '../../../../core/services/pwa';
 import { ThemeService } from '../../../../core/services/theme';
 import { VoiceRoomDto } from '../../../../shared/models/voice-room.model';
 import { GREETING_INTERVAL_MS } from '../../constants/home.constants';
+import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { HomeStore } from '../../store/home.store';
 
 @Component({
   selector: 'app-home-page',
-  imports: [RouterLink, MatButtonModule, MatIconModule, MatTooltipModule],
+  imports: [RouterLink, MatButtonModule, MatIconModule, AppButton],
   templateUrl: './home-page.html',
   styleUrl: './home-page.scss',
 })
