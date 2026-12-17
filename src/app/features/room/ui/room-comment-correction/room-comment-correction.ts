@@ -1,11 +1,11 @@
 import { Component, input, output } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import type { MessageCorrection } from '../../models/live-room.model';
 
 @Component({
   selector: 'app-room-comment-correction',
-  imports: [MatButtonModule, MatIconModule],
+  imports: [AppButton, MatIconModule],
   styleUrl: './room-comment-correction.scss',
   template: `
     @let corr = correction();
@@ -50,16 +50,16 @@ import type { MessageCorrection } from '../../models/live-room.model';
     </div>
     @if (corr.canResolve) {
       <div class="msg-correction-actions">
-        <button
-          matButton="filled"
+        <app-button
+          variant="primary"
           type="button"
           class="msg-correction-accept"
-          (click)="resolve.emit('ACCEPTED')"
+          icon="check"
+          (clicked)="resolve.emit('ACCEPTED')"
         >
-          <mat-icon aria-hidden="true">check</mat-icon>
           Accept
-        </button>
-        <button matButton type="button" (click)="resolve.emit('DISMISSED')">Dismiss</button>
+        </app-button>
+        <app-button variant="text" type="button" (clicked)="resolve.emit('DISMISSED')">Dismiss</app-button>
       </div>
     }
     @if (corr.tip) {
