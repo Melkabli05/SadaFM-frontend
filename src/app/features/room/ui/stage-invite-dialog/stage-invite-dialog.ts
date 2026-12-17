@@ -8,10 +8,10 @@ import {
   signal,
   type Signal,
 } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
 import type { ActiveStageInvite } from '../../models/stage-request.model';
 
@@ -38,7 +38,7 @@ const COUNTDOWN_TICK_MS = 250;
   selector: 'app-stage-invite-dialog',
   imports: [
     A11yModule,
-    MatButtonModule,
+    AppButton,
     MatDialogModule,
     MatIconModule,
     MatProgressBarModule,
