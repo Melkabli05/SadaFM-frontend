@@ -582,7 +582,7 @@ a.row:not([aria-current]):active {
 .delivery-recovery > span {
   min-inline-size: 0;
 }
-.delivery-recovery button {
+.delivery-recovery app-button {
   min-block-size: var(--touch-min);
 }
 
