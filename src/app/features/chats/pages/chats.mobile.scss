@@ -2,6 +2,28 @@
   .history {
     --message-group-gap: calc(var(--sp-s) + var(--sp-xs));
   }
+
+  .message > .message-reactions {
+    margin-block-start: calc(var(--sp-xxs) / -2);
+  }
+
+  // Put the visible pill next to the bubble without compressing its tap target.
+  .message-reactions .reaction-chip {
+    align-items: start;
+  }
+
+  .gif-footer:has(.message-reactions) {
+    align-items: start;
+  }
+
+  .gif-footer:has(.message-reactions) .bubble-timestamp {
+    margin-block-start: var(--sp-xxs);
+  }
+
+  // Recover excess group spacing only after the full reaction row.
+  .message:has(.message-reactions) + .message:not(.connects-before, .tombstone-row) {
+    margin-block-start: calc(var(--sp-xxs) - var(--message-group-gap));
+  }
 }
 
 @media (width < 800px) {
