@@ -8,12 +8,8 @@
 }
 
 .person-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas:
-    'identity identity'
-    'exchange exchange'
-    'actions actions';
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--sp-xxs) var(--sp-s);
   min-inline-size: 0;
@@ -24,7 +20,7 @@
 }
 
 .person-identity {
-  grid-area: identity;
+  flex: 0 0 100%;
   min-inline-size: 0;
 }
 
@@ -112,16 +108,17 @@
 }
 
 .person-actions {
-  grid-area: actions;
+  margin-inline-start: auto;
+  max-inline-size: 100%;
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--sp-xxs);
   min-inline-size: 0;
 }
 
 .person-exchange {
-  grid-area: exchange;
+  /* Wrap the action below the exchange instead of squeezing enlarged text. */
+  flex: 1 1 min(100%, 10em);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -195,6 +192,10 @@
   .person-card {
     padding: var(--sp-s);
   }
+}
+
+.person-card .person-action-slot {
+  inline-size: auto;
 }
 
 .person-action-slot {

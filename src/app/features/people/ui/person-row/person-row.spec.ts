@@ -154,7 +154,8 @@ describe('PersonRow', () => {
       expect(link.getAttribute('href')).toContain('recipientId=p1');
       expect(link.getAttribute('aria-label')).toBe('Message Amira');
       expect(link.textContent).toContain('Message');
-      expect(link.classList.contains('is-primary')).toBe(layout === 'card');
+      expect(link.classList.contains('is-tonal')).toBe(true);
+      expect(link.classList.contains('is-low-emphasis')).toBe(layout === 'row');
       expect(fixture.nativeElement.querySelector('app-follow-button')).toBeNull();
       expect(document.activeElement).toBe(link);
       expect(fixture.componentInstance.chatInfo()).toEqual({
