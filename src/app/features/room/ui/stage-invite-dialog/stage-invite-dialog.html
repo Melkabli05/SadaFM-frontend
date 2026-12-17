@@ -46,24 +46,26 @@
 </mat-dialog-content>
 
 <mat-dialog-actions align="end" class="stage-invite-dialog-actions">
-  <button
-    matButton="outlined"
+  <app-button
+    variant="outlined"
     type="button"
-    id="declineStageInviteBtn"
+    buttonId="declineStageInviteBtn"
     [disabled]="isBusy()"
-    (click)="decline()"
+    [busy]="isDeclining()"
+    (clicked)="decline()"
   >
     {{ isDeclining() ? 'Declining…' : 'Decline' }}
-  </button>
-  <button
-    matButton="filled"
+  </app-button>
+  <app-button
+    variant="primary"
     type="button"
-    id="acceptStageInviteBtn"
-    cdkFocusInitial
+    buttonId="acceptStageInviteBtn"
     [disabled]="isBusy()"
-    (click)="accept()"
+    [busy]="isAccepting()"
+    [focusInitial]="true"
+    icon="mic"
+    (clicked)="accept()"
   >
-    <mat-icon aria-hidden="true">mic</mat-icon>
     {{ isAccepting() ? 'Joining…' : 'Accept' }}
-  </button>
+  </app-button>
 </mat-dialog-actions>
