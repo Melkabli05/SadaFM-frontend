@@ -1,12 +1,11 @@
 import { DOCUMENT } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { ThemeService } from '../../../../core/services/theme';
+import { AppButton } from '../../../../shared/ui/app-button/app-button';
 
 export interface PrivacyTocSection {
   readonly id: string;
@@ -19,11 +18,10 @@ export interface PrivacyTocSection {
   imports: [
     RouterLink,
     RouterLinkActive,
-    MatButtonModule,
+    AppButton,
     MatCardModule,
     MatDividerModule,
     MatIconModule,
-    MatTooltipModule,
   ],
   templateUrl: './privacy-page.html',
   styleUrl: './privacy-page.scss',
