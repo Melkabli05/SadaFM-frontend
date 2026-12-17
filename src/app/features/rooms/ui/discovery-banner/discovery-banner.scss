@@ -26,7 +26,10 @@
 // Keep the minimal greeting neutral, with no decorative layer.
 :host([data-variant='greeting']) .banner-card {
   --mat-card-filled-container-color: var(--mat-sys-surface-container-low);
-  background-image: none;
+}
+
+:host([data-variant='greeting']) .banner-card::before {
+  content: none;
 }
 
 .banner-card {
@@ -36,15 +39,8 @@
     var(--mat-sys-surface-container-low)
   );
   --mat-card-filled-container-shape: var(--r-l-inc);
-  --banner-edge: color-mix(in oklab, var(--banner-accent) 65%, var(--banner-companion));
-
-  // Keep one dominant hue; the neighboring hue only blooms at the trailing edge.
-  background-image: linear-gradient(
-    var(--banner-sweep) in oklab,
-    transparent 32%,
-    color-mix(in oklab, var(--banner-edge) 72%, var(--mat-sys-surface-container-low))
-  );
-
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: row;
   flex-wrap: wrap;
@@ -52,6 +48,49 @@
   gap: var(--sp-s) var(--sp-l);
   padding: var(--sp-m) var(--sp-l);
   color: var(--mat-sys-on-surface);
+}
+
+.banner-card::before {
+  --banner-edge: color-mix(in oklab, var(--banner-accent) 65%, var(--banner-companion));
+
+  // Fade just the decorative hue shift. Text and controls never move.
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background-image: linear-gradient(
+    var(--banner-sweep) in oklab,
+    transparent 32%,
+    color-mix(in oklab, var(--banner-edge) 72%, var(--mat-sys-surface-container-low))
+  );
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .banner-card::before {
+    animation: banner-color-bloom 6s ease-in-out infinite alternate;
+  }
+
+  .banner-card:focus-within::before {
+    animation-play-state: paused;
+  }
+}
+
+@media (hover: hover) {
+  .banner-card:hover::before {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes banner-color-bloom {
+  from {
+    opacity: 0.42;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 .banner-copy {
@@ -96,7 +135,7 @@ h2 {
 }
 
 @media (forced-colors: active) {
-  .banner-card {
-    background-image: none;
+  .banner-card::before {
+    content: none;
   }
 }
