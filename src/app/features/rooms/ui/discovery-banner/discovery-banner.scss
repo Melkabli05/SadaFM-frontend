@@ -35,7 +35,7 @@
 .banner-card {
   --mat-card-filled-container-color: color-mix(
     in srgb,
-    var(--banner-accent) 48%,
+    var(--banner-accent) 66%,
     var(--mat-sys-surface-container-low)
   );
   --mat-card-filled-container-shape: var(--r-l-inc);
@@ -51,7 +51,7 @@
 }
 
 .banner-card::before {
-  --banner-edge: color-mix(in oklab, var(--banner-accent) 65%, var(--banner-companion));
+  --banner-edge: color-mix(in oklab, var(--banner-accent) 30%, var(--banner-companion));
 
   // Fade just the decorative hue shift. Text and controls never move.
   content: '';
@@ -62,17 +62,17 @@
   pointer-events: none;
   background-image: linear-gradient(
     var(--banner-sweep) in oklab,
-    transparent 32%,
-    color-mix(in oklab, var(--banner-edge) 72%, var(--mat-sys-surface-container-low))
+    transparent 16%,
+    color-mix(in oklab, var(--banner-edge) 94%, var(--mat-sys-surface-container-low))
   );
 }
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .banner-card::before {
-    animation: banner-color-bloom 6s ease-in-out infinite alternate;
+    animation: banner-color-bloom 4s ease-in-out infinite alternate;
   }
 
-  .banner-card:focus-within::before {
+  .banner-card:has(:focus-visible)::before {
     animation-play-state: paused;
   }
 }
@@ -85,7 +85,7 @@
 
 @keyframes banner-color-bloom {
   from {
-    opacity: 0.42;
+    opacity: 0.10;
   }
 
   to {
