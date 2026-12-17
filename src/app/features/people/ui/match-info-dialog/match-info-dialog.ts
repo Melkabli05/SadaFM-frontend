@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { DialogHeader } from '../../../../shared/ui/dialog-header/dialog-header';
 
 /**
@@ -10,18 +10,23 @@ import { DialogHeader } from '../../../../shared/ui/dialog-header/dialog-header'
  */
 @Component({
   selector: 'app-match-info-dialog',
-  imports: [MatDialogModule, MatButtonModule, DialogHeader],
+  imports: [MatDialogModule, AppButton, DialogHeader],
   template: `
     <app-dialog-header title="How partner matches are determined" titleId="matchInfoTitle" />
     <mat-dialog-content>
       <p>{{ message }}</p>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
-      <button matButton="filled" type="button" mat-dialog-close>Got it</button>
+      <app-button variant="primary" type="button" (clicked)="close()">Got it</app-button>
     </mat-dialog-actions>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MatchInfoDialog {
   readonly message = inject<string>(MAT_DIALOG_DATA);
+  private readonly dialogRef = inject(MatDialogRef<MatchInfoDialog>);
+
+  close(): void {
+    this.dialogRef.close();
+  }
 }
