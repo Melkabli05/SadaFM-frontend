@@ -323,7 +323,7 @@ export class ChatsStore {
   readonly reactingTo = computed(() => new Set(this.reactionIntents().keys()));
   private readonly readInFlight = new Map<string, { through: number; next?: number }>();
   private readonly advanced = new Map<string, number>();
-  private startRetry: { recipientId: string; payload: DraftPayload } | null = null;
+  private readonly startRetries = new Map<string, DraftPayload>();
   private readonly knownStatus = signal<{
     id: string;
     status: ConversationStatus;
@@ -688,7 +688,7 @@ export class ChatsStore {
     this.olderCursor.set(null);
     this.readInFlight.clear();
     this.advanced.clear();
-    this.startRetry = null;
+    this.startRetries.clear();
     this.revalidateHistoryPending = false;
     this.pendingRefresh.set(null);
     this.pendingHistory = null;
@@ -1868,10 +1868,15 @@ export class ChatsStore {
       return;
     }
     const epoch = this.epoch;
-    const previous = this.startRetry;
-    const payload = previous?.recipientId === recipientId && previous.payload.text === text
-      ? previous.payload : { clientMessageId: globalThis.crypto.randomUUID(), text };
-    this.startRetry = { recipientId, payload };
+    const previous = this.startRetries.get(recipientId);
+    const payload = previous?.text === text
+      ? previous : { clientMessageId: globalThis.crypto.randomUUID(), text };
+    this.startRetries.delete(recipientId);
+    this.startRetries.set(recipientId, payload);
+    if (this.startRetries.size > 30) {
+      const oldest = this.startRetries.keys().next().value;
+      if (oldest) this.startRetries.delete(oldest);
+    }
     this.startingRecipient.set(recipientId);
     this.startError.set(null);
     this.api.start(recipientId, payload, (result) => {
@@ -1885,7 +1890,7 @@ export class ChatsStore {
         complete(null);
         return;
       }
-      this.startRetry = null;
+      this.startRetries.delete(recipientId);
       this.knownStatus.set({ id: result.value.conversationId, status: result.value.status });
       this.onSync();
       complete(result.value);
