@@ -44,13 +44,14 @@
     <p class="profile-gender-error" id="profileGenderError" role="alert">{{ saveError }}</p>
   }
 
-  <button
-    matButton="filled"
-    class="profile-gender-submit"
+  <app-button
+    variant="primary"
     type="button"
-    [disabled]="!gender() || saving()"
-    (click)="save.emit()"
+    buttonClass="profile-gender-submit"
+    [disabled]="!gender()"
+    [busy]="saving()"
+    (clicked)="save.emit()"
   >
     {{ saving() ? 'Saving…' : 'Save and continue' }}
-  </button>
+  </app-button>
 </mat-card>
