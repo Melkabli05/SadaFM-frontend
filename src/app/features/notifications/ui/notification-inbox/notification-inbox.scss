@@ -452,8 +452,7 @@ button.notifications-group-item-main:focus-visible {
   padding: 0 var(--sp-s) var(--sp-s);
 }
 
-.notifications-group-item,
-.notifications-group-nested.is-followers > app-notification-row {
+.notifications-group-nested > .alert-swipe {
   --alert-row-radius: var(--r-xs);
   min-inline-size: 0;
 

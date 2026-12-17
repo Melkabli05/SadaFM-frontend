@@ -56,6 +56,14 @@ describe('ProfilePreferences', () => {
     const radios = Array.from(host.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
     expect(radios).toHaveLength(0);
     expect(host.textContent).toContain('7 of 7 alert preferences enabled');
+    const groups = Array.from(
+      host.querySelectorAll<HTMLDetailsElement>('details[name="notification-preference-group"]'),
+    );
+    expect(
+      groups.map((group) => group.querySelector('summary strong')?.textContent?.trim()),
+    ).toEqual(['Messaging', 'Rooms & people', 'Delivery']);
+    expect(groups.every((group) => !group.open)).toBe(true);
+    expect(host.querySelector('#prefToggleAllBtn')?.closest('details')).toBeNull();
     expect(host.querySelectorAll('[role="switch"][aria-checked="true"]')).toHaveLength(7);
     expect(
       host.querySelector('#quietHoursToggle button[role="switch"]')?.getAttribute('aria-checked'),

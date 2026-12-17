@@ -1,30 +1,58 @@
 @let isDrawer = variant() === 'drawer';
 
+<ng-template #swipeAlert let-item let-content="content">
+  <div
+    class="alert-swipe"
+    [attr.data-swipe-alert-id]="item.id"
+    [appAlertSwipe]="swipedAlertId() === item.id"
+    (openChange)="setAlertSwipe(item.id, $event)"
+  >
+    <button
+      type="button"
+      class="alert-swipe-delete"
+      [disabled]="swipedAlertId() !== item.id"
+      [attr.aria-hidden]="swipedAlertId() !== item.id ? 'true' : null"
+      [attr.aria-label]="'Delete alert: ' + groupedItemTitle(item)"
+      (click)="updateAlert(item.id, 'remove')"
+    >
+      <mat-icon aria-hidden="true">delete_outline</mat-icon>
+    </button>
+    <div class="alert-swipe-content">
+      <ng-container *ngTemplateOutlet="content" />
+    </div>
+  </div>
+</ng-template>
+
 <ng-template #standardRow let-item let-compact="compact">
   @let context = store.actionContextFor(item);
-  <app-notification-row
-    [item]="item"
-    [roomStatus]="store.roomStatusFor(item)"
-    [nowMs]="nowMs()"
-    [compact]="compact"
-    [following]="context.following"
-    [inRoom]="context.inRoom ?? false"
-    [joiningRoom]="context.joiningRoom ?? false"
-    [actorAccessible]="store.canOpenActor(item)"
-    [messagingAvailable]="chats.available()"
-    [followBusy]="store.isFollowingActorBusy(item.actorId)"
-    [followBackAvailable]="context.followsMe"
-    [liveMuted]="store.liveMutedFor(item.actorId)"
-    [liveMuteBusy]="store.isLiveMuteBusy(item.actorId)"
-    (open)="onOpenNotification($event)"
-    (openProfile)="onOpenActorProfile($event)"
-    (messageActor)="onMessageActor($event)"
-    (followBack)="store.followBack($event)"
-    (unfollow)="store.unfollow($event)"
-    (toggleLiveMute)="store.toggleLiveMute($event)"
-    (menuOpened)="store.verifyLiveMute($event)"
-    (markRead)="updateAlert($event, 'read')"
-    (remove)="updateAlert($event, 'remove')"
+  <ng-template #standardContent>
+    <app-notification-row
+      [item]="item"
+      [roomStatus]="store.roomStatusFor(item)"
+      [nowMs]="nowMs()"
+      [compact]="compact"
+      [following]="context.following"
+      [inRoom]="context.inRoom ?? false"
+      [joiningRoom]="context.joiningRoom ?? false"
+      [actorAccessible]="store.canOpenActor(item)"
+      [messagingAvailable]="chats.available()"
+      [followBusy]="store.isFollowingActorBusy(item.actorId)"
+      [followBackAvailable]="context.followsMe"
+      [liveMuted]="store.liveMutedFor(item.actorId)"
+      [liveMuteBusy]="store.isLiveMuteBusy(item.actorId)"
+      (open)="onOpenNotification($event)"
+      (openProfile)="onOpenActorProfile($event)"
+      (messageActor)="onMessageActor($event)"
+      (followBack)="store.followBack($event)"
+      (unfollow)="store.unfollow($event)"
+      (toggleLiveMute)="store.toggleLiveMute($event)"
+      (menuOpened)="store.verifyLiveMute($event)"
+      (markRead)="updateAlert($event, 'read')"
+      (remove)="updateAlert($event, 'remove')"
+    />
+  </ng-template>
+  <ng-container
+    *ngTemplateOutlet="swipeAlert; context: { $implicit: item, content: standardContent }"
   />
 </ng-template>
 
@@ -100,7 +128,7 @@
     (valueChange)="setFilter($event)"
   />
 
-  <div #scrollRegion class="notifications-scroll-region">
+  <div #scrollRegion class="notifications-scroll-region" (pointerdown)="closeSwipeOutside($event)">
     @let capability = store.pushCapability();
     @if (showPushPrompt()) {
       <div class="notifications-push-banner" role="region" aria-label="Push alerts">
@@ -312,113 +340,123 @@
                                     "
                                   />
                                 } @else {
-                                  <div
-                                    class="notifications-group-item"
-                                    role="listitem"
-                                    [class.unread]="!item.read"
-                                  >
-                                    <ng-template #nestedCopy>
-                                      <mat-icon
-                                        class="notifications-group-item-icon"
-                                        [class.is-comments]="entry.kind === 'comments'"
-                                        aria-hidden="true"
-                                        >{{ groupedItemIcon(item) }}</mat-icon
-                                      >
-                                      <span class="notifications-group-item-copy">
-                                        <bdi class="notifications-group-item-title">{{
-                                          groupedItemTitle(item)
-                                        }}</bdi>
-                                        <span class="notifications-group-item-status">{{
-                                          groupedItemStatus(item)
-                                        }}</span>
-                                        @if (!item.read) {
-                                          <span class="sr-only">Unread</span>
-                                        }
-                                      </span>
-                                      <span
-                                        class="notifications-dot"
-                                        [class.is-unread]="!item.read"
-                                        aria-hidden="true"
-                                      ></span>
-                                    </ng-template>
-                                    <span class="notifications-group-item-main">
-                                      <ng-container *ngTemplateOutlet="nestedCopy" />
-                                    </span>
-                                    @if (store.actionFor(item); as action) {
-                                      <app-button
-                                        size="regular"
-                                        variant="tonal"
-                                        [loading]="action.kind === 'joining'"
-                                        [ariaLabel]="action.label + ': ' + groupedItemTitle(item)"
-                                        (clicked)="onOpenNotification(item)"
-                                        >{{ action.label }}</app-button
-                                      >
-                                    }
-                                    <button
-                                      matIconButton
-                                      type="button"
-                                      class="notifications-group-item-menu"
-                                      [attr.data-alert-menu-id]="item.id"
-                                      [attr.aria-label]="'More actions: ' + groupedItemTitle(item)"
-                                      [matMenuTriggerFor]="groupItemMenu"
-                                      (menuOpened)="store.verifyLiveMute(item)"
+                                  <ng-template #groupContent>
+                                    <div
+                                      class="notifications-group-item"
+                                      role="listitem"
+                                      [class.unread]="!item.read"
                                     >
-                                      <mat-icon aria-hidden="true">more_horiz</mat-icon>
-                                    </button>
-                                    <mat-menu #groupItemMenu="matMenu">
-                                      @if (!item.read) {
-                                        <button
-                                          mat-menu-item
-                                          type="button"
-                                          (click)="updateAlert(item.id, 'read')"
+                                      <ng-template #nestedCopy>
+                                        <mat-icon
+                                          class="notifications-group-item-icon"
+                                          [class.is-comments]="entry.kind === 'comments'"
+                                          aria-hidden="true"
+                                          >{{ groupedItemIcon(item) }}</mat-icon
                                         >
-                                          <mat-icon aria-hidden="true">done</mat-icon>
-                                          <span>Mark as read</span>
-                                        </button>
-                                      }
-                                      @if (store.canOpenActor(item)) {
-                                        <button
-                                          mat-menu-item
-                                          type="button"
-                                          (click)="onOpenActorProfile(item)"
-                                        >
-                                          <mat-icon aria-hidden="true">person</mat-icon>
-                                          <span>View profile</span>
-                                        </button>
-                                      }
-                                      @if (
-                                        item.type === 'HOST_WENT_LIVE' &&
-                                        store.canOpenActor(item) &&
-                                        store.liveMutedFor(item.actorId) !== null
-                                      ) {
-                                        <button
-                                          mat-menu-item
-                                          type="button"
-                                          [disabled]="store.isLiveMuteBusy(item.actorId)"
-                                          (click)="store.toggleLiveMute(item)"
-                                        >
-                                          <mat-icon aria-hidden="true">{{
-                                            store.liveMutedFor(item.actorId)
-                                              ? 'notifications_active'
-                                              : 'notifications_off'
-                                          }}</mat-icon>
-                                          <span>{{
-                                            store.liveMutedFor(item.actorId)
-                                              ? 'Unmute live alerts'
-                                              : 'Mute live alerts'
+                                        <span class="notifications-group-item-copy">
+                                          <bdi class="notifications-group-item-title">{{
+                                            groupedItemTitle(item)
+                                          }}</bdi>
+                                          <span class="notifications-group-item-status">{{
+                                            groupedItemStatus(item)
                                           }}</span>
-                                        </button>
+                                          @if (!item.read) {
+                                            <span class="sr-only">Unread</span>
+                                          }
+                                        </span>
+                                        <span
+                                          class="notifications-dot"
+                                          [class.is-unread]="!item.read"
+                                          aria-hidden="true"
+                                        ></span>
+                                      </ng-template>
+                                      <span class="notifications-group-item-main">
+                                        <ng-container *ngTemplateOutlet="nestedCopy" />
+                                      </span>
+                                      @if (store.actionFor(item); as action) {
+                                        <app-button
+                                          size="regular"
+                                          variant="tonal"
+                                          [loading]="action.kind === 'joining'"
+                                          [ariaLabel]="action.label + ': ' + groupedItemTitle(item)"
+                                          (clicked)="onOpenNotification(item)"
+                                          >{{ action.label }}</app-button
+                                        >
                                       }
                                       <button
-                                        mat-menu-item
+                                        matIconButton
                                         type="button"
-                                        (click)="updateAlert(item.id, 'remove')"
+                                        class="notifications-group-item-menu"
+                                        [attr.data-alert-menu-id]="item.id"
+                                        [attr.aria-label]="
+                                          'More actions: ' + groupedItemTitle(item)
+                                        "
+                                        [matMenuTriggerFor]="groupItemMenu"
+                                        (menuOpened)="store.verifyLiveMute(item)"
                                       >
-                                        <mat-icon aria-hidden="true">delete_outline</mat-icon>
-                                        <span>Remove alert</span>
+                                        <mat-icon aria-hidden="true">more_horiz</mat-icon>
                                       </button>
-                                    </mat-menu>
-                                  </div>
+                                      <mat-menu #groupItemMenu="matMenu">
+                                        @if (!item.read) {
+                                          <button
+                                            mat-menu-item
+                                            type="button"
+                                            (click)="updateAlert(item.id, 'read')"
+                                          >
+                                            <mat-icon aria-hidden="true">done</mat-icon>
+                                            <span>Mark as read</span>
+                                          </button>
+                                        }
+                                        @if (store.canOpenActor(item)) {
+                                          <button
+                                            mat-menu-item
+                                            type="button"
+                                            (click)="onOpenActorProfile(item)"
+                                          >
+                                            <mat-icon aria-hidden="true">person</mat-icon>
+                                            <span>View profile</span>
+                                          </button>
+                                        }
+                                        @if (
+                                          item.type === 'HOST_WENT_LIVE' &&
+                                          store.canOpenActor(item) &&
+                                          store.liveMutedFor(item.actorId) !== null
+                                        ) {
+                                          <button
+                                            mat-menu-item
+                                            type="button"
+                                            [disabled]="store.isLiveMuteBusy(item.actorId)"
+                                            (click)="store.toggleLiveMute(item)"
+                                          >
+                                            <mat-icon aria-hidden="true">{{
+                                              store.liveMutedFor(item.actorId)
+                                                ? 'notifications_active'
+                                                : 'notifications_off'
+                                            }}</mat-icon>
+                                            <span>{{
+                                              store.liveMutedFor(item.actorId)
+                                                ? 'Unmute live alerts'
+                                                : 'Mute live alerts'
+                                            }}</span>
+                                          </button>
+                                        }
+                                        <button
+                                          mat-menu-item
+                                          type="button"
+                                          (click)="updateAlert(item.id, 'remove')"
+                                        >
+                                          <mat-icon aria-hidden="true">delete_outline</mat-icon>
+                                          <span>Remove alert</span>
+                                        </button>
+                                      </mat-menu>
+                                    </div>
+                                  </ng-template>
+                                  <ng-container
+                                    *ngTemplateOutlet="
+                                      swipeAlert;
+                                      context: { $implicit: item, content: groupContent }
+                                    "
+                                  />
                                 }
                               }
                             </div>

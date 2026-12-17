@@ -1,0 +1,74 @@
+.alert-swipe {
+  // The thread's ordinary row remains the foreground and owns its layout.
+  --alert-swipe-direction: -1;
+  --alert-swipe-reveal: 64px;
+  position: relative;
+  min-inline-size: 0;
+  overflow: clip;
+  overflow-clip-margin: 2px;
+  border-radius: var(--alert-row-radius, var(--r-l-inc));
+}
+
+:host-context([dir='rtl']) .alert-swipe {
+  --alert-swipe-direction: 1;
+}
+
+.alert-swipe-content {
+  position: relative;
+  z-index: 1;
+  touch-action: pan-y pinch-zoom;
+  transform: translateX(calc(var(--alert-swipe-direction) * var(--alert-swipe-offset, 0px)));
+  transition: transform var(--motion-standard) var(--motion-standard-easing);
+}
+
+.is-alert-swipe-open {
+  --alert-swipe-offset: var(--alert-swipe-reveal);
+}
+
+.is-alert-swipe-dragging .alert-swipe-content {
+  transition: none;
+}
+
+.alert-swipe-delete {
+  position: absolute;
+  inset-block: var(--sp-xxs);
+  inset-inline-end: var(--sp-xxs);
+  display: grid;
+  place-items: center;
+  inline-size: calc(var(--alert-swipe-reveal) - var(--sp-xxs) * 2);
+  min-block-size: var(--touch-min);
+  border: 0;
+  border-radius: var(--r-l-inc);
+  background: var(--mat-sys-error);
+  color: var(--mat-sys-on-error);
+  opacity: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    opacity var(--motion-effects) var(--motion-standard-easing),
+    border-radius var(--motion-fast) var(--motion-standard-easing);
+
+  mat-icon {
+    pointer-events: none;
+  }
+
+  &:active:not(:disabled) {
+    border-radius: var(--r-m);
+  }
+
+  &:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -5px;
+  }
+}
+
+:is(.is-alert-swipe-open, .is-alert-swipe-dragging) .alert-swipe-delete {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .alert-swipe-content,
+  .alert-swipe-delete {
+    transition: none;
+  }
+}

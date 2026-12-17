@@ -26,7 +26,7 @@
 
   @if (category() === 'notifications') {
     <section class="pa-surface" aria-labelledby="preferences-h">
-      <app-section-header class="pp-card-head" title="Notifications" titleId="preferences-h">
+      <app-section-header class="pp-card-head" title="Alert preferences" titleId="preferences-h">
         <p headerSubtitle class="pa-sub pp-summary">{{ alertsSummaryText() }}</p>
         <app-button
           headerActions
@@ -40,11 +40,24 @@
         </app-button>
       </app-section-header>
 
-      <section class="pp-messaging" aria-labelledby="messaging-notifications-h">
-        <h3 id="messaging-notifications-h">Messaging</h3>
-        <div class="pp-messaging-rows segmented-list">
+      <details
+        class="pp-privacy-card pp-message-card"
+        name="notification-preference-group"
+        aria-labelledby="messaging-notifications-h"
+      >
+        <summary class="pp-privacy-line pp-message-summary">
+          <span class="pp-privacy-icon pp-icon-invites" aria-hidden="true"
+            ><mat-icon>chat_bubble_outline</mat-icon></span
+          >
+          <span class="pp-privacy-copy">
+            <strong id="messaging-notifications-h">Messaging</strong>
+            <span>Messages, requests, previews and sounds</span>
+          </span>
+          <mat-icon class="pp-message-chevron" aria-hidden="true">expand_more</mat-icon>
+        </summary>
+        <div class="segmented-list pp-choice-content">
           @for (option of messagingNotificationOptions; track option.key) {
-            <div class="pa-setting-row pp-messaging-row">
+            <div class="pa-setting-row">
               <mat-icon class="pa-setting-icon" [attr.data-tone]="option.tone" aria-hidden="true">
                 {{ option.icon }}
               </mat-icon>
@@ -66,11 +79,24 @@
             </div>
           }
         </div>
-      </section>
+      </details>
 
-      <section class="pp-group" aria-labelledby="social-notification-h">
-        <h3 id="social-notification-h">Rooms &amp; people</h3>
-        <div class="segmented-list">
+      <details
+        class="pp-privacy-card pp-message-card"
+        name="notification-preference-group"
+        aria-labelledby="social-notification-h"
+      >
+        <summary class="pp-privacy-line pp-message-summary">
+          <span class="pp-privacy-icon pp-icon-social" aria-hidden="true"
+            ><mat-icon>headphones</mat-icon></span
+          >
+          <span class="pp-privacy-copy">
+            <strong id="social-notification-h">Rooms &amp; people</strong>
+            <span>Live rooms, invites and social activity</span>
+          </span>
+          <mat-icon class="pp-message-chevron" aria-hidden="true">expand_more</mat-icon>
+        </summary>
+        <div class="segmented-list pp-choice-content">
           @for (option of socialNotificationOptions; track option.key) {
             @let dimmedInvite =
               option.key === 'roomDirectInvite' && prefs.privacy.allowRoomInvites === 'NOBODY';
@@ -96,11 +122,24 @@
             </div>
           }
         </div>
-      </section>
+      </details>
 
-      <section class="pp-group" aria-labelledby="notification-delivery-h">
-        <h3 id="notification-delivery-h">Delivery</h3>
-        <div class="segmented-list">
+      <details
+        class="pp-privacy-card pp-message-card"
+        name="notification-preference-group"
+        aria-labelledby="notification-delivery-h"
+      >
+        <summary class="pp-privacy-line pp-message-summary">
+          <span class="pp-privacy-icon pp-icon-visibility" aria-hidden="true"
+            ><mat-icon>devices</mat-icon></span
+          >
+          <span class="pp-privacy-copy">
+            <strong id="notification-delivery-h">Delivery</strong>
+            <span>Browser push and quiet hours</span>
+          </span>
+          <mat-icon class="pp-message-chevron" aria-hidden="true">expand_more</mat-icon>
+        </summary>
+        <div class="segmented-list pp-choice-content">
           <div class="pa-setting-row" [class.pp-row-muted]="pushToggleDisabled()">
             <mat-icon class="pa-setting-icon" data-tone="aqua" aria-hidden="true">devices</mat-icon>
             <div class="pa-setting-copy">
@@ -246,7 +285,7 @@
             </div>
           }
         </div>
-      </section>
+      </details>
     </section>
   }
 

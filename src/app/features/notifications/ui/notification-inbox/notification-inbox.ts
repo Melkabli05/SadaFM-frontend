@@ -50,6 +50,7 @@ import {
 import { NotificationRow } from '../notification-row/notification-row';
 import { ChatsAvailability } from '../../../../core/services/chats-availability';
 import { ClearNotificationsDialog } from './clear-notifications-dialog';
+import { AlertSwipe } from './alert-swipe';
 
 const RELATIVE_TIME_TICK_MS = 30_000;
 
@@ -71,9 +72,10 @@ import { groupRoomActions } from '../../utils/notification-action';
     SkeletonLoader,
     UserAvatar,
     NotificationRow,
+    AlertSwipe,
   ],
   templateUrl: './notification-inbox.html',
-  styleUrl: './notification-inbox.scss',
+  styleUrls: ['./notification-inbox.scss', './alerts-swipe.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NotificationInbox {
@@ -85,6 +87,7 @@ export class NotificationInbox {
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
 
+  readonly swipedAlertId = signal<string | null>(null);
   readonly variant = input<'page' | 'drawer'>('page');
   readonly active = input(true);
   readonly headingId = input('notifications-h');
@@ -295,6 +298,21 @@ export class NotificationInbox {
     return items.some((item) => expanded.has(item.id));
   }
 
+  setAlertSwipe(id: string, open: boolean): void {
+    this.swipedAlertId.update((current) => (open ? id : current === id ? null : current));
+  }
+
+  closeSwipeOutside(event: PointerEvent): void {
+    const id = this.swipedAlertId();
+    if (
+      id &&
+      event.target instanceof Element &&
+      event.target.closest<HTMLElement>('[data-swipe-alert-id]')?.dataset['swipeAlertId'] !== id
+    ) {
+      this.swipedAlertId.set(null);
+    }
+  }
+
   updateAlert(id: string, action: 'read' | 'remove'): void {
     const menus = Array.from(
       this.scrollRegion()?.nativeElement.querySelectorAll<HTMLButtonElement>(
@@ -304,7 +322,10 @@ export class NotificationInbox {
     const index = menus.findIndex((button) => button.dataset['alertMenuId'] === id);
     const trigger = menus[index];
     if (action === 'read') this.store.markRead(id);
-    else this.store.deleteNotification(id);
+    else {
+      this.setAlertSwipe(id, false);
+      this.store.deleteNotification(id);
+    }
 
     if (!trigger) return;
     const groupKey = trigger
@@ -378,6 +399,7 @@ export class NotificationInbox {
   }
 
   setFilter(filter: NotificationFilter): void {
+    this.swipedAlertId.set(null);
     if (this.store.filter() === filter) {
       return;
     }
@@ -402,14 +424,29 @@ export class NotificationInbox {
   async onMessageActor(item: NotificationDto): Promise<void> {
     const recipientId = item.actorId?.trim();
     const accountId = this.chats.accountId();
-    if (!accountId || !this.chats.available() || !recipientId || recipientId === accountId ||
-        !this.store.canOpenActor(item)) return;
-    if (await this.router.navigate(['/chats'], {
-      queryParams: { recipientId },
-      info: item.actorName ? {
-        chatRecipient: { id: recipientId, displayName: item.actorName, avatarUrl: item.actorAvatar },
-      } : undefined,
-    }) && accountId === this.chats.accountId()) {
+    if (
+      !accountId ||
+      !this.chats.available() ||
+      !recipientId ||
+      recipientId === accountId ||
+      !this.store.canOpenActor(item)
+    )
+      return;
+    if (
+      (await this.router.navigate(['/chats'], {
+        queryParams: { recipientId },
+        info: item.actorName
+          ? {
+              chatRecipient: {
+                id: recipientId,
+                displayName: item.actorName,
+                avatarUrl: item.actorAvatar,
+              },
+            }
+          : undefined,
+      })) &&
+      accountId === this.chats.accountId()
+    ) {
       this.store.markRead(item.id);
       this.itemActivated.emit();
     }

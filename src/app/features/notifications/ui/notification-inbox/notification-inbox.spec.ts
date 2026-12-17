@@ -66,7 +66,10 @@ describe('NotificationInbox', () => {
         provideZonelessChangeDetection(),
         { provide: MatDialog, useValue: { open: dialogOpen } },
         { provide: Router, useValue: { navigate: routerNavigate } },
-        { provide: ChatsAvailability, useValue: { available: signal(true), accountId: signal('me') } },
+        {
+          provide: ChatsAvailability,
+          useValue: { available: signal(true), accountId: signal('me') },
+        },
         {
           provide: NotificationsStore,
           useValue: {
@@ -121,6 +124,52 @@ describe('NotificationInbox', () => {
     })
       .overrideProvider(MatDialog, { useValue: { open: dialogOpen } })
       .compileComponents();
+  });
+
+  it('reveals delete on a touch swipe but removes the alert only on explicit activation', () => {
+    const fixture = TestBed.createComponent(NotificationInbox);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const row = host.querySelector<HTMLElement>('[data-swipe-alert-id="n1"]')!;
+    const content = row.querySelector('.notif-row-trigger')!;
+    const remove = row.querySelector<HTMLButtonElement>('.alert-swipe-delete')!;
+    row.setPointerCapture = vi.fn();
+
+    function touch(type: string, x: number, y: number): void {
+      const event = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y });
+      Object.defineProperties(event, {
+        pointerType: { value: 'touch' },
+        pointerId: { value: 1 },
+        isPrimary: { value: true },
+      });
+      content.dispatchEvent(event);
+    }
+
+    expect(remove.disabled).toBe(true);
+    touch('pointerdown', 210, 80);
+    touch('pointermove', 200, 125);
+    touch('pointerup', 200, 125);
+    fixture.detectChanges();
+    expect(remove.disabled).toBe(true);
+
+    touch('pointerdown', 210, 80);
+    touch('pointermove', 140, 80);
+    touch('pointercancel', 140, 80);
+    fixture.detectChanges();
+    expect(remove.disabled).toBe(true);
+
+    touch('pointerdown', 210, 80);
+    touch('pointermove', 180, 82);
+    touch('lostpointercapture', 180, 82);
+    touch('pointermove', 140, 82);
+    touch('pointerup', 140, 82);
+    fixture.detectChanges();
+    expect(remove.disabled).toBe(false);
+    expect(deleteNotification).not.toHaveBeenCalled();
+    expect(openNotification).not.toHaveBeenCalled();
+
+    remove.click();
+    expect(deleteNotification).toHaveBeenCalledExactlyOnceWith('n1');
   });
 
   it('recovers focus only when a user action removes the focused alert', async () => {
@@ -320,9 +369,14 @@ describe('NotificationInbox', () => {
     await fixture.componentInstance.onMessageActor(item);
     expect(routerNavigate).toHaveBeenCalledWith(['/chats'], {
       queryParams: { recipientId: item.actorId },
-      info: { chatRecipient: { id: item.actorId, displayName: item.actorName, avatarUrl: item.actorAvatar } },
+      info: {
+        chatRecipient: {
+          id: item.actorId,
+          displayName: item.actorName,
+          avatarUrl: item.actorAvatar,
+        },
+      },
     });
     expect(markRead).toHaveBeenCalledWith(item.id);
   });
-
 });
