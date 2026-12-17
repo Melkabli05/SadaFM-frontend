@@ -1,4 +1,3 @@
-import { A11yModule } from '@angular/cdk/a11y';
 import {
   Component,
   computed,
@@ -37,7 +36,6 @@ const COUNTDOWN_TICK_MS = 250;
 @Component({
   selector: 'app-stage-invite-dialog',
   imports: [
-    A11yModule,
     AppButton,
     MatDialogModule,
     MatIconModule,
