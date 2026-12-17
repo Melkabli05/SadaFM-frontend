@@ -312,7 +312,7 @@ app-dialog-header,
   gap: var(--sp-s);
 }
 
-.sr-actions button {
+.sr-actions app-button.sr-open-room-btn {
   @include mat.button-overrides(
     (
       filled-container-shape: var(--r-full),
