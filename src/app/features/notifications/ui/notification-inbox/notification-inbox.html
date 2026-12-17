@@ -2,14 +2,14 @@
 
 <ng-template #swipeAlert let-item let-content="content">
   <div
-    class="alert-swipe"
+    class="swipe-reveal"
     [attr.data-swipe-alert-id]="item.id"
-    [appAlertSwipe]="swipedAlertId() === item.id"
+    [appSwipeReveal]="swipedAlertId() === item.id"
     (openChange)="setAlertSwipe(item.id, $event)"
   >
     <button
       type="button"
-      class="alert-swipe-delete"
+      class="swipe-reveal-delete"
       [disabled]="swipedAlertId() !== item.id"
       [attr.aria-hidden]="swipedAlertId() !== item.id ? 'true' : null"
       [attr.aria-label]="'Delete alert: ' + groupedItemTitle(item)"
@@ -17,7 +17,7 @@
     >
       <mat-icon aria-hidden="true">delete_outline</mat-icon>
     </button>
-    <div class="alert-swipe-content">
+    <div class="swipe-reveal-content">
       <ng-container *ngTemplateOutlet="content" />
     </div>
   </div>

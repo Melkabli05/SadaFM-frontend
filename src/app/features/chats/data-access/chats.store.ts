@@ -1579,6 +1579,10 @@ export class ChatsStore {
       this.history.set([]);
       this.olderCursor.set(null);
     }
+    this.clearConversationDrafts(id);
+  }
+
+  private clearConversationDrafts(id: string): void {
     this.removeOutbox(id);
     this.drafts.update((drafts) => withoutDraft(drafts, id));
     this.replies.update((drafts) => withoutDraft(drafts, id));
@@ -1935,6 +1939,24 @@ export class ChatsStore {
         }
         this.onSync();
         complete(success);
+      },
+    );
+  }
+
+  deleteConversation(id: string, complete: (success: boolean) => void): void {
+    const epoch = this.epoch;
+    this.perform(
+      (done) => this.api.deleteConversation(id, done, this.accountRequests.signal),
+      'Couldn’t delete the conversation. Try again.',
+      (deleted) => {
+        if (deleted && epoch === this.epoch) {
+          this.inboxItems.update(items => items.filter(row => row.conversationId !== id));
+          this.recentInboxValue.update(items => items.filter(row => row.conversationId !== id));
+          this.clearConversationDrafts(id);
+          if (this.active() === id) this.open(null);
+          this.refresh({ includeRequests: false, includeHistory: false });
+        }
+        complete(deleted);
       },
     );
   }

@@ -86,6 +86,7 @@ import { InRoomBanner } from '../../../layout/ui/inroom-banner/inroom-banner';
 import { AppStore } from '../../../core/store/app.store';
 import { SocialRelationshipStore } from '../../../core/auth/social-relationship.store';
 import { ProfilePreviewService } from '../../../shared/services/profile-preview';
+import { SwipeReveal } from '../../../shared/ui/swipe-reveal/swipe-reveal';
 import { openHostProfileDialog } from '../../../shared/ui/host-profile-dialog/host-profile-dialog';
 import { SearchField } from '../../../shared/ui/search-field/search-field';
 import {
@@ -173,11 +174,13 @@ interface EditSession {
     MatRadioModule,
     SearchField,
     SegmentedControl,
+    SwipeReveal,
   ],
   providers: [KlipyGifSearch, ChatGifPlayback],
   templateUrl: './chats.page.html',
   styleUrls: [
     './chats.page.scss',
+    '../../../shared/ui/swipe-reveal/_swipe-reveal.scss',
     './chats.structured-messages.scss',
     './chats.thread.scss',
     './chats.mobile.scss',
@@ -1443,6 +1446,56 @@ export class ChatsPage {
     }
     const sequence = Number(visible?.dataset['sequence']);
     if (Number.isSafeInteger(sequence) && sequence > 0) void this.store.markRead(sequence);
+  }
+
+  readonly swipedConversation = signal<string | null>(null);
+  readonly deletingConversation = signal(false);
+
+  setConversationSwipe(id: string, open: boolean): void {
+    this.swipedConversation.update(current => open ? id : current === id ? null : current);
+  }
+
+  closeConversationSwipe(event: PointerEvent): void {
+    const id = this.swipedConversation();
+    if (id && event.target instanceof Element &&
+        event.target.closest<HTMLElement>('[data-swipe-conversation]')?.dataset['swipeConversation'] !== id) {
+      this.swipedConversation.set(null);
+    }
+  }
+
+  async confirmConversationDeletion(id: string, template: TemplateRef<unknown>): Promise<void> {
+    const account = this.store.accountId();
+    const origin = this.doc.activeElement;
+    if (!id || !account || this.deletingConversation() || this.offline() || !this.media()?.conversationDelete) return;
+    this.deletingConversation.set(true);
+    try {
+      const confirmed = await firstValueFrom(
+        this.dialog.open<unknown, unknown, boolean>(template).afterClosed().pipe(takeUntilDestroyed(this.destroyRef)),
+        { defaultValue: false },
+      );
+      if (!confirmed || this.offline() || this.store.accountId() !== account) {
+        this.deletingConversation.set(false);
+        return;
+      }
+      this.setConversationSwipe(id, false);
+      this.store.deleteConversation(id, (deleted) => {
+        if (this.destroyRef.destroyed || this.store.accountId() !== account) return;
+        this.deletingConversation.set(false);
+        if (!deleted) return;
+        if (this.id() === id) {
+          void this.router.navigate(['/chats'], { queryParams: this.inboxParams(), replaceUrl: true });
+        }
+        afterNextRender(() => {
+          const active = this.doc.activeElement;
+          if (!active || active === this.doc.body || active === origin) {
+            this.inboxScroll()?.nativeElement.focus({ preventScroll: true });
+          }
+        }, { injector: this.renderInjector });
+        void this.liveAnnouncer.announce('Conversation deleted for you.', 'polite', 1800);
+      });
+    } catch {
+      if (!this.destroyRef.destroyed) this.deletingConversation.set(false);
+    }
   }
 
   async changeMute(template: TemplateRef<unknown>, unmute = false): Promise<void> {

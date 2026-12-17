@@ -5,7 +5,7 @@ const COMMIT = 36;
 const INTENT = 10;
 const EDGE = 24;
 const OTHER_ACTIONS =
-  'a, input, textarea, select, [contenteditable], button:not(.notif-row-trigger)';
+  'a:not([data-swipe-reveal-trigger]), input, textarea, select, [contenteditable], button:not(.notif-row-trigger)';
 
 interface Drag {
   id: number;
@@ -17,13 +17,13 @@ interface Drag {
   moving: boolean;
 }
 
-/** Touch-only reveal. Deleting still requires the existing explicit alert action. */
+/** Touch-only reveal. The caller owns the action. */
 @Directive({
-  selector: '[appAlertSwipe]',
+  selector: '[appSwipeReveal]',
   host: {
-    '[class.is-alert-swipe-open]': 'open()',
-    '[class.is-alert-swipe-dragging]': 'offset() !== null',
-    '[style.--alert-swipe-offset]': 'offset() === null ? null : offset() + "px"',
+    '[class.is-swipe-reveal-open]': 'open()',
+    '[class.is-swipe-reveal-dragging]': 'offset() !== null',
+    '[style.--swipe-reveal-offset]': 'offset() === null ? null : offset() + "px"',
     '(pointerdown)': 'start($event)',
     '(pointermove)': 'move($event)',
     '(pointerup)': 'finish($event)',
@@ -33,8 +33,9 @@ interface Drag {
     '(keydown.escape)': 'close($event)',
   },
 })
-export class AlertSwipe {
-  readonly open = input(false, { alias: 'appAlertSwipe' });
+export class SwipeReveal {
+  readonly open = input(false, { alias: 'appSwipeReveal' });
+  readonly swipeRevealDisabled = input(false);
   readonly openChange = output<boolean>();
   readonly offset = signal<number | null>(null);
 
@@ -59,6 +60,7 @@ export class AlertSwipe {
     }
     const view = this.element.ownerDocument.defaultView;
     if (
+      this.swipeRevealDisabled() ||
       event.pointerType !== 'touch' ||
       !view ||
       event.clientX <= EDGE ||
@@ -170,7 +172,7 @@ export class AlertSwipe {
     } else if (
       this.open() &&
       event.target instanceof Element &&
-      event.target.closest('.alert-swipe-content') &&
+      event.target.closest('.swipe-reveal-content') &&
       !event.target.closest(OTHER_ACTIONS)
     ) {
       this.close(event);

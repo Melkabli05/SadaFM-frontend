@@ -81,6 +81,7 @@ export interface MediaCapabilities {
   messageReactions?: boolean;
   structuredCorrections?: boolean;
   persistentRoomInvites?: boolean;
+  conversationDelete?: boolean;
 }
 
 export interface MessageActionCapabilities {
@@ -298,6 +299,10 @@ export class ChatsApi {
   details(id: string, options?: ReadOptions) {
     const { url } = this.detailsRequest(id);
     return this.request(this.http.get<ConversationDetails>(url, { transferCache: false }), options);
+  }
+
+  deleteConversation(id: string, complete: (result: CommandResult<void>) => void, signal?: AbortSignal): void {
+    this.execute(this.http.delete<void>(this.conversation(id)), complete, signal);
   }
 
   setMute(id: string, duration: ConversationMuteDuration, complete: (result: CommandResult<ConversationMute>) => void, signal?: AbortSignal): void {

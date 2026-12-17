@@ -28,6 +28,7 @@
       </app-page-header>
       <div
         class="inbox-scroll"
+        (pointerdown)="closeConversationSwipe($event)"
         #inboxScroll
         (scroll)="onInboxScroll(inboxScroll)"
         tabindex="0"
@@ -140,84 +141,116 @@
           <div class="rows">
             @for (row of store.inbox(); track row.conversationId) {
               @let preview = store.inboxPreviews().get(row.conversationId);
-              <a
-                class="row"
-                [class.unread-row]="row.unreadCount > 0 && preview?.kind !== 'restricted'"
-                [routerLink]="['/chats', row.conversationId]"
-                [queryParams]="inboxParams()"
-                [attr.aria-current]="id() === row.conversationId ? 'page' : null"
-                [attr.data-conversation-id]="row.conversationId"
+              @let enabled =
+                media()?.conversationDelete === true && row.status === 'ACTIVE' && !offline();
+              @let revealed = enabled && swipedConversation() === row.conversationId;
+              <div
+                class="swipe-reveal chat-swipe"
+                [appSwipeReveal]="revealed"
+                [swipeRevealDisabled]="!enabled"
+                [attr.data-swipe-conversation]="row.conversationId"
+                (openChange)="setConversationSwipe(row.conversationId, $event)"
               >
-                <app-user-avatar
-                  class="avatar"
-                  aria-hidden="true"
-                  loading="lazy"
-                  [src]="row.participant.avatarUrl"
-                  [name]="row.participant.displayName"
-                />
-                <span class="summary">
-                  <strong dir="auto">{{ row.participant.displayName }}</strong>
-                  @switch (preview?.kind) {
-                    @case ('restricted') {
-                      <span>Messaging unavailable</span>
-                    }
-                    @case ('failed') {
-                      <span class="failed-preview"
-                        ><mat-icon aria-hidden="true">error_outline</mat-icon> Not sent</span
-                      >
-                    }
-                    @case ('unknown') {
-                      <span>Couldn’t confirm delivery</span>
-                    }
-                    @case ('draft') {
-                      <span class="draft-preview"
-                        >Draft: <bdi>{{ preview?.text }}</bdi></span
-                      >
-                    }
-                    @case ('pending') {
-                      <span>{{ preview?.source === 'request' ? 'Request sent' : 'Sending…' }}</span>
-                    }
-                    @case ('latest') {
-                      @if (row.lastMessageKind === 'GIF') {
-                        <span class="media-preview"
-                          ><mat-icon aria-hidden="true">gif_box</mat-icon> GIF</span
-                        >
-                      } @else if (row.lastMessageKind === 'VOICE') {
-                        <span class="media-preview">
-                          <mat-icon aria-hidden="true">graphic_eq</mat-icon> Voice note
-                          @if (row.lastMessageDurationMs; as duration) {
-                            · {{ durationLabel(duration) }}
-                          }
-                        </span>
-                      } @else {
-                        <span dir="auto">{{ preview?.text }}</span>
-                      }
-                    }
-                  }
-                </span>
-                <span class="meta">
-                  @if (timestamp(row.lastActivityAt); as stamp) {
-                    <time
-                      [attr.datetime]="stamp.dateTime"
-                      [attr.aria-label]="stamp.accessibleLabel"
-                      [title]="stamp.accessibleLabel"
-                      >{{ stamp.label }}</time
-                    >
-                  }
-                  @if (isMuted(row) && preview?.kind !== 'restricted') {
-                    <mat-icon class="inbox-muted" aria-hidden="true">notifications_off</mat-icon>
-                    <span class="sr-only">Muted</span>
-                  }
-                  @if (row.unreadCount && preview?.kind !== 'restricted') {
-                    <app-count-badge
-                      [count]="row.unreadCount"
-                      tone="primary"
-                      size="sm"
-                      [ariaLabel]="row.unreadCount + ' unread messages'"
+                @if (enabled) {
+                  <button
+                    type="button"
+                    class="swipe-reveal-delete"
+                    [disabled]="!revealed || deletingConversation()"
+                    [attr.aria-hidden]="!revealed ? 'true' : null"
+                    [attr.aria-label]="'Delete conversation with ' + row.participant.displayName"
+                    (click)="
+                      confirmConversationDeletion(row.conversationId, deleteConversationDialog)
+                    "
+                  >
+                    <mat-icon aria-hidden="true">delete_outline</mat-icon>
+                  </button>
+                }
+                <div class="swipe-reveal-content">
+                  <a
+                    class="row"
+                    data-swipe-reveal-trigger
+                    [class.unread-row]="row.unreadCount > 0 && preview?.kind !== 'restricted'"
+                    [routerLink]="['/chats', row.conversationId]"
+                    [queryParams]="inboxParams()"
+                    [attr.aria-current]="id() === row.conversationId ? 'page' : null"
+                    [attr.data-conversation-id]="row.conversationId"
+                  >
+                    <app-user-avatar
+                      class="avatar"
+                      aria-hidden="true"
+                      loading="lazy"
+                      [src]="row.participant.avatarUrl"
+                      [name]="row.participant.displayName"
                     />
-                  }
-                </span>
-              </a>
+                    <span class="summary">
+                      <strong dir="auto">{{ row.participant.displayName }}</strong>
+                      @switch (preview?.kind) {
+                        @case ('restricted') {
+                          <span>Messaging unavailable</span>
+                        }
+                        @case ('failed') {
+                          <span class="failed-preview"
+                            ><mat-icon aria-hidden="true">error_outline</mat-icon> Not sent</span
+                          >
+                        }
+                        @case ('unknown') {
+                          <span>Couldn’t confirm delivery</span>
+                        }
+                        @case ('draft') {
+                          <span class="draft-preview"
+                            >Draft: <bdi>{{ preview?.text }}</bdi></span
+                          >
+                        }
+                        @case ('pending') {
+                          <span>{{
+                            preview?.source === 'request' ? 'Request sent' : 'Sending…'
+                          }}</span>
+                        }
+                        @case ('latest') {
+                          @if (row.lastMessageKind === 'GIF') {
+                            <span class="media-preview"
+                              ><mat-icon aria-hidden="true">gif_box</mat-icon> GIF</span
+                            >
+                          } @else if (row.lastMessageKind === 'VOICE') {
+                            <span class="media-preview">
+                              <mat-icon aria-hidden="true">graphic_eq</mat-icon> Voice note
+                              @if (row.lastMessageDurationMs; as duration) {
+                                · {{ durationLabel(duration) }}
+                              }
+                            </span>
+                          } @else {
+                            <span dir="auto">{{ preview?.text }}</span>
+                          }
+                        }
+                      }
+                    </span>
+                    <span class="meta">
+                      @if (timestamp(row.lastActivityAt); as stamp) {
+                        <time
+                          [attr.datetime]="stamp.dateTime"
+                          [attr.aria-label]="stamp.accessibleLabel"
+                          [title]="stamp.accessibleLabel"
+                          >{{ stamp.label }}</time
+                        >
+                      }
+                      @if (isMuted(row) && preview?.kind !== 'restricted') {
+                        <mat-icon class="inbox-muted" aria-hidden="true"
+                          >notifications_off</mat-icon
+                        >
+                        <span class="sr-only">Muted</span>
+                      }
+                      @if (row.unreadCount && preview?.kind !== 'restricted') {
+                        <app-count-badge
+                          [count]="row.unreadCount"
+                          tone="primary"
+                          size="sm"
+                          [ariaLabel]="row.unreadCount + ' unread messages'"
+                        />
+                      }
+                    </span>
+                  </a>
+                </div>
+              </div>
             } @empty {
               @if (!store.loadingInbox() && !store.inboxError()) {
                 @if (store.inboxFilter().query) {
@@ -350,6 +383,19 @@
                     conversationMuted() ? 'notifications_none' : 'notifications_off'
                   }}</mat-icon>
                   {{ conversationMuted() ? 'Unmute conversation' : 'Mute conversation' }}
+                </button>
+              }
+              @if (
+                media()?.conversationDelete === true && store.activeStatus() === 'ACTIVE' && id()
+              ) {
+                <button
+                  mat-menu-item
+                  type="button"
+                  class="destructive"
+                  [disabled]="offline() || deletingConversation()"
+                  (click)="confirmConversationDeletion(id()!, deleteConversationDialog)"
+                >
+                  <mat-icon aria-hidden="true">delete_outline</mat-icon> Delete conversation
                 </button>
               }
               @if (blockTarget()) {
@@ -1094,3 +1140,16 @@
   </mat-dialog-actions>
 </ng-template>
 
+<ng-template #deleteConversationDialog>
+  <h2 mat-dialog-title>Delete conversation?</h2>
+  <mat-dialog-content>
+    This removes the chat and its existing messages for you only. The other person keeps their copy,
+    and new messages can start the chat again.
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button matButton type="button" [mat-dialog-close]="false">Cancel</button>
+    <button matButton="filled" type="button" [mat-dialog-close]="true" class="destructive">
+      Delete for me
+    </button>
+  </mat-dialog-actions>
+</ng-template>

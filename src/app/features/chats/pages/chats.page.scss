@@ -579,3 +579,10 @@ button[mat-icon-button] {
   min-block-size: var(--touch-min);
 }
 
+.chat-swipe {
+  --swipe-row-radius: var(--r-l);
+}
+
+.chat-swipe:is(.is-swipe-reveal-open, .is-swipe-reveal-dragging) .row:not([aria-current]) {
+  background: var(--mat-sys-surface);
+}

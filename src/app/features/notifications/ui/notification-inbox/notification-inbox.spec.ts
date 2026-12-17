@@ -132,7 +132,7 @@ describe('NotificationInbox', () => {
     const host = fixture.nativeElement as HTMLElement;
     const row = host.querySelector<HTMLElement>('[data-swipe-alert-id="n1"]')!;
     const content = row.querySelector('.notif-row-trigger')!;
-    const remove = row.querySelector<HTMLButtonElement>('.alert-swipe-delete')!;
+    const remove = row.querySelector<HTMLButtonElement>('.swipe-reveal-delete')!;
     row.setPointerCapture = vi.fn();
 
     function touch(type: string, x: number, y: number): void {

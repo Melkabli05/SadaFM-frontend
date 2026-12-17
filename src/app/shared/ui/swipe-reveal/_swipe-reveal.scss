@@ -1,41 +1,41 @@
-.alert-swipe {
-  // The thread's ordinary row remains the foreground and owns its layout.
-  --alert-swipe-direction: -1;
-  --alert-swipe-reveal: 64px;
+.swipe-reveal {
+  // The ordinary row remains the foreground and owns its layout.
+  --swipe-reveal-direction: -1;
+  --swipe-reveal-reveal: 64px;
   position: relative;
   min-inline-size: 0;
   overflow: clip;
   overflow-clip-margin: 2px;
-  border-radius: var(--alert-row-radius, var(--r-l-inc));
+  border-radius: var(--swipe-row-radius, var(--alert-row-radius, var(--r-l-inc)));
 }
 
-:host-context([dir='rtl']) .alert-swipe {
-  --alert-swipe-direction: 1;
+:host-context([dir='rtl']) .swipe-reveal {
+  --swipe-reveal-direction: 1;
 }
 
-.alert-swipe-content {
+.swipe-reveal-content {
   position: relative;
   z-index: 1;
   touch-action: pan-y pinch-zoom;
-  transform: translateX(calc(var(--alert-swipe-direction) * var(--alert-swipe-offset, 0px)));
+  transform: translateX(calc(var(--swipe-reveal-direction) * var(--swipe-reveal-offset, 0px)));
   transition: transform var(--motion-standard) var(--motion-standard-easing);
 }
 
-.is-alert-swipe-open {
-  --alert-swipe-offset: var(--alert-swipe-reveal);
+.is-swipe-reveal-open {
+  --swipe-reveal-offset: var(--swipe-reveal-reveal);
 }
 
-.is-alert-swipe-dragging .alert-swipe-content {
+.is-swipe-reveal-dragging .swipe-reveal-content {
   transition: none;
 }
 
-.alert-swipe-delete {
+.swipe-reveal-delete {
   position: absolute;
   inset-block: var(--sp-xxs);
   inset-inline-end: var(--sp-xxs);
   display: grid;
   place-items: center;
-  inline-size: calc(var(--alert-swipe-reveal) - var(--sp-xxs) * 2);
+  inline-size: calc(var(--swipe-reveal-reveal) - var(--sp-xxs) * 2);
   min-block-size: var(--touch-min);
   border: 0;
   border-radius: var(--r-l-inc);
@@ -62,13 +62,13 @@
   }
 }
 
-:is(.is-alert-swipe-open, .is-alert-swipe-dragging) .alert-swipe-delete {
+:is(.is-swipe-reveal-open, .is-swipe-reveal-dragging) .swipe-reveal-delete {
   opacity: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .alert-swipe-content,
-  .alert-swipe-delete {
+  .swipe-reveal-content,
+  .swipe-reveal-delete {
     transition: none;
   }
 }

@@ -50,7 +50,7 @@ import {
 import { NotificationRow } from '../notification-row/notification-row';
 import { ChatsAvailability } from '../../../../core/services/chats-availability';
 import { ClearNotificationsDialog } from './clear-notifications-dialog';
-import { AlertSwipe } from './alert-swipe';
+import { SwipeReveal } from '../../../../shared/ui/swipe-reveal/swipe-reveal';
 
 const RELATIVE_TIME_TICK_MS = 30_000;
 
@@ -72,10 +72,10 @@ import { groupRoomActions } from '../../utils/notification-action';
     SkeletonLoader,
     UserAvatar,
     NotificationRow,
-    AlertSwipe,
+    SwipeReveal,
   ],
   templateUrl: './notification-inbox.html',
-  styleUrls: ['./notification-inbox.scss', './alerts-swipe.scss'],
+  styleUrls: ['./notification-inbox.scss', '../../../../shared/ui/swipe-reveal/_swipe-reveal.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NotificationInbox {

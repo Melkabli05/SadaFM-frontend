@@ -73,9 +73,9 @@ describe('ChatsStore', () => {
     http.expectOne(requests).flush({ items: [], nextExpiresAt: null, nextConversationId: null });
   }
 
-  async function connected() {
+  async function connected(items = [row]) {
     store.setAccount('me');
-    lists();
+    lists(items);
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
     store.open('room');
     TestBed.tick();
@@ -126,6 +126,29 @@ describe('ChatsStore', () => {
     http.expectNone(conversation);
     http.expectNone(requests);
     http.expectNone(url);
+  });
+
+  it('removes only the confirmed deleted conversation and leaves it in place on failure', async () => {
+    const other = { ...row, conversationId: 'other' };
+    await connected([row, other]);
+
+    let result: boolean | undefined;
+    const complete = (deleted: boolean) => { result = deleted; };
+    store.deleteConversation('room', complete);
+    expect(store.inbox()).toEqual([row, other]);
+    const failure = http.expectOne({ url: conversation + '/room', method: 'DELETE' });
+    failure.flush({}, { status: 500, statusText: 'Server error' });
+    expect(result).toBe(false);
+    expect(store.inbox()).toEqual([row, other]);
+
+    store.deleteConversation('room', complete);
+    const deletion = http.expectOne({ url: conversation + '/room', method: 'DELETE' });
+    deletion.flush(null, { status: 204, statusText: 'No Content' });
+    expect(result).toBe(true);
+    expect(store.inbox()).toEqual([other]);
+    expect(store.messages()).toEqual([]);
+    inbox([other]);
+    await settleResources();
   });
 
   it('loads a bootstrap snapshot instead of a separate first inbox page', async () => {
