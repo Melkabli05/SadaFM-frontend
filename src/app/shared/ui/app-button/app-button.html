@@ -33,6 +33,7 @@
     [matTooltip]="tooltip() ?? ''"
     [matTooltipDisabled]="tooltipDisabled() || !tooltip()"
     [matTooltipPosition]="tooltipPosition()"
+    [cdkFocusInitial]="focusInitial()"
     [routerLink]="isDisabled() ? null : routerLink()"
     [attr.href]="isDisabled() || routerLink() ? null : href()"
     [attr.target]="target() === '_self' ? null : target()"
