@@ -2,28 +2,26 @@
   <div class="notice">
     <h1>Chats</h1>
     <p>Sign in to access your conversations.</p>
-    <a mat-button routerLink="/people">Back to People</a>
+    <app-button variant="text" [routerLink]="'/people'">Back to People</app-button>
   </div>
 } @else {
   <div class="workspace" [class.focused]="focused()">
     <aside class="inbox" aria-label="Chats inbox">
       <app-page-header class="inbox-header" [title]="requestsView() ? 'Requests' : 'Chats'">
         @if (requestsView()) {
-          <a headerActions matButton="text" routerLink="/chats">
-            <mat-icon class="back-icon" aria-hidden="true">arrow_back</mat-icon>
+          <app-button headerActions variant="text" [routerLink]="'/chats'" icon="arrow_back">
             Back to chats
-          </a>
+          </app-button>
         } @else {
-          <button
+          <app-button
             headerActions
-            matButton="filled"
+            variant="primary"
             type="button"
-            aria-haspopup="dialog"
-            (click)="chooseRecipient()"
+            icon="edit"
+            (clicked)="chooseRecipient()"
           >
-            <mat-icon aria-hidden="true">edit</mat-icon>
             New chat
-          </button>
+          </app-button>
         }
       </app-page-header>
       <div
@@ -78,9 +76,7 @@
           }
           @if (store.requestsError()) {
             <app-empty-state variant="error" icon="error_outline" title="Couldn’t load requests">
-              <button matButton="outlined" type="button" (click)="store.refresh()">
-                Try again
-              </button>
+              <app-button variant="outlined" type="button" (clicked)="store.refresh()">Try again</app-button>
             </app-empty-state>
           }
           <div class="rows">
@@ -134,7 +130,7 @@
             @if (store.inbox().length) {
               <div class="inbox-retry" role="status">
                 <span>Couldn’t refresh chats</span>
-                <button matButton="text" type="button" (click)="store.refresh()">Retry</button>
+                <app-button variant="text" type="button" (clicked)="store.refresh()">Retry</app-button>
               </div>
             } @else {
               <app-empty-state
@@ -143,7 +139,7 @@
                 [title]="offline() ? 'You’re offline' : 'Couldn’t load chats'"
                 [message]="offline() ? 'Try again when you’re connected.' : null"
               >
-                <button matButton="outlined" type="button" (click)="store.refresh()">Retry</button>
+                <app-button variant="outlined" type="button" (clicked)="store.refresh()">Retry</app-button>
               </app-empty-state>
             }
           }
