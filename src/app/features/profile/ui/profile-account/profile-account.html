@@ -2,7 +2,7 @@
   <section class="pa-surface" aria-labelledby="appearance-h">
     <app-section-header
       class="pa-head"
-      title="Appearance"
+      title="Theme"
       titleId="appearance-h"
       subtitle="Choose how SadaFM looks on this device."
     />
@@ -18,6 +18,9 @@
           [attr.aria-label]="option.label + ' theme'"
           (click)="themePreferenceChange.emit(option.value)"
         >
+          <span class="pa-theme-preview" [attr.data-theme]="option.value" aria-hidden="true">
+            <i></i><i></i><i></i>
+          </span>
           <span class="pa-theme-label">
             <mat-icon aria-hidden="true">{{ option.icon }}</mat-icon>
             {{ option.label }}
@@ -33,31 +36,31 @@
 
 @if (category() === 'voice') {
   <section class="pa-surface" aria-labelledby="voiceRooms-h">
-    <app-section-header
-      class="pa-head"
-      title="Voice rooms"
-      titleId="voiceRooms-h"
-      subtitle="Audio and screen behavior while you’re in a room."
-    />
+    <app-section-header class="pa-head" title="On this device" titleId="voiceRooms-h" />
 
-    <div class="pa-setting-row">
-      <div class="pa-setting-copy">
-        <span class="pa-setting-title" id="keepScreenOnLabel">Keep screen on in rooms</span>
-        <span class="pa-setting-sub">
-          {{
-            wakeLockSupported()
-              ? 'Prevents screen sleep during rooms.'
-              : 'Not supported on this browser.'
-          }}
-        </span>
+    <div class="segmented-list">
+      <div class="pa-setting-row">
+        <mat-icon class="pa-setting-icon" data-tone="lavender" aria-hidden="true"
+          >phonelink_lock</mat-icon
+        >
+        <div class="pa-setting-copy">
+          <span class="pa-setting-title" id="keepScreenOnLabel">Keep screen on in rooms</span>
+          <span class="pa-setting-sub">
+            {{
+              wakeLockSupported()
+                ? 'Prevents screen sleep during rooms.'
+                : 'Not supported on this browser.'
+            }}
+          </span>
+        </div>
+        <mat-slide-toggle
+          id="keepScreenOnToggle"
+          aria-labelledby="keepScreenOnLabel"
+          [checked]="keepScreenOn()"
+          [disabled]="!wakeLockSupported()"
+          (change)="keepScreenOnChange.emit($event.checked)"
+        />
       </div>
-      <mat-slide-toggle
-        id="keepScreenOnToggle"
-        aria-labelledby="keepScreenOnLabel"
-        [checked]="keepScreenOn()"
-        [disabled]="!wakeLockSupported()"
-        (change)="keepScreenOnChange.emit($event.checked)"
-      />
     </div>
   </section>
 }
@@ -65,53 +68,76 @@
 @if (category() === 'account') {
   <div class="pa-stack">
     <section class="pa-surface" aria-labelledby="account-h">
-      <app-section-header class="pa-head" title="Account" titleId="account-h" />
+      <app-section-header class="pa-head" title="Sign-in details" titleId="account-h" />
 
-      @if (authEmail(); as email) {
-        <div class="pa-info-row" id="accountEmailRow">
-          <span class="pa-info-label">Email address</span>
-          <span class="pa-email" dir="ltr">{{ email }}</span>
-        </div>
-        <mat-divider />
-      }
-
-      <mat-action-list class="pa-list">
-        <button mat-list-item type="button" id="signOutBtn" (click)="signOutClicked.emit()">
-          <mat-icon matListItemIcon aria-hidden="true">logout</mat-icon>
-          <span matListItemTitle>Sign out</span>
+      <div class="segmented-list">
+        @if (authEmail(); as email) {
+          <div class="pa-setting-row" id="accountEmailRow">
+            <mat-icon class="pa-setting-icon" data-tone="aqua" aria-hidden="true"
+              >mail_outline</mat-icon
+            >
+            <div class="pa-setting-copy">
+              <span class="pa-info-label">Email address</span>
+              <bdi class="pa-email">{{ email }}</bdi>
+            </div>
+          </div>
+        }
+        <button
+          matRipple
+          class="pa-setting-row pa-action-row"
+          type="button"
+          id="signOutBtn"
+          (click)="signOutClicked.emit()"
+        >
+          <mat-icon class="pa-setting-icon" data-tone="lavender" aria-hidden="true"
+            >logout</mat-icon
+          >
+          <span class="pa-setting-title">Sign out</span>
+          <mat-icon class="pa-forward" aria-hidden="true">chevron_right</mat-icon>
         </button>
-      </mat-action-list>
+      </div>
     </section>
 
     @if (canInstall() || showIosInstallHint()) {
       <section class="pa-surface" id="accountAppSection" aria-labelledby="app-h">
         <app-section-header class="pa-head" title="App" titleId="app-h" />
 
-        @if (canInstall()) {
-          <mat-action-list class="pa-list">
-            <button mat-list-item type="button" id="installAppBtn" (click)="installClicked.emit()">
-              <mat-icon matListItemIcon aria-hidden="true">download</mat-icon>
-              <span matListItemTitle>Install SadaFM app</span>
+        <div class="segmented-list">
+          @if (canInstall()) {
+            <button
+              matRipple
+              class="pa-setting-row pa-action-row"
+              type="button"
+              id="installAppBtn"
+              (click)="installClicked.emit()"
+            >
+              <mat-icon class="pa-setting-icon" data-tone="aqua" aria-hidden="true"
+                >download</mat-icon
+              >
+              <span class="pa-setting-title">Install SadaFM app</span>
+              <mat-icon class="pa-forward" aria-hidden="true">chevron_right</mat-icon>
             </button>
-          </mat-action-list>
-        }
-
-        @if (showIosInstallHint()) {
-          <p class="pa-ios-hint" id="iosInstallHint">
-            <mat-icon class="icon-18" aria-hidden="true">ios_share</mat-icon>
-            <span>In Safari, tap Share then Add to Home Screen.</span>
-          </p>
-        }
+          }
+          @if (showIosInstallHint()) {
+            <p class="pa-setting-row pa-ios-hint" id="iosInstallHint">
+              <mat-icon class="pa-setting-icon" data-tone="coral" aria-hidden="true"
+                >ios_share</mat-icon
+              >
+              <span>In Safari, tap Share then Add to Home Screen.</span>
+            </p>
+          }
+        </div>
       </section>
     }
 
     <section class="pa-surface pa-danger-section" aria-labelledby="delete-h">
-      <app-section-header
-        class="pa-danger-copy"
-        title="Delete account"
-        titleId="delete-h"
-        subtitle="This action can’t be undone."
-      />
+      <mat-icon class="pa-setting-icon" data-tone="error" aria-hidden="true"
+        >delete_outline</mat-icon
+      >
+      <div class="pa-danger-copy">
+        <h3 id="delete-h">Delete account</h3>
+        <p>This action can’t be undone.</p>
+      </div>
       <app-button
         variant="text"
         buttonClass="pa-delete-btn"

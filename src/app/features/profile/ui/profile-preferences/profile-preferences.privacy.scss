@@ -1,0 +1,253 @@
+.pp-privacy {
+  --privacy-option-surface: var(--mat-sys-surface-container-low);
+  display: grid;
+  gap: var(--sp-m);
+}
+
+.pp-privacy-card {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--sp-m);
+  padding: var(--sp-m);
+  border-radius: var(--r-l-max);
+  background: var(--mat-sys-surface-container-low);
+}
+
+.pp-privacy-line,
+.pp-blocked-people-content {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--sp-s);
+  min-inline-size: 0;
+}
+
+.pp-privacy-icon {
+  display: grid;
+  place-items: center;
+  inline-size: var(--avatar-size-md);
+  block-size: var(--avatar-size-md);
+  border-radius: var(--r-m);
+  background: var(--privacy-option-surface);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.pp-policy-icon {
+  background: var(--policy-bg);
+  color: var(--policy-ink);
+  transition:
+    background-color var(--motion-effects) var(--motion-standard-easing),
+    color var(--motion-effects) var(--motion-standard-easing);
+}
+
+.pp-policy-icon[data-policy='OFF'] {
+  --policy-bg: var(--mat-sys-tertiary-container);
+  --policy-ink: var(--mat-sys-on-tertiary-container);
+}
+
+.pp-policy-icon[data-policy='MUTUALS'] {
+  --policy-bg: var(--mat-sys-primary-container);
+  --policy-ink: var(--mat-sys-on-primary-container);
+}
+
+.pp-policy-icon[data-policy='ALLOW_REQUESTS'] {
+  --policy-bg: var(--mat-sys-secondary-container);
+  --policy-ink: var(--mat-sys-on-secondary-container);
+}
+
+.pp-message-card {
+  display: block;
+}
+
+.pp-message-summary {
+  align-items: center;
+  cursor: pointer;
+  list-style: none;
+  min-block-size: var(--touch-min);
+  border-radius: var(--r-m);
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 3px;
+  }
+}
+
+.pp-message-chevron {
+  color: var(--mat-sys-on-surface-variant);
+  transition: transform var(--motion-effects) var(--motion-standard-easing);
+}
+
+.pp-message-card[open] .pp-message-chevron {
+  transform: rotate(180deg);
+}
+
+.pp-message-card[open] .pp-message-options {
+  margin-block-start: var(--sp-m);
+  animation: pp-reveal-options var(--motion-spatial) var(--motion-standard-easing);
+}
+
+@keyframes pp-reveal-options {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--sp-xxs)));
+  }
+}
+
+.pp-icon-invites {
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+
+.pp-icon-visibility {
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
+}
+
+.pp-privacy-copy {
+  display: grid;
+  gap: var(--sp-xxs);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.pp-privacy-copy h3,
+.pp-privacy-copy strong,
+.pp-privacy-title {
+  margin: 0;
+  font-weight: 500;
+  color: var(--mat-sys-on-surface);
+}
+
+.pp-privacy-copy h3 {
+  font-size: 1.0625rem;
+}
+
+.pp-privacy-copy p,
+.pp-privacy-copy > span:not(.pp-privacy-title) {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.pp-message-options {
+  display: grid;
+  gap: var(--sp-xxs);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pp-message-choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-s);
+  padding: var(--sp-m);
+  min-block-size: var(--touch-min);
+  border-radius: var(--r-xs);
+  background: var(--mat-sys-surface);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-effects) var(--motion-standard-easing),
+    border-radius var(--motion-standard) var(--motion-standard-easing),
+    transform var(--motion-fast) var(--motion-standard-easing);
+
+  &:active:not(:has(input:disabled)) {
+    transform: scale(0.99);
+  }
+}
+
+.pp-message-choice:first-child {
+  border-start-start-radius: var(--r-l-inc);
+  border-start-end-radius: var(--r-l-inc);
+}
+
+.pp-message-choice:last-child {
+  border-end-start-radius: var(--r-l-inc);
+  border-end-end-radius: var(--r-l-inc);
+}
+
+.pp-message-choice:has(input:checked) {
+  border-radius: var(--r-l-max);
+  background: var(--mat-sys-primary-container);
+}
+
+.pp-message-choice:has(input:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.pp-message-mark {
+  color: var(--mat-sys-outline);
+  align-self: start;
+  font-size: 1.125rem;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+}
+
+.pp-message-choice:has(input:checked) .pp-message-mark {
+  color: var(--mat-sys-primary);
+}
+
+.pp-message-choice:has(input:checked) .pp-policy-icon[data-policy='MUTUALS'] {
+  background: var(--mat-sys-primary);
+  color: var(--mat-sys-on-primary);
+}
+
+.pp-message-options:disabled .pp-message-choice {
+  cursor: default;
+  opacity: 0.72;
+}
+
+.pp-blocked-people {
+  display: flex;
+  justify-content: flex-start;
+  inline-size: 100%;
+  min-block-size: var(--touch-min);
+  padding: 0;
+}
+
+.pp-blocked-people-content {
+  align-items: center;
+  inline-size: 100%;
+  text-align: start;
+  color: var(--mat-sys-on-surface);
+}
+
+:host-context([dir='rtl']) .pp-privacy-chevron {
+  transform: scaleX(-1);
+}
+
+.pp-privacy-actions {
+  gap: var(--sp-xxs);
+}
+.pp-privacy-actions > :first-child {
+  padding-block: var(--sp-xs);
+}
+
+@media (max-width: 24rem) {
+  .pp-privacy-card,
+  .pp-message-choice {
+    padding: var(--sp-s);
+  }
+  .pp-privacy-icon {
+    inline-size: var(--avatar-size-sm);
+    block-size: var(--avatar-size-sm);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pp-message-card[open] .pp-message-options {
+    animation: none;
+  }
+  .pp-policy-icon,
+  .pp-message-chevron,
+  .pp-message-choice {
+    transition: none;
+  }
+}

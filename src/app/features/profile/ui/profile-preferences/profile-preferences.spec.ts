@@ -1,4 +1,3 @@
-import { LEFT_ARROW } from '@angular/cdk/keycodes';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
@@ -123,19 +122,18 @@ describe('ProfilePreferences', () => {
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
-    const radios = Array.from(host.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
-    expect(radios.map((radio) => radio.textContent?.trim())).toEqual([
-      'Everyone',
-      'Following',
-      'No one',
-    ]);
-    expect(radios[2]?.getAttribute('aria-checked')).toBe('true');
+    const radios = Array.from(
+      host.querySelectorAll<HTMLInputElement>('input[name="room-invite-policy"]'),
+    );
+    expect(radios.map((radio) => radio.value)).toEqual(['EVERYONE', 'FOLLOWING', 'NOBODY']);
+    expect(radios[2]?.checked).toBe(true);
+    expect(host.querySelector('#room-invite-option-FOLLOWING')?.textContent?.trim()).toBe(
+      'People you follow',
+    );
     expect(host.textContent).toContain('Show when I’m in a room');
     expect(host.querySelector('[aria-labelledby="notifications-h"]')).toBeNull();
 
-    radios[2]!.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'ArrowLeft', keyCode: LEFT_ARROW, bubbles: true }),
-    );
+    radios[1]!.click();
     expect(changes).toHaveBeenCalledWith({ privacy: { allowRoomInvites: 'FOLLOWING' } });
 
     const blockedButton = host.querySelector<HTMLButtonElement>('#blockedPeopleBtn')!;

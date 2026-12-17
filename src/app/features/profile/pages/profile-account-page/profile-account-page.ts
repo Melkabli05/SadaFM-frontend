@@ -39,7 +39,18 @@ const SETTINGS_CATEGORIES = [
   { id: 'account', title: 'Account', summary: 'Email, sign-out and deletion', icon: 'person' },
 ] as const;
 
-const SETTINGS_GROUPS = [SETTINGS_CATEGORIES.slice(0, 3), SETTINGS_CATEGORIES.slice(3)];
+const SETTINGS_GROUPS = [
+  {
+    title: 'Experience',
+    items: [
+      SETTINGS_CATEGORIES[0],
+      SETTINGS_CATEGORIES[1],
+      SETTINGS_CATEGORIES[2],
+      SETTINGS_CATEGORIES[4],
+    ],
+  },
+  { title: 'Your account', items: [SETTINGS_CATEGORIES[3], SETTINGS_CATEGORIES[5]] },
+];
 
 type SettingsCategory = (typeof SETTINGS_CATEGORIES)[number]['id'];
 type AccountCategory = Extract<SettingsCategory, 'appearance' | 'voice' | 'account'>;
@@ -59,196 +70,7 @@ function parseSettingsCategory(value: string | null): SettingsCategory | null {
     ProfileAccount,
     ProfilePreferences,
   ],
-  styles: `
-    :host {
-      display: block;
-      min-width: 0;
-    }
-
-    .settings-page {
-      display: grid;
-      gap: var(--sp-m);
-      inline-size: 100%;
-      max-inline-size: 76rem;
-      margin-inline: auto;
-    }
-
-    .settings-page-head {
-      --page-header-gap: var(--sp-s);
-    }
-
-    .settings-layout {
-      display: grid;
-      grid-template-columns: minmax(13rem, 0.32fr) minmax(0, 1fr);
-      align-items: start;
-      gap: var(--sp-l);
-    }
-
-    .settings-nav {
-      display: grid;
-      gap: var(--sp-l);
-      min-width: 0;
-    }
-
-    .settings-group {
-      display: grid;
-      gap: var(--sp-xxs);
-    }
-
-    .settings-nav a {
-      display: grid;
-      grid-template-columns: 44px minmax(0, 1fr) auto;
-      align-items: center;
-      gap: var(--sp-m);
-      padding: var(--sp-s) var(--sp-m);
-      min-block-size: 4.5rem;
-      box-sizing: border-box;
-      border-radius: var(--r-xs);
-      background: var(--mat-sys-surface-container-low);
-      color: var(--mat-sys-on-surface);
-      text-decoration: none;
-      overflow-wrap: anywhere;
-    }
-
-    .settings-group a:first-child {
-      border-start-start-radius: var(--mat-sys-corner-extra-large);
-      border-start-end-radius: var(--mat-sys-corner-extra-large);
-    }
-
-    .settings-group a:last-child {
-      border-end-start-radius: var(--mat-sys-corner-extra-large);
-      border-end-end-radius: var(--mat-sys-corner-extra-large);
-    }
-
-    .settings-nav a:hover {
-      background: var(--mat-sys-surface-container);
-    }
-
-    .settings-nav a[aria-current='page'] {
-      background: var(--mat-sys-primary-container);
-      color: var(--mat-sys-on-primary-container);
-    }
-
-    .settings-icon {
-      display: grid;
-      place-items: center;
-      inline-size: 44px;
-      block-size: 44px;
-      border-radius: var(--r-l);
-      background: var(--mat-sys-surface);
-      color: var(--mat-sys-on-surface-variant);
-    }
-
-    .settings-icon.category-appearance {
-      background: var(--activity-truths-container);
-      color: var(--activity-truths-on-container);
-    }
-
-    .settings-icon.category-notifications {
-      background: var(--activity-hot-seat-container);
-      color: var(--activity-hot-seat-on-container);
-    }
-
-    .settings-icon.category-voice {
-      background: var(--activity-quiz-container);
-      color: var(--activity-quiz-on-container);
-    }
-
-    .settings-icon.category-privacy {
-      background: var(--activity-word-container);
-      color: var(--activity-word-on-container);
-    }
-
-    .settings-icon.category-activities {
-      background: var(--activity-poll-container);
-      color: var(--activity-poll-on-container);
-    }
-
-    .settings-icon.category-account {
-      background: var(--activity-story-container);
-      color: var(--activity-story-on-container);
-    }
-
-    .settings-brand {
-      display: none;
-      margin: var(--sp-s) 0 0;
-      color: var(--mat-sys-on-surface-variant);
-      text-align: center;
-    }
-
-    .settings-copy {
-      display: grid;
-      gap: 2px;
-      min-width: 0;
-    }
-
-    .settings-copy strong {
-      font-size: var(--mat-sys-title-medium-size);
-      line-height: var(--mat-sys-title-medium-line-height);
-      font-weight: var(--mat-sys-title-small-weight);
-    }
-
-    .settings-copy span {
-      color: var(--mat-sys-on-surface-variant);
-      font-size: var(--mat-sys-body-medium-size);
-      line-height: var(--mat-sys-body-medium-line-height);
-    }
-
-    .settings-nav a[aria-current='page'] .settings-copy span {
-      color: var(--mat-sys-on-primary-container);
-    }
-
-    .settings-nav a:focus-visible {
-      outline: 2px solid var(--focus-ring);
-      outline-offset: -2px;
-    }
-
-    :host-context([dir='rtl']) .settings-nav a > mat-icon {
-      transform: scaleX(-1);
-    }
-
-    .settings-content {
-      display: grid;
-      gap: var(--sp-m);
-      min-width: 0;
-    }
-
-    [hidden] {
-      display: none !important;
-    }
-
-    .settings-content.is-privacy {
-      padding: var(--sp-m);
-      border: 1px solid var(--mat-sys-outline-variant);
-      border-radius: var(--r-l-max);
-      background: var(--mat-sys-surface);
-    }
-
-    .settings-category-head {
-      --page-header-back-display: none;
-      min-height: var(--touch-min);
-    }
-
-    @media (max-width: 55.99rem) {
-      .settings-page.is-mobile-detail .settings-page-head,
-      .settings-page.is-mobile-detail .settings-nav,
-      .settings-page.is-mobile-index .settings-content {
-        display: none;
-      }
-
-      .settings-layout {
-        grid-template-columns: minmax(0, 1fr);
-      }
-
-      .settings-brand {
-        display: block;
-      }
-
-      .settings-category-head {
-        --page-header-back-display: inline-flex;
-      }
-    }
-  `,
+  styleUrl: './profile-account-page.scss',
   template: `
     <div class="view view-profile">
       <div class="profile-wrap">
@@ -268,34 +90,35 @@ function parseSettingsCategory(value: string | null): SettingsCategory | null {
 
           <div class="settings-layout">
             <nav class="settings-nav" aria-label="Settings categories">
-              @for (group of groups; track $index) {
+              @for (group of groups; track group.title) {
                 <div class="settings-group">
-                  @for (item of group; track item.id) {
-                    <a
-                      matRipple
-                      [routerLink]="['/profile', 'account', item.id]"
-                      [attr.aria-current]="
-                        !mobileIndex() && selectedCategory().id === item.id ? 'page' : null
-                      "
-                    >
-                      <span [class]="'settings-icon category-' + item.id">
-                        <mat-icon aria-hidden="true">{{ item.icon }}</mat-icon>
-                      </span>
-                      <span class="settings-copy">
-                        <strong>{{ item.title }}</strong>
-                        <span>{{ item.summary }}</span>
-                      </span>
-                      <mat-icon aria-hidden="true">chevron_right</mat-icon>
-                    </a>
-                  }
+                  <p class="settings-group-label">{{ group.title }}</p>
+                  <div class="segmented-list">
+                    @for (item of group.items; track item.id) {
+                      <a
+                        matRipple
+                        [routerLink]="['/profile', 'account', item.id]"
+                        [attr.aria-current]="
+                          !mobileIndex() && selectedCategory().id === item.id ? 'page' : null
+                        "
+                      >
+                        <span [class]="'settings-icon category-' + item.id">
+                          <mat-icon aria-hidden="true">{{ item.icon }}</mat-icon>
+                        </span>
+                        <span class="settings-copy">
+                          <strong>{{ item.title }}</strong>
+                          <span>{{ item.summary }}</span>
+                        </span>
+                        <mat-icon aria-hidden="true">chevron_right</mat-icon>
+                      </a>
+                    }
+                  </div>
                 </div>
               }
-              <p class="settings-brand">SadaFM</p>
             </nav>
 
             <section
               class="settings-content"
-              [class.is-privacy]="preferencesCategory() === 'privacy'"
               [hidden]="mobileIndex()"
               aria-labelledby="settingsCategoryTitle"
             >
@@ -305,7 +128,7 @@ function parseSettingsCategory(value: string | null): SettingsCategory | null {
                 titleId="settingsCategoryTitle"
                 [headingLevel]="2"
                 [showBack]="true"
-                [backLabel]="preferencesCategory() === 'privacy' ? null : 'Settings'"
+                [subtitle]="selectedCategory().summary"
                 backAriaLabel="Back to Settings"
                 (back)="backToSettings()"
               />

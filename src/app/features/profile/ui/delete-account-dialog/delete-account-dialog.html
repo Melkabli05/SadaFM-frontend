@@ -1,9 +1,10 @@
 <app-dialog-header title="Delete your account?" titleId="deleteModalTitle" />
 <form (submit)="$event.preventDefault(); onConfirm()">
   <mat-dialog-content class="da-content">
-    <p class="dialog-notice" data-tone="danger">
-      This deletes your account and signs you out. This action can’t be undone.
-    </p>
+    <div class="dialog-notice da-warning" data-tone="danger" id="delete-account-warning">
+      <mat-icon aria-hidden="true">delete_outline</mat-icon>
+      <p>This deletes your account and signs you out. This can’t be undone.</p>
+    </div>
     <div class="da-confirm">
       <mat-form-field class="full-width">
         <mat-label>Type DELETE to confirm</mat-label>
@@ -13,6 +14,7 @@
           type="text"
           dir="ltr"
           autocomplete="off"
+          aria-describedby="delete-account-warning"
           placeholder="DELETE"
           [formField]="confirmField"
           cdkFocusInitial

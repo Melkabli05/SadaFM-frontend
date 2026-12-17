@@ -10,7 +10,6 @@ import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { provideNativeDateAdapter } from '@angular/material/core';
-import { MatDividerModule } from '@angular/material/divider';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -26,7 +25,6 @@ import {
   type EngagementPreferenceCategoryId,
 } from '../../../../core/preferences/engagement-preference-categories';
 import { AppButton } from '../../../../shared/ui/app-button/app-button';
-import { SegmentedControl } from '../../../../shared/ui/segmented-control/segmented-control';
 import { SectionHeader } from '../../../../shared/ui/section-header/section-header';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import type { PushCapability } from '../../../notifications/models/notification.model';
@@ -48,11 +46,15 @@ interface NotificationPreferenceOption {
   readonly key: NotificationToggleKey;
   readonly title: string;
   readonly description: string;
+  readonly icon: string;
+  readonly tone: 'aqua' | 'coral' | 'lavender';
 }
 
 interface InvitePolicyOption {
   readonly value: AllowRoomInvitesPolicy;
   readonly label: string;
+  readonly description: string;
+  readonly icon: string;
 }
 
 const MESSAGING_NOTIFICATION_OPTIONS = [
@@ -84,50 +86,79 @@ const MESSAGING_NOTIFICATION_OPTIONS = [
     icon: 'volume_up',
     tone: 'aqua',
   },
-] as const satisfies readonly (NotificationPreferenceOption & { icon: string; tone: string })[];
+] as const satisfies readonly NotificationPreferenceOption[];
 
 const NOTIFICATION_OPTIONS: readonly NotificationPreferenceOption[] = [
   {
     key: 'hostWentLive',
+    icon: 'graphic_eq',
+    tone: 'aqua',
     title: 'When hosts go live',
     description: 'Alerts when people you follow open a room',
   },
   {
     key: 'roomDirectInvite',
+    icon: 'headphones',
+    tone: 'coral',
     title: 'Room invites',
     description: 'Direct invites to speak or listen',
   },
   {
     key: 'commentMentions',
+    icon: 'alternate_email',
+    tone: 'lavender',
     title: 'Mentions',
     description: 'When someone tags you in a room',
   },
   {
     key: 'commentReply',
+    icon: 'reply',
+    tone: 'aqua',
     title: 'Replies',
     description: 'When someone replies to your comment',
   },
   {
     key: 'newFollower',
+    icon: 'person_add',
+    tone: 'coral',
     title: 'New followers',
     description: 'When someone starts following you',
   },
   {
     key: 'stageHandRaiseSound',
+    icon: 'volume_up',
+    tone: 'aqua',
     title: 'Hand-raise chime',
     description: 'A clear two-note chime when someone wants the mic',
   },
   {
     key: 'stageHandRaiseVibration',
+    icon: 'vibration',
+    tone: 'lavender',
     title: 'Hand-raise vibration',
     description: 'A short pulse where your device supports vibration',
   },
 ] as const;
 
 const INVITE_POLICY_OPTIONS: readonly InvitePolicyOption[] = [
-  { value: 'EVERYONE', label: 'Everyone' },
-  { value: 'FOLLOWING', label: 'Following' },
-  { value: 'NOBODY', label: 'No one' },
+  {
+    value: 'EVERYONE',
+    label: 'Everyone',
+    description: 'Anyone on SadaFM can invite you.',
+    icon: 'public',
+  },
+  {
+    value: 'FOLLOWING',
+    label: 'People you follow',
+    description: 'Only people you follow can invite you.',
+    icon: 'people_outline',
+  },
+  {
+    value: 'NOBODY',
+    label: 'No one',
+    description: 'You won’t receive room invites.',
+    icon: 'do_not_disturb_on',
+  },
 ] as const;
 
 const MESSAGE_POLICY_OPTIONS: readonly {
@@ -161,9 +192,7 @@ const MESSAGE_POLICY_OPTIONS: readonly {
   imports: [
     FormsModule,
     MatButtonModule,
-    SegmentedControl,
     MatCheckboxModule,
-    MatDividerModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
@@ -176,7 +205,7 @@ const MESSAGE_POLICY_OPTIONS: readonly {
   providers: [provideNativeDateAdapter()],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profile-preferences.html',
-  styleUrl: './profile-preferences.scss',
+  styleUrls: ['./profile-preferences.scss', './profile-preferences.privacy.scss'],
 })
 export class ProfilePreferences {
   readonly category = input<'notifications' | 'voice' | 'privacy' | 'activities'>('notifications');
@@ -193,7 +222,9 @@ export class ProfilePreferences {
   readonly pushToggle = output<boolean>();
   readonly blockedAccountsClicked = output<void>();
 
-  readonly notificationOptions = NOTIFICATION_OPTIONS;
+  readonly voiceOptions = NOTIFICATION_OPTIONS.filter(
+    ({ key }) => key === 'stageHandRaiseSound' || key === 'stageHandRaiseVibration',
+  );
   readonly messagingNotificationOptions = MESSAGING_NOTIFICATION_OPTIONS;
   private readonly alertKeys = [
     ...NOTIFICATION_OPTIONS.filter(

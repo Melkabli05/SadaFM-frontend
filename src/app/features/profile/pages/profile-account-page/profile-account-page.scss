@@ -1,0 +1,175 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.settings-page {
+  display: grid;
+  gap: var(--sp-m);
+  inline-size: 100%;
+  max-inline-size: 76rem;
+  margin-inline: auto;
+}
+
+.settings-page-head {
+  --page-header-gap: var(--sp-s);
+}
+
+.settings-layout {
+  display: grid;
+  grid-template-columns: minmax(13rem, 0.34fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--sp-l);
+}
+
+.settings-nav {
+  display: grid;
+  gap: var(--sp-l);
+  min-width: 0;
+}
+
+.settings-group {
+  display: grid;
+  gap: var(--sp-xs);
+}
+
+.settings-group-label {
+  margin: 0;
+  padding-inline: var(--sp-xs);
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-large);
+}
+
+.settings-nav a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-s);
+  padding: var(--sp-s) var(--sp-m);
+  min-block-size: 4rem;
+  box-sizing: border-box;
+  border-start-start-radius: var(--segment-start);
+  border-start-end-radius: var(--segment-start);
+  border-end-start-radius: var(--segment-end);
+  border-end-end-radius: var(--segment-end);
+  background: var(--mat-sys-surface-container-low);
+  color: var(--mat-sys-on-surface);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  transition:
+    background-color var(--motion-effects) var(--motion-standard-easing),
+    border-radius var(--motion-standard) var(--motion-standard-easing);
+}
+
+.settings-nav a:hover {
+  background: var(--mat-sys-surface-container);
+}
+
+.settings-nav a[aria-current='page'] {
+  border-radius: var(--r-l-max);
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+
+.settings-icon {
+  display: grid;
+  place-items: center;
+  inline-size: var(--avatar-size-md);
+  block-size: var(--avatar-size-md);
+  border-radius: var(--r-l);
+  background: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.settings-icon:is(.category-appearance, .category-activities) {
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
+}
+
+.settings-icon:is(.category-notifications, .category-account) {
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+}
+
+.settings-icon:is(.category-voice, .category-privacy) {
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+
+.settings-nav a[aria-current='page'] .settings-icon {
+  background: var(--mat-sys-primary);
+  color: var(--mat-sys-on-primary);
+}
+
+.settings-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.settings-copy strong {
+  font-size: var(--mat-sys-title-medium-size);
+  line-height: var(--mat-sys-title-medium-line-height);
+  font-weight: var(--mat-sys-title-small-weight);
+}
+
+.settings-copy span {
+  color: var(--mat-sys-on-surface-variant);
+  font-size: var(--mat-sys-body-medium-size);
+  line-height: var(--mat-sys-body-medium-line-height);
+}
+
+.settings-nav a[aria-current='page'] .settings-copy span {
+  color: var(--mat-sys-on-primary-container);
+}
+
+.settings-nav a:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+:host-context([dir='rtl']) .settings-nav a > mat-icon {
+  transform: scaleX(-1);
+}
+
+.settings-content {
+  display: grid;
+  gap: var(--sp-m);
+  min-width: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.settings-category-head {
+  --page-header-back-display: none;
+  min-height: var(--touch-min);
+}
+
+@media (max-width: 55.99rem) {
+  .settings-page {
+    box-sizing: border-box;
+    padding-inline: var(--sp-s);
+  }
+
+  .settings-page.is-mobile-detail .settings-page-head,
+  .settings-page.is-mobile-detail .settings-nav,
+  .settings-page.is-mobile-index .settings-content {
+    display: none;
+  }
+
+  .settings-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-category-head {
+    --page-header-back-display: inline-flex;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-nav a {
+    transition: none;
+  }
+}

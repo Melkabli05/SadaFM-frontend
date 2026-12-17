@@ -11,3 +11,15 @@
 .da-confirm {
   padding-block-start: var(--sp-xs);
 }
+
+.da-warning {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--sp-s);
+  padding: var(--sp-m);
+
+  p {
+    margin: 0;
+  }
+}

@@ -1,8 +1,7 @@
 import { Component, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDividerModule } from '@angular/material/divider';
+import { MatRippleModule } from '@angular/material/core';
 import { MatIconModule } from '@angular/material/icon';
-import { MatListModule } from '@angular/material/list';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import type { ThemePreference } from '../../../../core/models/theme.model';
 import { AppButton } from '../../../../shared/ui/app-button/app-button';
@@ -23,9 +22,8 @@ const THEME_OPTIONS: readonly {
   imports: [
     AppButton,
     MatButtonModule,
-    MatDividerModule,
+    MatRippleModule,
     MatIconModule,
-    MatListModule,
     MatSlideToggleModule,
     SectionHeader,
   ],
