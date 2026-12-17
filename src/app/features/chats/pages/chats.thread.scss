@@ -180,10 +180,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.gif-bubble .bubble-timestamp {
-  padding-inline: var(--sp-xxs);
-}
-
 .intro-space {
   flex: 1 1 0;
   min-block-size: 0;
@@ -563,7 +559,7 @@ button.quote-preview {
 
 .reaction-chip {
   display: grid;
-  place-items: start center;
+  place-items: center;
   min-inline-size: var(--touch-min);
   min-block-size: var(--touch-min);
   padding: 0;

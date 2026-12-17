@@ -492,8 +492,13 @@
                 <app-button variant="text" type="button" (clicked)="backToLatest()">Back to latest</app-button>
               </div>
             }
+            @let initialHistoryLoading = store.loadingHistory() && !store.messages().length && !store.historyError();
+            @if (initialHistoryLoading) {
+              <p class="sr-only" role="status">Loading messages…</p>
+            }
             <div
               class="history"
+              [attr.aria-busy]="initialHistoryLoading || null"
               #history
               (scroll)="onScroll(history)"
               (animationend)="finishMessageMotion($event)"
@@ -517,9 +522,6 @@
                   Earlier messages
                 </button>
               }
-              @if (store.loadingHistory() && !store.messages().length) {
-                <mat-progress-bar mode="indeterminate" aria-label="Loading messages" />
-              }
               @if (store.historyError(); as error) {
                 @if (store.messages().length) {
                   <div class="history-recovery">
@@ -539,7 +541,14 @@
                   </app-empty-state>
                 }
               }
-              <ol class="messages">
+              @if (initialHistoryLoading) {
+                <div class="messages thread-skeletons" aria-hidden="true">
+                  <app-skeleton-loader variant="pill" height="2rem" [animated]="false" />
+                  <app-skeleton-loader variant="pill" height="2.5rem" [animated]="false" />
+                  <app-skeleton-loader variant="pill" height="2rem" [animated]="false" />
+                </div>
+              }
+              <ol class="messages" [hidden]="initialHistoryLoading">
                 @let failure = scopedDeleteFailure();
                 @for (row of messageRows(); track row.message.key) {
                   @let msg = row.message;
@@ -604,6 +613,45 @@
                         msg.createdAt | date: 'shortTime'
                       }}</time>
                     }
+                    <ng-template #messageReactions>
+                      @if (!deleted && msg.reactions?.length) {
+                        <ul class="message-reactions" aria-label="Message reactions">
+                          @for (reaction of msg.reactions; track reaction.emoji) {
+                            <li [class.reacted-by-me]="reaction.reactedByMe">
+                              @if (canReactTo(msg) && !offline()) {
+                                <button
+                                  type="button"
+                                  class="reaction-chip"
+                                  [attr.aria-label]="
+                                    reactionLabel(reaction.emoji) + ', ' + reaction.count
+                                  "
+                                  [attr.aria-pressed]="reaction.reactedByMe"
+                                  (click)="
+                                    chooseReactionChip(
+                                      $event,
+                                      msg,
+                                      reaction.emoji,
+                                      reaction.reactedByMe
+                                    )
+                                  "
+                                >
+                                  <span aria-hidden="true"
+                                    >{{ reaction.emoji }} {{ reaction.count }}</span
+                                  >
+                                </button>
+                              } @else {
+                                <span class="sr-only"
+                                  >{{ reactionLabel(reaction.emoji) }}, {{ reaction.count }}.</span
+                                >
+                                <span aria-hidden="true"
+                                  >{{ reaction.emoji }} {{ reaction.count }}</span
+                                >
+                              }
+                            </li>
+                          }
+                        </ul>
+                      }
+                    </ng-template>
                     <div class="message-main">
                       <div class="message-content">
                         <ng-template #quotedMessage>
@@ -650,10 +698,15 @@
                             } @else {
                               <span>GIF</span>
                             }
-                            @if (showMetadata) {
-                              <ng-container [ngTemplateOutlet]="messageTimestamp" />
-                            }
                           </div>
+                          @if (showMetadata || msg.reactions?.length) {
+                            <div class="gif-footer">
+                              <ng-container [ngTemplateOutlet]="messageReactions" />
+                              @if (showMetadata) {
+                                <ng-container [ngTemplateOutlet]="messageTimestamp" />
+                              }
+                            </div>
+                          }
                         } @else if (
                           msg.kind === 'VOICE' && msg.voice && (msg.id || msg.recording)
                         ) {
@@ -832,42 +885,8 @@
                         </mat-menu>
                       }
                     </div>
-                    @if (!deleted && msg.reactions?.length) {
-                      <ul class="message-reactions" aria-label="Message reactions">
-                        @for (reaction of msg.reactions; track reaction.emoji) {
-                          <li [class.reacted-by-me]="reaction.reactedByMe">
-                            @if (canReactTo(msg) && !offline()) {
-                              <button
-                                type="button"
-                                class="reaction-chip"
-                                [attr.aria-label]="
-                                  reactionLabel(reaction.emoji) + ', ' + reaction.count
-                                "
-                                [attr.aria-pressed]="reaction.reactedByMe"
-                                (click)="
-                                  chooseReactionChip(
-                                    $event,
-                                    msg,
-                                    reaction.emoji,
-                                    reaction.reactedByMe
-                                  )
-                                "
-                              >
-                                <span aria-hidden="true"
-                                  >{{ reaction.emoji }} {{ reaction.count }}</span
-                                >
-                              </button>
-                            } @else {
-                              <span class="sr-only"
-                                >{{ reactionLabel(reaction.emoji) }}, {{ reaction.count }}.</span
-                              >
-                              <span aria-hidden="true"
-                                >{{ reaction.emoji }} {{ reaction.count }}</span
-                              >
-                            }
-                          </li>
-                        }
-                      </ul>
+                    @if (msg.kind !== 'GIF') {
+                      <ng-container [ngTemplateOutlet]="messageReactions" />
                     }
                     @if (failure && failure.target.message === msg.id && !msg.deletedAt) {
                       <div class="delete-notice">
@@ -949,6 +968,7 @@
                   (focusin)="selectedMessageActions.set(null)"
                   appearance="tonal"
                   inputId="chat-draft"
+                  placeholder="Message…"
                   [ariaLabel]="editMessage() ? 'Edit message' : 'Message'"
                   [formAriaLabel]="editMessage() ? 'Edit message' : 'Message composer'"
                   [sendAriaLabel]="editMessage() ? 'Save edit' : 'Send message'"
@@ -999,7 +1019,9 @@
                   Send or discard a voice note in another chat to record here.
                 </p>
               }
-            } @else if (!store.loadingHistory()) {
+            } @else if (store.loadingHistory()) {
+              <ng-container [ngTemplateOutlet]="composerPlaceholder" />
+            } @else {
               @switch (store.activeStatus()) {
                 @case ('PENDING') {
                   <div class="thread-state" role="status">
@@ -1024,10 +1046,8 @@
                 }
                 @default {
                   @if (checkingPermission()) {
-                    <mat-progress-bar
-                      mode="indeterminate"
-                      aria-label="Checking messaging permissions"
-                    />
+                    <span class="sr-only" role="status">Checking messaging permissions…</span>
+                    <ng-container [ngTemplateOutlet]="composerPlaceholder" />
                   } @else if (store.activeDetails()?.canSend === false) {
                     <div class="thread-state" role="status">
                       <mat-icon aria-hidden="true">lock_outline</mat-icon>
@@ -1214,4 +1234,20 @@
     (retrySearch)="recipientPicker.retrySearch()"
     (retrySuggestions)="recipientPicker.retrySuggestions()"
   />
+</ng-template>
+
+<ng-template #composerPlaceholder>
+  <div class="composer composer-placeholder" aria-hidden="true">
+    <app-skeleton-loader
+      variant="pill"
+      height="max(var(--touch-min), calc(1.375rem + 2 * var(--tonal-composer-padding-block, 0.75rem)))"
+      [animated]="false"
+    />
+    <app-skeleton-loader
+      variant="circle"
+      width="var(--touch-min)"
+      height="var(--touch-min)"
+      [animated]="false"
+    />
+  </div>
 </ng-template>

@@ -84,12 +84,18 @@
   max-block-size: 5.5rem;
 }
 
+// CDK can measure the placeholder as multiple rows on a narrow screen.
+// Keep an empty composer to one accessible line without limiting a real draft.
+.composer.is-tonal textarea.is-autosized:placeholder-shown {
+  max-block-size: max(var(--touch-min), calc(1.375rem + 2 * var(--tonal-composer-padding-block, 0.75rem))) !important;
+}
+
 @container chat-workspace (width < 800px) and (height < 420px) {
   .composer.is-tonal textarea {
     // CDK autosize applies inline row bounds. Override only in a short Chats viewport.
     min-block-size: var(--touch-min) !important;
     max-block-size: clamp(var(--touch-min), 28cqh, 3.5rem) !important;
-    padding-block: var(--sp-xs);
+    padding-block: var(--tonal-composer-padding-block, var(--sp-xs));
   }
 }
 

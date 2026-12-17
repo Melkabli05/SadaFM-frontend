@@ -167,8 +167,9 @@
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: var(--sp-m);
+  gap: var(--message-group-gap, var(--sp-m));
 }
+.messages[hidden] { display: none; }
 .message {
   align-self: start;
   display: grid;
@@ -185,7 +186,7 @@
   justify-items: end;
 }
 .message.connects-before {
-  margin-block-start: calc(var(--sp-xxs) - var(--sp-m));
+  margin-block-start: calc(var(--sp-xxs) - var(--message-group-gap, var(--sp-m)));
 }
 .message.has-actions {
   max-inline-size: min(85%, calc(100% - var(--touch-min)), 35rem);

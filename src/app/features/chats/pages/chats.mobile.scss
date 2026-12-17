@@ -1,4 +1,10 @@
 @media (width < 800px) {
+  .history {
+    --message-group-gap: calc(var(--sp-s) + var(--sp-xs));
+  }
+}
+
+@media (width < 800px) {
   .inbox-scroll {
     padding: var(--sp-xxs) var(--sp-s) var(--sp-s);
   }
@@ -40,6 +46,7 @@
 @container chat-workspace (width < 800px) and (height < 420px) {
   // A virtual keyboard can shrink the usable panel without resizing the layout viewport.
   .composer {
+    --tonal-composer-padding-block: var(--sp-xs);
     padding-block: var(--sp-xxs);
   }
   .inbox-header {
@@ -61,4 +68,35 @@
   .row {
     transition: none;
   }
+}
+
+.thread-skeletons > app-skeleton-loader {
+  inline-size: 43%;
+  max-inline-size: 13rem;
+}
+.thread-skeletons > :nth-child(2) {
+  align-self: end;
+  inline-size: 54%;
+}
+.thread-skeletons > :last-child {
+  inline-size: 32%;
+}
+.composer-placeholder {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--sp-s);
+}
+.composer-placeholder > :first-child {
+  flex: 1;
+  min-inline-size: 0;
+}
+.gif-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--sp-xs);
+}
+.gif-footer .bubble-timestamp {
+  margin-block-start: 0;
+  margin-inline-start: auto;
 }
