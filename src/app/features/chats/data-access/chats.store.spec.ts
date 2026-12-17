@@ -138,12 +138,14 @@ describe('ChatsStore', () => {
     expect(store.inbox()).toEqual([row, other]);
     const failure = http.expectOne({ url: conversation + '/room', method: 'DELETE' });
     failure.flush({}, { status: 500, statusText: 'Server error' });
+    await Promise.resolve();
     expect(result).toBe(false);
     expect(store.inbox()).toEqual([row, other]);
 
     store.deleteConversation('room', complete);
     const deletion = http.expectOne({ url: conversation + '/room', method: 'DELETE' });
     deletion.flush(null, { status: 204, statusText: 'No Content' });
+    await Promise.resolve();
     expect(result).toBe(true);
     expect(store.inbox()).toEqual([other]);
     expect(store.messages()).toEqual([]);
@@ -358,6 +360,34 @@ describe('ChatsStore', () => {
     expect(store.replyContextMessages()).toEqual([]);
   });
 
+  it('does not reload a settled reply window for an unrelated live edit', async () => {
+    await connected();
+    store.selectReplyContext('msg-1');
+    TestBed.tick();
+    const context = `${url}/msg-1/context`;
+    http.expectOne(context).flush({messages: [message(1, 'target', 'peer')], anchorMessageId: 'msg-1'});
+    await settleResources();
+    const window = store.replyContextMessages();
+    const timeline = store.messages();
+    const unrelated = { ...message(99, 'outside both windows', 'peer'), kind: 'TEXT' as const };
+    expect(store.applyLiveMutation('me', {
+      conversationId: 'room', messageId: unrelated.id, message: unrelated,
+    })).toBe(true);
+    await settleResources();
+    http.expectNone(context);
+    expect(store.replyContextMessages()).toBe(window);
+    expect(store.messages()).toBe(timeline);
+
+    const target = { ...message(1, 'target', 'peer'), text: 'updated target', kind: 'TEXT' as const };
+    expect(store.applyLiveMutation('me', {
+      conversationId: 'room', messageId: target.id, message: target,
+    })).toBe(true);
+    TestBed.tick();
+    http.expectOne(context).flush({messages: [target], anchorMessageId: 'msg-1'});
+    await settleResources();
+    expect(store.replyContextMessages()?.[0]?.text).toBe('updated target');
+  });
+
   it('aborts an older reply lookup when the caller leaves the context', async () => {
     await connected();
     store.selectReplyContext('msg-1');
@@ -564,6 +594,7 @@ describe('ChatsStore', () => {
     expect(second.request.body).toEqual(post.request.body);
     expect(store.draft()).toBe('Keep this');
     second.flush(null, { status: 429, statusText: 'Too Many Requests' });
+    await Promise.resolve();
     expect(retry).toHaveBeenCalledExactlyOnceWith(false);
   });
 
@@ -650,6 +681,7 @@ describe('ChatsStore', () => {
         voice: item.voice,
       },
     });
+    await Promise.resolve();
     expect(retry).toHaveBeenCalledExactlyOnceWith(true);
     expect(store.messages().filter((msg) => msg.key === item.key)).toHaveLength(1);
     expect(store.messages().at(-1)?.delivery).toBe('sent');
@@ -1459,6 +1491,7 @@ describe('ChatsStore', () => {
     expect(store.messages().at(-1)?.delivery).toBe('pending');
     expect(complete).not.toHaveBeenCalled();
     recovery.flush({ conversationId: 'room', status: 'ACTIVE', message: message(3, payload.clientMessageId) });
+    await Promise.resolve();
     expect(complete).toHaveBeenCalledExactlyOnceWith(true);
     expect(store.messages().filter(row => row.clientMessageId === payload.clientMessageId)).toHaveLength(1);
     expect(store.messages().at(-1)?.delivery).toBe('sent');
@@ -1481,6 +1514,7 @@ describe('ChatsStore', () => {
     const payload = command.command.send as DraftPayload;
     command.flush(null, { status: 503, statusText: 'Unavailable' });
     http.expectOne({ method: 'POST', url }).flush(null, { status: 503, statusText: 'Unavailable' });
+    await Promise.resolve();
     expect(complete).toHaveBeenCalledExactlyOnceWith(false);
     expect(store.messages().at(-1)?.delivery).toBe('unknown');
     expect(store.inboxPreviews().get('room')).toEqual({ kind: 'unknown' });
@@ -1628,6 +1662,7 @@ describe('ChatsStore', () => {
     expect(req.request.body).toEqual({ duration: 'EIGHT_HOURS' });
     const until = '2026-12-16T04:01:00Z';
     req.flush({ mutedUntil: until, mutedIndefinitely: false });
+    await Promise.resolve();
     expect(saving).toHaveBeenCalledExactlyOnceWith(true);
     expect(store.activeDetails()?.mutedUntil).toBe(until);
     expect(store.inbox()[0]).toMatchObject({ mutedUntil: until, unreadCount: 1 });
@@ -1647,6 +1682,7 @@ describe('ChatsStore', () => {
     http.expectOne(`${conversation}/another/messages`).flush({ messages: [] });
     await settleResources();
     pending.flush({ mutedUntil: null, mutedIndefinitely: true });
+    await Promise.resolve();
     expect(saving).toHaveBeenCalledExactlyOnceWith(false);
     expect(store.activeDetails()).toBeNull();
   });

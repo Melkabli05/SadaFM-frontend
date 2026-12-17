@@ -254,23 +254,15 @@ export class ChatsApi {
     complete: (result: CommandResult<T>) => void,
     signal?: AbortSignal,
   ): void {
-    let settled = false;
-    const finish = (result: CommandResult<T>) => {
-      if (settled) return;
-      settled = true;
-      complete(result);
-    };
-    const cancelled = () => finish({ ok: false, error: new HttpErrorResponse({ status: 0 }) });
-    if (signal?.aborted) { cancelled(); return; }
-    (signal ? source.pipe(takeUntil(fromEvent(signal, 'abort'))) : source).subscribe({
-      next: (value) => finish({ ok: true, value }),
-      error: (error: unknown) => finish({
-        ok: false, error: error instanceof HttpErrorResponse ? error :
+    void this.request(source, { signal }).then(
+      (value) => complete({ ok: true, value }),
+      (error: unknown) => complete({
+        ok: false,
+        error: error instanceof HttpErrorResponse ? error :
           error instanceof Error && error.cause instanceof HttpErrorResponse ? error.cause :
-          new HttpErrorResponse({ error }),
+          new HttpErrorResponse({ status: signal?.aborted ? 0 : undefined, error }),
       }),
-      complete: cancelled,
-    });
+    );
   }
 
   private conversation(id: string) {

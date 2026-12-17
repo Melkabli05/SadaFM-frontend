@@ -1,132 +1,103 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { Subject } from 'rxjs';
 import { vi } from 'vitest';
-import { VoiceRoomApi } from '../../room/data-access/voice-room-api';
 import { ChatRoomInvite } from './chat-room-invite';
 
 describe('ChatRoomInvite', () => {
   function setup() {
-    const response = new Subject<void>();
-    const inviteToRoom = vi.fn(() => response.asObservable());
-    const inviteResponses: Subject<void>[] = [];
-    const inviteToChat = vi.fn<(room: string, participant: string, conversation: string, clientMessageId: string) => ReturnType<Subject<void>['asObservable']>>(() => {
-      const next = new Subject<void>();
-      inviteResponses.push(next);
-      return next.asObservable();
-    });
-    TestBed.configureTestingModule({
-      imports: [ChatRoomInvite],
-      providers: [{ provide: VoiceRoomApi, useValue: { inviteToRoom, inviteToChat } }],
-    });
+    TestBed.configureTestingModule({ imports: [ChatRoomInvite] });
     const fixture = TestBed.createComponent(ChatRoomInvite);
-    fixture.componentRef.setInput('accountId', 'me');
-    fixture.componentRef.setInput('roomId', 'room');
+    fixture.componentRef.setInput('scopeKey', 'room:peer');
+    fixture.componentRef.setInput('state', 'idle');
     fixture.componentRef.setInput('roomTitle', 'Language café');
     fixture.componentRef.setInput('roomLanguage', 'English');
-    fixture.componentRef.setInput('participantId', 'peer');
     fixture.componentRef.setInput('participantName', 'Peer');
+    const send = vi.fn();
+    fixture.componentInstance.sendRequested.subscribe(send);
     fixture.detectChanges();
-    return { fixture, inviteToRoom, inviteToChat, inviteResponses, response, component: fixture.componentInstance };
+    const trigger = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '.invite-trigger',
+    )!;
+    const open = () => {
+      trigger.click();
+      fixture.detectChanges();
+      return document.querySelector<HTMLElement>('mat-dialog-container')!;
+    };
+    return { fixture, trigger, open, send };
   }
 
-  it('previews the room and recipient without sending just by opening the dialog', () => {
-    const { fixture, inviteToRoom } = setup();
-    const trigger = fixture.nativeElement.querySelector('.invite-trigger') as HTMLButtonElement;
-    expect(trigger.querySelector('.invite-label')?.textContent?.trim()).toBe('Invite to Language café');
+  it('previews the room and recipient without sending on open', () => {
+    const { trigger, open, send } = setup();
     expect(trigger.getAttribute('aria-label')).toBe('Invite to Language café for Peer');
-    trigger.click();
+    expect(open().querySelector('.room-preview')?.textContent).toContain('English');
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('only emits when explicitly confirmed and does not emit while sending', () => {
+    const { fixture, open, send } = setup();
+    const preview = open();
+    const confirm = preview.querySelector<HTMLButtonElement>('button[matbutton="filled"]')!;
+    confirm.click();
+    expect(send).toHaveBeenCalledOnce();
+
+    fixture.componentRef.setInput('state', 'sending');
     fixture.detectChanges();
-    const preview = document.querySelector('mat-dialog-container .room-preview');
-    expect(preview?.textContent).toContain('Language café');
-    expect(preview?.textContent).toContain('English');
-    expect(inviteToRoom).not.toHaveBeenCalled();
+    expect(confirm.disabled).toBe(true);
+    confirm.click();
+    expect(send).toHaveBeenCalledOnce();
   });
 
-  it('uses the existing invite endpoint exactly once while pending or sent', () => {
-    const { component, inviteToRoom, response } = setup();
-    component.invite();
-    component.invite();
-    expect(inviteToRoom).toHaveBeenCalledExactlyOnceWith('room', 'peer');
-    expect(component.state()).toBe('sending');
-    response.next();
-    response.complete();
-    expect(component.state()).toBe('sent');
-    expect(component.inviteLabel()).toBe('Invite requested');
-    component.invite();
-    expect(inviteToRoom).toHaveBeenCalledTimes(1);
-  });
-
-  it('ignores a stale response after changing conversations', () => {
-    const { fixture, component, response } = setup();
-    component.invite();
-    fixture.componentRef.setInput('participantId', 'another');
+  it('shows a neutral refusal with no submit action', () => {
+    const { fixture, open, send } = setup();
+    fixture.componentRef.setInput('state', 'unavailable');
     fixture.detectChanges();
-    response.next();
-    expect(component.state()).toBe('idle');
+    const preview = open();
+    expect(preview.querySelector('[role="alert"]')?.textContent).toContain(
+      'Can’t invite this person.',
+    );
+    expect(preview.querySelector('button[matbutton="filled"]')).toBeNull();
+    expect(send).not.toHaveBeenCalled();
   });
 
-  it('shows a neutral refusal without retry when the invite is not permitted', () => {
-    const { component, inviteToRoom, response } = setup();
-    component.invite();
-    response.error(new HttpErrorResponse({ status: 403 }));
-    expect(component.state()).toBe('unavailable');
-    expect(component.announcement()).toBe('Can’t invite this person.');
-    component.invite();
-    expect(inviteToRoom).toHaveBeenCalledTimes(1);
+  it.each([true, false])('shows the right uncertain retry for persistent=%s', (persistent) => {
+    const { fixture, open } = setup();
+    fixture.componentRef.setInput('state', 'unknown');
+    fixture.componentRef.setInput('persistent', persistent);
+    fixture.detectChanges();
+    const preview = open();
+    expect(preview.querySelector('[role="alert"]')?.textContent).toContain(
+      persistent ? 'same invitation ID' : 'may create another alert',
+    );
+    expect(preview.querySelector('button[matbutton="filled"]')?.textContent).toContain(
+      persistent ? 'Retry' : 'Send again',
+    );
   });
 
-  it('distinguishes uncertain delivery from a rejected request', () => {
-    const { component, response } = setup();
-    component.invite();
-    response.error(new HttpErrorResponse({ status: 503 }));
-    expect(component.state()).toBe('unknown');
-    expect(component.inviteLabel()).toBe('Invite unconfirmed');
+  it('blocks a stale confirmation immediately when the invitation scope changes', () => {
+    const { fixture, open, send } = setup();
+    const preview = open();
+    const confirm = preview.querySelector<HTMLButtonElement>('button[matbutton="filled"]')!;
+    fixture.componentRef.setInput('scopeKey', 'other-room:peer');
+    confirm.click();
+    expect(send).not.toHaveBeenCalled();
   });
 
-  it('keeps one persistent invite id across uncertain retries, without falling back to alerts', () => {
-    const { fixture, component, inviteToRoom, inviteToChat, inviteResponses } = setup();
+  it('closes an open preview when a realtime update confirms the invitation', async () => {
+    const { fixture, trigger, open, send } = setup();
+    open();
     fixture.componentRef.setInput('persistent', true);
-    fixture.componentRef.setInput('conversationId', 'thread');
+    fixture.componentRef.setInput('state', 'sent');
     fixture.detectChanges();
-    component.invite();
-    component.invite();
-    const args = inviteToChat.mock.calls[0]!;
-    expect(args.slice(0, 3)).toEqual(['room', 'peer', 'thread']);
-    expect(inviteToChat).toHaveBeenCalledTimes(1);
-    inviteResponses[0]!.error(new HttpErrorResponse({ status: 503 }));
-    expect(component.state()).toBe('unknown');
-    component.invite();
-    expect(inviteToChat.mock.calls[1]).toEqual(args);
-    inviteResponses[1]!.error(new HttpErrorResponse({ status: 404 }));
-    expect(component.state()).toBe('unknown');
-    expect(inviteToRoom).not.toHaveBeenCalled();
-
-    // A persisted chat-history update can settle an ambiguous acknowledgement.
-    fixture.componentRef.setInput('confirmedClientIds', new Set([args[3]]));
-    fixture.detectChanges();
-    expect(component.state()).toBe('sent');
-    expect(component.inviteLabel()).toBe('Invitation sent');
+    await vi.waitFor(() => expect(document.querySelector('mat-dialog-container')).toBeNull());
+    expect(trigger.getAttribute('aria-label')).toBe('Invitation sent for Peer');
+    expect(send).not.toHaveBeenCalled();
   });
 
-  it('does not send when persistent capability has no conversation', () => {
-    const { fixture, component, inviteToRoom, inviteToChat } = setup();
-    fixture.componentRef.setInput('persistent', true);
-    fixture.detectChanges();
-    component.invite();
-    expect(inviteToRoom).not.toHaveBeenCalled();
-    expect(inviteToChat).not.toHaveBeenCalled();
-  });
-
-  it('does not send when offline or targeting the signed-in user', () => {
-    const { fixture, component, inviteToRoom } = setup();
+  it('does not let disabled users open the dialog', () => {
+    const { fixture, trigger, send } = setup();
     fixture.componentRef.setInput('disabled', true);
     fixture.detectChanges();
-    component.invite();
-    fixture.componentRef.setInput('disabled', false);
-    fixture.componentRef.setInput('participantId', 'me');
-    fixture.detectChanges();
-    component.invite();
-    expect(inviteToRoom).not.toHaveBeenCalled();
+    trigger.click();
+    expect(document.querySelector('mat-dialog-container')).toBeNull();
+    expect(send).not.toHaveBeenCalled();
   });
 });

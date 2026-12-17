@@ -89,7 +89,7 @@ describe('invitation availability', () => {
 
   it('prioritizes older visible invitations within one deduplicated batch', () => {
     const ids = Array.from({ length: 100 }, (_, i) => `room-${i}`);
-    const selected = selectInvitationRooms([...ids, ids[99]], ['room-99', 'room-99', 'stale']);
+    const selected = selectInvitationRooms([...ids, ids[99]!], ['room-99', 'room-99', 'stale']);
     expect(selected).toHaveLength(64);
     expect(selected).toContain('room-99');
     expect(selected).not.toContain('stale');

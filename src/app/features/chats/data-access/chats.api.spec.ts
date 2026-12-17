@@ -69,7 +69,7 @@ describe('ChatsApi dependency initialization', () => {
       undefined,
     );
   });
-  it.each([0, 408, 500, 502, 503, 504])('recovers a transient SEND failure (%i) once with the same payload', (status) => {
+  it.each([0, 408, 500, 502, 503, 504])('recovers a transient SEND failure (%i) once with the same payload', async (status) => {
     const command = vi.fn((_command: unknown, finish: (result: CommandResult<MessageResult>) => void) =>
       finish({ ok: false, error: new HttpErrorResponse({ status }) }));
     TestBed.configureTestingModule({
@@ -87,9 +87,31 @@ describe('ChatsApi dependency initialization', () => {
     expect(complete).not.toHaveBeenCalled();
     const response = { conversationId: 'conversation-1', status: 'ACTIVE', message: { clientMessageId: payload.clientMessageId } };
     fallback.flush(response);
+    await Promise.resolve();
     expect(complete).toHaveBeenCalledExactlyOnceWith({ ok: true, value: response });
     expect(command).toHaveBeenCalledTimes(1);
     http.expectNone('/api/v1/conversations/conversation-1/messages');
+  });
+
+  it('settles a cancelled HTTP fallback once without replaying the send', async () => {
+    const command = vi.fn((_command: unknown, complete: (result: CommandResult<MessageResult>) => void) =>
+      complete({ ok: false, error: new HttpErrorResponse({ status: 503 }) }));
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(),
+        { provide: API_BASE_URL, useValue: '/api' },
+        { provide: ChatSocketService, useValue: { command } }],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const complete = vi.fn();
+    const abort = new AbortController();
+    const endpoint = '/api/v1/conversations/conversation-1/messages';
+    TestBed.inject(ChatsApi).send('conversation-1', { clientMessageId: 'id', text: 'Hello' }, complete, abort.signal);
+    const fallback = http.expectOne({ method: 'POST', url: endpoint });
+    abort.abort();
+    expect(fallback.cancelled).toBe(true);
+    await Promise.resolve();
+    expect(complete).toHaveBeenCalledExactlyOnceWith({ ok: false, error: expect.objectContaining({ status: 0 }) });
+    http.expectNone(endpoint);
   });
 
   it.each([400, 401, 403, 404, 409, 429])('does not retry a definitive SEND rejection (%i)', (status) => {

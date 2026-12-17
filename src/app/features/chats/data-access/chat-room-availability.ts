@@ -1,9 +1,8 @@
 import {
-  EMPTY, Observable, catchError, defer, distinctUntilChanged, endWith,
-  map, of, repeat, startWith, takeWhile, timeout, timer,
+  EMPTY, type Observable, catchError, defer, distinctUntilChanged, endWith, fromEvent,
+  map, repeat, startWith, takeUntil, takeWhile, timeout, timer,
 } from 'rxjs';
 import type { RoomsApi } from '../../rooms/data-access/rooms-api';
-import type { RoomAvailabilityEvent } from '../../rooms/models/room-feed.model';
 import {
   MAX_AVAILABILITY_ROOMS,
   ROOMS_RECONNECT_BASE_DELAY_MS,
@@ -32,12 +31,12 @@ export function watchRoomAvailability(
     let attempt = 0;
     let unsupported = false;
     const expected = new Set(roomIds);
-    const events = new Observable<RoomAvailabilityEvent>((subscriber) => {
-      const subscription = api.roomAvailabilityFeed(roomIds, {
-        activity: () => {},
-        disconnected: () => subscriber.error(new Error('Room feed disconnected')),
-      }).subscribe(subscriber);
-      return () => subscription.unsubscribe();
+    const events = defer(() => {
+      const disconnect = new AbortController();
+      return api.roomAvailabilityFeed(roomIds, {
+        activity: () => undefined,
+        disconnected: () => disconnect.abort(),
+      }).pipe(takeUntil(fromEvent(disconnect.signal, 'abort')));
     });
     return events.pipe(
       timeout({ first: ROOMS_SSE_FIRST_EVENT_TIMEOUT_MS, each: ROOMS_SSE_IDLE_TIMEOUT_MS }),

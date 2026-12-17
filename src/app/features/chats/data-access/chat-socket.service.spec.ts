@@ -85,6 +85,19 @@ describe('ChatSocketService', () => {
     expect(service.unreadSummary()).toEqual({ account: 'user-1', summary });
   });
 
+  it('discards a ticket from an account that changed before the continuation', async () => {
+    accountId.set('user-1');
+    TestBed.tick();
+    const endpoint = '/api/v1/conversations/socket-ticket?ngsw-bypass=true';
+    http.expectOne(endpoint).flush({ ticket });
+    accountId.set(null);
+    TestBed.tick();
+    await Promise.resolve();
+    expect(FakeSocket.instances).toHaveLength(0);
+    expect(service.streamHealthy()).toBe(false);
+    http.expectNone(endpoint);
+  });
+
   it('uses a single-use subprotocol credential, not a URL token', async () => {
     http.expectNone('/api/v1/conversations/socket-ticket?ngsw-bypass=true');
     const socket = await connect();

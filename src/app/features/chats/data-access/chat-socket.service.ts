@@ -1,7 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { computed, effect, inject, Service, signal } from '@angular/core';
-import { fromEvent, takeUntil } from 'rxjs';
+import { firstValueFrom, fromEvent, takeUntil } from 'rxjs';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
 import { environment } from '../../../../environments/environment';
 import { ChatsAvailability } from '../../../core/services/chats-availability';
@@ -295,7 +295,7 @@ export class ChatSocketService {
           retry();
         };
         // A ticket is minted once; never automatically reload a POST resource.
-        this.http.post<{ ticket: string }>(
+        void firstValueFrom(this.http.post<{ ticket: string }>(
           `${this.base}/v1/conversations/socket-ticket`, null,
           {
             transferCache: false,
@@ -303,8 +303,8 @@ export class ChatSocketService {
             params: { 'ngsw-bypass': 'true' },
             timeout: COMMAND_TIMEOUT_MS,
           },
-        ).pipe(takeUntil(fromEvent(request.signal, 'abort'))).subscribe({
-          next: (response) => {
+        ).pipe(takeUntil(fromEvent(request.signal, 'abort')))).then(
+          (response) => {
             if (ticketRequest !== request) return;
             ticketRequest = undefined;
             if (stopped || account !== this.availability.accountId()) return;
@@ -402,9 +402,8 @@ export class ChatSocketService {
             socket.onclose = reconnect;
             socket.onerror = reconnect;
           },
-          error: ticketFailed,
-          complete: ticketFailed,
-        });
+          ticketFailed,
+        );
       };
 
       const resume = () => {

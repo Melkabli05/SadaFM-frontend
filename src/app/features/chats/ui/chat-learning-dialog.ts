@@ -45,6 +45,8 @@ export function correctionReplyText(corrected: string, note: string): string {
         } @else {
           <input matInput #word dir="auto" [value]="phrase()" [maxLength]="maxPhraseLength"
             (input)="phrase.set(word.value)" />
+        }
+        @if (!correcting()) {
           <mat-hint align="end">{{ phrase().length }} / {{ maxPhraseLength }}</mat-hint>
         }
       </mat-form-field>

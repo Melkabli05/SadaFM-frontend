@@ -1,10 +1,10 @@
-import { Component, DestroyRef, inject, input } from '@angular/core';
-import { ChatsApi } from '../data-access/chats.api';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, input } from '@angular/core';
 import { VoicePlayer } from '../../../shared/ui/voice-message/voice-player';
 
 @Component({
   selector: 'app-chat-voice-note',
   imports: [VoicePlayer],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-voice-player
       [loadSource]="loadSource"
@@ -14,10 +14,12 @@ import { VoicePlayer } from '../../../shared/ui/voice-message/voice-player';
   `,
 })
 export class ChatVoiceNote {
-  private readonly api = inject(ChatsApi);
   private readonly destroyRef = inject(DestroyRef);
   private objectUrl: string | null = null;
   private readonly lifetime = new AbortController();
+  readonly loadRecording = input.required<
+    (conversationId: string, messageId: string, signal: AbortSignal) => Promise<Blob>
+  >();
   readonly conversationId = input.required<string>();
   readonly messageId = input<string | null>(null);
   readonly recording = input<Blob | undefined>();
@@ -36,7 +38,7 @@ export class ChatVoiceNote {
     const blob =
       local ??
       (message
-        ? await this.api.voice(room, message, this.lifetime.signal)
+        ? await this.loadRecording()(room, message, this.lifetime.signal)
         : null);
     if (!blob || room !== this.conversationId() || (message && message !== this.messageId())) {
       throw new Error('Voice note unavailable');

@@ -14,9 +14,10 @@ import { IdentityStore } from '../../../core/auth/identity';
 import { SocialRelationshipStore } from '../../../core/auth/social-relationship.store';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
 import { PEOPLE_SEARCH_DEBOUNCE_MS } from '../../people/constants/people.constants';
-import { ChatsRecipientPicker, openChatsRecipientPicker } from './chats-recipient-picker';
+import { ChatsRecipientPicker } from '../ui/chats-recipient-picker';
+import { ChatsRecipientOverlay, openChatsRecipientPicker } from './chats-recipient-overlay';
 
-describe('ChatsRecipientPicker', () => {
+describe('ChatsRecipientOverlay', () => {
   const close = vi.fn();
   const userId = signal('me');
 
@@ -24,7 +25,7 @@ describe('ChatsRecipientPicker', () => {
     close.mockReset();
     userId.set('me');
     TestBed.configureTestingModule({
-      imports: [ChatsRecipientPicker],
+      imports: [ChatsRecipientOverlay],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -63,7 +64,7 @@ describe('ChatsRecipientPicker', () => {
 
     openChatsRecipientPicker(dialog, sheet, compact);
     expect(openSheet).toHaveBeenLastCalledWith(
-      ChatsRecipientPicker,
+      ChatsRecipientOverlay,
       expect.objectContaining({
         autoFocus: 'dialog',
         ariaLabel: 'New message',
@@ -73,7 +74,7 @@ describe('ChatsRecipientPicker', () => {
     expect(open).not.toHaveBeenCalled();
     openChatsRecipientPicker(dialog, sheet, desktop);
     expect(open).toHaveBeenLastCalledWith(
-      ChatsRecipientPicker,
+      ChatsRecipientOverlay,
       expect.objectContaining({
         autoFocus: 'input[type="search"]',
         width: 'min(460px, 92vw)',
@@ -89,7 +90,7 @@ describe('ChatsRecipientPicker', () => {
     pane.className = 'sada-people-picker-sheet';
     document.body.append(pane);
     try {
-      const fixture = TestBed.createComponent(ChatsRecipientPicker);
+      const fixture = TestBed.createComponent(ChatsRecipientOverlay);
       pane.append(fixture.nativeElement);
       fixture.detectChanges();
       TestBed.tick();
@@ -122,7 +123,7 @@ describe('ChatsRecipientPicker', () => {
     TestBed.overrideProvider(MAT_BOTTOM_SHEET_DATA, {
       useValue: [{ id: 'mobile', displayName: 'Mobile contact' }],
     });
-    const fixture = TestBed.createComponent(ChatsRecipientPicker);
+    const fixture = TestBed.createComponent(ChatsRecipientOverlay);
     fixture.detectChanges();
     const row = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
       '.recipient-row',
@@ -138,7 +139,7 @@ describe('ChatsRecipientPicker', () => {
   });
 
   it('closes on a direct account switch while authentication stays true', () => {
-    const fixture = TestBed.createComponent(ChatsRecipientPicker);
+    const fixture = TestBed.createComponent(ChatsRecipientOverlay);
     fixture.detectChanges();
     expect(close).not.toHaveBeenCalled();
     userId.set('another-account');
@@ -146,8 +147,30 @@ describe('ChatsRecipientPicker', () => {
     expect(close).toHaveBeenCalledWith();
   });
 
+  it('cancels a pending suggestions read when the account changes', async () => {
+    const fixture = TestBed.createComponent(ChatsRecipientOverlay);
+    const http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    TestBed.tick();
+    const previous = http.expectOne('/api/v1/users/me/following?page=0&size=12');
+    userId.set('new-account');
+    TestBed.tick();
+    expect(previous.cancelled).toBe(true);
+    expect(close).toHaveBeenCalledExactlyOnceWith();
+
+    const next = TestBed.createComponent(ChatsRecipientOverlay);
+    next.detectChanges();
+    TestBed.tick();
+    http
+      .expectOne('/api/v1/users/new-account/following?page=0&size=12')
+      .flush({ content: [{ id: 'fresh', displayName: 'New account contact' }] });
+    await next.whenStable();
+    expect(next.nativeElement.textContent).toContain('New account contact');
+    http.verify();
+  });
+
   it('suggests recent chats and real follows without typing, with no duplicates', async () => {
-    const fixture = TestBed.createComponent(ChatsRecipientPicker);
+    const fixture = TestBed.createComponent(ChatsRecipientOverlay);
     const http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
     TestBed.tick();
@@ -198,7 +221,7 @@ describe('ChatsRecipientPicker', () => {
   });
 
   it('shows handles only when they help distinguish suggested people', async () => {
-    const fixture = TestBed.createComponent(ChatsRecipientPicker);
+    const fixture = TestBed.createComponent(ChatsRecipientOverlay);
     const http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
     TestBed.tick();
@@ -222,7 +245,7 @@ describe('ChatsRecipientPicker', () => {
     try {
       const http = TestBed.inject(HttpTestingController);
       const open = () => {
-        const fixture = TestBed.createComponent(ChatsRecipientPicker);
+        const fixture = TestBed.createComponent(ChatsRecipientOverlay);
         fixture.detectChanges();
         TestBed.tick();
         return fixture;
@@ -276,7 +299,7 @@ describe('ChatsRecipientPicker', () => {
   it('uses the People search and cancels stale queries, returning only the selected summary', async () => {
     vi.useFakeTimers();
     try {
-      const fixture = TestBed.createComponent(ChatsRecipientPicker);
+      const fixture = TestBed.createComponent(ChatsRecipientOverlay);
       const http = TestBed.inject(HttpTestingController);
       fixture.detectChanges();
       const input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
@@ -337,5 +360,37 @@ describe('ChatsRecipientPicker', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('ChatsRecipientPicker presentation', () => {
+  it('renders input and emits selection without requiring an auth or HTTP provider', () => {
+    TestBed.configureTestingModule({ imports: [ChatsRecipientPicker] });
+    const fixture = TestBed.createComponent(ChatsRecipientPicker);
+    const recipient = { id: 'contact', displayName: 'Contact' };
+    const selected = vi.fn();
+    fixture.componentInstance.recipientSelected.subscribe(selected);
+    for (const [key, value] of Object.entries({
+      query: '',
+      term: '',
+      canSearch: false,
+      recent: [recipient],
+      followed: [],
+      loadingSuggestions: false,
+      suggestionsFailed: false,
+      loading: false,
+      failed: false,
+      recipients: [],
+    })) {
+      fixture.componentRef.setInput(key, value);
+    }
+
+    fixture.detectChanges();
+    const row = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '.recipient-row',
+    )!;
+    expect(row.textContent).toContain('Contact');
+    row.click();
+    expect(selected).toHaveBeenCalledExactlyOnceWith(recipient);
   });
 });

@@ -956,23 +956,40 @@ export class ChatsStore {
       return false;
 
     const removed = !message || !!message.deletedAt;
+    const preview = !removed && message?.kind === 'TEXT'
+      ? Array.from(message.text ?? '').slice(0, 160).join('')
+      : undefined;
     const patchQuote = (reply: ChatReply | null | undefined): ChatReply | null | undefined => {
       if (reply?.messageId !== messageId) return reply;
       if (removed) return { messageId, available: false };
-      if (!reply.available || message?.kind !== 'TEXT') return reply;
-      return { ...reply, text: Array.from(message.text ?? '').slice(0, 160).join('') };
+      return !reply.available || preview === undefined || reply.text === preview
+        ? reply
+        : { ...reply, text: preview };
     };
     const patchRow = (row: ChatItem): ChatItem => {
       const reply = patchQuote(row.reply);
       return reply === row.reply ? row : { ...row, reply: reply ?? null };
     };
-    this.history.update(rows => rows.flatMap(row => {
-      if (row.id !== messageId) return [patchRow(row)];
-      if (!message) return [];
-      return [{ ...message, key: keyOf(message), delivery: 'sent' as const }];
-    }));
-    this.outbox.update(rows => new Map([...rows].map(([key, row]) =>
-      [key, row.conversationId === id ? patchRow(row) : row])));
+    this.history.update((rows) => {
+      let next: ChatItem[] | undefined;
+      for (const [index, row] of rows.entries()) {
+        const updated = row.id !== messageId
+          ? patchRow(row)
+          : message ? { ...message, key: row.key, delivery: 'sent' as const } : null;
+        if (updated !== row) next ??= rows.slice(0, index);
+        if (updated) next?.push(updated);
+      }
+      return next ?? rows;
+    });
+    this.outbox.update((rows) => {
+      let next: Map<string, ChatItem> | undefined;
+      for (const [key, row] of rows) {
+        if (row.conversationId !== id) continue;
+        const updated = patchRow(row);
+        if (updated !== row) (next ??= new Map(rows)).set(key, updated);
+      }
+      return next ?? rows;
+    });
     if (removed) {
       this.clearReactionIntent(messageId);
       if (this.replyDraft()?.messageId === messageId) this.clearReply();
@@ -982,7 +999,14 @@ export class ChatsStore {
       if (reply && reply !== draft) this.replies.update(rows => new Map(rows).set(id, reply));
     }
     // An open isolated reply context has its own authorization and pagination window.
-    if (this.replyContextTarget()) this.replyContextResource.reload();
+    const anchor = this.replyContextTarget();
+    if (anchor) {
+      const page = this.replyContextResource.hasValue() ? this.replyContextResource.value() : undefined;
+      if (anchor === messageId || !Array.isArray(page?.messages) ||
+          page.messages.some((row) => row.id === messageId || row.reply?.messageId === messageId)) {
+        this.replyContextResource.reload();
+      }
+    }
     return true;
   }
 
@@ -2088,7 +2112,7 @@ export class ChatsStore {
             this.inbox() === inbox && this.recentInbox() === recent && !this.denied().has(id)) {
           this.inboxItems.set(this.withUnreadCount(inbox, id, unreadCount, this.inboxFilter().unreadOnly));
           this.recentInboxValue.set(this.withUnreadCount(recent, id, unreadCount));
-        } else if (!countKnown || this.inbox().find(row => row.conversationId === id)?.unreadCount !== unreadCount) {
+        } else if (!countKnown || this.inboxById().get(id)?.unreadCount !== unreadCount) {
           // A live read revision may have applied the same count before its acknowledgement.
           this.fetchInbox(false);
         }

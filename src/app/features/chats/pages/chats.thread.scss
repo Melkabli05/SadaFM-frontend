@@ -1,3 +1,64 @@
+/* Structured message cards */
+.bubble.invitation-bubble,
+.mine .bubble.invitation-bubble {
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+.invitation-label {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-xs);
+  margin-block-end: var(--sp-xs);
+  font: var(--mat-sys-label-medium);
+}
+.invitation-label mat-icon {
+  font-size: 1rem;
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+.invitation-title { font-weight: 500; unicode-bidi: isolate; }
+.invitation-language { font: var(--mat-sys-body-small); unicode-bidi: isolate; }
+.invitation-status {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-xs);
+  margin-block-start: var(--sp-xs);
+  font: var(--mat-sys-label-medium);
+}
+.invitation-status mat-icon {
+  font-size: 1rem;
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+.invitation-open {
+  margin-block-start: var(--sp-s);
+  min-block-size: var(--touch-min);
+  inline-size: 100%;
+}
+.correction-label {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-xs);
+  margin-block-end: var(--sp-xs);
+  font: var(--mat-sys-label-medium);
+}
+.correction-label mat-icon {
+  color: var(--mat-sys-tertiary);
+  inline-size: 1rem;
+  block-size: 1rem;
+  font-size: 1rem;
+}
+.correction-wording {
+  margin-block-end: var(--sp-xs);
+  font-weight: 500;
+  unicode-bidi: isolate;
+}
+.correction-explanation {
+  margin-block-start: var(--sp-s);
+  unicode-bidi: isolate;
+}
+
+/* Timeline and composer */
 .thread-header {
   min-block-size: var(--touch-min);
   flex: none;
@@ -427,4 +488,110 @@ button.quote-preview {
   button {
     min-block-size: var(--touch-min);
   }
+}
+
+/* Message actions and reactions */
+.message-reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-xxs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--mat-sys-on-surface-variant);
+
+  li > span:not(.sr-only),
+  .reaction-chip > span {
+    display: inline-block;
+    padding: var(--sp-xxs) var(--sp-xs);
+    border-radius: var(--r-full);
+    background: var(--mat-sys-surface-container);
+    font-size: var(--mat-sys-label-medium-size);
+    font-variant-numeric: tabular-nums;
+    transition:
+      background-color var(--motion-effects) var(--motion-standard-easing),
+      color var(--motion-effects) var(--motion-standard-easing),
+      scale var(--motion-fast) var(--motion-standard-easing);
+  }
+
+  .reacted-by-me > span:not(.sr-only),
+  .reacted-by-me .reaction-chip > span {
+    background: var(--mat-sys-primary-container);
+    color: var(--mat-sys-on-primary-container);
+  }
+}
+
+.message-action-reaction-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: var(--sp-xxs);
+}
+
+.message-action-reaction-strip button {
+  flex: 0 0 var(--touch-min);
+  display: grid;
+  place-items: center;
+  inline-size: var(--touch-min);
+  min-inline-size: var(--touch-min);
+  min-block-size: var(--touch-min);
+  padding: 0;
+  text-align: center;
+  border-radius: var(--r-full);
+}
+
+.message-action-reaction-strip button span {
+  display: block;
+  font-size: 1.125rem;
+  line-height: 1;
+  text-align: center;
+}
+
+.message-action-reaction-strip button[aria-checked='true'] {
+  background: var(--selected-bg);
+  color: var(--selected-ink);
+}
+
+.message-delete-reconnect {
+  display: block;
+  font: var(--mat-sys-body-small);
+}
+
+.reaction-chip:active > span {
+  scale: 0.94;
+}
+
+.reaction-chip {
+  display: grid;
+  place-items: start center;
+  min-inline-size: var(--touch-min);
+  min-block-size: var(--touch-min);
+  padding: 0;
+  border-radius: var(--r-full);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reaction-chip:active > span {
+    scale: none;
+  }
+}
+
+/* Keep deferred media visible and reserve a compact placeholder before loading. */
+.media-placeholder {
+  display: grid;
+  place-items: center;
+  color: var(--mat-sys-on-surface-variant);
+  background: var(--mat-sys-surface-container);
+  border-radius: var(--shape-m);
+  font: var(--mat-sys-label-medium);
+}
+
+.voice-placeholder {
+  inline-size: min(12rem, 55vw);
+  min-block-size: var(--touch-min);
 }

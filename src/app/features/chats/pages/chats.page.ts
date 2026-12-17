@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { DOCUMENT, DatePipe, NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import { httpResource } from '@angular/common/http';
 import {
@@ -74,11 +75,12 @@ import {
 } from '../ui/message-actions/message-actions';
 import { ReportMessagePicker } from '../ui/message-actions/report-message';
 import { ChatVoiceNote } from '../ui/chat-voice-note';
-import { ChatRoomInvite } from '../ui/chat-room-invite';
+import { ChatRoomInvite, type ChatRoomInviteState } from '../ui/chat-room-invite';
+import { VoiceRoomApi } from '../../room/data-access/voice-room-api';
 import { RoomsApi } from '../../rooms/data-access/rooms-api';
 import { MAX_AVAILABILITY_ROOMS } from '../../rooms/constants/rooms.constants';
 import { sameRoomIds, selectInvitationRooms, watchRoomAvailability } from '../data-access/chat-room-availability';
-import { ChatLearningDialog, correctionReplyText, type ChatLearningData, type ChatLearningKind } from '../ui/chat-learning-dialog';
+import type { ChatLearningData, ChatLearningKind } from '../ui/chat-learning-dialog';
 import { WordNotebookStorage } from '../../../shared/data-access/word-notebook-storage';
 import { PrivateChatAttention } from '../../../core/services/private-chat-attention';
 import { MessagingAttentionService } from '../../notifications/data-access/messaging-attention.service';
@@ -190,10 +192,8 @@ interface EditSession {
   styleUrls: [
     './chats.page.scss',
     '../../../shared/ui/swipe-reveal/_swipe-reveal.scss',
-    './chats.structured-messages.scss',
     './chats.thread.scss',
     './chats.mobile.scss',
-    './chats.message-actions.scss',
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
@@ -335,7 +335,11 @@ export class ChatsPage {
           .map((item) => item.id),
       ),
   );
+  private readonly messageByKey = computed(() => new Map(this.renderedMessages().map((message) => [message.key, message])));
   readonly selectedMessageActions = signal<string | null>(null);
+
+  readonly loadVoiceRecording = (conversationId: string, messageId: string, signal: AbortSignal) =>
+    this.api.voice(conversationId, messageId, signal);
 
   readonly sentIndicatorKey = computed(() =>
     this.replyContext()
@@ -590,14 +594,32 @@ export class ChatsPage {
   );
   readonly gifs = inject(KlipyGifSearch);
   readonly app = inject(AppStore);
-  readonly confirmedRoomInvitationIds = computed(() => {
-    const roomId = this.app.activeRoomId();
+  private readonly voiceRoomApi = inject(VoiceRoomApi);
+  readonly roomInvitationScope = computed(() => {
     const account = this.store.accountId();
-    if (!roomId || !account) return new Set<string>();
-    return new Set(this.store.messages().filter(message =>
-      message.senderId === account && message.invitation?.roomId === roomId &&
-      message.delivery === 'sent' && !message.deletedAt && !message.locallyDeleted
-    ).map(message => message.clientMessageId));
+    const room = this.app.activeRoomId();
+    const participant = this.threadParticipant()?.id;
+    const conversation = this.id();
+    const persistent = this.media()?.persistentRoomInvites === true;
+    if (!account || !room || !participant || participant === account || !this.canSend() ||
+        !this.app.inRoom() || this.app.activeRoomParticipantIds().has(participant) ||
+        (persistent && !conversation)) return null;
+    return { room, participant, conversation, persistent,
+      key: JSON.stringify([account, room, participant, conversation, persistent]) };
+  }, { equal: (previous, next) => previous?.key === next?.key });
+  private readonly roomInvitation = linkedSignal({
+    source: this.roomInvitationScope,
+    computation: (): { state: ChatRoomInviteState; id: string | null } => ({ state: 'idle', id: null }),
+  });
+  readonly roomInvitationState = computed<ChatRoomInviteState>(() => {
+    const { state, id } = this.roomInvitation();
+    if (!id || state === 'sent') return state;
+    const room = this.roomInvitationScope()?.room;
+    return this.store.messages().some((message) =>
+      message.clientMessageId === id && message.senderId === this.store.accountId() &&
+      message.invitation?.roomId === room && message.delivery === 'sent' &&
+      !message.deletedAt && !message.locallyDeleted,
+    ) ? 'sent' : state;
   });
   private readonly capabilityResource = httpResource<MediaCapabilities>(() =>
     this.store.accountId() ? this.api.mediaCapabilitiesRequest() : undefined,
@@ -758,11 +780,11 @@ export class ChatsPage {
     });
     effect(() => {
       const active = this.hasMessageActions();
-      const items = this.renderedMessages();
       const opened = this.openedActions;
+      const selected = opened ? this.messageByKey().get(opened.key) : undefined;
       if (
         opened &&
-        (!active || !items.some((msg) => msg.key === opened.key && this.canActOnMessage(msg)))
+        (!active || !selected || !this.canActOnMessage(selected))
       ) {
         this.dismissMessageActions();
         if (opened.kind === 'menu') queueMicrotask(() => this.restoreMessageActionsFocus());
@@ -1253,7 +1275,7 @@ export class ChatsPage {
   async chooseRecipient(): Promise<void> {
     const account = this.store.accountId();
     if (!account) return;
-    const { openChatsRecipientPicker } = await import('../ui/chats-recipient-picker');
+    const { openChatsRecipientPicker } = await import('./chats-recipient-overlay');
     if (this.destroyRef.destroyed || account !== this.store.accountId()) return;
     const recent = this.store
       .recentInbox()
@@ -1892,7 +1914,37 @@ export class ChatsPage {
     return displayLanguageName(code);
   }
 
-  reconcileRoomInvitation(conversationId: string): void {
+  async sendRoomInvitation(): Promise<void> {
+    const scope = this.roomInvitationScope();
+    const previous = this.roomInvitationState();
+    if (!scope || this.offline() ||
+        (previous !== 'idle' && previous !== 'failed' && previous !== 'unknown')) return;
+    const { room, participant, conversation, persistent } = scope;
+    const persistentConversation = persistent ? conversation : null;
+    const id = persistentConversation ? this.roomInvitation().id ?? globalThis.crypto.randomUUID() : null;
+    this.roomInvitation.set({ state: 'sending', id });
+    const isCurrent = () => !this.destroyRef.destroyed &&
+      this.roomInvitationScope() === scope && this.roomInvitationState() !== 'sent';
+    try {
+      await firstValueFrom((persistentConversation && id
+        ? this.voiceRoomApi.inviteToChat(room, participant, persistentConversation, id)
+        : this.voiceRoomApi.inviteToRoom(room, participant)
+      ).pipe(takeUntilDestroyed(this.destroyRef)), { defaultValue: undefined });
+      if (!isCurrent()) return;
+      this.roomInvitation.set({ state: 'sent', id });
+      if (persistentConversation) this.reconcileRoomInvitation(persistentConversation);
+    } catch (error) {
+      if (!isCurrent()) return;
+      const status = error instanceof HttpErrorResponse ? error.status : 0;
+      const refusal = status >= 400 && status < 500 && status !== 408;
+      const state = status === 403 ? 'unavailable'
+        : refusal && !(persistent && previous === 'unknown') ? 'failed' : 'unknown';
+      this.roomInvitation.set({ state, id });
+      if (state === 'unknown' && persistentConversation) this.reconcileRoomInvitation(persistentConversation);
+    }
+  }
+
+  private reconcileRoomInvitation(conversationId: string): void {
     if (conversationId !== this.store.activeId() || conversationId !== this.id()) return;
     // The existing WATCH / revision stream already delivers committed messages for both members.
     if (this.store.watchedConversationId() !== conversationId || !this.stream.streamHealthy()) {
@@ -1996,7 +2048,7 @@ export class ChatsPage {
     const origin = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
     origin?.focus({ preventScroll: true });
     this.selectMutationTarget(message);
-    const currentMessage = () => this.renderedMessages().find(({ key }) => key === message.key);
+    const currentMessage = () => this.messageByKey().get(message.key);
     const model = computed(() => {
       const current = currentMessage();
       return current && valid() && this.canActOnMessage(current)
@@ -2053,7 +2105,7 @@ export class ChatsPage {
       return;
     }
     this.afterMenuDetached(trigger, message.key, () => {
-      const current = this.renderedMessages().find(({ key }) => key === message.key);
+      const current = this.messageByKey().get(message.key);
       if (current && valid()) void this.applyMessageAction(choice, current, valid);
       this.mutationTarget.set(null);
     });
@@ -2090,7 +2142,7 @@ export class ChatsPage {
         break;
       case 'correct':
       case 'save':
-        this.openLearningPicker(message, choice.kind, valid);
+        await this.openLearningPicker(message, choice.kind, valid);
         break;
       case 'edit':
         this.beginEdit(message);
@@ -2099,26 +2151,27 @@ export class ChatsPage {
         await this.confirmMessageDeletion(message);
         break;
       case 'report': {
-        const current = () =>
-          valid() &&
-          this.renderedMessages().some(
-            (row) => row.key === message.key && this.canReportMessage(row),
-          );
+        const current = () => {
+          const latest = this.messageByKey().get(message.key);
+          return valid() && !!latest && this.canReportMessage(latest);
+        };
         await this.openReportPicker(message.id, message.text, current);
         break;
       }
     }
   }
 
-  private openLearningPicker(message: ChatItem, kind: ChatLearningKind, scoped: () => boolean): void {
+  private async openLearningPicker(message: ChatItem, kind: ChatLearningKind, scoped: () => boolean): Promise<void> {
     const account = this.store.accountId();
-    const current = () => this.renderedMessages().find((row) => row.key === message.key);
+    const current = () => this.messageByKey().get(message.key);
     const valid = () => {
       const row = current();
       return !!account && scoped() && !!row && row.text === message.text && row.editedAt === message.editedAt &&
         (kind === 'correct' ? this.canSuggestCorrection(row) : this.canSaveVocabulary(row));
     };
     if (!account || !message.text || !valid() || this.openedLearningPicker) return;
+    const { ChatLearningDialog, correctionReplyText } = await import('../ui/chat-learning-dialog');
+    if (!valid() || this.openedLearningPicker) return;
     const data: ChatLearningData = {
       kind,
       original: message.correction?.wording ?? message.text,
@@ -2153,7 +2206,9 @@ export class ChatsPage {
     });
     const modal = { valid, dismiss: () => ref.close() };
     this.openedLearningPicker = modal;
-    ref.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+    void firstValueFrom(ref.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)), {
+      defaultValue: undefined,
+    }).then(() => {
       if (this.openedLearningPicker === modal) this.openedLearningPicker = undefined;
     });
   }

@@ -1,8 +1,10 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
-import { map } from 'rxjs';
+import { computed, effect, inject, Injectable, signal } from '@angular/core';
+import type { UserSummaryResponse } from '../../../core/auth/auth.models';
 import { IdentityStore } from '../../../core/auth/identity';
 import { UsersApi } from '../../../core/auth/users-api';
+
+export type ChatsRecipient = Pick<UserSummaryResponse, 'id' | 'displayName' | 'avatarUrl'>;
+export type PickerRecipient = ChatsRecipient & { readonly username?: string | null };
 
 const FRESH_FOR_MS = 20_000;
 export const RECIPIENT_FOLLOWING_LIMIT = 12;
@@ -11,7 +13,6 @@ export const RECIPIENT_FOLLOWING_LIMIT = 12;
 @Injectable({ providedIn: 'root' })
 export class ChatRecipientSuggestions {
   private readonly identity = inject(IdentityStore);
-  private readonly users = inject(UsersApi);
   private readonly requestedAccount = signal<string | undefined>(undefined);
   private readonly account = computed(() => {
     const account = this.identity.userId();
@@ -19,36 +20,41 @@ export class ChatRecipientSuggestions {
       ? (account ?? undefined)
       : undefined;
   });
-  private readonly snapshot = rxResource({
-    params: this.account,
-    stream: ({ params: account }) =>
-      this.users.followingPage(account, RECIPIENT_FOLLOWING_LIMIT).pipe(
-        map((result) => ({
-          account,
-          checkedAt: Date.now(),
-          people: Array.isArray(result)
-            ? result
-            : [...result.content].sort(
-                (first, second) => Number(second.followsMe) - Number(first.followsMe),
-              ),
-        })),
-      ),
+  private readonly snapshot = inject(UsersApi).connectionsResource(() => {
+    const userId = this.account();
+    return userId
+      ? { userId, list: 'following', page: 0, size: RECIPIENT_FOLLOWING_LIMIT }
+      : undefined;
   });
+  private checkedAt = 0;
 
   readonly people = computed(() => {
-    const value = this.snapshot.hasValue() ? this.snapshot.value() : undefined;
-    return value?.account === this.account() ? (value?.people ?? []) : [];
+    if (!this.account() || !this.snapshot.hasValue()) return [];
+    const result = this.snapshot.value();
+    return Array.isArray(result)
+      ? result
+      : [...result.content].sort(
+          (first, second) => Number(second.followsMe) - Number(first.followsMe),
+        );
   });
   readonly loading = this.snapshot.isLoading;
   readonly error = this.snapshot.error;
 
+  constructor() {
+    effect(() => {
+      if (this.snapshot.status() === 'resolved') {
+        this.snapshot.value();
+        this.checkedAt = Date.now();
+      }
+    });
+  }
+
   open(account: string): void {
     if (this.requestedAccount() !== account) {
       this.requestedAccount.set(account);
-      return;
+    } else if (!this.snapshot.hasValue() || Date.now() - this.checkedAt >= FRESH_FOR_MS) {
+      this.refresh();
     }
-    const current = this.snapshot.hasValue() ? this.snapshot.value() : undefined;
-    if (!current || Date.now() - current.checkedAt >= FRESH_FOR_MS) this.refresh();
   }
 
   refresh(): void {

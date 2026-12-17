@@ -337,23 +337,18 @@
               }
             </h2>
           </div>
-          @if (person && canSend() && app.inRoom() && !app.activeRoomParticipantIds().has(person.id)) {
-            @if (app.activeRoomId(); as roomId) {
-              @if (store.accountId(); as accountId) {
-                <app-chat-room-invite
-                  [accountId]="accountId"
-                  [roomId]="roomId"
-                  [roomTitle]="app.activeRoomTitle()"
-                  [roomLanguage]="app.activeRoomLang()"
-                  [participantId]="person.id"
-                  [participantName]="person.displayName"
-                  [conversationId]="id()"
-                  [persistent]="media()?.persistentRoomInvites === true"
-                  [confirmedClientIds]="confirmedRoomInvitationIds()"
-                  (reconcile)="reconcileRoomInvitation($event)"
-                  [disabled]="offline()"
-                />
-              }
+          @if (roomInvitationScope(); as invitation) {
+            @if (person) {
+              <app-chat-room-invite
+                [scopeKey]="invitation.key"
+                [state]="roomInvitationState()"
+                [roomTitle]="app.activeRoomTitle()"
+                [roomLanguage]="app.activeRoomLang()"
+                [participantName]="person.displayName"
+                [persistent]="invitation.persistent"
+                [disabled]="offline()"
+                (sendRequested)="sendRoomInvitation()"
+              />
             }
           }
           @if (person || blockTarget()) {
@@ -639,6 +634,7 @@
                             <ng-container [ngTemplateOutlet]="quotedMessage" />
                             @defer (on viewport) {
                               <app-chat-voice-note
+                                [loadRecording]="loadVoiceRecording"
                                 [conversationId]="msg.conversationId"
                                 [messageId]="msg.id"
                                 [recording]="msg.recording"
@@ -737,69 +733,71 @@
                           aria-label="Message actions"
                           (closed)="restoreClosedMessageMenu($event, messageActionTrigger)"
                         >
-                          @let model = actionModel(msg);
-                          @if (model.reactions.length) {
-                            <div
-                              class="message-action-reaction-strip"
-                              role="group"
-                              aria-label="Reactions"
-                              (keydown)="navigateReactionStrip($event)"
-                            >
-                              @for (option of model.reactions; track option.emoji) {
-                                <button
-                                  mat-menu-item
-                                  type="button"
-                                  role="menuitemcheckbox"
-                                  [attr.aria-label]="option.label"
-                                  [attr.aria-checked]="model.selectedReaction === option.emoji"
-                                  (click)="
-                                    chooseDesktopMessageAction(
-                                      { kind: 'reaction', emoji: option.emoji },
-                                      msg,
-                                      messageActionTrigger
-                                    )
-                                  "
-                                >
-                                  <span aria-hidden="true">{{ option.emoji }}</span>
-                                </button>
-                              }
-                            </div>
-                          }
-                          @for (action of model.actions; track action; let index = $index) {
-                            @if (
-                              actionLabels[action].destructive &&
-                              index > 0 &&
-                              !actionLabels[model.actions[index - 1]!].destructive
-                            ) {
-                              <mat-divider />
+                          <ng-template matMenuContent>
+                            @let model = actionModel(msg);
+                            @if (model.reactions.length) {
+                              <div
+                                class="message-action-reaction-strip"
+                                role="group"
+                                aria-label="Reactions"
+                                (keydown)="navigateReactionStrip($event)"
+                              >
+                                @for (option of model.reactions; track option.emoji) {
+                                  <button
+                                    mat-menu-item
+                                    type="button"
+                                    role="menuitemcheckbox"
+                                    [attr.aria-label]="option.label"
+                                    [attr.aria-checked]="model.selectedReaction === option.emoji"
+                                    (click)="
+                                      chooseDesktopMessageAction(
+                                        { kind: 'reaction', emoji: option.emoji },
+                                        msg,
+                                        messageActionTrigger
+                                      )
+                                    "
+                                  >
+                                    <span aria-hidden="true">{{ option.emoji }}</span>
+                                  </button>
+                                }
+                              </div>
                             }
-                            <button
-                              mat-menu-item
-                              type="button"
-                              [class.menu-item-danger]="actionLabels[action].destructive && !(action === 'delete' && model.deleteDisabled)"
-                              [disabled]="(action === 'delete' && model.deleteDisabled === true) || (action === 'edit' && model.editDisabled === true)"
-                              (click)="
-                                chooseDesktopMessageAction(
-                                  { kind: action },
-                                  msg,
-                                  messageActionTrigger
-                                )
-                              "
-                            >
-                              <mat-icon aria-hidden="true">{{
-                                actionLabels[action].icon
-                              }}</mat-icon>
-                              {{ action === 'delete' && model.deleteForMeOnly ? 'Delete for me' : actionLabels[action].label }}
-                              @if (action === 'delete' && model.reconnectToDelete) {
-                                <small class="message-delete-reconnect">Reconnect to delete</small>
+                            @for (action of model.actions; track action; let index = $index) {
+                              @if (
+                                actionLabels[action].destructive &&
+                                index > 0 &&
+                                !actionLabels[model.actions[index - 1]!].destructive
+                              ) {
+                                <mat-divider />
                               }
-                            </button>
-                          }
-                          @if (model.loading) {
-                            <p role="status" class="sr-only">
-                              Loading message options…
-                            </p>
-                          }
+                              <button
+                                mat-menu-item
+                                type="button"
+                                [class.menu-item-danger]="actionLabels[action].destructive && !(action === 'delete' && model.deleteDisabled)"
+                                [disabled]="(action === 'delete' && model.deleteDisabled === true) || (action === 'edit' && model.editDisabled === true)"
+                                (click)="
+                                  chooseDesktopMessageAction(
+                                    { kind: action },
+                                    msg,
+                                    messageActionTrigger
+                                  )
+                                "
+                              >
+                                <mat-icon aria-hidden="true">{{
+                                  actionLabels[action].icon
+                                }}</mat-icon>
+                                {{ action === 'delete' && model.deleteForMeOnly ? 'Delete for me' : actionLabels[action].label }}
+                                @if (action === 'delete' && model.reconnectToDelete) {
+                                  <small class="message-delete-reconnect">Reconnect to delete</small>
+                                }
+                              </button>
+                            }
+                            @if (model.loading) {
+                              <p role="status" class="sr-only">
+                                Loading message options…
+                              </p>
+                            }
+                          </ng-template>
                         </mat-menu>
                       }
                     </div>
