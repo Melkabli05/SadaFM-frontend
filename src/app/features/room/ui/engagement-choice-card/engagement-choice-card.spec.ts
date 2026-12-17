@@ -27,6 +27,36 @@ describe('EngagementChoiceCard focus', () => {
     expect(document.activeElement).toBe(list);
   });
 
+  it('marks the answer and keeps saving available without visible missed-answer copy', () => {
+    TestBed.configureTestingModule({ imports: [EngagementChoiceCard] });
+    const fixture = TestBed.createComponent(EngagementChoiceCard);
+    fixture.componentRef.setInput('activity', { ...activities[0], explanation: 'Rabat is the capital.' });
+    fixture.componentRef.setInput('currentUserId', 'player');
+    fixture.componentRef.setInput('myGuess', 1);
+    fixture.componentRef.setInput('revealed', true);
+    fixture.componentRef.setInput('quizOutcome', {
+      answerIndex: 0,
+      answerText: 'Rabat',
+      stats: { totalVotes: 1, correctCount: 0, wrongCount: 1, accuracyPercent: 0 },
+      myGuess: 1,
+      isCorrect: false,
+      elapsedSec: null,
+      basePoints: 0,
+      streakBonus: 0,
+      points: 0,
+      streak: 0,
+    });
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.textContent).not.toContain('Not this time');
+    expect(root.querySelector('.quiz-feedback:not(.sr-only)')).toBeNull();
+    expect(root.querySelector('.quiz-feedback.sr-only[role="status"]')?.textContent)
+      .toContain('Correct answer: Rabat');
+    expect(root.querySelector('.truth-option.is-odd')?.textContent).toContain('Rabat');
+    expect(root.textContent).toContain('Save explanation');
+  });
+
   it('does not take focus from outside the activity when a result arrives', async () => {
     TestBed.configureTestingModule({ imports: [EngagementChoiceCard] });
     const fixture = TestBed.createComponent(EngagementChoiceCard);

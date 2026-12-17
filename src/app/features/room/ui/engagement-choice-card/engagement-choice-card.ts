@@ -96,7 +96,7 @@ import { MAX_NOTEBOOK_PHRASE_LENGTH } from '../../utils/chat-learning.utils';
         </div>
         @if (revealed() && quizOutcome(); as outcome) {
           @let elapsed = formatElapsed(outcome.elapsedSec);
-          <p class="quiz-feedback" [class.is-miss]="outcome.isCorrect === false" role="status">
+          <p class="quiz-feedback" [class.sr-only]="outcome.isCorrect === false" role="status">
             @if (outcome.isCorrect) {
               Correct — nice work!
               @if (outcome.points > 0) {
@@ -106,7 +106,7 @@ import { MAX_NOTEBOOK_PHRASE_LENGTH } from '../../utils/chat-learning.utils';
                 · {{ outcome.streak }} in a row
               }
             } @else if (outcome.isCorrect === false) {
-              Not this time — the answer was {{ outcome.answerText }}.
+              Correct answer: {{ outcome.answerText }}
             } @else {
               The answer was {{ outcome.answerText }}.
             }
