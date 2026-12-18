@@ -895,7 +895,7 @@ export class DmStore {
           if (first) this.received.delete(first);
         }
       }
-      this.patchPreview(message, created, incoming);
+      this.patchPreview(message, created, incoming, event.archived);
       if (viewing && incoming) this.typing.set(false);
     } else if (event.type === 'DM_MESSAGE_CREATED' || event.type === 'DM_MESSAGE_UPDATED') {
       this.scheduleInboxRefresh();
@@ -991,7 +991,12 @@ export class DmStore {
     if (seq === this.sequence + 1) this.sequence = seq;
   }
 
-  private patchPreview(message: DmMessage, created: boolean, incoming: boolean): void {
+  private patchPreview(
+    message: DmMessage,
+    created: boolean,
+    incoming: boolean,
+    archived?: boolean | null,
+  ): void {
     if (message.deleted) return;
     const id = message.conversationId;
     const row =
@@ -1003,6 +1008,12 @@ export class DmStore {
     }
     const order = row.lastMessageAt ? compareDmTimestamp(message.createdAt, row.lastMessageAt) : 1;
     if (order < 0 || (!created && order !== 0)) return;
+    if (incoming && typeof archived === 'boolean' && archived !== row.archived) {
+      // A server-side archive transition changes which tab and unread total own the row.
+      // Refetch both together only for this rare transition, never for ordinary messages.
+      this.scheduleInboxRefresh();
+      return;
+    }
     const newUnread = incoming && order > 0;
     const next = {
       ...row,

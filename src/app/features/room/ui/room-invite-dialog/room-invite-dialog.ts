@@ -239,6 +239,17 @@ export class RoomInviteDialog {
         },
         error: (error: unknown) => {
           this.pendingUserIds.update((ids) => this.withoutId(ids, person.id));
+          if (
+            error instanceof HttpErrorResponse &&
+            error.status === 429 &&
+            error.error?.type === 'urn:SadaFM:live-communication:problem:room-invitation-already-sent'
+          ) {
+            this.confirmedInvites.update((invited) => new Map(invited).set(person.id, person));
+            const message = `${person.displayName} is already invited.`;
+            this.statusAnnouncement.set(message);
+            this.toast.show(message);
+            return;
+          }
           if (error instanceof HttpErrorResponse && error.status === 403) {
             this.refusedUserIds.update((ids) => new Set(ids).add(person.id));
             if (this.inScope()) this.data.suggestions.removeIneligible(person.id);
@@ -319,3 +330,4 @@ export class RoomInviteDialog {
     return next;
   }
 }
+

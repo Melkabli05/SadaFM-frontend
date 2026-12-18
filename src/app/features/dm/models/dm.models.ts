@@ -132,6 +132,7 @@ export interface DmStreamEvent {
   readonly reactions?: DmReaction[] | null;
   readonly request?: boolean | null;
   readonly muted?: boolean | null;
+  readonly archived?: boolean | null;
 }
 
 export interface DmMessageContext {

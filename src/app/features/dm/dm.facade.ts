@@ -12,6 +12,7 @@ import {
 import { filter } from 'rxjs';
 import { IdentityStore } from '../../core/auth/identity';
 import { UsersApi } from '../../core/auth/users-api';
+import { ApiError } from '../../core/http/api-error';
 import { AppStore } from '../../core/store/app.store';
 import { VoiceRoomApi } from '../room/data-access/voice-room-api';
 import { RoomsApi } from '../rooms/data-access/rooms-api';
@@ -281,7 +282,9 @@ export class DmFacade {
     if (!scope.aborted) this.store.scheduleRefresh();
   }
 
-  async sendRoomInvite(roomId: string): Promise<DmActionResult> {
+  async sendRoomInvite(
+    roomId: string,
+  ): Promise<DmActionResult | { readonly ok: true; readonly alreadyInvited: true }> {
     const thread = this.activeConversation(),
       scope = this.scope.signal;
     if (!thread || thread.state !== 'ACTIVE' || this.inviting()) {
@@ -299,7 +302,15 @@ export class DmFacade {
       );
       if (scope.aborted) return { ok: false, reason: 'Conversation changed' };
       return { ok: true }; // The committed invitation arrives over the same DM stream.
-    } catch {
+    } catch (error) {
+      if (
+        !scope.aborted &&
+        error instanceof ApiError &&
+        error.status === 429 &&
+        error.type === 'urn:SadaFM:live-communication:problem:room-invitation-already-sent'
+      ) {
+        return { ok: true, alreadyInvited: true };
+      }
       return { ok: false, reason: 'Couldn’t confirm the invitation. Try again.' };
     } finally {
       if (!scope.aborted) this.inviting.set(false);

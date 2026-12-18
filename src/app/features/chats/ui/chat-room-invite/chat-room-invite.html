@@ -8,7 +8,8 @@
   [icon]="inviteIcon()"
   [tooltip]="inviteLabel()"
   (clicked)="openPreview()"
->{{ compactLabel() }}</app-button>
+  >{{ compactLabel() }}</app-button
+>
 <span class="sr-only" role="status" aria-atomic="true">{{ announcement() }}</span>
 
 <ng-template #preview>
@@ -38,6 +39,9 @@
           {{ persistent() ? 'Invitation sent.' : 'Invitation request accepted.' }}
         </p>
       }
+      @case ('already') {
+        <p class="invite-success" role="status">This person was already invited to this room.</p>
+      }
       @case ('sending') {
         <p role="status">Requesting invitation…</p>
       }
@@ -59,14 +63,12 @@
     }
   </mat-dialog-content>
   <mat-dialog-actions align="end">
-    <app-button
-      variant="text"
-      type="button"
-      (clicked)="closePreview()"
-    >
-      {{ state() === 'sending' || state() === 'sent' ? 'Close' : 'Cancel' }}
+    <app-button variant="text" type="button" (clicked)="closePreview()">
+      {{
+        state() === 'sending' || state() === 'sent' || state() === 'already' ? 'Close' : 'Cancel'
+      }}
     </app-button>
-    @if (state() !== 'sent' && state() !== 'unavailable') {
+    @if (state() !== 'sent' && state() !== 'already' && state() !== 'unavailable') {
       <app-button
         variant="primary"
         type="button"

@@ -37,7 +37,9 @@ describe('ChatRoomInvite', () => {
   it('only emits when explicitly confirmed and does not emit while sending', () => {
     const { fixture, open, send } = setup();
     const preview = open();
-    const confirm = preview.querySelector<HTMLButtonElement>('app-button[variant="primary"] button')!;
+    const confirm = preview.querySelector<HTMLButtonElement>(
+      'app-button[variant="primary"] button',
+    )!;
     confirm.click();
     expect(send).toHaveBeenCalledOnce();
 
@@ -77,7 +79,9 @@ describe('ChatRoomInvite', () => {
   it('blocks a stale confirmation immediately when the invitation scope changes', () => {
     const { fixture, open, send } = setup();
     const preview = open();
-    const confirm = preview.querySelector<HTMLButtonElement>('app-button[variant="primary"] button')!;
+    const confirm = preview.querySelector<HTMLButtonElement>(
+      'app-button[variant="primary"] button',
+    )!;
     fixture.componentRef.setInput('scopeKey', 'other-room:peer');
     confirm.click();
     expect(send).not.toHaveBeenCalled();
@@ -91,6 +95,17 @@ describe('ChatRoomInvite', () => {
     fixture.detectChanges();
     await vi.waitFor(() => expect(document.querySelector('mat-dialog-container')).toBeNull());
     expect(trigger.getAttribute('aria-label')).toBe('Invitation sent for Peer');
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('confirms an existing invite without saying it was sent in this chat', async () => {
+    const { fixture, trigger, open, send } = setup();
+    open();
+    fixture.componentRef.setInput('persistent', true);
+    fixture.componentRef.setInput('state', 'already');
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(document.querySelector('mat-dialog-container')).toBeNull());
+    expect(trigger.getAttribute('aria-label')).toBe('Already invited for Peer');
     expect(send).not.toHaveBeenCalled();
   });
 

@@ -22,6 +22,7 @@ import {
   type IncomingPushMessage,
   PushNotificationsService,
 } from '../data-access/push-notifications.service';
+import { DmStore } from '../../dm/store/dm.store';
 import type { NotificationDto } from '../models/notification.model';
 import type { NotificationToastData } from '../ui/notification-toast';
 import { NotificationsStore } from './notifications.store';
@@ -56,6 +57,9 @@ describe('NotificationsStore', () => {
   const navigateSpy = vi.fn().mockResolvedValue(true);
   const refreshSocialStatsSpy = vi.fn();
   const resolveUsersSpy = vi.fn();
+  const syncAppBadgeSpy = vi.fn();
+  const dmAccountSig = signal<string | null>(null);
+  const dmUnreadSig = signal(0);
   const syncIfGrantedSpy = vi.fn().mockResolvedValue(undefined);
   const dialogOpenSpy = vi.fn(() => ({ afterClosed: () => of(undefined) }));
   const loadPreviewSpy = vi.fn();
@@ -88,6 +92,9 @@ describe('NotificationsStore', () => {
     syncIfGrantedSpy.mockReset().mockResolvedValue(undefined);
     dialogOpenSpy.mockReset().mockImplementation(() => ({ afterClosed: () => of(undefined) }));
     loadPreviewSpy.mockReset();
+    syncAppBadgeSpy.mockClear();
+    dmAccountSig.set(null);
+    dmUnreadSig.set(0);
     hasProfileSig.set(true);
     userIdSig.set('current-user');
     userDirectorySig.set(new Map());
@@ -112,6 +119,10 @@ describe('NotificationsStore', () => {
         provideZonelessChangeDetection(),
         provideHttpClient(),
         provideHttpClientTesting(),
+        {
+          provide: DmStore,
+          useValue: { currentUserId: dmAccountSig, unreadConversations: dmUnreadSig },
+        },
         {
           provide: IdentityStore,
           useValue: {
@@ -191,7 +202,7 @@ describe('NotificationsStore', () => {
             shouldShowSoftAsk: signal(false).asReadonly(),
             clickedNotification: clickedNotificationSig.asReadonly(),
             incomingPush: incomingPushSig.asReadonly(),
-            syncAppBadge: vi.fn(),
+            syncAppBadge: syncAppBadgeSpy,
             syncIfGranted: syncIfGrantedSpy,
             requestAndSubscribe: vi.fn(),
             dismissSoftAsk: vi.fn(),
@@ -203,6 +214,32 @@ describe('NotificationsStore', () => {
   });
 
   afterEach(() => TestBed.inject(HttpTestingController).verify());
+
+  it('syncs one OS badge from same-account Alerts and unread Chats and clears stale counts', async () => {
+    TestBed.inject(NotificationsStore);
+    const http = TestBed.inject(HttpTestingController);
+    TestBed.tick();
+    http.expectOne('/api/v1/notifications/unread-count').flush({ count: 2 });
+    http.expectOne('/api/v1/notifications?size=20').flush({ content: [] });
+    await vi.waitFor(() => expect(syncAppBadgeSpy).toHaveBeenLastCalledWith(2));
+
+    dmAccountSig.set('current-user');
+    dmUnreadSig.set(3);
+    await vi.waitFor(() => expect(syncAppBadgeSpy).toHaveBeenLastCalledWith(5));
+
+    dmUnreadSig.set(0);
+    await vi.waitFor(() => expect(syncAppBadgeSpy).toHaveBeenLastCalledWith(2));
+
+    dmUnreadSig.set(3);
+    userIdSig.set('other-user');
+    await vi.waitFor(() => expect(syncAppBadgeSpy).toHaveBeenLastCalledWith(0));
+    http.expectOne('/api/v1/notifications/unread-count').flush({ count: 1 });
+    await vi.waitFor(() => expect(syncAppBadgeSpy).toHaveBeenLastCalledWith(1));
+
+    hasProfileSig.set(false);
+    userIdSig.set(null);
+    await vi.waitFor(() => expect(syncAppBadgeSpy).toHaveBeenLastCalledWith(0));
+  });
 
   it('deduplicates incoming SSE items by id, updates unread optimistically, and suppresses routine toasts inside rooms', async () => {
     const store = TestBed.inject(NotificationsStore);

@@ -207,6 +207,22 @@ const firebaseSw = `// Generated at build time by scripts/generate-environment.m
 // takes over page control and never conflicts with the app's own service
 // worker (public/sw.js / ngsw).
 
+// Register before Firebase's listener: the SDK normally forwards to a visible
+// client without displaying a notification. WebKit requires a visible OS
+// notification for each handled Web Push event, even with an open client.
+self.addEventListener('push', (event) => {
+  const ua = self.navigator?.userAgent || '';
+  const ios = /iPhone|iPad|iPod|Macintosh.*Mobile/i.test(ua);
+  const safari = /Version[/][0-9.]+.*Safari[/]/i.test(ua);
+  if (!/AppleWebKit/i.test(ua) || (!ios && !safari)) return;
+  let payload;
+  try { payload = event.data?.json(); } catch { return; }
+  const data = payload?.data;
+  if (readNonEmptyString(data, 'type') !== MESSAGING_PUSH_TYPE) return;
+  event.stopImmediatePropagation();
+  event.waitUntil(queueMessagingPush(data, true));
+});
+
 importScripts('https://www.gstatic.com/firebasejs/12.19.0/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/12.19.0/firebase-messaging-compat.js');
 
@@ -273,7 +289,8 @@ function readMessagingPush(data) {
   const conversationId = readNonEmptyString(data, 'conversationId');
   if (!accountId || !eventId || !conversationId ||
       [accountId, eventId, conversationId].some((value) => value.length > 128)) return null;
-  const kind = readNonEmptyString(data, 'kind');
+  const rawKind = readNonEmptyString(data, 'kind');
+  const kind = rawKind === 'ROOM_INVITE' ? 'MESSAGE' : rawKind;
   return {
     type: MESSAGING_PUSH_TYPE, accountId, eventId, conversationId,
     ...(kind === 'REQUEST' || kind === 'MESSAGE' ? { kind } : {}),
@@ -285,34 +302,60 @@ async function messagingPushAccount(cache) {
   return (await (await cache.match(key))?.text()) || null;
 }
 
-async function showMessagingPush(data) {
+function showGenericPush() {
+  // No data, tag or text derived from an unbound account.
+  return self.registration.showNotification('SadaFM', {
+    body: 'Open SadaFM to continue.',
+    icon: '/icons/icon-192x192.png',
+    tag: 'sadafm-general',
+    silent: true,
+  });
+}
+
+async function showMessagingPush(data, mustShow) {
   const notice = readMessagingPush(data);
-  if (!notice) return;
-  const cache = await caches.open(MESSAGING_PUSH_CACHE);
-  if (notice.accountId !== await messagingPushAccount(cache)) return;
-  const tag = 'sadafm-message:' + notice.accountId + ':' + notice.eventId;
+  const cache = notice ? await caches.open(MESSAGING_PUSH_CACHE).catch(() => null) : null;
+  if (!cache) {
+    if (mustShow) await showGenericPush();
+    return;
+  }
+  const tag = 'dm-' + notice.conversationId;
+  const eventIdentity = notice.accountId + ':' + notice.eventId;
   const dedupPrefix = new URL('/__sadafm_messaging_push_seen__/', self.location.origin);
-  const eventKey = new URL(encodeURIComponent(tag), dedupPrefix);
-  if (await cache.match(eventKey)) return;
+  const eventKey = new URL(encodeURIComponent(eventIdentity), dedupPrefix);
+  if (!mustShow && await cache.match(eventKey).catch(() => undefined)) return;
+  if (notice.accountId !== await messagingPushAccount(cache).catch(() => null)) {
+    if (mustShow) await showGenericPush();
+    return;
+  }
   // No notification title/body from the payload is trusted for private messages.
-  await self.registration.showNotification('SadaFM', {
-    body: 'New chat activity',
+  const request = notice.kind === 'REQUEST';
+  await self.registration.showNotification(request ? 'New message request' : 'SadaFM', {
+    body: request ? 'Open Requests to review' : 'New chat activity',
     icon: '/icons/icon-192x192.png',
     tag,
     silent: true,
     data: notice,
   });
+  // On WebKit a repeated push must still call showNotification. Its unchanged
+  // notification tag replaces the first visible entry rather than stacking it.
   await cache.put(eventKey, new Response('1'));
   const keys = (await cache.keys()).filter((key) => key.url.startsWith(dedupPrefix.href));
   await Promise.all(keys.slice(0, Math.max(0, keys.length - 128)).map((key) => cache.delete(key)));
 }
 
+function queueMessagingPush(data, mustShow = false) {
+  // Serialize the check/show/mark cycle for duplicate Firebase deliveries.
+  messagingPushQueue = messagingPushQueue
+    .then(() => showMessagingPush(data, mustShow))
+    .catch(() => undefined);
+  return messagingPushQueue;
+}
+
 messaging.onBackgroundMessage((payload) => {
   const data = (payload && payload.data) || {};
   if (readNonEmptyString(data, 'type') === MESSAGING_PUSH_TYPE) {
-    // Serialize the check/show/mark cycle for duplicate Firebase deliveries.
-    messagingPushQueue = messagingPushQueue.then(() => showMessagingPush(data)).catch(() => undefined);
-    return messagingPushQueue;
+    return queueMessagingPush(data);
   }
   const notification = (payload && payload.notification) || {};
   const url = resolvePushTargetUrl(data);
@@ -336,6 +379,14 @@ messaging.onBackgroundMessage((payload) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const data = event.notification.data || {};
+  if (event.notification.tag === 'sadafm-general') {
+    event.waitUntil((async () => {
+      const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const existing = clients.find((client) => 'focus' in client);
+      await (existing ? existing.focus() : self.clients.openWindow('/'));
+    })().catch(() => undefined));
+    return;
+  }
   if (readNonEmptyString(data, 'type') === MESSAGING_PUSH_TYPE) {
     event.waitUntil((async () => {
       const notice = readMessagingPush(data);

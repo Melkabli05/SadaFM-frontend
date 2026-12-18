@@ -24,13 +24,12 @@ import type { MessagingNoticeDto } from '../models/notification.model';
 import { NotificationStreamService } from './notification-stream.service';
 
 export interface MessagingContext {
-  readonly surface: 'CHAT' | 'INBOX' | 'OTHER';
+  readonly surface: 'CHAT' | 'INBOX' | 'ROOM' | 'OTHER';
   readonly conversationId?: string;
   readonly voice: 'NONE' | 'LISTENING' | 'SPEAKING';
 }
 type MessagingPreferences = {
   readonly privateMessages?: boolean;
-  readonly messageRequests?: boolean;
 };
 type Notice = Pick<MessagingNoticeDto, 'conversationId' | 'kind'> & { readonly id: string };
 interface Banner {
@@ -49,10 +48,11 @@ export function acceptsMessagingNotice(
   return (
     foreground &&
     context.surface !== 'INBOX' &&
+    context.surface !== 'ROOM' &&
+    notice.kind !== 'REQUEST' &&
     context.voice !== 'SPEAKING' &&
     context.conversationId !== notice.conversationId &&
-    (notice.kind === 'REQUEST' ? preferences?.messageRequests : preferences?.privateMessages) !==
-      false
+    preferences?.privateMessages !== false
   );
 }
 

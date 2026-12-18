@@ -197,8 +197,9 @@ export class MainLayout {
       }
       const [, view, thread] = this.routePath().split('/');
       const conversationId = view === 'chats' && thread ? thread : undefined;
+      const roomRoute = !!thread && (view === 'room' || view === 'rooms');
       this.attention.updateContext({
-        surface: view !== 'chats' ? 'OTHER' : this.focusedChat() ? 'CHAT' : 'INBOX',
+        surface: roomRoute ? 'ROOM' : view !== 'chats' ? 'OTHER' : this.focusedChat() ? 'CHAT' : 'INBOX',
         ...(conversationId ? { conversationId } : {}),
         voice: this.app.activeRoomMicOn() ? 'SPEAKING' : this.app.inRoom() ? 'LISTENING' : 'NONE',
       });

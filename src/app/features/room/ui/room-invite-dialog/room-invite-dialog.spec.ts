@@ -18,13 +18,18 @@ describe('RoomInviteDialog eligibility', () => {
     { id: 'bob', displayName: 'Bob', username: 'bob', nativeLanguage: 'en' },
   ];
 
-  async function setup(denied = true, mobile = false) {
+  async function setup(denied = true, mobile = false, status = 403) {
     const dismiss = vi.fn();
     let ids = ['alice'];
     const roomInviteCandidates = vi.fn((): import('rxjs').Observable<readonly string[]> => of(ids));
     const followingPage = vi.fn(() => of(people));
     const inviteToRoom = vi.fn(() =>
-      denied ? throwError(() => new HttpErrorResponse({ status: 403 })) : of(undefined),
+      denied ? throwError(() => new HttpErrorResponse({
+          status,
+          error: status === 429
+            ? { type: 'urn:SadaFM:live-communication:problem:room-invitation-already-sent' }
+            : null,
+        })) : of(undefined),
     );
     const toast = { show: vi.fn() };
     const resource = {
@@ -94,6 +99,20 @@ describe('RoomInviteDialog eligibility', () => {
     element.querySelector<HTMLButtonElement>('button[aria-label="Close invite people"]')?.click();
     expect(dismiss).toHaveBeenCalledOnce();
     expect(inviteToRoom).not.toHaveBeenCalled();
+  });
+
+  it('keeps a duplicate response as already invited instead of retrying', async () => {
+    const { fixture, inviteToRoom, toast } = await setup(true, false, 429);
+    const component = fixture.componentInstance;
+    const person = component.visiblePeople()[0]!;
+    component.invite(person);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(component.isInvited(person.id)).toBe(true);
+    expect(component.failureLabel(person.id)).toBeNull();
+    expect(toast.show).toHaveBeenCalledWith('Alice is already invited.');
+    component.invite(person);
+    expect(inviteToRoom).toHaveBeenCalledOnce();
   });
 
   it('only shows server-approved people and hides those removed on refresh', async () => {
@@ -203,3 +222,4 @@ describe('RoomInviteDialog eligibility', () => {
     expect(reopen().componentInstance.visiblePeople()).toEqual([]);
   });
 });
+

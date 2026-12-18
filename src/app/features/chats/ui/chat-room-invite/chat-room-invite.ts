@@ -15,7 +15,7 @@ import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { firstValueFrom } from 'rxjs';
 
 export type ChatRoomInviteState =
-  'idle' | 'sending' | 'sent' | 'failed' | 'unknown' | 'unavailable';
+  'idle' | 'sending' | 'sent' | 'already' | 'failed' | 'unknown' | 'unavailable';
 
 @Component({
   selector: 'app-chat-room-invite',
@@ -44,6 +44,8 @@ export class ChatRoomInvite {
         return 'Inviting…';
       case 'sent':
         return this.persistent() ? 'Invitation sent' : 'Invite requested';
+      case 'already':
+        return 'Already invited';
       case 'unavailable':
         return 'Invite unavailable';
       case 'failed':
@@ -57,6 +59,7 @@ export class ChatRoomInvite {
   readonly inviteIcon = computed(() => {
     switch (this.state()) {
       case 'sent':
+      case 'already':
         return 'check';
       case 'sending':
         return 'schedule';
@@ -75,6 +78,8 @@ export class ChatRoomInvite {
         return this.persistent() ? 'Sent' : 'Requested';
       case 'sending':
         return 'Inviting…';
+      case 'already':
+        return 'Invited';
       case 'unavailable':
         return 'Unavailable';
       case 'failed':
@@ -93,6 +98,8 @@ export class ChatRoomInvite {
         return this.persistent()
           ? 'Room invitation sent in this chat.'
           : 'Room invitation request accepted.';
+      case 'already':
+        return 'This person was already invited to this room.';
       case 'unavailable':
         return 'Can’t invite this person.';
       case 'failed':
@@ -108,7 +115,10 @@ export class ChatRoomInvite {
     effect(() => {
       const scope = this.scopeKey();
       const state = this.state();
-      if (this.previewRef && (this.previewScope !== scope || state === 'sent')) {
+      if (
+        this.previewRef &&
+        (this.previewScope !== scope || state === 'sent' || state === 'already')
+      ) {
         this.previewRef.close();
       }
     });

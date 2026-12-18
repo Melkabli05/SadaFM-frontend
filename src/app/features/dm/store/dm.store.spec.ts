@@ -367,6 +367,51 @@ describe('F-09 DM store', () => {
     http.expectNone((req) => req.method === 'GET' && req.url.startsWith(root));
   });
 
+  it('refreshes the archive only when a live message actually resurfaces its thread', async () => {
+    store.setTab('ARCHIVED');
+    store.setCurrentUser(me);
+    TestBed.tick();
+    request(root + '/conversations').flush({
+      items: [{ ...conversation, archived: true, muted: true }],
+      hasMore: false,
+    });
+    request(root + '/unread-count').flush({ unreadConversations: 0 });
+    await settle();
+
+    const receive = (id: string, archived: boolean, seq: number) => {
+      const inbound = message(id, peer, `2099-01-01T00:00:0${seq}Z`);
+      store.handleSseEvent({
+        type: 'DM_MESSAGE_CREATED',
+        sequence: seq,
+        conversationId: 'thread',
+        actorId: peer,
+        targetMessageId: id,
+        message: inbound,
+        archived,
+      });
+    };
+
+    vi.useFakeTimers();
+    try {
+      receive('muted', true, 1);
+      await vi.advanceTimersByTimeAsync(240);
+      http.expectNone((req) => req.url.startsWith(root));
+      expect(store.unreadConversations()).toBe(0);
+      expect(store.conversations()[0]?.lastMessagePreview).toBe('muted');
+
+      receive('resurfaced', false, 2);
+      await vi.advanceTimersByTimeAsync(240);
+      TestBed.tick();
+      request(root + '/conversations').flush({ items: [], hasMore: false });
+      request(root + '/unread-count').flush({ unreadConversations: 1 });
+      await settle();
+      expect(store.conversations()).toEqual([]);
+      expect(store.unreadConversations()).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('ignores the sender’s redacted echo from a sibling tab during its POST', async () => {
     await setup([message('m1')], 3);
     const sending = store.sendMessage({ kind: 'TEXT', body: 'sent from this tab' });

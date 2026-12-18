@@ -7,7 +7,7 @@ import { runInNewContext } from 'node:vm';
 execFileSync(process.execPath, [new URL('./generate-environment.mjs', import.meta.url).pathname]);
 const script = readFileSync(new URL('../public/firebase-messaging-sw.js', import.meta.url), 'utf8');
 
-function worker() {
+function worker(userAgent = '') {
   const values = new Map([['https://sadafm.test/__sadafm_messaging_push_account__', 'account-a']]);
   const notifications = [];
   const windows = [];
@@ -15,7 +15,7 @@ function worker() {
   let onBackgroundMessage;
   const self = {
     location: { origin: 'https://sadafm.test' },
-    navigator: { locks: { request: async (_name, callback) => callback() } },
+    navigator: { userAgent, locks: { request: async (_name, callback) => callback() } },
     registration: {
       showNotification: async (title, settings) => notifications.push({ title, settings }),
     },
@@ -71,8 +71,9 @@ test('private push is account-bound, generic, data-only, deduplicated and routes
     w.onBackgroundMessage({ data }),
   ]);
   assert.equal(w.notifications.length, 1);
-  assert.equal(w.notifications[0].title, 'SadaFM');
-  assert.equal(w.notifications[0].settings.body, 'New chat activity');
+  assert.equal(w.notifications[0].title, 'New message request');
+  assert.equal(w.notifications[0].settings.body, 'Open Requests to review');
+  assert.equal(w.notifications[0].settings.tag, 'dm-thread-1');
   assert.equal(w.notifications[0].settings.data.actorName, undefined);
   assert.equal(w.notifications[0].settings.data.url, undefined);
 
@@ -118,6 +119,15 @@ test('private push is account-bound, generic, data-only, deduplicated and routes
   assert.deepEqual(w.windows, ['/chats']);
 });
 
+test('distinct pushes in one conversation replace the same OS notification', async () => {
+  const w = worker();
+  const data = { type: 'MESSAGING_NOTICE', accountId: 'account-a', conversationId: 'thread-1', kind: 'MESSAGE' };
+  await w.onBackgroundMessage({ data: { ...data, eventId: 'one' } });
+  await w.onBackgroundMessage({ data: { ...data, eventId: 'two' } });
+  await w.onBackgroundMessage({ data: { ...data, eventId: 'three', conversationId: 'thread-2' } });
+  assert.deepEqual(w.notifications.map((row) => row.settings.tag), ['dm-thread-1', 'dm-thread-1', 'dm-thread-2']);
+});
+
 test('existing Alerts fallback routing is unchanged', async () => {
   const w = worker();
   await w.onBackgroundMessage({
@@ -126,4 +136,53 @@ test('existing Alerts fallback routing is unchanged', async () => {
   });
   assert.equal(w.notifications[0].settings.data.url, '/people?q=Sample%20User');
   assert.equal(w.notifications[0].title, 'Sample User followed you');
+});
+
+test('WebKit processes DM pushes visibly without routing stale or malformed data', async () => {
+  const w = worker('Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Mobile/15E148');
+  const matching = {
+    type: 'MESSAGING_NOTICE',
+    accountId: 'account-a',
+    eventId: 'event-b',
+    conversationId: 'thread-b',
+    kind: 'ROOM_INVITE',
+    actorName: 'Private Alice',
+  };
+  async function push(data) {
+    let stopped = false;
+    let pending;
+    w.listeners.push({
+      data: { json: () => ({ data }) },
+      stopImmediatePropagation: () => (stopped = true),
+      waitUntil: (promise) => (pending = promise),
+    });
+    await pending;
+    return stopped;
+  }
+  assert.equal(await push({ type: 'NEW_FOLLOWER' }), false);
+  assert.equal(await push(matching), true);
+  assert.equal(await push(matching), true);
+  assert.equal(w.notifications.length, 2);
+  assert.equal(w.notifications[0].settings.tag, 'dm-thread-b');
+  assert.equal(w.notifications[0].settings.tag, w.notifications[1].settings.tag);
+  assert.equal(w.notifications[0].settings.data.kind, 'MESSAGE');
+  assert.equal(w.notifications[0].settings.data.actorName, undefined);
+  await push({ ...matching, accountId: 'old-account', eventId: 'stale' });
+  w.values.clear();
+  await push(matching);
+  await push({ type: 'MESSAGING_NOTICE' });
+  for (const generic of w.notifications.slice(2)) {
+    assert.equal(generic.settings.tag, 'sadafm-general');
+    assert.equal(generic.settings.body, 'Open SadaFM to continue.');
+    assert.equal(generic.settings.data, undefined);
+  }
+  assert.equal(w.notifications.length, 5);
+  let pending;
+  w.listeners.notificationclick({
+    notification: { close: () => undefined, tag: w.notifications[4].settings.tag },
+    waitUntil: (promise) => (pending = promise),
+  });
+  await pending;
+  assert.deepEqual(w.windows, ['/']);
+  assert.equal(w.values.size, 0);
 });

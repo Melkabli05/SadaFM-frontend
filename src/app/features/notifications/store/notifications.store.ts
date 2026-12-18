@@ -23,6 +23,7 @@ import { ToastNotifier } from '../../../core/services/toast-notifier';
 import { GoogleAnalyticsService } from '../../../core/services/google-analytics';
 import { ProfilePreviewService } from '../../../shared/services/profile-preview';
 import { openHostProfileDialog } from '../../../shared/ui/host-profile-dialog/host-profile-dialog';
+import { DmStore } from '../../dm/store/dm.store';
 import { NotificationStreamService } from '../data-access/notification-stream.service';
 import { NOTIFICATIONS_PAGE_SIZE, NotificationsApi } from '../data-access/notifications-api';
 import { PushNotificationsService } from '../data-access/push-notifications.service';
@@ -149,6 +150,7 @@ export class NotificationsStore {
   private readonly api = inject(NotificationsApi);
   private readonly stream = inject(NotificationStreamService);
   private readonly push = inject(PushNotificationsService);
+  private readonly dm = inject(DmStore);
   private readonly snackbar = inject(MatSnackBar, { optional: true });
   private readonly toast = inject(ToastNotifier, { optional: true });
   private readonly dialog = inject(MatDialog, { optional: true });
@@ -165,7 +167,11 @@ export class NotificationsStore {
 
   readonly accountId = computed(() => this.identity.userId?.() ?? null);
 
-  private readonly unreadResource = this.api.unreadCountResource(() => this.enabled());
+  private readonly unreadResource = this.api.unreadCountResource(() => {
+    // Make a direct A → B account switch invalidate the authenticated count request.
+    this.accountId();
+    return this.enabled();
+  });
   private readonly inboxResource = this.api.inboxResource(() => this.enabled());
 
   private readonly pendingReadIds = new Set<string>();
@@ -182,12 +188,21 @@ export class NotificationsStore {
   private readonly markAllPendingIds = new Set<string>();
   private pendingClearFilter: NotificationFilter | null = null;
 
-  private readonly unreadState = linkedSignal<{ count: number } | undefined, number>({
-    source: () => (this.unreadResource.hasValue() ? this.unreadResource.value() : undefined),
-    computation: (fetched, previous) => {
+  private readonly unreadState = linkedSignal<
+    { account: string | null; fetched: { count: number } | undefined },
+    number
+  >({
+    source: () => ({
+      account: this.accountId(),
+      fetched: this.unreadResource.hasValue() ? this.unreadResource.value() : undefined,
+    }),
+    computation: ({ account, fetched }, previous) => {
       if (!this.enabled()) return 0;
+      const sameAccount = previous?.source.account === account;
       if (this.pendingClearFilter === 'all' || this.pendingClearFilter === 'unread') return 0;
-      if (fetched === undefined || this.markAllReadInFlight) return previous?.value ?? 0;
+      if (fetched === undefined || this.markAllReadInFlight) {
+        return sameAccount ? (previous?.value ?? 0) : 0;
+      }
       const base = Math.max(0, fetched.count);
       if (this.pendingReadIds.size === 0 && this.pendingDeleteIds.size === 0) return base;
       const pendingInList = untracked(
@@ -438,8 +453,13 @@ export class NotificationsStore {
     });
 
     effect(() => {
-      const count = this.enabled() ? this.unreadCount() : 0;
-      this.push.syncAppBadge(count);
+      const account = this.accountId();
+      const alerts = this.enabled() && account ? this.unreadState() : 0;
+      const chats =
+        this.enabled() && account && account === this.dm.currentUserId()
+          ? this.dm.unreadConversations()
+          : 0;
+      this.push.syncAppBadge(alerts + chats);
     });
 
     // Automatically clear unread alerts for the room the user is currently inside.

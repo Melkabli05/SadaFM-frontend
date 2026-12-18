@@ -1053,7 +1053,7 @@ export class ChatsPage {
   }
   protected async invite(roomId: string): Promise<void> {
     const scope = this.inviteState();
-    if (scope === 'sending' || scope === 'sent') return;
+    if (scope === 'sending' || scope === 'sent' || scope === 'already') return;
     const conversation = this.id();
     const account = this.dm.currentUserId();
     this.inviteState.set('sending');
@@ -1063,6 +1063,6 @@ export class ChatsPage {
       account === this.dm.currentUserId() &&
       roomId === this.app.activeRoomId()
     )
-      this.inviteState.set(result.ok ? 'sent' : 'failed');
+      this.inviteState.set(result.ok ? ('alreadyInvited' in result ? 'already' : 'sent') : 'failed');
   }
 }
