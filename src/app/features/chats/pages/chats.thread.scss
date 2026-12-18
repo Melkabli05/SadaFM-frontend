@@ -301,3 +301,57 @@ button.quote-preview {
     scale: 0.9;
   }
 }
+
+.message.swipe-reply {
+  touch-action: pan-y pinch-zoom;
+}
+
+.history {
+  overflow-x: hidden;
+}
+
+.reply-swipe-cue {
+  position: absolute;
+  inset-inline-start: var(--sp-xxs);
+  inset-block-start: 50%;
+  translate: 0 -50%;
+  inline-size: var(--icon-m);
+  block-size: var(--icon-m);
+  font-size: var(--icon-m);
+  border-radius: var(--r-full);
+  pointer-events: none;
+  opacity: var(--reply-swipe-progress, 0);
+  color: var(--mat-sys-primary);
+  background: var(--mat-sys-surface);
+}
+
+.reply-swipe-cue:dir(rtl) {
+  scale: -1 1;
+}
+
+.reply-swipe-ready .reply-swipe-cue {
+  color: var(--mat-sys-on-primary-container);
+  background: var(--mat-sys-primary-container);
+}
+
+.reply-swipe-tracking .message-menu-trigger {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .swipe-reply .message-content {
+    translate: var(--reply-swipe-shift, 0px) 0;
+    transition: translate var(--motion-standard) var(--motion-standard-easing);
+  }
+
+  .reply-swipe-tracking .message-content {
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reply-swipe-cue {
+    z-index: 1;
+  }
+}

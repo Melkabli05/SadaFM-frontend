@@ -233,10 +233,18 @@
             ) {
               @let mine = message.senderId === dm.currentUserId();
               @let saved = !message.deliveryStatus || message.deliveryStatus === 'SENT';
+              @let swipeEnabled =
+                saved &&
+                !message.deleted &&
+                canSend() &&
+                !dm.editingMessage() &&
+                !correctionTarget();
               @let connectsBefore = connectsMessages(messages[i - 1], message);
               @let connectsAfter = connectsMessages(message, messages[i + 1]);
               <article
                 class="message"
+                [appSwipeToReply]="swipeEnabled"
+                (swipedReply)="swipeReply(message)"
                 [class.connects-before]="connectsBefore"
                 [class.connects-after]="connectsAfter"
                 [class.voice-message]="message.kind === 'VOICE_NOTE' && !message.deleted"
@@ -245,7 +253,10 @@
                 [class.dm-highlighted]="message.id === dm.highlightedMessageId()"
               >
                 <div class="message-main">
-                  <div class="message-content">
+                  @if (swipeEnabled) {
+                    <mat-icon class="reply-swipe-cue" aria-hidden="true">reply</mat-icon>
+                  }
+                  <div class="message-content" data-swipe-reply-surface>
                     <div
                       #messageBubble
                       class="bubble"

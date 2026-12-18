@@ -81,6 +81,7 @@ import type {
   MessageStandardAction,
 } from '../ui/message-actions/message-actions';
 import { DeleteChatMessageDialog } from '../ui/delete-chat-message-dialog/delete-chat-message-dialog';
+import { SwipeToReply } from '../ui/swipe-to-reply/swipe-to-reply';
 import { ReportMessagePicker, type ReportMessageData } from '../ui/report-message/report-message';
 
 const tabs = [
@@ -123,6 +124,7 @@ const emojiLabels: Record<(typeof DM_REACTIONS)[number], string> = {
     MatProgressBarModule,
     ChatGifMedia,
     ChatCorrection,
+    SwipeToReply,
     ChatInvitationMessage,
     ChatRoomInvite,
     ChatVoiceNote,
@@ -689,6 +691,21 @@ export class ChatsPage {
     this.dm.startReply(message);
     this.composer()?.focus();
   }
+  protected swipeReply(message: DmMessage): void {
+    if (
+      !this.canSend() ||
+      message.deleted ||
+      message.conversationId !== this.id() ||
+      this.messageActionsRef ||
+      this.dm.editingMessage() ||
+      this.correctionTarget()
+    )
+      return;
+    this.dm.startReply(message);
+    // Selecting a quote by touch shouldn't pop the keyboard or discard the current draft.
+    void this.announcer.announce('Reply selected', 'polite', 1800);
+  }
+
   protected connectsMessages(first: DmMessage | undefined, second: DmMessage | undefined): boolean {
     return (
       !!first &&
