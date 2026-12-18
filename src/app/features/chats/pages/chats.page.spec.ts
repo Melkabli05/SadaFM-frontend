@@ -95,8 +95,8 @@ function setup(thread: DmConversation | null = conversation) {
     sendCorrection: vi.fn(async () => ({ ok: true })),
     toggleReaction: vi.fn(async () => ({ ok: true })),
     sendText: vi.fn(async () => ({ ok: true })),
-    sendGif: vi.fn(async (_url: string): Promise<DmActionResult> => ({ ok: true })),
-    retryMessage: vi.fn(async (_id: string): Promise<DmActionResult> => ({ ok: true })),
+    sendGif: vi.fn<(url: string) => Promise<DmActionResult>>(async () => ({ ok: true })),
+    retryMessage: vi.fn<(id: string) => Promise<DmActionResult>>(async () => ({ ok: true })),
     acceptRequest: vi.fn(async () => ({ ok: true })),
   };
   const paramMap = convertToParamMap({ conversationId: 'thread' });
@@ -252,6 +252,69 @@ describe('existing Chats components on the F-09 route', () => {
     await fixture.whenStable();
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(trigger);
+  });
+
+  it('uses the same primary control for recording and sending with no second mic', async () => {
+    const originalMedia = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices');
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: vi.fn() },
+    });
+    vi.stubGlobal(
+      'MediaRecorder',
+      class {
+        static isTypeSupported(): boolean {
+          return true;
+        }
+      },
+    );
+    try {
+      const { fixture, dm, host } = setup();
+      dm.voiceNoteLocked.set(false);
+      await fixture.whenStable();
+      const primary = host.querySelector<HTMLButtonElement>('.send-btn');
+      expect(primary?.getAttribute('aria-label')).toBe('Record voice note');
+      expect(host.querySelectorAll('[aria-label="Record voice note"]')).toHaveLength(1);
+      const input = host.querySelector('textarea')!;
+      input.value = 'Hi';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await fixture.whenStable();
+      expect(host.querySelector('.send-btn')).toBe(primary);
+      expect(primary?.getAttribute('aria-label')).toBe('Send message');
+      expect(host.querySelector('[aria-label="Record voice note"]')).toBeNull();
+      expect(dm.startVoiceRecording).not.toHaveBeenCalled();
+    } finally {
+      if (originalMedia) Object.defineProperty(navigator, 'mediaDevices', originalMedia);
+      else Reflect.deleteProperty(navigator, 'mediaDevices');
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('shows a plain empty state and a single action for a quoted GIF', async () => {
+    const { fixture, dm, host } = setup();
+    dm.messages.set([]);
+    await fixture.whenStable();
+    expect(host.querySelector('.empty-thread')?.textContent).toBe('No messages yet');
+    expect(host.querySelector('.history app-empty-state')).toBeNull();
+
+    dm.messages.set([
+      {
+        ...original,
+        reply: {
+          messageId: 'gif',
+          kind: 'GIF',
+          snippet: 'GIF',
+          deleted: false,
+        },
+      },
+    ]);
+    await fixture.whenStable();
+    expect(host.querySelector('.empty-thread')).toBeNull();
+    const quote = host.querySelector<HTMLButtonElement>('[aria-label="Jump to original: GIF"]');
+    expect(quote?.querySelector('bdi')?.textContent).toBe('GIF');
+    quote?.click();
+    await fixture.whenStable();
+    expect(dm.jumpToMessage).toHaveBeenCalledExactlyOnceWith('gif');
   });
 
   it('plays a sent GIF directly in the thread', async () => {

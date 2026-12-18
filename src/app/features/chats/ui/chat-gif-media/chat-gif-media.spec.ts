@@ -85,6 +85,24 @@ describe('ChatGifMedia', () => {
     expect(first.image()?.src).toBe(animation);
   });
 
+  it('uses intrinsic dimensions for a sent GIF without metadata and retains the shape on pause', () => {
+    motionPreference();
+    const gif = { providerId: 'legacy', url: animation };
+    const view = render(gif, true);
+    const image = view.image()!;
+    Object.defineProperties(image, {
+      naturalWidth: { value: 320 },
+      naturalHeight: { value: 180 },
+    });
+    image.dispatchEvent(new Event('load'));
+    view.check();
+    expect(view.frame()?.style.getPropertyValue('--gif-ratio')).toBe(String(320 / 180));
+    view.click();
+    expect(view.frame()?.style.getPropertyValue('--gif-ratio')).toBe(String(320 / 180));
+    view.setGif({ ...gif, url: 'https://static.klipy.com/other.gif' });
+    expect(view.frame()?.style.getPropertyValue('--gif-ratio')).toBe('');
+  });
+
   it('honors live reduced-motion changes and still allows deliberate playback', () => {
     const setMotion = motionPreference(true);
     const view = render(sample, true);

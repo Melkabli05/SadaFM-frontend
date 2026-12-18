@@ -618,6 +618,26 @@ export class ChatsPage {
     );
   }
 
+  protected keepHistoryPinned(): void {
+    if (!this.pinned || this.dm.isDetachedWindow()) return;
+    afterNextRender(
+      () => {
+        const history = this.history()?.nativeElement;
+        if (
+          history &&
+          this.pinned &&
+          !this.messageActionsRef &&
+          !this.dm.isDetachedWindow() &&
+          !this.dm.highlightedMessageId()
+        ) {
+          history.scrollTop = history.scrollHeight;
+          this.readAtEnd();
+        }
+      },
+      { injector: this.injector },
+    );
+  }
+
   protected onHistoryScroll(): void {
     if (this.messageActionsRef) return;
     const history = this.history()?.nativeElement;

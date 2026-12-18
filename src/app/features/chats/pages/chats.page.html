@@ -360,14 +360,20 @@
                       } @else {
                         @if (message.kind !== 'CORRECTION' && message.reply; as quote) {
                           @if (quote.deleted) {
-                            <span class="quote-preview">Original message unavailable</span>
+                            <span class="quote-unavailable">Original message unavailable</span>
                           } @else {
                             <button
                               type="button"
                               class="quote-preview"
+                              [attr.aria-label]="'Jump to original: ' + (quote.snippet || 'Message')"
                               (click)="jump(quote.messageId)"
                             >
-                              <bdi>{{ quote.snippet || 'Original message' }}</bdi>
+                              <span class="quote-line">
+                                @if (quote.kind === 'GIF') {
+                                  <mat-icon aria-hidden="true">image</mat-icon>
+                                }
+                                <bdi>{{ quote.snippet || 'Original message' }}</bdi>
+                              </span>
                             </button>
                           }
                         }
@@ -389,6 +395,7 @@
                               <app-chat-gif-media
                                 [autoplay]="true"
                                 [gif]="{ providerId: message.id, url: message.mediaUrl }"
+                                (frameChanged)="keepHistoryPinned()"
                               />
                             } @else {
                               <span>GIF unavailable</span>
@@ -495,7 +502,7 @@
               </article>
             } @empty {
               @if (!dm.messagesLoading() && !dm.messagesError() && thread) {
-                <app-empty-state title="No messages yet" />
+                <p class="empty-thread">No messages yet</p>
               }
             }
           </div>
@@ -594,19 +601,6 @@
                   }"
                 />
               }
-              <div composerTools>
-                @if (!edit && !correction && !dm.voiceNoteLocked() && draft().trim()) {
-                  <button
-                    mat-icon-button
-                    type="button"
-                    class="composer-record"
-                    aria-label="Record voice note"
-                    (click)="dm.startVoiceRecording()"
-                  >
-                    <mat-icon>mic</mat-icon>
-                  </button>
-                }
-              </div>
             </app-message-composer>
           }
         </div>

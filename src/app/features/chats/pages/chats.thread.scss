@@ -83,40 +83,62 @@
 .voice-message .message-content {
   inline-size: 100%;
 }
-.quote-preview {
-  display: grid;
-  gap: var(--sp-xxs);
-  inline-size: 100%;
-  max-inline-size: 13rem;
-  margin-block-end: var(--sp-xxs);
-  padding: var(--sp-xs) var(--sp-s);
-  border: 0;
-  border-inline-start: 2px solid var(--mat-sys-outline);
-  background: transparent;
+.quote-preview,
+.quote-unavailable {
   color: var(--mat-sys-on-surface-variant);
-  font: inherit;
-  font-size: var(--type-size-label);
+  font: var(--mat-sys-label-medium);
   text-align: start;
 }
-.bubble .quote-preview {
-  margin-block-end: var(--sp-xs);
-}
-.message-text {
-  display: block;
-}
-button.quote-preview {
-  border-inline-start-color: var(--mat-sys-primary);
-  cursor: pointer;
+.quote-preview {
+  display: grid;
+  place-items: center start;
+  inline-size: 100%;
+  max-inline-size: 13rem;
   min-block-size: var(--touch-min);
+  min-inline-size: var(--touch-min);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-s);
+  background: transparent;
+  cursor: pointer;
 }
-.quote-preview bdi {
-  font-weight: 500;
+.quote-line {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-xxs);
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  padding: var(--sp-xxs) var(--sp-xs);
+  border-inline-start: 2px solid var(--mat-sys-primary);
+  border-start-end-radius: var(--r-xs);
+  border-end-end-radius: var(--r-xs);
+  background: var(--mat-sys-surface-container-low);
 }
-.quote-preview span,
-.quote-preview bdi {
+.quote-line bdi {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.quote-line mat-icon {
+  color: var(--mat-sys-primary);
+  flex: none;
+  inline-size: var(--icon-s);
+  block-size: var(--icon-s);
+  font-size: var(--icon-s);
+}
+.quote-unavailable {
+  display: block;
+  margin-block-end: var(--sp-xs);
+}
+.empty-thread {
+  margin: 0;
+  padding: var(--sp-xs) 0;
+  text-align: center;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+.message-text {
+  display: block;
 }
 .message:focus-visible,
 .quote-preview:focus-visible {
@@ -284,10 +306,6 @@ button.quote-preview {
   --message-composer-send-shape: var(--r-l);
   --message-composer-tonal-gap: var(--sp-xs);
   background: var(--mat-sys-surface);
-}
-
-.composer-record {
-  color: var(--mat-sys-primary);
 }
 
 .dm-menu-learning mat-icon {

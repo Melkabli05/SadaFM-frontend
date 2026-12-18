@@ -1,15 +1,13 @@
-@let frameSize = frame();
 <div
   class="gif-frame"
   [class.is-compact]="compact()"
   data-chat-gif-hold
   (chat-gif-hold)="onRecognizedHold($event)"
-  [style.--gif-ratio]="
-    frameSize?.width && frameSize?.height ? frameSize!.width! / frameSize!.height! : null
-  "
+  [style.--gif-ratio]="ratio()"
 >
   @if (image(); as image) {
     <img
+      #rendition
       [src]="image.url"
       [alt]="description()"
       [attr.width]="image.width"
@@ -17,6 +15,7 @@
       loading="lazy"
       decoding="async"
       referrerpolicy="no-referrer"
+      (load)="onImageLoad(image.url, rendition)"
       (error)="onImageError(image.url)"
     />
   } @else {

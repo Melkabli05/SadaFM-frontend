@@ -5,9 +5,9 @@
 }
 
 .gif-frame {
-  --gif-frame-width: 208px;
-  --gif-frame-tall-limit: 352px;
-  --gif-frame-ratio: var(--gif-ratio, 4 / 3);
+  --gif-frame-width: 184px;
+  --gif-frame-tall-limit: 196px;
+  --gif-frame-ratio: var(--gif-ratio, 1);
   position: relative;
   display: grid;
   place-items: center;

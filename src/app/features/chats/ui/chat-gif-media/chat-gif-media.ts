@@ -8,6 +8,7 @@ import {
   inject,
   input,
   linkedSignal,
+  output,
   PLATFORM_ID,
   signal,
 } from '@angular/core';
@@ -68,6 +69,7 @@ export class ChatGifMedia {
   readonly gif = input.required<ChatGif>();
   readonly compact = input(false);
   readonly autoplay = input(false);
+  readonly frameChanged = output<void>();
   protected readonly description = computed(() => this.gif().altText || 'GIF');
 
   private readonly media = computed(() => {
@@ -88,15 +90,36 @@ export class ChatGifMedia {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly document = inject(DOCUMENT);
 
-  protected readonly frame = computed(() => {
-    const { animated, poster } = this.media();
-    // Prefer the playable rendition's true shape. A different-size poster is
-    // contained in the same frame but keeps its own intrinsic dimensions.
-    return [animated, poster].find((rendition) => rendition?.width && rendition.height) ?? null;
-  });
-
   private readonly animationUrl = computed(() => this.media().animated?.url);
   private readonly posterUrl = computed(() => this.media().poster?.url);
+  private readonly measured = linkedSignal({
+    source: computed(() => this.animationUrl() ?? this.posterUrl()),
+    computation: (): number | null => null,
+  });
+
+  protected readonly ratio = computed(() => {
+    const { animated, poster } = this.media();
+    if (animated?.width && animated.height) return animated.width / animated.height;
+    if (this.measured() !== null) return this.measured();
+    if (poster?.width && poster.height) return poster.width / poster.height;
+    return null;
+  });
+
+  protected onImageLoad(url: string, image: HTMLImageElement): void {
+    if (
+      this.compact() ||
+      url !== this.image()?.url ||
+      url !== (this.animationUrl() ?? this.posterUrl()) ||
+      !image.naturalWidth ||
+      !image.naturalHeight ||
+      this.measured() !== null
+    )
+      return;
+    const before = this.ratio() ?? 1;
+    this.measured.set(image.naturalWidth / image.naturalHeight);
+    if (this.ratio() !== before) this.frameChanged.emit();
+  }
+
   private readonly autoplayPaused = linkedSignal({
     source: this.animationUrl,
     computation: () => false,
