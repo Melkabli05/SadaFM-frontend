@@ -36,6 +36,7 @@ const proxyTo = (target) => ({
 
 module.exports = {
   '^/api/v1/notifications/internal(?:/|$)': proxyTo(liveCommunicationService),
-  '^/api/v1/(users|notifications|conversations|message-requests|dm)(?:/|$)': proxyTo(userService),
+  '^/api/(?:v1/(?:conversations|message-requests)|ws/chat)(?:/|[?]|$)': { bypass: () => false },
+  '^/api/v1/(users|notifications|dm)(?:/|[?]|$)': proxyTo(userService),
   '^/api(?:/|$)': proxyTo(liveCommunicationService),
 };
