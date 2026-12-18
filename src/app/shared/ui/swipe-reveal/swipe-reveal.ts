@@ -35,6 +35,7 @@ interface Drag {
     '[class.is-swipe-reveal-open]': 'side() !== null',
     '[class.is-swipe-reveal-start]': 'revealingStart()',
     '[class.is-swipe-reveal-dragging]': 'offset() !== null',
+    '[class.is-swipe-reveal-ready]': 'revealReady()',
     '[style.--swipe-reveal-width]': 'swipeRevealWidth() + "px"',
     '[style.--swipe-reveal-start-width]': 'swipeRevealStartWidth() + "px"',
     '[style.--swipe-reveal-offset]': 'offset() === null ? null : offset() + "px"',
@@ -71,6 +72,11 @@ export class SwipeReveal {
     if (offset === null) return null;
     const width = offset < 0 ? this.swipeRevealStartWidth() : this.swipeRevealWidth();
     return width > 0 ? Math.abs(offset) / width : 0;
+  });
+
+  protected readonly revealReady = computed(() => {
+    const offset = this.offset();
+    return offset !== null && this.releaseSide(offset, this.side()) !== null;
   });
 
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -160,15 +166,7 @@ export class SwipeReveal {
     this.unwatchTouches();
     if (!drag.moving) return;
     this.ignoreClick = true;
-    const startThreshold = drag.side === 'start' ? this.swipeRevealStartWidth() - COMMIT : COMMIT;
-    const endThreshold = drag.side === 'end' ? this.swipeRevealWidth() - COMMIT : COMMIT;
-    const side =
-      drag.offset < 0 && -drag.offset >= startThreshold
-        ? 'start'
-        : drag.offset > 0 && drag.offset >= endThreshold
-          ? 'end'
-          : null;
-    this.emitSide(side);
+    this.emitSide(this.releaseSide(drag.offset, drag.side));
     this.offset.set(null);
   }
 
@@ -195,6 +193,14 @@ export class SwipeReveal {
     event.preventDefault();
     event.stopPropagation();
     this.emitSide(null);
+  }
+
+  private releaseSide(offset: number, previous: SwipeRevealSide | null): SwipeRevealSide | null {
+    const startThreshold = previous === 'start' ? this.swipeRevealStartWidth() - COMMIT : COMMIT;
+    const endThreshold = previous === 'end' ? this.swipeRevealWidth() - COMMIT : COMMIT;
+    if (offset < 0 && -offset >= startThreshold) return 'start';
+    if (offset > 0 && offset >= endThreshold) return 'end';
+    return null;
   }
 
   private emitSide(side: SwipeRevealSide | null): void {

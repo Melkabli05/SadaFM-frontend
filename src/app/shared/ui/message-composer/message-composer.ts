@@ -123,6 +123,8 @@ export class MessageComposer {
   readonly gifEnabled = input(false);
   readonly gifSelection = input<'immediate' | 'preview'>('immediate');
   readonly selectedGif = model<GifItem | null>(null);
+  readonly gifRecent = input<readonly GifItem[]>([]);
+  readonly gifSendError = input<string | null>(null);
 
   selectGif(item: GifItem): void {
     if (!this.gifEnabled() || this.disabled() || this.sending() || this.submitDisabled()) return;

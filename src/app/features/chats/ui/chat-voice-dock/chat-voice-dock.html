@@ -1,0 +1,66 @@
+<div
+  class="dock"
+  role="group"
+  [attr.aria-label]="draft() ? 'Voice note preview' : 'Voice recording controls'"
+>
+  <button
+    matIconButton
+    class="secondary"
+    type="button"
+    [attr.aria-label]="draft() ? 'Discard voice note' : 'Cancel recording'"
+    [disabled]="uploading()"
+    [disabledInteractive]="true"
+    (click)="activateSecondary()"
+  >
+    <mat-icon aria-hidden="true">{{ draft() ? 'delete_outline' : 'close' }}</mat-icon>
+  </button>
+  @if (draft(); as note) {
+    <app-chat-voice-note
+      [conversationId]="conversationId()"
+      [recording]="note.blob"
+      [durationMs]="note.durationMs"
+      [waveform]="waveform()"
+      [loadRecording]="loadRecording()"
+    />
+  } @else {
+    <div class="capture">
+      @switch (state()) {
+        @case ('requesting') {
+          <span class="label" role="status">Waiting for microphone…</span>
+        }
+        @case ('stopping') {
+          <span class="label" role="status">Preparing preview…</span>
+        }
+        @default {
+          <span class="sr-only" role="status">Recording voice note</span>
+          <span class="capture-indicator" aria-hidden="true"></span>
+          <div class="wave" aria-hidden="true">
+            @for (level of bars(); track $index) {
+              <span [style.--capture-level]="level + '%'"></span>
+            }
+          </div>
+          <time class="elapsed" dir="ltr"><span class="sr-only">Elapsed:</span>{{ timer() }}</time>
+        }
+      }
+    </div>
+  }
+  <button
+    matMiniFab
+    class="primary"
+    [class.is-stop]="!draft()"
+    type="button"
+    [attr.aria-label]="primaryLabel()"
+    [disabled]="primaryDisabled()"
+    [disabledInteractive]="true"
+    [attr.aria-busy]="uploading() || state() === 'stopping' || null"
+    (click)="activatePrimary()"
+  >
+    <mat-icon aria-hidden="true">{{
+      uploading() || state() === 'stopping'
+        ? 'progress_activity'
+        : draft()
+          ? 'arrow_upward'
+          : 'stop'
+    }}</mat-icon>
+  </button>
+</div>

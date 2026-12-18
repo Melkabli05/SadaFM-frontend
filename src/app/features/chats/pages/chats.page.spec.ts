@@ -1,3 +1,5 @@
+import { MessageComposer } from '../../../shared/ui/message-composer/message-composer';
+import { By } from '@angular/platform-browser';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -13,7 +15,7 @@ import { AppStore } from '../../../core/store/app.store';
 import { PreferencesStore } from '../../../core/preferences/preferences.store';
 import { KlipyGifSearch } from '../../../shared/data-access/klipy-gifs';
 import { DmFacade } from '../../dm/dm.facade';
-import type { DmConversation, DmMessage } from '../../dm/models/dm.models';
+import type { DmActionResult, DmConversation, DmMessage } from '../../dm/models/dm.models';
 import { RoomsApi } from '../../rooms/data-access/rooms-api';
 import { ChatsPage } from './chats.page';
 
@@ -93,6 +95,8 @@ function setup(thread: DmConversation | null = conversation) {
     sendCorrection: vi.fn(async () => ({ ok: true })),
     toggleReaction: vi.fn(async () => ({ ok: true })),
     sendText: vi.fn(async () => ({ ok: true })),
+    sendGif: vi.fn(async (_url: string): Promise<DmActionResult> => ({ ok: true })),
+    retryMessage: vi.fn(async (_id: string): Promise<DmActionResult> => ({ ok: true })),
     acceptRequest: vi.fn(async () => ({ ok: true })),
   };
   const paramMap = convertToParamMap({ conversationId: 'thread' });
@@ -143,7 +147,12 @@ function setup(thread: DmConversation | null = conversation) {
         providers: [
           {
             provide: KlipyGifSearch,
-            useValue: { results: () => [], loading: () => false, error: () => false },
+            useValue: {
+              results: () => [],
+              loading: () => false,
+              error: () => false,
+              search: vi.fn(),
+            },
           },
         ],
       },
@@ -243,6 +252,43 @@ describe('existing Chats components on the F-09 route', () => {
     await fixture.whenStable();
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(trigger);
+  });
+
+  it('sends a preview only on confirmation, retries with the original ID and preserves the text draft', async () => {
+    const { fixture, dm, host } = setup();
+    const key = 'sadafm:recent-dm-gifs:gif-test-account';
+    dm.currentUserId.set('gif-test-account');
+    dm.sendGif.mockResolvedValueOnce({
+      ok: false,
+      reason: 'Couldn’t send. Try again.',
+      retryClientMsgId: 'gif-retry',
+    });
+    await fixture.whenStable();
+    const gif = {
+      id: 'wave',
+      title: 'Wave',
+      url: 'https://static.klipy.com/wave.gif',
+      previewUrl: 'https://static.klipy.com/wave.gif',
+      stillUrl: 'https://static.klipy.com/wave.jpg',
+    };
+    const composer = fixture.debugElement.query(By.directive(MessageComposer))
+      .componentInstance as MessageComposer;
+    composer.value.set('My original draft');
+    composer.selectGif(gif);
+    await fixture.whenStable();
+    expect(dm.sendGif).not.toHaveBeenCalled();
+    expect(host.querySelector('[aria-label="Play GIF: Wave"]')).not.toBeNull();
+    host.querySelector<HTMLButtonElement>('[aria-label="Send GIF"]')!.click();
+    await fixture.whenStable();
+    expect(dm.sendGif).toHaveBeenCalledExactlyOnceWith(gif.url);
+    expect(window.localStorage.getItem(key)).toBeNull();
+    expect(host.textContent).toContain('GIF not sent');
+    host.querySelector<HTMLButtonElement>('[aria-label="Retry GIF"]')!.click();
+    await fixture.whenStable();
+    expect(dm.retryMessage).toHaveBeenCalledExactlyOnceWith('gif-retry');
+    expect(host.querySelector('textarea')?.value).toBe('My original draft');
+    expect(window.localStorage.getItem(key)).toContain('wave');
+    window.localStorage.removeItem(key);
   });
 
   it('reuses the message composer and sends through the facade', async () => {

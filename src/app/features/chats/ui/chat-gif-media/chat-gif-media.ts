@@ -41,10 +41,7 @@ function rendition(
   if (!value) return null;
   try {
     const url = new URL(value);
-    if (
-      !isAllowedKlipyUrl(value) ||
-      !format.test(url.pathname)
-    ) {
+    if (!isAllowedKlipyUrl(value) || !format.test(url.pathname)) {
       return null;
     }
     const size =
@@ -68,6 +65,7 @@ const ANIMATED_FORMAT = /\.gif$/i;
 })
 export class ChatGifMedia {
   readonly gif = input.required<ChatGif>();
+  readonly compact = input(false);
   protected readonly description = computed(() => this.gif().altText || 'GIF');
 
   private readonly media = computed(() => {

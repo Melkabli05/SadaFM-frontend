@@ -319,5 +319,5 @@
   inline-size: var(--touch-min);
   block-size: var(--touch-min);
   border-radius: var(--r-m);
-  object-fit: cover;
+  object-fit: contain;
 }

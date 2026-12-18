@@ -290,24 +290,6 @@ button.quote-preview {
   color: var(--mat-sys-primary);
 }
 
-.capture-dock {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-xs);
-  padding: var(--sp-xs) var(--sp-s);
-  border-radius: var(--r-l);
-}
-
-.capture-dock {
-  flex-wrap: wrap;
-  background: var(--mat-sys-surface-container-low);
-}
-
-.capture-dock > app-chat-voice-note {
-  flex: 1 1 10rem;
-  min-inline-size: 0;
-}
-
 .dm-menu-learning mat-icon {
   color: var(--mat-sys-tertiary);
 }

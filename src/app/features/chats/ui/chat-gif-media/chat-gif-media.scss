@@ -28,6 +28,11 @@
   background: var(--mat-sys-surface-container);
 }
 
+.gif-frame.is-compact {
+  --gif-frame-width: 76px;
+  --gif-frame-tall-limit: 72px;
+}
+
 img {
   position: absolute;
   inset: 0;

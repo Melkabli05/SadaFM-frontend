@@ -64,7 +64,10 @@ export class KlipyGifSearch {
   readonly results: Signal<readonly GifItem[]> = computed(() =>
     this.searchResource.hasValue() ? this.searchResource.value() : [],
   );
-  readonly loading: Signal<boolean> = computed(() => this.searchResource.isLoading());
+  readonly loading: Signal<boolean> = computed(
+    () =>
+      this.searchResource.isLoading() || (this.active() && this.query() !== this.debouncedQuery()),
+  );
   readonly error: Signal<boolean> = computed(() => Boolean(this.searchResource.error()));
 
   /** Starts (or re-runs) a search; an empty query shows trending GIFs. */

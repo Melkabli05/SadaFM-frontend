@@ -63,6 +63,7 @@ import {
   type RoomInvitationStatus,
 } from '../../rooms/data-access/room-availability-feed';
 import { ChatGifPlayback } from '../data-access/chat-gif-playback';
+import { readRecentGifs, rememberGif } from '../data-access/recent-gifs';
 import {
   createRecipientSearch,
   type PickerRecipient,
@@ -71,6 +72,7 @@ import { ChatCorrection } from '../ui/chat-correction/chat-correction';
 import { ChatGifMedia } from '../ui/chat-gif-media/chat-gif-media';
 import { ChatInvitationMessage } from '../ui/chat-invitation-message/chat-invitation-message';
 import { ChatRoomInvite, type ChatRoomInviteState } from '../ui/chat-room-invite/chat-room-invite';
+import { ChatVoiceDock } from '../ui/chat-voice-dock/chat-voice-dock';
 import { ChatVoiceNote } from '../ui/chat-voice-note/chat-voice-note';
 import { ChatsRecipientPicker } from '../ui/chats-recipient-picker/chats-recipient-picker';
 import {
@@ -130,6 +132,7 @@ const emojiLabels: Record<(typeof DM_REACTIONS)[number], string> = {
     SwipeReveal,
     ChatInvitationMessage,
     ChatRoomInvite,
+    ChatVoiceDock,
     ChatVoiceNote,
     ChatsRecipientPicker,
   ],
@@ -227,6 +230,30 @@ export class ChatsPage {
   protected readonly error = linkedSignal({
     source: () => [this.dm.currentUserId(), this.id()],
     computation: (): string | null => null,
+  });
+  private readonly gifScope = computed(() => [this.dm.currentUserId(), this.id()] as const);
+  protected readonly gifDraft = linkedSignal({
+    source: this.gifScope,
+    computation: (): GifItem | null => null,
+  });
+  protected readonly gifRetry = linkedSignal({
+    source: this.gifDraft,
+    computation: (): { clientId?: string; error: string } | null => null,
+  });
+  protected readonly recentGifs = linkedSignal({
+    source: this.dm.currentUserId,
+    computation: (account): readonly GifItem[] =>
+      account ? readRecentGifs(this.document.defaultView, account) : [],
+  });
+  protected readonly displayedMessages = computed(() => {
+    const retry = this.gifRetry()?.clientId;
+    const messages = this.dm.messages();
+    // A staged retry belongs in the composer; the bubble's retry returns if it is removed there.
+    return retry
+      ? messages.filter(
+          (message) => message.clientMsgId !== retry || message.deliveryStatus !== 'FAILED',
+        )
+      : messages;
   });
   private readonly draftScope = computed(
     () => [this.dm.currentUserId(), this.id(), this.dm.editingMessage()?.id] as const,
@@ -890,10 +917,27 @@ export class ChatsPage {
       this.draft.set('');
   }
   protected async sendGif(gif: GifItem, composer: MessageComposer): Promise<void> {
+    const scope = this.gifScope();
+    const [account, conversation] = scope;
+    if (!account || !conversation || this.gifDraft() !== gif || this.dm.sending()) return;
+    const retry = this.gifRetry()?.clientId;
     this.pinned = true;
-    const result = await this.dm.sendGif(gif.url);
-    if ((result.ok || result.retryClientMsgId) && composer === this.composer())
+    const result = await (retry ? this.dm.retryMessage(retry) : this.dm.sendGif(gif.url));
+    if (
+      this.destroy.destroyed ||
+      scope !== this.gifScope() ||
+      composer !== this.composer() ||
+      this.gifDraft() !== gif
+    )
+      return;
+    if (result.ok) {
+      this.recentGifs.update((previous) =>
+        rememberGif(this.document.defaultView, account, gif, previous),
+      );
       composer.clearSelectedGif();
+    } else {
+      this.gifRetry.set({ clientId: result.retryClientMsgId ?? retry, error: result.reason });
+    }
   }
   protected async decide(accept: boolean): Promise<void> {
     const id = this.id();

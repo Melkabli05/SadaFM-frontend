@@ -50,4 +50,39 @@ describe('GifPickerMenu', () => {
     expect(select).toHaveBeenCalledWith(gif);
     expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
+  it('keeps recents separate and starts a quick search without playing an animated thumbnail', () => {
+    const fixture = TestBed.configureTestingModule({ imports: [GifPickerMenu] }).createComponent(
+      GifPickerMenu,
+    );
+    const gif = {
+      id: '1',
+      title: 'Wave',
+      url: 'https://static.klipy.com/full.gif',
+      previewUrl: 'https://static.klipy.com/preview.gif',
+    };
+    const fresh = {
+      ...gif,
+      id: '2',
+      title: 'Laugh',
+      stillUrl: 'https://static.klipy.com/laugh.jpg',
+    };
+    fixture.componentRef.setInput('recent', [gif]);
+    fixture.componentRef.setInput('results', [gif, fresh]);
+    const search = vi.fn();
+    fixture.componentInstance.queryChange.subscribe(search);
+    fixture.detectChanges();
+    fixture.componentInstance.open();
+    fixture.detectChanges();
+    const dialog = document.querySelector('[role="dialog"]')!;
+    expect(dialog.querySelector('.gif-recents [aria-label="Wave"]')).not.toBeNull();
+    expect(dialog.querySelectorAll('[aria-label="Wave"]')).toHaveLength(1);
+    expect(dialog.querySelectorAll('img')).toHaveLength(1);
+    const quickSearch = dialog.querySelector<HTMLButtonElement>('.gif-shortcuts button')!;
+    quickSearch.click();
+    fixture.detectChanges();
+    expect(search).toHaveBeenLastCalledWith('Laugh');
+    expect(quickSearch.getAttribute('aria-pressed')).toBe('true');
+    expect(dialog.querySelector('.gif-recents')).toBeNull();
+    expect(dialog.querySelector('input')?.value).toBe('Laugh');
+  });
 });

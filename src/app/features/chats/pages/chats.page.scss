@@ -492,6 +492,12 @@ a.row:not([aria-current]):active {
 .chat-swipe .swipe-reveal-content {
   background: var(--mat-sys-surface);
 }
+
+// Only the released foreground gets a spatial spring. Geometry and opacity
+// still track the gesture directly, with no catch-up transition during drag.
+.chat-swipe.is-swipe-reveal-open:not(.is-swipe-reveal-dragging) .swipe-reveal-content {
+  transition-timing-function: var(--motion-spring-easing);
+}
 .chat-inbox-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -519,7 +525,9 @@ a.row:not([aria-current]):active {
   inset-block: var(--sp-xxs);
   display: flex;
   gap: var(--sp-xxs);
-  opacity: min(1, calc(var(--swipe-reveal-progress) * 1.75));
+  // Both rails sit under the opaque row, so it naturally clips the opposite
+  // rail and lets the visible side fade smoothly when a swipe is dismissed.
+  opacity: min(1, calc(var(--swipe-reveal-progress) * 2));
   transition: opacity var(--motion-effects) var(--motion-standard-easing);
 }
 
@@ -533,12 +541,13 @@ a.row:not([aria-current]):active {
   inline-size: calc(var(--swipe-reveal-width) - 2 * var(--sp-xxs));
 }
 
-.chat-swipe.is-swipe-reveal-start .inbox-swipe-end,
-.chat-swipe:not(.is-swipe-reveal-start) .inbox-swipe-start {
-  opacity: 0;
+.chat-swipe:is(.is-swipe-reveal-ready, .is-swipe-reveal-open) {
+  --inbox-swipe-action-emphasis: 12%;
+  --inbox-swipe-glyph-scale: 1;
 }
 
 .inbox-swipe-action {
+  --inbox-swipe-action-bg: var(--mat-sys-surface-container-highest);
   display: grid;
   place-content: center;
   justify-items: center;
@@ -549,12 +558,22 @@ a.row:not([aria-current]):active {
   border: 0;
   border-radius: var(--r-m);
   padding-inline: 0;
-  background: var(--mat-sys-surface-container-highest);
+  background: color-mix(
+    in srgb,
+    currentColor var(--inbox-swipe-action-emphasis, 0%),
+    var(--inbox-swipe-action-bg)
+  );
   color: var(--mat-sys-on-surface);
   font: var(--mat-sys-label-small);
   overflow-wrap: anywhere;
   cursor: pointer;
   touch-action: manipulation;
+  transition: background-color var(--motion-effects) var(--motion-standard-easing);
+
+  mat-icon {
+    scale: var(--inbox-swipe-glyph-scale, 0.88);
+    transition: scale var(--motion-fast) var(--motion-spring-easing);
+  }
 
   &:focus-visible {
     outline: 2px solid currentColor;
@@ -567,12 +586,12 @@ a.row:not([aria-current]):active {
 }
 
 .inbox-swipe-action.pin-action {
-  background: var(--mat-sys-primary-container);
+  --inbox-swipe-action-bg: var(--mat-sys-primary-container);
   color: var(--mat-sys-on-primary-container);
 }
 
 .inbox-swipe-action.archive-action {
-  background: var(--mat-sys-secondary-container);
+  --inbox-swipe-action-bg: var(--mat-sys-secondary-container);
   color: var(--mat-sys-on-secondary-container);
 }
 
@@ -581,7 +600,12 @@ a.row:not([aria-current]):active {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .inbox-swipe-actions {
+  .inbox-swipe-actions,
+  .inbox-swipe-action,
+  .inbox-swipe-action mat-icon {
     transition: none;
+  }
+  .inbox-swipe-action mat-icon {
+    scale: none;
   }
 }

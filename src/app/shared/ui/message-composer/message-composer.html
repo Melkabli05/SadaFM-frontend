@@ -31,15 +31,29 @@
 
 @if (contextTone() !== 'learning' && selectedGif(); as selection) {
   <div class="reply-banner gif-preview" [class.gif-preview--tonal]="appearance() === 'tonal'">
-    @if (selection.stillUrl; as still) {
-      <img [src]="still" alt="" referrerpolicy="no-referrer" />
-    }
-    <span class="reply-banner-copy" role="status">GIF ready to send</span>
+    <ng-content select="[gifPreviewMedia]">
+      @if (selection.stillUrl; as still) {
+        <img [src]="still" alt="" referrerpolicy="no-referrer" />
+      }
+    </ng-content>
+    <span class="reply-banner-copy">
+      <span class="reply-banner-label" role="status">
+        @if (gifSendError()) {
+          <strong>GIF not sent</strong>
+        } @else {
+          <strong>GIF ready to send</strong>
+        }
+      </span>
+      <span class="reply-banner-description" dir="auto">{{
+        gifSendError() ?? selection.title
+      }}</span>
+    </span>
     <button
       #removeGif
       matIconButton
       type="button"
       aria-label="Remove GIF"
+      [disabled]="sending()"
       (click)="clearSelectedGif()"
     >
       <mat-icon aria-hidden="true">close</mat-icon>
@@ -49,11 +63,14 @@
       matMiniFab
       class="send-btn"
       type="button"
-      aria-label="Send GIF"
+      [attr.aria-label]="gifSendError() ? 'Retry GIF' : 'Send GIF'"
+      [attr.aria-busy]="sending()"
       [disabled]="disabled() || sending() || submitDisabled() || !gifEnabled()"
       (click)="sendSelectedGif()"
     >
-      <mat-icon aria-hidden="true">arrow_upward</mat-icon>
+      <mat-icon aria-hidden="true">{{
+        sending() ? 'progress_activity' : gifSendError() ? 'refresh' : 'arrow_upward'
+      }}</mat-icon>
     </button>
   </div>
 } @else if (voiceOpen() || voiceDraft()) {
@@ -113,6 +130,7 @@
       @if (!disabled() && gifEnabled()) {
         <app-gif-picker-menu
           [results]="gifResults()"
+          [recent]="gifRecent()"
           [loading]="gifLoading()"
           [error]="gifError()"
           (queryChange)="gifSearch.emit($event)"

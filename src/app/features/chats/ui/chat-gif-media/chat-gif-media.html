@@ -1,6 +1,7 @@
 @let frameSize = frame();
 <div
   class="gif-frame"
+  [class.is-compact]="compact()"
   data-chat-gif-hold
   (chat-gif-hold)="onRecognizedHold($event)"
   [style.--gif-ratio]="

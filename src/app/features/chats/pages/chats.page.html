@@ -317,7 +317,7 @@
             >
           }
           <div class="messages">
-            @let messages = dm.messages();
+            @let messages = displayedMessages();
             @for (
               message of messages;
               track message.senderId + ':' + message.clientMsgId;
@@ -516,44 +516,20 @@
       }
       @if (canSend()) {
         <div class="composer dm-composer">
-          @if (dm.recordingState() !== 'idle' && !dm.pendingVoiceNote()) {
-            <div class="capture-dock" role="group" aria-label="Voice recording controls">
-              <span>{{
-                dm.recording()
-                  ? 'Recording ' + dm.formatVoiceDuration(dm.recordingElapsedMs())
-                  : 'Requesting
-          microphone…'
-              }}</span>
-              <app-button variant="text" (clicked)="dm.cancelVoiceRecording()">Cancel</app-button>
-              <app-button
-                variant="primary"
-                [disabled]="!dm.recording()"
-                (clicked)="dm.stopVoiceRecording()"
-                >Stop</app-button
-              >
-            </div>
-          } @else if (dm.pendingVoiceNote(); as voice) {
-            <div class="capture-dock" role="group" aria-label="Voice note preview">
-              <app-chat-voice-note
-                [conversationId]="conversationId"
-                [recording]="voice.blob"
-                [durationMs]="voice.durationMs"
-                [waveform]="normalizeWaveform(voice.waveform)"
-                [loadRecording]="dm.loadVoiceRecording"
-              />
-              <app-button
-                variant="text"
-                [disabled]="dm.uploadingVoice()"
-                (clicked)="dm.discardPendingVoice()"
-                >Discard</app-button
-              >
-              <app-button
-                variant="primary"
-                [disabled]="dm.uploadingVoice()"
-                (clicked)="showResult(dm.sendPendingVoice())"
-                >Send voice note</app-button
-              >
-            </div>
+          @if (dm.recordingState() !== 'idle' || dm.pendingVoiceNote()) {
+            <app-chat-voice-dock
+              [conversationId]="conversationId"
+              [state]="dm.recordingState()"
+              [elapsedMs]="dm.recordingElapsedMs()"
+              [peaks]="dm.recordingPeaks()"
+              [draft]="dm.pendingVoiceNote()"
+              [uploading]="dm.uploadingVoice()"
+              [loadRecording]="dm.loadVoiceRecording"
+              (cancel)="dm.cancelVoiceRecording()"
+              (discard)="dm.discardPendingVoice()"
+              (stop)="dm.stopVoiceRecording()"
+              (send)="showResult(dm.sendPendingVoice())"
+            />
           } @else {
             @if (dm.recordingError(); as reason) {
               <p role="alert">{{ reason }}</p>
@@ -590,6 +566,9 @@
               "
               [gifEnabled]="!edit && !correction"
               gifSelection="preview"
+              [(selectedGif)]="gifDraft"
+              [gifRecent]="recentGifs()"
+              [gifSendError]="gifRetry()?.error ?? null"
               [gifResults]="gifs.results()"
               [gifLoading]="gifs.loading()"
               [gifError]="gifs.error()"
@@ -599,6 +578,21 @@
               (gifSelect)="sendGif($event, messageComposer)"
               (submitMessage)="sendText($event)"
             >
+              @if (gifDraft(); as gif) {
+                <app-chat-gif-media
+                  gifPreviewMedia
+                  [compact]="true"
+                  [gif]="{
+                    providerId: gif.providerId ?? gif.id,
+                    url: gif.url,
+                    previewUrl: gif.previewUrl,
+                    stillUrl: gif.stillUrl,
+                    width: gif.width,
+                    height: gif.height,
+                    altText: gif.title,
+                  }"
+                />
+              }
               <div composerTools>
                 @if (!edit && !correction && !dm.voiceNoteLocked() && draft().trim()) {
                   <button
