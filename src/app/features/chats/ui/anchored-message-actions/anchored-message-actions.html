@@ -28,7 +28,7 @@
           [attr.aria-pressed]="menu.selectedReaction === reaction.emoji"
           (click)="choose({ kind: 'reaction', emoji: reaction.emoji })"
         >
-          <span aria-hidden="true">{{ reaction.emoji }}</span>
+          <span class="emoji-glyph" aria-hidden="true">{{ reaction.emoji }}</span>
         </button>
       }
     </div>

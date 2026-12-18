@@ -60,10 +60,24 @@
   flex: none;
 }
 
-.emoji[aria-pressed='true'] {
+.emoji > .emoji-glyph {
+  display: grid;
+  place-items: center;
+  inline-size: calc(var(--touch-min) - 2 * var(--sp-xxs));
+  block-size: calc(var(--touch-min) - 2 * var(--sp-xxs));
+  border-radius: var(--r-full);
+}
+
+.emoji[aria-pressed='true'] > .emoji-glyph {
   background: var(--mat-sys-primary-container);
   color: var(--mat-sys-on-primary-container);
-  border-radius: var(--r-m);
+}
+
+@media (pointer: coarse) {
+  .reactions {
+    // The partially visible next emoji is the scroll cue on touch devices.
+    scrollbar-width: none;
+  }
 }
 
 .actions {
@@ -126,9 +140,12 @@ button:focus-visible,
 
 @media (forced-colors: active) {
   .reactions,
-  .actions,
-  .emoji[aria-pressed='true'] {
+  .actions {
     border: 1px solid ButtonText;
+  }
+
+  .emoji[aria-pressed='true'] > .emoji-glyph {
+    outline: 1px solid ButtonText;
   }
 }
 
@@ -145,7 +162,7 @@ button:focus-visible,
     --dm-enter-offset: calc(-1 * var(--sp-xxs));
   }
 
-  .emoji:active > span {
+  .emoji:active > .emoji-glyph {
     transform: scale(0.94);
   }
 }

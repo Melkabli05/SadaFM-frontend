@@ -217,6 +217,19 @@ describe('F-09 DM store', () => {
     expect(store.messages().some((m) => m.id === 'new')).toBe(false);
   });
 
+  it('removes the selected emoji immediately and keeps the other person’s reaction', async () => {
+    const other = { emoji: '❤️', userId: peer } as const;
+    await setup([{ ...message('m1'), reactions: [{ emoji: '👍', userId: me }, other] }]);
+
+    const pending = store.toggleReaction('m1', '👍');
+    expect(store.messages()[0]?.reactions).toEqual([other]);
+    const reaction = request(history + '/m1/reaction');
+    expect(reaction.request.method).toBe('DELETE');
+    reaction.flush([other]);
+    expect((await pending).ok).toBe(true);
+    expect(store.messages()[0]?.reactions).toEqual([other]);
+  });
+
   it('rolls back only the failed reaction while an unrelated message arrives', async () => {
     await setup();
     const pending = store.toggleReaction('m1', '👍');

@@ -290,6 +290,24 @@ describe('existing Chats components on the F-09 route', () => {
     expect(announcer.announce).toHaveBeenCalledExactlyOnceWith('Fire reaction added');
   });
 
+  it('removes the selected reaction with one activation and closes the tray', async () => {
+    const { fixture, dm, announcer, host } = setup();
+    dm.messages.set([{ ...original, reactions: [{ userId: 'me', emoji: '👍' }] }]);
+    await fixture.whenStable();
+    const trigger = host.querySelector<HTMLButtonElement>('[aria-label="Message actions"]')!;
+    trigger.click();
+    await fixture.whenStable();
+    const active = document.querySelector<HTMLButtonElement>(
+      '[aria-label="Reactions"] button[aria-pressed="true"]',
+    )!;
+    expect(active.getAttribute('aria-label')).toBe('Thumbs up');
+    active.click();
+    await fixture.whenStable();
+    expect(dm.toggleReaction).toHaveBeenCalledExactlyOnceWith(original.id, '👍');
+    expect(announcer.announce).toHaveBeenCalledExactlyOnceWith('Thumbs up reaction removed');
+    expect(document.querySelector('[aria-label="Reactions"]')).toBeNull();
+  });
+
   it('shows Sent on the latest own message and Seen only on the exact receipt with consent', async () => {
     const { fixture, dm, host, shareReadReceipts } = setup();
     dm.messages.set([
