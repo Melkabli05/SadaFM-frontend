@@ -31,9 +31,13 @@
 
 .reactions {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+  flex-wrap: nowrap;
   inline-size: max-content;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  touch-action: pan-x;
   padding: var(--sp-xxs);
   border-radius: var(--r-l-max);
 }
@@ -96,7 +100,8 @@
   border-block-start: 1px solid var(--mat-sys-outline-variant);
 }
 
-button:focus-visible {
+button:focus-visible,
+.reactions:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }

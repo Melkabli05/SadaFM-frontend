@@ -1,12 +1,10 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import {
-  afterNextRender,
   afterRenderEffect,
   Component,
   DestroyRef,
   ElementRef,
   inject,
-  Injector,
   signal,
   viewChild,
   type Signal,
@@ -57,11 +55,9 @@ export class AnchoredMessageActions {
   private readonly reactions = viewChild<ElementRef<HTMLElement>>('reactions');
   private readonly actions = viewChild.required<ElementRef<HTMLElement>>('actions');
   private readonly destroy = inject(DestroyRef);
-  private readonly injector = inject(Injector);
   private readonly originalScroll = this.data.history.scrollTop;
   protected readonly model = this.data.model;
   protected readonly layout = signal<Layout | null>(null);
-  protected readonly expanded = signal(false);
   protected readonly labels = MESSAGE_ACTIONS;
 
   constructor() {
@@ -90,7 +86,6 @@ export class AnchoredMessageActions {
     win.visualViewport?.addEventListener('resize', onResize);
     win.visualViewport?.addEventListener('scroll', onResize);
     afterRenderEffect(() => {
-      this.expanded();
       if (!this.model() || !anchor.isConnected) this.ref.close();
       else schedule(true);
     });
@@ -104,17 +99,6 @@ export class AnchoredMessageActions {
       history.style.removeProperty('--dm-actions-clearance');
       if (history.isConnected) history.scrollTop = this.originalScroll;
     });
-  }
-
-  protected showMore(): void {
-    this.expanded.set(true);
-    afterNextRender(
-      () =>
-        this.reactions()
-          ?.nativeElement.querySelectorAll<HTMLElement>('button')[5]
-          ?.focus({ preventScroll: true }),
-      { injector: this.injector },
-    );
   }
 
   protected choose(choice: MessageActionChoice): void {

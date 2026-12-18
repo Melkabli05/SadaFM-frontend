@@ -15,10 +15,11 @@
       [class.positioned]="!!layout()"
       role="group"
       aria-label="Reactions"
+      tabindex="0"
       [style.left.px]="layout()?.reactions?.x"
       [style.top.px]="layout()?.reactions?.y"
     >
-      @for (reaction of menu.reactions.slice(0, expanded() ? undefined : 5); track reaction.emoji) {
+      @for (reaction of menu.reactions; track reaction.emoji) {
         <button
           matIconButton
           type="button"
@@ -28,17 +29,6 @@
           (click)="choose({ kind: 'reaction', emoji: reaction.emoji })"
         >
           <span aria-hidden="true">{{ reaction.emoji }}</span>
-        </button>
-      }
-      @if (!expanded() && menu.reactions.length > 5) {
-        <button
-          matIconButton
-          type="button"
-          class="emoji"
-          aria-label="More reactions"
-          (click)="showMore()"
-        >
-          <mat-icon aria-hidden="true">add_reaction</mat-icon>
         </button>
       }
     </div>
@@ -71,8 +61,5 @@
         {{ action === 'delete' && menu.deleteForMeOnly ? 'Delete for me' : detail.label }}
       </button>
     }
-    <button matButton type="button" (click)="close()">
-      <mat-icon aria-hidden="true">close</mat-icon>Close
-    </button>
   }
 </div>

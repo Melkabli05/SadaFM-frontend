@@ -253,16 +253,21 @@ describe('existing Chats components on the F-09 route', () => {
     expect(host.querySelector('.reply-banner--learning')).toBeNull();
   });
 
-  it('offers quick reactions and opens the remaining emojis in the same strip', async () => {
+  it('keeps all quick reactions in one scrollable tray without a Close action', async () => {
     const { fixture, dm, host } = setup();
     await fixture.whenStable();
     host.querySelector<HTMLButtonElement>('[aria-label="Message actions"]')!.click();
     await fixture.whenStable();
     const grid = document.querySelector('[role=group][aria-label=Reactions]')!;
-    expect(grid.querySelectorAll('button')).toHaveLength(6);
-    grid.querySelector<HTMLButtonElement>('[aria-label="More reactions"]')!.click();
-    await fixture.whenStable();
     expect(grid.querySelectorAll('button')).toHaveLength(9);
+    expect(grid.getAttribute('tabindex')).toBe('0');
+    expect(grid.querySelector('[aria-label="More reactions"]')).toBeNull();
+    const options = document.querySelector('[aria-label="Message options"]')!;
+    expect(
+      [...options.querySelectorAll('button')].some((button) =>
+        button.textContent.trim().endsWith('Close'),
+      ),
+    ).toBe(false);
     grid.querySelector<HTMLButtonElement>('[aria-label=Fire]')!.click();
     await fixture.whenStable();
     await vi.waitFor(() =>

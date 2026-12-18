@@ -606,6 +606,10 @@ export class ChatsPage {
         height: '100dvh',
         maxWidth: 'none',
         maxHeight: 'none',
+        direction:
+          history.ownerDocument.defaultView?.getComputedStyle(anchor).direction === 'rtl'
+            ? 'rtl'
+            : 'ltr',
         ariaLabel: 'Message actions',
         ariaModal: true,
         autoFocus: 'first-tabbable',
