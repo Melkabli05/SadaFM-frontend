@@ -1207,6 +1207,16 @@ export class ChatsStore {
 
   open(id: string | null, threadSnapshot = false): void {
     if (!this.account() || id === this.active()) return;
+    if (id === null) {
+      const row = this.activeConversation();
+      const newest = this.history().at(-1);
+      // History may be ahead when the server's inbox projection was missed.
+      // Request the authoritative preview and read count, not a client reconstruction.
+      if (row?.status === 'ACTIVE' && newest && !newest.deletedAt && !newest.locallyDeleted &&
+          compareInstant(newest.createdAt, row.lastActivityAt) > 0) {
+        this.scheduleLiveInboxSync();
+      }
+    }
     this.historyEpoch++;
     this.historyRead.set(null);
     this.serverSequence = null;

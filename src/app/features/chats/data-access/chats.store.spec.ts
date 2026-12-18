@@ -1088,6 +1088,29 @@ describe('ChatsStore', () => {
     http.expectNone(requests);
   });
 
+  it('refreshes the inbox once on return when the thread is newer than its preview', async () => {
+    await connected([{ ...row, lastMessagePreview: 'Earlier' }]);
+    const latest = { ...message(3, 'latest', 'peer'), text: 'New message',
+      createdAt: '2026-12-15T20:03:00Z' };
+    expect(store.applyLiveUpdates('me', 'room', { messages: [latest], hasMore: false })).toBe(true);
+    store.open(null);
+    await new Promise<void>((resolve) => setTimeout(resolve, 270));
+    await settleResources();
+    inbox([{ ...row, lastMessagePreview: 'New message', lastActivityAt: latest.createdAt, unreadCount: 0 }]);
+    await settleResources();
+    expect(store.inbox()[0]).toMatchObject({ lastMessagePreview: 'New message', unreadCount: 0 });
+    http.expectNone(url);
+    http.expectNone(requests);
+  });
+
+  it('does not refresh the inbox on return when its projection is already current', async () => {
+    await connected();
+    store.open(null);
+    await new Promise<void>((resolve) => setTimeout(resolve, 270));
+    await settleResources();
+    http.expectNone(conversation);
+  });
+
   it('applies a complete watched append without an HTTP history read, deduplicating overlap', async () => {
     await connected();
     const peer = message(3, 'live-peer', 'peer');
