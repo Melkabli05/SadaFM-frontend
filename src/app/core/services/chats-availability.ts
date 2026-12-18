@@ -8,8 +8,8 @@ export class ChatsAvailability {
   private readonly identity = inject(IdentityStore);
   readonly configured =
     isPlatformBrowser(inject(PLATFORM_ID)) && environment.messagingEnabled === true;
-  readonly accountId = computed(() =>
-    this.configured && this.identity.isAuthenticated() ? this.identity.userId() ?? null : null,
-  );
+  // The protected route is navigable before the application user ID has loaded.
+  readonly canNavigate = computed(() => this.configured && this.identity.isAuthenticated());
+  readonly accountId = computed(() => (this.canNavigate() ? this.identity.userId() : null));
   readonly available = computed(() => this.accountId() !== null);
 }

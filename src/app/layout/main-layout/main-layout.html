@@ -22,7 +22,7 @@
 
   <app-sidebar
     [collapsed]="app.sidebarCollapsed()"
-    [chatsAvailable]="chats.available()"
+    [chatsAvailable]="chats.canNavigate()"
     [chatsBadgeCount]="attention.badgeCount()"
     [chatsLabel]="attention.badgeLabel()"
     [unreadNotificationsCount]="notificationsStore.unreadCount()"
@@ -129,7 +129,7 @@
     [avatarUrl]="profileAvatarUrl"
     [inRoom]="inRoom"
     [showRoomAction]="!mobileChatInbox"
-    [chatsAvailable]="chats.available()"
+    [chatsAvailable]="chats.canNavigate()"
     [chatsBadgeCount]="attention.badgeCount()"
     [chatsLabel]="attention.badgeLabel()"
     [unreadNotificationsCount]="notificationsStore.unreadCount()"

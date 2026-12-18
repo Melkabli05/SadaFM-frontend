@@ -136,8 +136,9 @@ describe('MainLayout', () => {
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
     let receiveNotice: (event: DmStreamEvent) => void = () => undefined;
     const accountId = signal<string | null>('u-1');
+    const canNavigate = signal(true);
     TestBed.overrideProvider(ChatsAvailability, {
-      useValue: { available: computed(() => !!accountId()), accountId },
+      useValue: { available: computed(() => !!accountId()), accountId, canNavigate },
     });
     TestBed.overrideProvider(NotificationStreamService, {
       useValue: {
@@ -209,7 +210,11 @@ describe('MainLayout', () => {
     fixture.detectChanges();
     expect(banner.querySelector('.open')).toBeNull();
 
+    await router.navigateByUrl('/rooms');
     accountId.set(null);
+    fixture.detectChanges();
+    expect(host.querySelectorAll('a[href="/chats"]')).toHaveLength(2);
+    canNavigate.set(false);
     fixture.detectChanges();
     expect(host.querySelector('a[href="/chats"]')).toBeNull();
     vi.restoreAllMocks();
