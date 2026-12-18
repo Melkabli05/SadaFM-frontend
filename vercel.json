@@ -10,6 +10,32 @@
   "trailingSlash": false,
   "redirects": [
     {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.sadafm.com"
+        }
+      ],
+      "destination": "https://sadafm.com/",
+      "permanent": true
+    },
+    {
+      "source": "/icons/icon-192.png",
+      "destination": "/icons/icon-192x192.png",
+      "permanent": true
+    },
+    {
+      "source": "/icons/icon-512.png",
+      "destination": "/icons/icon-512x512.png",
+      "permanent": true
+    },
+    {
+      "source": "/brand/sadafm-mark.svg",
+      "destination": "/brand/SadaFM-mark.svg",
+      "permanent": true
+    },
+    {
       "source": "/:path*",
       "has": [
         {

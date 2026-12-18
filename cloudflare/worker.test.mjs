@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import worker from './worker.mjs';
 
@@ -135,4 +136,83 @@ test('forwards only the exact chat upgrade, preserving the 101 response and prot
   assert.equal((await worker.fetch(new Request(APP + '/api/ws/chat'), {})).status, 400);
   assert.equal((await worker.fetch(new Request(APP + '/api/ws/chat?token=not-allowed', request), {})).status, 400);
   assert.equal(fetch.mock.callCount(), 1);
+});
+
+test('redirects www root and deep links to the apex, preserving path and query', async () => {
+  for (const [from, to] of [
+    ['https://www.sadafm.com/', 'https://sadafm.com/'],
+    ['https://www.sadafm.com/?ref=share', 'https://sadafm.com/?ref=share'],
+    ['https://www.sadafm.com/rooms?lang=en', 'https://sadafm.com/rooms?lang=en'],
+    ['http://www.sadafm.com/room/example', 'https://sadafm.com/room/example'],
+  ]) {
+    const response = await worker.fetch(new Request(from), {
+      ASSETS: { fetch() { throw new Error('www must redirect before assets'); } },
+    });
+    assert.equal(response.status, 308);
+    assert.equal(response.headers.get('Location'), to);
+  }
+});
+
+test('does not redirect the apex, preview or legacy Vercel origin', async () => {
+  for (const origin of ['https://sadafm.com', APP, 'https://jtalk-mocha.vercel.app']) {
+    const request = new Request(origin + '/');
+    const asset = new Response('asset');
+    const env = { ASSETS: { fetch(value) { assert.equal(value, request); return asset; } } };
+    assert.equal(await worker.fetch(request, env), asset);
+  }
+});
+
+test('serves short/lowercase brand asset aliases from the canonical files', async () => {
+  const seen = [];
+  const env = {
+    ASSETS: {
+      fetch(request) {
+        seen.push(new URL(request.url).pathname);
+        return new Response('image', { headers: { 'Content-Type': 'image/png' } });
+      },
+    },
+  };
+  for (const [alias, canonical] of [
+    ['/icons/icon-192.png', '/icons/icon-192x192.png'],
+    ['/icons/icon-512.png', '/icons/icon-512x512.png'],
+    ['/brand/sadafm-mark.svg', '/brand/SadaFM-mark.svg'],
+  ]) {
+    const response = await worker.fetch(new Request('https://sadafm.com' + alias), env);
+    assert.equal(response.status, 200);
+    assert.equal(seen.at(-1), canonical);
+  }
+});
+
+test('manifest, service worker and index icon references exist in public assets', () => {
+  const root = new URL('../', import.meta.url);
+  const manifest = JSON.parse(readFileSync(new URL('public/manifest.webmanifest', root), 'utf8'));
+  const referenced = new Set();
+  for (const icon of manifest.icons) referenced.add(icon.src);
+  for (const shortcut of manifest.shortcuts ?? []) {
+    for (const icon of shortcut.icons ?? []) referenced.add(icon.src);
+  }
+  const sw = readFileSync(new URL('public/sw.js', root), 'utf8');
+  for (const match of sw.matchAll(/'(\/(?:brand|icons)\/[^']+)'/g)) referenced.add(match[1]);
+  const index = readFileSync(new URL('src/index.html', root), 'utf8');
+  for (const match of index.matchAll(/(?:href|src)="(\/(?:brand|icons)\/[^"]+)"/g)) {
+    referenced.add(match[1]);
+  }
+  assert.ok(referenced.size >= 6);
+  for (const path of referenced) {
+    const file = new URL('public' + path, root);
+    assert.ok(existsSync(file), `missing referenced asset ${path}`);
+    const bytes = readFileSync(file);
+    if (path.endsWith('.png')) {
+      assert.deepEqual([...bytes.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10], path);
+    }
+    if (path.endsWith('.svg')) assert.match(bytes.toString('utf8'), /<svg[\s>]/, path);
+  }
+});
+
+test('wrangler runs the Worker first for the root and asset aliases', () => {
+  const root = new URL('../', import.meta.url);
+  const wrangler = JSON.parse(readFileSync(new URL('wrangler.jsonc', root), 'utf8'));
+  for (const route of ['/', '/api', '/api/*', '/icons/icon-192.png', '/icons/icon-512.png', '/brand/sadafm-mark.svg']) {
+    assert.ok(wrangler.assets.run_worker_first.includes(route), `missing run_worker_first ${route}`);
+  }
 });

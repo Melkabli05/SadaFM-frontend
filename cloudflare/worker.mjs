@@ -14,6 +14,16 @@ const USER_ROUTE = /^\/api\/v1\/(users|notifications|conversations|message-reque
 const INTERNAL_ROUTE = /^\/api\/v1\/notifications\/internal(?:\/|$)/i;
 const LEGACY_CRON = /^\/api\/keep-alive\/?$/i;
 const ORIGIN_CACHE_ROUTE = /^\/api\/v1\/users\/(?:[^/]+\/avatar\/|me\/preferences(?:\/|$))/;
+const WWW_HOST = 'www.sadafm.com';
+const APEX_HOST = 'sadafm.com';
+// Short/lowercase aliases for the canonical brand assets. Static asset
+// matching is case-sensitive, so these paths otherwise fall through to the
+// SPA not-found page instead of serving the existing images.
+const ASSET_ALIASES = new Map([
+  ['/icons/icon-192.png', '/icons/icon-192x192.png'],
+  ['/icons/icon-512.png', '/icons/icon-512x512.png'],
+  ['/brand/sadafm-mark.svg', '/brand/SadaFM-mark.svg'],
+]);
 
 function unavailable(status, error) {
   return Response.json({ error }, { status, headers: PRIVATE_HEADERS });
@@ -22,6 +32,20 @@ function unavailable(status, error) {
 export default {
   async fetch(request, env) {
     const incoming = new URL(request.url);
+    if (incoming.hostname === WWW_HOST) {
+      const apex = new URL(incoming);
+      apex.protocol = 'https:';
+      apex.hostname = APEX_HOST;
+      apex.port = '';
+      return Response.redirect(apex, 308);
+    }
+    const alias = ASSET_ALIASES.get(incoming.pathname);
+    if (alias && ['GET', 'HEAD'].includes(request.method)) {
+      const canonical = new URL(incoming);
+      canonical.pathname = alias;
+      canonical.search = '';
+      return env.ASSETS.fetch(new Request(canonical, request));
+    }
     if (incoming.pathname !== '/api' && !incoming.pathname.startsWith('/api/')) {
       return env.ASSETS.fetch(request);
     }
