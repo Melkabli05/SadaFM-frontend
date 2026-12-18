@@ -225,6 +225,8 @@ If implemented, use contextual Save actions, private saved items, compact vocabu
 
 ## 8. Interaction, motion and feedback
 
+Room game audio is local and secondary to voice. Use one short cue for a personal success or when it becomes your turn. Keep answer selection, misses, spectator reveals and standings silent. Lower only game effects while anyone speaks; never change room voice volume. Do not stack game cues or replay stale ones. Always keep visible and screen-reader feedback.
+
 - Prefer immediate, truthful feedback. Show pending state only for the affected action; keep the rest of the page usable.
 - Preserve prior content during refresh; distinguish loading, empty, offline, error, permission denied, stale and reconnecting states. Empty states explain the next action without blame.
 - Retry safe reads when appropriate; never blindly retry non-idempotent mutations. Preserve input and use actual server responses for success/rollback.
