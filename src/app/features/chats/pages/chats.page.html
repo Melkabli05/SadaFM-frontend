@@ -143,22 +143,35 @@
           >
             <mat-icon>more_vert</mat-icon>
           </button>
-          <mat-menu #threadMenu="matMenu">
+          <mat-menu #threadMenu="matMenu" xPosition="before" [overlapTrigger]="false">
             <button
               mat-menu-item
               (click)="
                 showResult(dm.muteConversation(conversationId, thread.muted ? null : muteUntil()))
               "
             >
+              <mat-icon aria-hidden="true">{{
+                thread.muted ? 'notifications_active' : 'notifications_off'
+              }}</mat-icon>
               {{ thread.muted ? 'Unmute' : 'Mute for 24 hours' }}
             </button>
             <button
               mat-menu-item
               (click)="showResult(dm.archiveConversation(conversationId, !thread.archived))"
             >
+              <mat-icon aria-hidden="true">{{
+                thread.archived ? 'unarchive' : 'archive'
+              }}</mat-icon>
               {{ thread.archived ? 'Unarchive' : 'Archive' }}
             </button>
-            <button mat-menu-item (click)="confirmBlock(blockDialog, thread.peerId)">Block</button>
+            <mat-divider />
+            <button
+              mat-menu-item
+              class="dm-menu-danger"
+              (click)="confirmBlock(blockDialog, thread.peerId)"
+            >
+              <mat-icon aria-hidden="true">block</mat-icon>Block
+            </button>
           </mat-menu>
         }
       </header>
@@ -330,30 +343,43 @@
                     <mat-menu #messageMenu="matMenu">
                       @if (!message.deleted) {
                         @if (canSend()) {
-                          <button mat-menu-item (click)="startReply(message)">Reply</button>
+                          <button mat-menu-item (click)="startReply(message)">
+                            <mat-icon aria-hidden="true">reply</mat-icon>Reply
+                          </button>
+                        }
+                        @if (canCorrect(message)) {
+                          <button
+                            mat-menu-item
+                            class="dm-menu-learning"
+                            (click)="correct(message, correctionDialog)"
+                          >
+                            <mat-icon aria-hidden="true">spellcheck</mat-icon>Correct
+                          </button>
                         }
                         @if (dm.canEdit(message)) {
-                          <button mat-menu-item (click)="startEdit(message)">Edit</button>
+                          <button mat-menu-item (click)="startEdit(message)">
+                            <mat-icon aria-hidden="true">edit</mat-icon>Edit
+                          </button>
                         }
                         @if (dm.canReactInActiveThread()) {
-                          <button mat-menu-item [matMenuTriggerFor]="reactionMenu">React</button>
+                          <button
+                            mat-menu-item
+                            [disabled]="dm.pendingReactionIds().has(message.id)"
+                            (click)="pickReaction(message)"
+                          >
+                            <mat-icon aria-hidden="true">add_reaction</mat-icon>React
+                          </button>
                         }
                         @if (!mine) {
-                          <button mat-menu-item (click)="report(message)">Report</button>
+                          <button mat-menu-item (click)="report(message)">
+                            <mat-icon aria-hidden="true">flag</mat-icon>Report
+                          </button>
                         }
+                        <mat-divider />
                       }
-                      <button mat-menu-item (click)="remove(message)">Delete</button>
-                    </mat-menu>
-                    <mat-menu #reactionMenu="matMenu">
-                      @for (emoji of reactions; track emoji) {
-                        <button
-                          mat-menu-item
-                          [disabled]="dm.pendingReactionIds().has(message.id)"
-                          (click)="showResult(dm.toggleReaction(message.id, emoji))"
-                        >
-                          {{ emoji }} {{ emojiLabels[emoji] }}
-                        </button>
-                      }
+                      <button mat-menu-item class="dm-menu-danger" (click)="remove(message)">
+                        <mat-icon aria-hidden="true">delete_outline</mat-icon>Delete
+                      </button>
                     </mat-menu>
                   }
                 </div>
@@ -374,6 +400,13 @@
                       </button>
                     }
                   </div>
+                }
+                @if (mine && saved && !message.deleted) {
+                  @if (thread.state === 'ACTIVE' && message.id === dm.peerLastReadId()) {
+                    <span class="delivery-status is-seen">Seen</span>
+                  } @else if (message.id === lastSentId()) {
+                    <span class="delivery-status">Sent</span>
+                  }
                 }
                 @if (message.deliveryStatus === 'FAILED') {
                   <app-button
@@ -575,4 +608,37 @@
     <button mat-button mat-dialog-close>Cancel</button>
     <button mat-button [mat-dialog-close]="true">Block</button>
   </mat-dialog-actions>
+</ng-template>
+
+<ng-template #correctionDialog let-data>
+  <h2 mat-dialog-title>Suggest a correction</h2>
+  <form (submit)="submitCorrection($event, data)">
+    <mat-dialog-content class="dm-correction-content">
+      <blockquote class="dm-correction-quote" dir="auto">{{ data.original }}</blockquote>
+      <label class="dm-correction-field">
+        <span>Corrected wording</span>
+        <textarea
+          #wording
+          dir="auto"
+          rows="3"
+          [value]="data.text()"
+          [attr.maxlength]="limits.correctionMaxLength"
+          (input)="data.text.set(wording.value)"
+        ></textarea>
+      </label>
+      @if (data.error(); as reason) {
+        <p role="alert" class="dm-correction-error">{{ reason }}</p>
+      }
+    </mat-dialog-content>
+    <mat-dialog-actions align="end">
+      <button matButton type="button" mat-dialog-close [disabled]="data.sending()">Cancel</button>
+      <button
+        matButton="filled"
+        type="submit"
+        [disabled]="data.sending() || !data.text().trim() || data.text().trim() === data.original"
+      >
+        Send correction
+      </button>
+    </mat-dialog-actions>
+  </form>
 </ng-template>

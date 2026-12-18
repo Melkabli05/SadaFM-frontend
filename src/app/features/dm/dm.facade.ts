@@ -199,12 +199,17 @@ export class DmFacade {
   sendText(body: string) {
     return this.store.sendMessage({ kind: 'TEXT', body: body.trim() });
   }
-  sendCorrection(body: string, correctedBody: string) {
-    return this.store.sendMessage({
-      kind: 'CORRECTION',
-      body: body.trim(),
-      correctedBody: correctedBody.trim(),
-    });
+  sendCorrection(body: string, correctedBody: string, replyToMessageId?: string) {
+    return this.store.sendMessage(
+      {
+        kind: 'CORRECTION',
+        body: body.trim(),
+        correctedBody: correctedBody.trim(),
+        ...(replyToMessageId ? { replyToMessageId } : {}),
+      },
+      undefined,
+      !replyToMessageId,
+    );
   }
   sendGif(mediaUrl: string) {
     return this.store.sendMessage({ kind: 'GIF', mediaUrl });

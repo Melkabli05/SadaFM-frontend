@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
@@ -57,6 +58,7 @@ function setup(thread: DmConversation | null = conversation) {
     detachedUnreadCount: signal(0),
     highlightedMessageId: signal(null),
     peerTyping: signal(false),
+    peerLastReadId: signal<string | null>(null),
     handlingRequest: signal(false),
     pendingReactionIds: signal(new Set()),
     canReactInActiveThread: signal(thread?.state === 'ACTIVE'),
@@ -83,6 +85,8 @@ function setup(thread: DmConversation | null = conversation) {
     markRead: vi.fn(),
     notifyTyping: vi.fn(),
     startVoiceRecording: vi.fn(),
+    sendCorrection: vi.fn(async () => ({ ok: true })),
+    toggleReaction: vi.fn(async () => ({ ok: true })),
     sendText: vi.fn(async () => ({ ok: true })),
     acceptRequest: vi.fn(async () => ({ ok: true })),
   };
@@ -106,6 +110,7 @@ function setup(thread: DmConversation | null = conversation) {
     imports: [ChatsPage],
     providers: [
       provideRouter([]),
+      { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
       {
         provide: ActivatedRoute,
         useValue: {
@@ -221,6 +226,76 @@ describe('existing Chats components on the F-09 route', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('offers Correct on a received text and sends a linked suggestion without changing the draft', async () => {
+    const { fixture, dm, host } = setup();
+    await fixture.whenStable();
+    const draft = host.querySelector('app-message-composer textarea') as HTMLTextAreaElement;
+    draft.value = 'My unsent reply';
+    draft.dispatchEvent(new Event('input', { bubbles: true }));
+    host.querySelector<HTMLButtonElement>('[aria-label="Message actions"]')!.click();
+    await fixture.whenStable();
+    const correct = [...document.querySelectorAll<HTMLButtonElement>('[role=menuitem]')].find(
+      (button) => button.textContent.trim().endsWith('Correct'),
+    )!;
+    correct.click();
+    await fixture.whenStable();
+    const dialog = document.querySelector('[role=dialog]')!;
+    expect(dialog.querySelector('blockquote')?.textContent?.trim()).toBe(original.body);
+    const input = dialog.querySelector('textarea')!;
+    expect(input.value).toBe(original.body);
+    expect(dialog.querySelector<HTMLButtonElement>('button[type=submit]')!.disabled).toBe(true);
+    input.value = 'A suggested correction';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await fixture.whenStable();
+    dialog.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
+    await fixture.whenStable();
+    expect(dm.sendCorrection).toHaveBeenCalledExactlyOnceWith(
+      original.body,
+      'A suggested correction',
+      original.id,
+    );
+    expect(draft.value).toBe('My unsent reply');
+  });
+
+  it('uses one emoji grid instead of a nested reaction menu', async () => {
+    const { fixture, dm, host } = setup();
+    await fixture.whenStable();
+    host.querySelector<HTMLButtonElement>('[aria-label="Message actions"]')!.click();
+    await fixture.whenStable();
+    [...document.querySelectorAll<HTMLButtonElement>('[role=menuitem]')]
+      .find((button) => button.textContent.trim().endsWith('React'))!
+      .click();
+    await fixture.whenStable();
+    const grid = document.querySelector('[role=group][aria-label=Reactions]')!;
+    expect(grid.querySelectorAll('button')).toHaveLength(9);
+    grid.querySelector<HTMLButtonElement>('[aria-label=Fire]')!.click();
+    await fixture.whenStable();
+    await vi.waitFor(() =>
+      expect(dm.toggleReaction).toHaveBeenCalledExactlyOnceWith(original.id, '🔥'),
+    );
+  });
+
+  it('shows Sent on the latest own message and Seen only on the exact receipt', async () => {
+    const { fixture, dm, host } = setup();
+    dm.messages.set([
+      { ...original, id: 'earlier', clientMsgId: 'earlier', senderId: 'me' },
+      { ...original, id: 'latest', clientMsgId: 'latest', senderId: 'me' },
+    ]);
+    await fixture.whenStable();
+    const status = (id: string) =>
+      host.querySelector(`[data-message-id="${id}"] .delivery-status`)?.textContent;
+    expect(status('earlier')).toBeUndefined();
+    expect(status('latest')).toBe('Sent');
+    dm.peerLastReadId.set('earlier');
+    await fixture.whenStable();
+    expect(status('earlier')).toBe('Seen');
+    expect(status('latest')).toBe('Sent');
+    dm.peerLastReadId.set('latest');
+    await fixture.whenStable();
+    expect(status('earlier')).toBeUndefined();
+    expect(status('latest')).toBe('Seen');
   });
 
   it('loads a direct-link summary without showing history or unlocking the composer early', async () => {

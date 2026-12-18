@@ -24,7 +24,8 @@ export interface MessageActionModel {
 
 export interface MessageActionsSheetData {
   readonly model: Signal<MessageActionModel>;
-  readonly copy: () => void;
+  readonly copy?: () => void;
+  readonly title?: string;
 }
 
 export const MESSAGE_ACTIONS = {
@@ -57,12 +58,13 @@ export class MessageActionsSheet {
     inject<MatBottomSheetRef<MessageActionsSheet, MessageActionChoice>>(MatBottomSheetRef);
   private readonly data = inject<MessageActionsSheetData>(MAT_BOTTOM_SHEET_DATA);
   protected readonly model = this.data.model;
+  protected readonly title = this.data.title ?? 'Message actions';
   protected readonly labels = MESSAGE_ACTIONS;
 
   protected chooseAction(choice: MessageActionChoice): void {
     // Clipboard permission must use the original trusted activation, not afterDismissed.
     if (choice.kind === 'copy') {
-      this.data.copy();
+      this.data.copy?.();
       this.close();
     } else {
       this.ref.dismiss(choice);

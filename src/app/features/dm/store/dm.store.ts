@@ -497,14 +497,22 @@ export class DmStore {
       clientMsgId: crypto.randomUUID(),
       ...(replyToMessageId ? { replyToMessageId } : {}),
     };
+    const quote =
+      parent?.id === payload.replyToMessageId
+        ? parent
+        : (this.messages().find((message) => message.id === payload.replyToMessageId) ?? null);
     const result = await this.mutations.run(
       'send',
       scope,
       async (cancel) => {
         if (this.timeline().detached) this.jumpToLatest();
-        this.replying.set(null);
+        if (
+          (fallbackToCurrentReply || input.kind === 'VOICE_NOTE') &&
+          this.replying()?.id === payload.replyToMessageId
+        )
+          this.replying.set(null);
         this.pending.update((rows) =>
-          mergeMessages(rows, [buildOptimisticMessage(id, me, payload, parent)]),
+          mergeMessages(rows, [buildOptimisticMessage(id, me, payload, quote)]),
         );
         const committed = await dmRequest(this.api.send(id, payload), cancel);
         if (!cancel.aborted) {

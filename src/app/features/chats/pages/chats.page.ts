@@ -17,6 +17,7 @@ import {
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { MatBottomSheet, MatBottomSheetModule } from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDivider } from '@angular/material/divider';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
@@ -64,6 +65,11 @@ import { ChatInvitationMessage } from '../ui/chat-invitation-message/chat-invita
 import { ChatRoomInvite, type ChatRoomInviteState } from '../ui/chat-room-invite/chat-room-invite';
 import { ChatVoiceNote } from '../ui/chat-voice-note/chat-voice-note';
 import { ChatsRecipientPicker } from '../ui/chats-recipient-picker/chats-recipient-picker';
+import {
+  MessageActionsSheet,
+  type MessageActionChoice,
+  type MessageActionsSheetData,
+} from '../ui/message-actions/message-actions';
 import { DeleteChatMessageDialog } from '../ui/delete-chat-message-dialog/delete-chat-message-dialog';
 import { ReportMessagePicker, type ReportMessageData } from '../ui/report-message/report-message';
 
@@ -85,6 +91,16 @@ const emojiLabels: Record<(typeof DM_REACTIONS)[number], string> = {
   '😊': 'Smile',
 };
 
+interface CorrectionDraft {
+  readonly message: DmMessage;
+  readonly original: string;
+  readonly account: string;
+  readonly text: ReturnType<typeof signal<string>>;
+  readonly error: ReturnType<typeof signal<string | null>>;
+  readonly sending: ReturnType<typeof signal<boolean>>;
+  close?: () => void;
+}
+
 @Component({
   selector: 'app-chats.page',
   imports: [
@@ -101,6 +117,7 @@ const emojiLabels: Record<(typeof DM_REACTIONS)[number], string> = {
     MatBottomSheetModule,
     MatButtonModule,
     MatDialogModule,
+    MatDivider,
     MatIconModule,
     MatMenuModule,
     MatProgressBarModule,
@@ -155,7 +172,10 @@ export class ChatsPage {
     this.id() ? null : this.query().get('recipientId'),
   );
   protected readonly tabs = tabs;
-  protected readonly reactions = DM_REACTIONS;
+  private readonly reactionChoices = DM_REACTIONS.map((emoji) => ({
+    emoji,
+    label: emojiLabels[emoji],
+  }));
   protected readonly emojiLabels = emojiLabels;
   protected readonly limits = DM_LIMITS;
   protected readonly view = computed(() => {
@@ -188,6 +208,22 @@ export class ChatsPage {
     return (
       thread?.state === 'ACTIVE' || (thread?.state === 'PENDING_REQUEST' && !thread.incomingRequest)
     );
+  });
+  protected readonly lastSentId = computed(() => {
+    if (this.dm.isDetachedWindow()) return undefined;
+    const me = this.dm.currentUserId();
+    const rows = this.dm.messages();
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const message = rows[i];
+      if (
+        message &&
+        message.senderId === me &&
+        !message.deleted &&
+        (!message.deliveryStatus || message.deliveryStatus === 'SENT')
+      )
+        return message.id;
+    }
+    return undefined;
   });
   private readonly profileIds = computed(
     () => {
@@ -466,6 +502,103 @@ export class ChatsPage {
     this.pinned = true;
     this.dm.jumpToLatest();
   }
+  protected canCorrect(message: DmMessage): boolean {
+    const body = message.body?.trim();
+    return (
+      this.dm.activeConversation()?.state === 'ACTIVE' &&
+      message.senderId !== this.dm.currentUserId() &&
+      message.kind === 'TEXT' &&
+      !message.deleted &&
+      (!message.deliveryStatus || message.deliveryStatus === 'SENT') &&
+      !!body &&
+      body.length <= DM_LIMITS.correctionMaxLength
+    );
+  }
+
+  protected correct(message: DmMessage, template: TemplateRef<unknown>): void {
+    const account = this.dm.currentUserId();
+    const original = message.body?.trim();
+    if (!account || !original || !this.canCorrect(message)) return;
+    const data: CorrectionDraft = {
+      message,
+      original,
+      account,
+      text: signal(original),
+      error: signal(null),
+      sending: signal(false),
+    };
+    const ref = this.dialogs.open(template, {
+      data,
+      autoFocus: 'textarea',
+      width: 'min(26rem, calc(100vw - 2rem))',
+    });
+    data.close = () => ref.close();
+  }
+
+  protected async submitCorrection(event: Event, data: CorrectionDraft): Promise<void> {
+    event.preventDefault();
+    const text = data.text().trim();
+    if (
+      !text ||
+      text === data.original ||
+      text.length > DM_LIMITS.correctionMaxLength ||
+      data.sending()
+    )
+      return;
+    const current = this.dm.messages().find((message) => message.id === data.message.id);
+    if (
+      !current ||
+      !this.canCorrect(current) ||
+      current.body?.trim() !== data.original ||
+      data.account !== this.dm.currentUserId() ||
+      data.message.conversationId !== this.id()
+    ) {
+      data.error.set('The original message changed or is no longer available.');
+      return;
+    }
+    data.error.set(null);
+    data.sending.set(true);
+    try {
+      const result = await this.dm.sendCorrection(data.original, text, data.message.id);
+      if (result.ok || result.retryClientMsgId) data.close?.();
+      else data.error.set(result.reason);
+    } catch {
+      data.error.set('Couldn’t send the correction. Try again.');
+    } finally {
+      data.sending.set(false);
+    }
+  }
+
+  protected async pickReaction(message: DmMessage): Promise<void> {
+    if (!this.dm.canReactInActiveThread() || this.dm.pendingReactionIds().has(message.id)) return;
+    const account = this.dm.currentUserId();
+    const sheet = this.sheets.open<
+      MessageActionsSheet,
+      MessageActionsSheetData,
+      MessageActionChoice
+    >(MessageActionsSheet, {
+      ariaLabel: 'React to message',
+      data: {
+        model: signal({
+          reactions: this.reactionChoices,
+          selectedReaction:
+            message.reactions.find((reaction) => reaction.userId === account)?.emoji ?? null,
+          actions: [],
+        }),
+        title: 'React to message',
+      },
+    });
+    const choice = await firstValueFrom(sheet.afterDismissed(), { defaultValue: undefined });
+    if (
+      choice?.kind === 'reaction' &&
+      account === this.dm.currentUserId() &&
+      message.conversationId === this.id() &&
+      this.dm.canReactInActiveThread()
+    ) {
+      await this.showResult(this.dm.toggleReaction(message.id, choice.emoji));
+    }
+  }
+
   protected startReply(message: DmMessage): void {
     this.dm.startReply(message);
     this.composer()?.focus();

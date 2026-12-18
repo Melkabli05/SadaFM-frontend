@@ -286,6 +286,33 @@ describe('F-09 DM store', () => {
     expect(store.messages().map((row) => row.id)).toEqual(['restored']);
   });
 
+  it('uses the explicit correction target for the optimistic quote without losing a different reply', async () => {
+    const target = message('correction-target');
+    const reply = message('unrelated-reply');
+    await setup([target, reply]);
+    store.startReply(reply);
+    const result = store.sendMessage(
+      {
+        kind: 'CORRECTION',
+        body: target.body!,
+        correctedBody: 'Better wording',
+        replyToMessageId: target.id,
+      },
+      undefined,
+      false,
+    );
+    const req = request(history);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toMatchObject({ kind: 'CORRECTION', replyToMessageId: target.id });
+    expect(store.messages().find((row) => row.deliveryStatus === 'SENDING')?.reply?.messageId).toBe(
+      target.id,
+    );
+    expect(store.replyingTo()?.id).toBe(reply.id);
+    req.flush({ ...message('sent', me), ...req.request.body });
+    expect((await result).ok).toBe(true);
+    expect(store.replyingTo()?.id).toBe(reply.id);
+  });
+
   it('cancels private history and clears optimistic rows on a direct account switch', async () => {
     await setup();
     const page = store.loadOlderMessages();
