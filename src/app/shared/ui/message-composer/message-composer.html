@@ -31,7 +31,13 @@
       <img [src]="still" alt="" referrerpolicy="no-referrer" />
     }
     <span class="reply-banner-copy" role="status">GIF ready to send</span>
-    <button #removeGif matIconButton type="button" aria-label="Remove GIF" (click)="clearSelectedGif()">
+    <button
+      #removeGif
+      matIconButton
+      type="button"
+      aria-label="Remove GIF"
+      (click)="clearSelectedGif()"
+    >
       <mat-icon aria-hidden="true">close</mat-icon>
     </button>
     <button
@@ -70,6 +76,7 @@
     (submit)="onSubmit($event)"
   >
     <div class="composer-field">
+      <ng-content select="[composerTools]" />
       <textarea
         #composerInput
         dir="auto"
@@ -117,9 +124,7 @@
       [class.is-record]="canStartVoice()"
       type="button"
       [disabled]="!canStartVoice() && !canSubmit()"
-      [attr.aria-label]="
-        canStartVoice() ? 'Record voice note' : sendAriaLabel()
-      "
+      [attr.aria-label]="canStartVoice() ? 'Record voice note' : sendAriaLabel()"
       [attr.aria-busy]="sending()"
       (pointerdown)="keepTextFocus($event)"
       (click)="onPrimaryAction($event)"

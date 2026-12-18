@@ -82,6 +82,7 @@ function setup(thread: DmConversation | null = conversation) {
     jumpToLatest: vi.fn(),
     markRead: vi.fn(),
     notifyTyping: vi.fn(),
+    startVoiceRecording: vi.fn(),
     sendText: vi.fn(async () => ({ ok: true })),
     acceptRequest: vi.fn(async () => ({ ok: true })),
   };
@@ -153,6 +154,73 @@ describe('existing Chats components on the F-09 route', () => {
     await fixture.whenStable();
     expect(dm.sendText).toHaveBeenCalledOnce();
     expect(dm.sendText).toHaveBeenCalledWith('A real composer message');
+  });
+
+  it('keeps each action beside its bubble and groups same-minute messages', async () => {
+    const { fixture, dm, host } = setup();
+    dm.messages.set([
+      { ...original, id: 'one', clientMsgId: 'a', senderId: 'me' },
+      {
+        ...original,
+        id: 'two',
+        clientMsgId: 'b',
+        senderId: 'me',
+        createdAt: '2026-01-01T00:00:30Z',
+      },
+      {
+        ...original,
+        id: 'three',
+        clientMsgId: 'c',
+        senderId: 'me',
+        createdAt: '2026-01-01T00:01:00Z',
+      },
+    ]);
+    await fixture.whenStable();
+    const rows = [...host.querySelectorAll('.message')];
+    expect(rows[0]?.classList.contains('connects-after')).toBe(true);
+    expect(rows[1]?.classList.contains('connects-before')).toBe(true);
+    expect(rows[2]?.classList.contains('connects-before')).toBe(false);
+    expect(rows[0]?.querySelector('time.sr-only')).not.toBeNull();
+    expect(rows[1]?.querySelector('time:not(.sr-only)')).not.toBeNull();
+    expect(
+      rows.every(
+        (row) => !!row.querySelector('.message-main button[aria-label="Message actions"]'),
+      ),
+    ).toBe(true);
+  });
+
+  it('keeps correction in message tools and delegates recording to the DM facade', async () => {
+    const { fixture, dm, host } = setup();
+    dm.voiceNoteLocked.set(false);
+    vi.stubGlobal(
+      'MediaRecorder',
+      class {
+        static isTypeSupported() {
+          return true;
+        }
+      },
+    );
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: vi.fn() } });
+    try {
+      await fixture.whenStable();
+      host.querySelector<HTMLButtonElement>('button[aria-label="Record voice note"]')!.click();
+      expect(dm.startVoiceRecording).toHaveBeenCalledOnce();
+      expect(host.querySelector('app-voice-recorder')).toBeNull();
+
+      host.querySelector<HTMLButtonElement>('button[aria-label="Message tools"]')!.click();
+      await fixture.whenStable();
+      const correction = [...document.querySelectorAll<HTMLButtonElement>('[role=menuitem]')].find(
+        (button) => button.textContent.includes('Correction'),
+      );
+      correction!.click();
+      await fixture.whenStable();
+      expect(host.querySelector('.correction-draft input')).not.toBeNull();
+      host.querySelector<HTMLButtonElement>('button[aria-label="Use plain text"]')!.click();
+      await fixture.whenStable();
+      expect(host.querySelector('.correction-draft')).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('loads a direct-link summary without showing history or unlocking the composer early', async () => {

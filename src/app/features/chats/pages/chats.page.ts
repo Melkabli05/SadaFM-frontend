@@ -117,9 +117,6 @@ const emojiLabels: Record<(typeof DM_REACTIONS)[number], string> = {
     .dm-highlighted .bubble {
       outline: 2px solid var(--mat-sys-primary);
     }
-    .message .bubble-action {
-      opacity: 1;
-    }
     .history-context {
       text-align: center;
     }
@@ -473,6 +470,28 @@ export class ChatsPage {
     this.dm.startReply(message);
     this.composer()?.focus();
   }
+  protected connectsMessages(first: DmMessage | undefined, second: DmMessage | undefined): boolean {
+    return (
+      !!first &&
+      !!second &&
+      first.kind === 'TEXT' &&
+      second.kind === 'TEXT' &&
+      first.senderId === second.senderId &&
+      !first.deleted &&
+      !second.deleted &&
+      !first.editedAt &&
+      !second.editedAt &&
+      (!first.deliveryStatus || first.deliveryStatus === 'SENT') &&
+      (!second.deliveryStatus || second.deliveryStatus === 'SENT') &&
+      first.createdAt.slice(0, 16) === second.createdAt.slice(0, 16)
+    );
+  }
+
+  protected leaveCorrection(): void {
+    this.correctionMode.set(false);
+    this.composer()?.focus();
+  }
+
   protected startEdit(message: DmMessage): void {
     this.dm.startEdit(message);
     this.composer()?.focus();

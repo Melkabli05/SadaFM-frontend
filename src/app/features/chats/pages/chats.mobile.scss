@@ -7,20 +7,10 @@
     margin-block-start: calc(var(--sp-xxs) / -2);
   }
 
-  // Put the visible pill next to the bubble without compressing its tap target.
   .message-reactions .reaction-chip {
     align-items: start;
   }
 
-  .gif-footer:has(.message-reactions) {
-    align-items: start;
-  }
-
-  .gif-footer:has(.message-reactions) .bubble-timestamp {
-    margin-block-start: var(--sp-xxs);
-  }
-
-  // Recover excess group spacing only after the full reaction row.
   .message:has(.message-reactions) + .message:not(.connects-before, .tombstone-row) {
     margin-block-start: calc(var(--sp-xxs) - var(--message-group-gap));
   }
@@ -39,13 +29,6 @@
     white-space: normal;
     overflow-wrap: anywhere;
   }
-  .thread-profile {
-    gap: var(--sp-xs);
-  }
-  .thread-profile-copy {
-    // Let long names wrap between words before breaking a word at the mobile edge.
-    overflow-wrap: break-word;
-  }
 }
 @media (width <= 359px) {
   .thread-header {
@@ -60,24 +43,14 @@
   .composer {
     padding-inline: var(--sp-s);
   }
-  .starter-panel,
-  .thread-room-player {
-    margin-inline: var(--sp-s);
-  }
 }
 @container chat-workspace (width < 800px) and (height < 420px) {
-  // A virtual keyboard can shrink the usable panel without resizing the layout viewport.
   .composer {
     --tonal-composer-padding-block: var(--sp-xs);
     padding-block: var(--sp-xxs);
   }
   .inbox-header {
     margin-block-end: var(--sp-xxs);
-  }
-  .thread-profile-copy :is(bdi, .thread-language) {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 }
 @container chat-workspace (520px <= width < 800px) and (height < 420px) {
@@ -90,35 +63,4 @@
   .row {
     transition: none;
   }
-}
-
-.thread-skeletons > app-skeleton-loader {
-  inline-size: 43%;
-  max-inline-size: 13rem;
-}
-.thread-skeletons > :nth-child(2) {
-  align-self: end;
-  inline-size: 54%;
-}
-.thread-skeletons > :last-child {
-  inline-size: 32%;
-}
-.composer-placeholder {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--sp-s);
-}
-.composer-placeholder > :first-child {
-  flex: 1;
-  min-inline-size: 0;
-}
-.gif-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--sp-xs);
-}
-.gif-footer .bubble-timestamp {
-  margin-block-start: 0;
-  margin-inline-start: auto;
 }

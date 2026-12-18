@@ -111,7 +111,7 @@
           routerLink="/chats"
           [queryParams]="{ view: view() }"
           aria-label="Back to chats"
-          ><mat-icon>arrow_back</mat-icon></a
+          ><mat-icon class="back-icon">arrow_back</mat-icon></a
         >
         <app-user-avatar
           class="thread-avatar"
@@ -119,7 +119,7 @@
           [src]="profile?.avatarUrl"
           [name]="profile?.displayName ?? 'Conversation'"
         />
-        <h2>
+        <h2 class="thread-title">
           {{
             profile?.displayName ?? (thread?.incomingRequest ? 'Message request' : 'Conversation')
           }}
@@ -211,93 +211,151 @@
               >Load earlier messages</app-button
             >
           }
-          @for (message of dm.messages(); track message.senderId + ':' + message.clientMsgId) {
-            @let mine = message.senderId === dm.currentUserId();
-            @let saved = !message.deliveryStatus || message.deliveryStatus === 'SENT';
-            <article
-              class="message"
-              [class.mine]="mine"
-              [attr.data-message-id]="message.id"
-              [class.dm-highlighted]="message.id === dm.highlightedMessageId()"
-            >
-              <div class="message-content">
-                <div
-                  class="bubble"
-                  [class.gif-bubble]="message.kind === 'GIF' && !message.deleted"
-                  [class.invitation-bubble]="message.kind === 'ROOM_INVITE' && !message.deleted"
-                >
-                  @if (message.deleted) {
-                    <span class="message-text">Message deleted</span>
-                  } @else {
-                    @if (message.reply; as quote) {
-                      @if (quote.deleted) {
-                        <span class="quote-preview">Original message unavailable</span>
+          <div class="messages">
+            @let messages = dm.messages();
+            @for (
+              message of messages;
+              track message.senderId + ':' + message.clientMsgId;
+              let i = $index
+            ) {
+              @let mine = message.senderId === dm.currentUserId();
+              @let saved = !message.deliveryStatus || message.deliveryStatus === 'SENT';
+              @let connectsBefore = connectsMessages(messages[i - 1], message);
+              @let connectsAfter = connectsMessages(message, messages[i + 1]);
+              <article
+                class="message"
+                [class.connects-before]="connectsBefore"
+                [class.connects-after]="connectsAfter"
+                [class.voice-message]="message.kind === 'VOICE_NOTE' && !message.deleted"
+                [class.mine]="mine"
+                [attr.data-message-id]="message.id"
+                [class.dm-highlighted]="message.id === dm.highlightedMessageId()"
+              >
+                <div class="message-main">
+                  <div class="message-content">
+                    <div
+                      class="bubble"
+                      [class.gif-bubble]="message.kind === 'GIF' && !message.deleted"
+                      [class.invitation-bubble]="message.kind === 'ROOM_INVITE' && !message.deleted"
+                    >
+                      @if (message.deleted) {
+                        <span class="message-text">Message deleted</span>
                       } @else {
+                        @if (message.reply; as quote) {
+                          @if (quote.deleted) {
+                            <span class="quote-preview">Original message unavailable</span>
+                          } @else {
+                            <button
+                              type="button"
+                              class="quote-preview"
+                              (click)="jump(quote.messageId)"
+                            >
+                              <bdi>{{ quote.snippet || 'Original message' }}</bdi>
+                            </button>
+                          }
+                        }
+                        @switch (message.kind) {
+                          @case ('CORRECTION') {
+                            <div class="correction-label">
+                              <mat-icon>edit_note</mat-icon> Correction
+                            </div>
+                            <p class="correction-wording" dir="auto">{{ message.body }}</p>
+                            <p class="correction-explanation" dir="auto">
+                              {{ message.correctedBody }}
+                            </p>
+                          }
+                          @case ('GIF') {
+                            @if (message.mediaUrl && dm.isAllowedKlipyUrl(message.mediaUrl)) {
+                              <app-chat-gif-media
+                                [gif]="{ providerId: message.id, url: message.mediaUrl }"
+                              />
+                            } @else {
+                              <span>GIF unavailable</span>
+                            }
+                          }
+                          @case ('VOICE_NOTE') {
+                            @if (saved && message.hasVoiceNote) {
+                              <app-chat-voice-note
+                                [conversationId]="conversationId"
+                                [messageId]="message.id"
+                                [durationMs]="message.voiceDurationMs ?? 0"
+                                [waveform]="voices().get(message.id) ?? []"
+                                [loadRecording]="dm.loadVoiceRecording"
+                              />
+                            } @else {
+                              <span>Voice note</span>
+                            }
+                          }
+                          @case ('ROOM_INVITE') {
+                            @if (message.invitation; as invitation) {
+                              <app-chat-invitation-message
+                                [title]="invitation.title"
+                                [language]="invitation.targetLanguage"
+                                [status]="roomStatus(invitation.roomId)"
+                                [returning]="app.activeRoomId() === invitation.roomId"
+                                [switching]="
+                                  !!app.activeRoomId() && app.activeRoomId() !== invitation.roomId
+                                "
+                                [opening]="joiningRoom() === invitation.roomId"
+                                (action)="joinRoom(invitation.roomId)"
+                              />
+                            }
+                          }
+                          @default {
+                            <p class="message-text" dir="auto">{{ message.body }}</p>
+                          }
+                        }
+                      }
+                      <time
+                        class="bubble-timestamp"
+                        [class.sr-only]="connectsAfter"
+                        [attr.datetime]="message.createdAt"
+                      >
+                        @if (message.editedAt && !message.deleted) {
+                          Edited ·
+                        }
+                        {{ message.createdAt | date: 'shortTime' }}
+                      </time>
+                    </div>
+                  </div>
+                  @if (saved) {
+                    <button
+                      mat-icon-button
+                      class="message-menu-trigger"
+                      [matMenuTriggerFor]="messageMenu"
+                      aria-label="Message actions"
+                    >
+                      <mat-icon>more_horiz</mat-icon>
+                    </button>
+                    <mat-menu #messageMenu="matMenu">
+                      @if (!message.deleted) {
+                        @if (canSend()) {
+                          <button mat-menu-item (click)="startReply(message)">Reply</button>
+                        }
+                        @if (dm.canEdit(message)) {
+                          <button mat-menu-item (click)="startEdit(message)">Edit</button>
+                        }
+                        @if (dm.canReactInActiveThread()) {
+                          <button mat-menu-item [matMenuTriggerFor]="reactionMenu">React</button>
+                        }
+                        @if (!mine) {
+                          <button mat-menu-item (click)="report(message)">Report</button>
+                        }
+                      }
+                      <button mat-menu-item (click)="remove(message)">Delete</button>
+                    </mat-menu>
+                    <mat-menu #reactionMenu="matMenu">
+                      @for (emoji of reactions; track emoji) {
                         <button
-                          type="button"
-                          class="quote-preview"
-                          (click)="jump(quote.messageId)"
+                          mat-menu-item
+                          [disabled]="dm.pendingReactionIds().has(message.id)"
+                          (click)="showResult(dm.toggleReaction(message.id, emoji))"
                         >
-                          <bdi>{{ quote.snippet || 'Original message' }}</bdi>
+                          {{ emoji }} {{ emojiLabels[emoji] }}
                         </button>
                       }
-                    }
-                    @switch (message.kind) {
-                      @case ('CORRECTION') {
-                        <div class="correction-label">
-                          <mat-icon>edit_note</mat-icon> Correction
-                        </div>
-                        <p class="correction-wording" dir="auto">{{ message.body }}</p>
-                        <p class="correction-explanation" dir="auto">{{ message.correctedBody }}</p>
-                      }
-                      @case ('GIF') {
-                        @if (message.mediaUrl && dm.isAllowedKlipyUrl(message.mediaUrl)) {
-                          <app-chat-gif-media
-                            [gif]="{ providerId: message.id, url: message.mediaUrl }"
-                          />
-                        } @else {
-                          <span>GIF unavailable</span>
-                        }
-                      }
-                      @case ('VOICE_NOTE') {
-                        @if (saved && message.hasVoiceNote) {
-                          <app-chat-voice-note
-                            [conversationId]="conversationId"
-                            [messageId]="message.id"
-                            [durationMs]="message.voiceDurationMs ?? 0"
-                            [waveform]="voices().get(message.id) ?? []"
-                            [loadRecording]="dm.loadVoiceRecording"
-                          />
-                        } @else {
-                          <span>Voice note</span>
-                        }
-                      }
-                      @case ('ROOM_INVITE') {
-                        @if (message.invitation; as invitation) {
-                          <app-chat-invitation-message
-                            [title]="invitation.title"
-                            [language]="invitation.targetLanguage"
-                            [status]="roomStatus(invitation.roomId)"
-                            [returning]="app.activeRoomId() === invitation.roomId"
-                            [switching]="
-                              !!app.activeRoomId() && app.activeRoomId() !== invitation.roomId
-                            "
-                            [opening]="joiningRoom() === invitation.roomId"
-                            (action)="joinRoom(invitation.roomId)"
-                          />
-                        }
-                      }
-                      @default {
-                        <p class="message-text" dir="auto">{{ message.body }}</p>
-                      }
-                    }
+                    </mat-menu>
                   }
-                  <time class="bubble-timestamp" [attr.datetime]="message.createdAt">
-                    @if (message.editedAt && !message.deleted) {
-                      Edited ·
-                    }
-                    {{ message.createdAt | date: 'shortTime' }}
-                  </time>
                 </div>
                 @if (!message.deleted && message.reactions.length) {
                   <div class="message-reactions">
@@ -324,53 +382,15 @@
                     >Not sent · Try again</app-button
                   >
                 } @else if (message.deliveryStatus === 'SENDING') {
-                  <span role="status">Sending…</span>
+                  <span class="delivery-status" role="status">Sending…</span>
                 }
-              </div>
-              @if (saved) {
-                <button
-                  mat-icon-button
-                  class="bubble-action"
-                  [matMenuTriggerFor]="messageMenu"
-                  aria-label="Message actions"
-                >
-                  <mat-icon>more_horiz</mat-icon>
-                </button>
-                <mat-menu #messageMenu="matMenu">
-                  @if (!message.deleted) {
-                    @if (canSend()) {
-                      <button mat-menu-item (click)="startReply(message)">Reply</button>
-                    }
-                    @if (dm.canEdit(message)) {
-                      <button mat-menu-item (click)="startEdit(message)">Edit</button>
-                    }
-                    @if (dm.canReactInActiveThread()) {
-                      <button mat-menu-item [matMenuTriggerFor]="reactionMenu">React</button>
-                    }
-                    @if (!mine) {
-                      <button mat-menu-item (click)="report(message)">Report</button>
-                    }
-                  }
-                  <button mat-menu-item (click)="remove(message)">Delete</button>
-                </mat-menu>
-                <mat-menu #reactionMenu="matMenu">
-                  @for (emoji of reactions; track emoji) {
-                    <button
-                      mat-menu-item
-                      [disabled]="dm.pendingReactionIds().has(message.id)"
-                      (click)="showResult(dm.toggleReaction(message.id, emoji))"
-                    >
-                      {{ emoji }} {{ emojiLabels[emoji] }}
-                    </button>
-                  }
-                </mat-menu>
+              </article>
+            } @empty {
+              @if (!dm.messagesLoading() && !dm.messagesError() && thread) {
+                <app-empty-state title="No messages yet" />
               }
-            </article>
-          } @empty {
-            @if (!dm.messagesLoading() && !dm.messagesError() && thread) {
-              <app-empty-state title="No messages yet" />
             }
-          }
+          </div>
           @if (dm.hasNewer()) {
             <app-button
               variant="text"
@@ -388,9 +408,9 @@
         <p class="notice" role="alert">{{ reason }}</p>
       }
       @if (canSend()) {
-        <div class="composer">
+        <div class="composer dm-composer">
           @if (dm.recordingState() !== 'idle' && !dm.pendingVoiceNote()) {
-            <div class="notice" role="group" aria-label="Voice recording controls">
+            <div class="capture-dock" role="group" aria-label="Voice recording controls">
               <span>{{
                 dm.recording()
                   ? 'Recording ' + dm.formatVoiceDuration(dm.recordingElapsedMs())
@@ -405,7 +425,7 @@
               >
             </div>
           } @else if (dm.pendingVoiceNote(); as voice) {
-            <div class="notice" role="group" aria-label="Voice note preview">
+            <div class="capture-dock" role="group" aria-label="Voice note preview">
               <app-chat-voice-note
                 [conversationId]="conversationId"
                 [recording]="voice.blob"
@@ -431,27 +451,41 @@
               <p role="alert">{{ reason }}</p>
             }
             @if (correctionMode()) {
-              <label
-                >Corrected wording
-                <input
-                  #correction
-                  type="text"
-                  dir="auto"
-                  [attr.maxlength]="limits.correctionMaxLength"
-                  [value]="corrected()"
-                  (input)="corrected.set(correction.value)"
-                />
-              </label>
+              <div class="correction-draft">
+                <mat-icon aria-hidden="true">edit_note</mat-icon>
+                <label>
+                  <span>Corrected wording</span>
+                  <input
+                    #correction
+                    type="text"
+                    dir="auto"
+                    [attr.maxlength]="limits.correctionMaxLength"
+                    [value]="corrected()"
+                    (input)="corrected.set(correction.value)"
+                  />
+                </label>
+                <button
+                  mat-icon-button
+                  type="button"
+                  aria-label="Use plain text"
+                  (click)="leaveCorrection()"
+                >
+                  <mat-icon>close</mat-icon>
+                </button>
+              </div>
             }
             <app-message-composer
               #messageComposer
               appearance="tonal"
+              voiceMode="external"
+              [voiceEnabled]="!dm.voiceNoteLocked() && !dm.editingMessage() && !correctionMode()"
+              (voiceRequested)="dm.startVoiceRecording()"
               [value]="draft()"
               (valueChange)="draft.set($event)"
               [maxLength]="limits.textMaxLength"
               [sending]="dm.sending() || dm.savingEdit()"
               [submitDisabled]="correctionMode() && !corrected().trim()"
-              [placeholder]="correctionMode() ? 'Original wording…' : 'Write a message…'"
+              [placeholder]="correctionMode() ? 'Original wording…' : 'Message…'"
               [sendAriaLabel]="dm.editingMessage() ? 'Save edit' : 'Send message'"
               [contextLabel]="
                 dm.editingMessage() ? 'Editing message' : dm.replyingTo() ? 'Replying' : null
@@ -468,21 +502,31 @@
               (gifSearch)="gifs.search($event)"
               (gifSelect)="sendGif($event, messageComposer)"
               (submitMessage)="sendText($event)"
-            />
-            @if (!dm.editingMessage() && !correctionMode()) {
-              <app-button variant="text" icon="edit_note" (clicked)="correctionMode.set(true)"
-                >Correction</app-button
-              >
-              @if (!dm.voiceNoteLocked()) {
-                <app-button variant="text" icon="mic" (clicked)="dm.startVoiceRecording()"
-                  >Record voice note</app-button
-                >
-              }
-            } @else if (!dm.editingMessage()) {
-              <app-button variant="text" (clicked)="correctionMode.set(false)"
-                >Use plain text</app-button
-              >
-            }
+            >
+              <div composerTools>
+                @if (!dm.editingMessage() && !correctionMode()) {
+                  <button
+                    mat-icon-button
+                    type="button"
+                    class="composer-add"
+                    [matMenuTriggerFor]="composerMenu"
+                    aria-label="Message tools"
+                  >
+                    <mat-icon>add</mat-icon>
+                  </button>
+                  <mat-menu #composerMenu="matMenu">
+                    <button mat-menu-item (click)="correctionMode.set(true)">
+                      <mat-icon>edit_note</mat-icon>Correction
+                    </button>
+                    @if (!dm.voiceNoteLocked() && draft().trim()) {
+                      <button mat-menu-item (click)="dm.startVoiceRecording()">
+                        <mat-icon>mic</mat-icon>Record voice note
+                      </button>
+                    }
+                  </mat-menu>
+                }
+              </div>
+            </app-message-composer>
           }
         </div>
       }

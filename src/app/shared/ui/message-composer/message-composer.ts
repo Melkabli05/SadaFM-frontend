@@ -68,6 +68,8 @@ export class MessageComposer {
   readonly enterToSend = input(true);
   readonly sendIcon = input('arrow_upward');
   readonly voiceEnabled = input(false);
+  readonly voiceMode = input<'inline' | 'external'>('inline');
+  readonly voiceRequested = output<void>();
   readonly voiceSending = input(false);
   readonly voiceSendAllowed = input<boolean | null>(null);
   readonly voiceDraft = input<VoiceDraft | null>(null);
@@ -126,10 +128,15 @@ export class MessageComposer {
     if (this.gifSelection() === 'immediate') this.gifSelect.emit(item);
     else {
       this.selectedGif.set(item);
-      afterNextRender(() => {
-        const primary = this.primary()?.nativeElement;
-        (primary && !primary.disabled ? primary : this.removeGif()?.nativeElement)?.focus({ preventScroll: true });
-      }, { injector: this.injector });
+      afterNextRender(
+        () => {
+          const primary = this.primary()?.nativeElement;
+          (primary && !primary.disabled ? primary : this.removeGif()?.nativeElement)?.focus({
+            preventScroll: true,
+          });
+        },
+        { injector: this.injector },
+      );
     }
   }
 
@@ -214,7 +221,9 @@ export class MessageComposer {
     if (event.defaultPrevented) return;
 
     if (
-      event.key === 'Enter' && !event.shiftKey && !event.altKey &&
+      event.key === 'Enter' &&
+      !event.shiftKey &&
+      !event.altKey &&
       (this.enterToSend() || event.ctrlKey || event.metaKey)
     ) {
       // Suppress auto-repeat, but preserve native newlines when Enter is configured for writing.
@@ -237,7 +246,13 @@ export class MessageComposer {
 
   keepTextFocus(event: PointerEvent): void {
     const textarea = this.textareaRef()?.nativeElement;
-    if (textarea && event.isPrimary && event.button === 0 && this.canSubmit() && textarea.ownerDocument.activeElement === textarea) {
+    if (
+      textarea &&
+      event.isPrimary &&
+      event.button === 0 &&
+      this.canSubmit() &&
+      textarea.ownerDocument.activeElement === textarea
+    ) {
       // A direct send tap should not dismiss a mobile keyboard or move desktop caret focus.
       event.preventDefault();
     }
@@ -245,7 +260,8 @@ export class MessageComposer {
 
   onPrimaryAction(event: MouseEvent): void {
     if (this.canStartVoice()) {
-      this.openVoice();
+      if (this.voiceMode() === 'external') this.voiceRequested.emit();
+      else this.openVoice();
     } else {
       this.onSubmit(event);
     }

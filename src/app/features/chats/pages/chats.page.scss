@@ -169,7 +169,9 @@
   flex-direction: column;
   gap: var(--message-group-gap, var(--sp-m));
 }
-.messages[hidden] { display: none; }
+.messages[hidden] {
+  display: none;
+}
 .message {
   align-self: start;
   display: grid;
@@ -188,16 +190,9 @@
 .message.connects-before {
   margin-block-start: calc(var(--sp-xxs) - var(--message-group-gap, var(--sp-m)));
 }
-.message.has-actions {
-  max-inline-size: min(85%, calc(100% - var(--touch-min)), 35rem);
-}
 .message.voice-message {
-  // Establish a definite width before the shared player's inline-size container is measured.
   inline-size: min(90%, 22rem);
   max-inline-size: 100%;
-}
-.message.voice-message.has-actions {
-  max-inline-size: calc(100% - var(--touch-min));
 }
 .voice-message .message-main {
   inline-size: 100%;
@@ -394,27 +389,6 @@ a.row:not([aria-current]):active {
   inline-size: 1rem;
   block-size: 1rem;
 }
-.thread-identity h2 > bdi,
-.thread-profile-copy > :is(bdi, .thread-language) {
-  display: block;
-  min-inline-size: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.thread-profile-copy > .is-typing {
-  color: var(--mat-sys-primary);
-}
-
-.thread-identity {
-  flex: 1;
-  min-inline-size: 0;
-}
-.thread-language {
-  color: var(--mat-sys-on-surface-variant);
-  font: var(--mat-sys-body-small);
-}
 .thread-avatar {
   flex: none;
   inline-size: 38px;
@@ -423,99 +397,15 @@ a.row:not([aria-current]):active {
   background: var(--mat-sys-secondary-container);
   color: var(--mat-sys-on-secondary-container);
 }
-.message-date {
-  align-self: center;
-  color: var(--mat-sys-on-surface-variant);
-  font-size: var(--type-size-label);
-  line-height: 1.35;
-}
-.sent-icon {
-  inline-size: 1rem;
-  block-size: 1rem;
-  font-size: 1rem;
-  color: var(--mat-sys-primary);
-}
-.request-message {
-  background: var(--mat-sys-surface-container);
-  border-inline-start: var(--sp-xxs) solid var(--mat-sys-secondary);
-  border-radius: var(--r-l);
-  padding: var(--sp-s) var(--sp-m);
-}
 .request .request-hint {
   color: var(--mat-sys-on-surface-variant);
   font-size: var(--type-size-supporting);
-}
-.bubble-action {
-  min-block-size: var(--touch-min);
-  border: 0;
-  color: inherit;
-  font-family: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-.bubble-action:hover,
-.bubble-action[aria-expanded='true'] {
-  background: var(--mat-sys-surface-container-highest);
-}
-.bubble-action:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
-}
-
-.media-bubble {
-  max-inline-size: min(100%, 22rem);
-  min-inline-size: 0;
 }
 .bubble.gif-bubble,
 .mine .bubble.gif-bubble {
   padding: 0;
   background: transparent;
   overflow: clip;
-}
-.voice-bubble {
-  inline-size: min(100%, 22rem);
-}
-.media-actions {
-  position: absolute;
-  inset-inline-start: 100%;
-  inset-block-start: 50%;
-  transform: translateY(-50%);
-  inline-size: var(--touch-min);
-  block-size: var(--touch-min);
-  border-radius: var(--r-full);
-  background-color: var(--mat-sys-surface-container);
-  color: var(--mat-sys-on-surface-variant);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--motion-effects) var(--motion-standard-easing);
-}
-.media-actions mat-icon {
-  font-size: var(--icon-m);
-  inline-size: var(--icon-m);
-  block-size: var(--icon-m);
-  pointer-events: none;
-}
-.mine .media-actions {
-  inset-inline-start: auto;
-  inset-inline-end: 100%;
-}
-.message:focus-within .media-actions,
-.message.actions-selected .media-actions,
-.media-actions[aria-expanded='true'] {
-  opacity: 1;
-  pointer-events: auto;
-}
-@media (hover: none), (any-pointer: coarse) {
-  // Gutter controls stay inline with their message and cannot overlap neighboring targets.
-  .message.has-actions .message-main {
-    min-block-size: var(--touch-min);
-  }
-}
-@media (any-hover: hover) {
-  .message-main:hover .media-actions {
-    opacity: 1;
-    pointer-events: auto;
-  }
 }
 .voice-room-note {
   margin: 0;
@@ -583,19 +473,6 @@ a.row:not([aria-current]):active {
 }
 .destructive {
   color: var(--mat-sys-error);
-}
-
-.delivery-recovery {
-  justify-content: flex-end;
-  max-inline-size: 100%;
-  margin-inline: 0;
-  overflow-wrap: anywhere;
-}
-.delivery-recovery > span {
-  min-inline-size: 0;
-}
-.delivery-recovery app-button {
-  min-block-size: var(--touch-min);
 }
 
 .chat-swipe {
