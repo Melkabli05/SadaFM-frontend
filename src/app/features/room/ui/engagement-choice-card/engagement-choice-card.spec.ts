@@ -27,11 +27,10 @@ describe('EngagementChoiceCard focus', () => {
     expect(document.activeElement).toBe(list);
   });
 
-  it('marks the answer and keeps saving available without visible missed-answer copy', () => {
+  it('marks the answer and shows the explanation without an extra action or missed-answer copy', () => {
     TestBed.configureTestingModule({ imports: [EngagementChoiceCard] });
     const fixture = TestBed.createComponent(EngagementChoiceCard);
     fixture.componentRef.setInput('activity', { ...activities[0], explanation: 'Rabat is the capital.' });
-    fixture.componentRef.setInput('currentUserId', 'player');
     fixture.componentRef.setInput('myGuess', 1);
     fixture.componentRef.setInput('revealed', true);
     fixture.componentRef.setInput('quizOutcome', {
@@ -54,7 +53,8 @@ describe('EngagementChoiceCard focus', () => {
     expect(root.querySelector('.quiz-feedback.sr-only[role="status"]')?.textContent)
       .toContain('Correct answer: Rabat');
     expect(root.querySelector('.truth-option.is-odd')?.textContent).toContain('Rabat');
-    expect(root.textContent).toContain('Save explanation');
+    expect(root.querySelector('.truth-explanation')?.textContent).toContain('Rabat is the capital.');
+    expect(root.querySelector('button')).toBeNull();
   });
 
   it('does not take focus from outside the activity when a result arrives', async () => {

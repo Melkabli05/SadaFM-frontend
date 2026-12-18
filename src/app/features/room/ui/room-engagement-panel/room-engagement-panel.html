@@ -492,8 +492,6 @@
                 [attr.data-mode]="active.type"
                 [activity]="active"
                 [myGuess]="snapshot()?.myGuess"
-                [currentUserId]="currentUserId()"
-                [languageCode]="targetLanguageCode()"
                 [revealed]="active.type === 'QUIZ_ROUND' ? isQuizRevealed() : isTruthsRevealed()"
                 [totalVotes]="activityTotalVotes()"
                 [quizOutcome]="quizOutcome()"
