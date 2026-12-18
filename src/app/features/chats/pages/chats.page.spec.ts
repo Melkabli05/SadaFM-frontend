@@ -254,6 +254,30 @@ describe('existing Chats components on the F-09 route', () => {
     expect(document.activeElement).toBe(trigger);
   });
 
+  it('plays a sent GIF directly in the thread', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() =>
+        Object.assign(new EventTarget(), {
+          matches: false,
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+        }),
+      ),
+    );
+    try {
+      const { fixture, dm, host } = setup();
+      const url = 'https://static.klipy.com/wave.gif';
+      dm.messages.set([{ ...original, kind: 'GIF', body: null, mediaUrl: url }]);
+      await fixture.whenStable();
+      const media = host.querySelector('app-chat-gif-media');
+      expect(media?.querySelector('img')?.src).toBe(url);
+      expect(media?.querySelector('[aria-label="Pause GIF"]')).not.toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('sends a preview only on confirmation, retries with the original ID and preserves the text draft', async () => {
     const { fixture, dm, host } = setup();
     const key = 'sadafm:recent-dm-gifs:gif-test-account';

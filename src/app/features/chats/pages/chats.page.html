@@ -387,6 +387,7 @@
                           @case ('GIF') {
                             @if (message.mediaUrl && dm.isAllowedKlipyUrl(message.mediaUrl)) {
                               <app-chat-gif-media
+                                [autoplay]="true"
                                 [gif]="{ providerId: message.id, url: message.mediaUrl }"
                               />
                             } @else {

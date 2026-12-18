@@ -9,6 +9,7 @@ import {
   input,
   linkedSignal,
   PLATFORM_ID,
+  signal,
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { isAllowedKlipyUrl } from '../../../dm/utils/dm.utils';
@@ -66,6 +67,7 @@ const ANIMATED_FORMAT = /\.gif$/i;
 export class ChatGifMedia {
   readonly gif = input.required<ChatGif>();
   readonly compact = input(false);
+  readonly autoplay = input(false);
   protected readonly description = computed(() => this.gif().altText || 'GIF');
 
   private readonly media = computed(() => {
@@ -93,16 +95,36 @@ export class ChatGifMedia {
     return [animated, poster].find((rendition) => rendition?.width && rendition.height) ?? null;
   });
 
-  private readonly errors = linkedSignal({
-    source: this.media,
-    computation: () => ({ animation: false, poster: false }),
+  private readonly animationUrl = computed(() => this.media().animated?.url);
+  private readonly posterUrl = computed(() => this.media().poster?.url);
+  private readonly autoplayPaused = linkedSignal({
+    source: this.animationUrl,
+    computation: () => false,
   });
+  private readonly animationFailed = linkedSignal({
+    source: this.animationUrl,
+    computation: () => false,
+  });
+  private readonly posterFailed = linkedSignal({
+    source: this.posterUrl,
+    computation: () => false,
+  });
+  private readonly reducedMotion = signal(true);
 
-  protected readonly playing = computed(() => {
+  private readonly manuallyPlaying = computed(() => {
     const active = this.coordinator.active();
-    return active?.owner === this.owner && active.url === this.media().animated?.url;
+    return active?.owner === this.owner && active.url === this.animationUrl();
   });
-  protected readonly failed = computed(() => this.errors().animation);
+  protected readonly playing = computed(
+    () =>
+      this.manuallyPlaying() ||
+      (this.autoplay() &&
+        !!this.animationUrl() &&
+        !this.reducedMotion() &&
+        !this.autoplayPaused() &&
+        !this.animationFailed()),
+  );
+  protected readonly failed = this.animationFailed.asReadonly();
   protected readonly canPlay = computed(() => this.media().animated !== null);
   protected readonly actionLabel = computed(() => {
     const action = this.playing() ? 'Pause GIF' : this.failed() ? 'Retry GIF' : 'Play GIF';
@@ -115,17 +137,27 @@ export class ChatGifMedia {
   });
   protected readonly image = computed(() => {
     const { animated, poster } = this.media();
-    return this.playing() ? animated : this.errors().poster ? null : poster;
+    return this.playing() ? animated : this.posterFailed() ? null : poster;
   });
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.coordinator.stop(this.owner));
     if (!isPlatformBrowser(inject(PLATFORM_ID))) return;
 
-    // There is never one intersection observer per message: only a currently
-    // playing GIF watches its viewport. Scrolling back doesn't restart it.
     effect((onCleanup) => {
-      if (!this.playing()) return;
+      if (!this.autoplay()) return;
+      const query = this.document.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)');
+      if (!query) return;
+      const update = () => this.reducedMotion.set(query.matches);
+      update();
+      query.addEventListener('change', update);
+      onCleanup(() => query.removeEventListener('change', update));
+    });
+
+    // Only manually started playback needs a viewport watcher. Like room
+    // comments, autoplay uses the image's native lazy loading.
+    effect((onCleanup) => {
+      if (!this.manuallyPlaying()) return;
       const observer =
         typeof IntersectionObserver === 'undefined'
           ? null
@@ -170,14 +202,14 @@ export class ChatGifMedia {
         return;
     }
     if (this.playing()) {
+      this.autoplayPaused.set(true);
       this.coordinator.stop(this.owner);
       return;
     }
     const animated = this.media().animated;
     if (!animated) return;
-    this.errors.update((state) => ({ ...state, animation: false }));
-    // This is the only path that selects an animated URL, including with
-    // prefers-reduced-motion. Focus, hover and visibility never start it.
+    this.autoplayPaused.set(true);
+    this.animationFailed.set(false);
     this.coordinator.play(this.owner, animated.url);
   }
 
@@ -185,9 +217,9 @@ export class ChatGifMedia {
     if (this.image()?.url !== url) return;
     if (this.playing()) {
       this.coordinator.stop(this.owner);
-      this.errors.update((state) => ({ ...state, animation: true }));
+      this.animationFailed.set(true);
     } else {
-      this.errors.update((state) => ({ ...state, poster: true }));
+      this.posterFailed.set(true);
     }
   }
 }

@@ -26,9 +26,10 @@ describe('ChatGifMedia', () => {
     });
   }
 
-  function render(gif: ChatGif = sample) {
+  function render(gif: ChatGif = sample, autoplay = false) {
     const fixture = TestBed.createComponent(ChatGifMedia);
     const host: HTMLElement = fixture.nativeElement;
+    fixture.componentRef.setInput('autoplay', autoplay);
     const setGif = (item: ChatGif) => {
       fixture.componentRef.setInput('gif', item);
       fixture.detectChanges();
@@ -51,6 +52,63 @@ describe('ChatGifMedia', () => {
 
   beforeEach(setup);
   afterEach(() => vi.unstubAllGlobals());
+
+  function motionPreference(reduced = false) {
+    const query = Object.assign(new EventTarget(), { matches: reduced });
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => query),
+    );
+    return (matches: boolean) => {
+      query.matches = matches;
+      query.dispatchEvent(new Event('change'));
+    };
+  }
+
+  it('autoplays sent GIFs without stills, keeps lazy loading, and lets each one pause', () => {
+    motionPreference();
+    const firstGif = { providerId: 'legacy', url: animation };
+    const first = render(firstGif, true);
+    const secondUrl = 'https://static.klipy.com/gifs/second.gif';
+    const second = render({ ...sample, url: secondUrl }, true);
+    expect(first.image()?.src).toBe(animation);
+    expect(first.image()?.getAttribute('loading')).toBe('lazy');
+    expect(second.image()?.src).toBe(secondUrl);
+    expect(first.button()?.getAttribute('aria-label')).toBe('Pause GIF');
+
+    first.click();
+    first.setGif({ ...firstGif });
+    expect(first.image()).toBeNull();
+    expect(first.button()?.getAttribute('aria-label')).toBe('Play GIF');
+    expect(second.image()?.src).toBe(secondUrl);
+    first.click();
+    expect(first.image()?.src).toBe(animation);
+  });
+
+  it('honors live reduced-motion changes and still allows deliberate playback', () => {
+    const setMotion = motionPreference(true);
+    const view = render(sample, true);
+    expect(view.image()?.src).toBe(poster);
+    setMotion(false);
+    view.check();
+    expect(view.image()?.src).toBe(animation);
+    setMotion(true);
+    view.check();
+    expect(view.image()?.src).toBe(poster);
+    view.click();
+    expect(view.image()?.src).toBe(animation);
+  });
+
+  it('does not retry a failed autoplay on message updates', () => {
+    motionPreference();
+    const view = render(sample, true);
+    view.image()?.dispatchEvent(new Event('error'));
+    view.setGif({ ...sample, altText: 'Updated description' });
+    expect(view.image()?.src).toBe(poster);
+    expect(view.button()?.getAttribute('aria-label')).toBe('Retry GIF: Updated description');
+    view.click();
+    expect(view.image()?.src).toBe(animation);
+  });
 
   it('only loads the static exact-size preview before Play and stops playback when paused', () => {
     const view = render();
