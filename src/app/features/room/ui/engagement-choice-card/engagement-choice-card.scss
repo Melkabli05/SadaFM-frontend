@@ -217,6 +217,17 @@
     min-height: var(--touch-min);
   }
 
+  :host([data-mode='QUIZ_ROUND']) .truth-option.is-revealed {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: var(--sp-xs);
+  }
+
+  :host([data-mode='QUIZ_ROUND']) .truth-option.is-revealed .truth-outcome {
+    grid-column: 2;
+    justify-self: start;
+  }
+
   .engage-flag-frame {
     order: 4;
     min-block-size: auto;
