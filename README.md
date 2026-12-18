@@ -47,7 +47,7 @@ npm run serve:ssr:app  # serve the SSR build from dist/
 - **Voice rooms** (`features/room`): LiveKit audio, stage seats, hand-raising, reactions, chat.
 - **People & matchmaking** (`features/people`): find language-exchange partners by the languages you speak and are learning.
 - **Profile** (`features/profile`): your languages, avatar, follows.
-- **Public pages** (`features/public`, `features/home`): pre-rendered, indexable, with structured data.
+- **Public pages** (`features/public/pages`): pre-rendered, indexable, with structured data.
 
 ## Design system
 

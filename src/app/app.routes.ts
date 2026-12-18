@@ -5,8 +5,7 @@ import { authGuard } from './core/auth/auth.guards';
 export const routes: Routes = [
   {
     path: '',
-    pathMatch: 'full',
-    loadChildren: () => import('./features/home/home.routes').then((m) => m.HOME_ROUTES),
+    loadChildren: () => import('./features/public/public.routes').then((m) => m.PUBLIC_ROUTES),
   },
   {
     path: '',
@@ -49,10 +48,6 @@ export const routes: Routes = [
     ],
   },
   {
-    path: '',
-    loadChildren: () => import('./features/public/public.routes').then((m) => m.PUBLIC_ROUTES),
-  },
-  {
     path: '**',
     title: 'Page not found',
     data: {
@@ -63,6 +58,6 @@ export const routes: Routes = [
       },
     },
     loadComponent: () =>
-      import('./features/not-found/not-found-page').then((m) => m.NotFoundPage),
+      import('./pages/not-found/not-found-page').then((m) => m.NotFoundPage),
   },
 ];
