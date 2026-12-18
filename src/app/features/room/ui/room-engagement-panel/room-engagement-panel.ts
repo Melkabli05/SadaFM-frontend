@@ -1118,18 +1118,27 @@ export class RoomEngagementPanel {
         previous.type === 'FINISH_SENTENCE' &&
         current.speakerId &&
         previous.speakerId &&
-        current.speakerId !== previous.speakerId &&
-        current.speakerId === this.currentUserId()
+        current.speakerId !== previous.speakerId
       ) {
-        untracked(() => this.soundEffects.playYourStoryTurn());
+        untracked(() => this.soundEffects.playStoryTurnPassed());
       }
 
-      if (
-        (isQuiz && revealed && !previous.revealed && this.quizOutcome()?.isCorrect === true) ||
-        (isTruths && revealed && !previous.revealed && this.truthsOutcome()?.isCorrect === true) ||
-        (isWordChallenge && wordSolved && !previous.wordSolved)
+      if (isQuiz && revealed && !previous.revealed) {
+        untracked(() => this.soundEffects.playAnswerReveal(this.quizOutcome()?.isCorrect ?? null));
+      } else if (isTruths && revealed && !previous.revealed) {
+        untracked(() =>
+          this.soundEffects.playAnswerReveal(this.truthsOutcome()?.isCorrect ?? null),
+        );
+      } else if (isWordChallenge && wordSolved && !previous.wordSolved) {
+        untracked(() => this.soundEffects.playAnswerReveal(true));
+      } else if (
+        isWordChallenge &&
+        revealed &&
+        !previous.revealed &&
+        !wordSolved &&
+        !previous.wordSolved
       ) {
-        untracked(() => this.soundEffects.playAnswerCorrect());
+        untracked(() => this.soundEffects.playAnswerReveal(null));
       }
     });
 
@@ -1677,6 +1686,21 @@ export class RoomEngagementPanel {
   }
 
   onSelectActivityOption(activityId: string, choice: number): void {
+    const active = this.activity();
+    const revealed =
+      active?.type === 'QUIZ_ROUND'
+        ? this.isQuizRevealed()
+        : active?.type === 'TWO_TRUTHS'
+          ? this.isTruthsRevealed()
+          : true;
+    if (
+      active?.id === activityId &&
+      (active.type === 'QUIZ_ROUND' || active.type === 'TWO_TRUTHS') &&
+      !revealed &&
+      this.snapshot()?.myGuess !== choice
+    ) {
+      untracked(() => this.soundEffects.playAnswerSubmitted());
+    }
     this.guess.emit({ activityId, choice });
   }
 
@@ -1692,6 +1716,7 @@ export class RoomEngagementPanel {
       !this.isWordAuthor() &&
       !this.hasCurrentUserSolvedWord()
     ) {
+      untracked(() => this.soundEffects.playAnswerSubmitted());
       this.submitWordGuess.emit(guess);
     }
   }

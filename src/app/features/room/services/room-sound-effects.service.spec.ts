@@ -1,13 +1,10 @@
-import { PLATFORM_ID, provideZonelessChangeDetection, signal } from '@angular/core';
+import { PLATFORM_ID, provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LiveKitAudioEngine } from '../data-access/livekit-audio-engine';
 import { RoomSoundEffects } from './room-sound-effects.service';
 
 interface FakeGain {
   readonly setValueAtTime: ReturnType<typeof vi.fn>;
-  readonly cancelScheduledValues: ReturnType<typeof vi.fn>;
-  readonly setTargetAtTime: ReturnType<typeof vi.fn>;
   readonly linearRampToValueAtTime: ReturnType<typeof vi.fn>;
 }
 
@@ -52,8 +49,6 @@ class FakeAudioContext {
   createGain() {
     const gain = {
       setValueAtTime: vi.fn(),
-      cancelScheduledValues: vi.fn(),
-      setTargetAtTime: vi.fn(),
       linearRampToValueAtTime: vi.fn(),
     };
     const node = { gain, connect: vi.fn() };
@@ -83,13 +78,11 @@ class FakeAudioContext {
 }
 
 describe('RoomSoundEffects', () => {
-  const speakingIds = signal<readonly string[]>([]);
   const originalAudioContext = Object.getOwnPropertyDescriptor(window, 'AudioContext');
   const originalVisibilityState = Object.getOwnPropertyDescriptor(document, 'visibilityState');
 
   beforeEach(() => {
     FakeAudioContext.instances = [];
-    speakingIds.set([]);
     Object.defineProperty(window, 'AudioContext', {
       configurable: true,
       value: FakeAudioContext,
@@ -127,7 +120,6 @@ describe('RoomSoundEffects', () => {
       providers: [
         provideZonelessChangeDetection(),
         { provide: PLATFORM_ID, useValue: 'browser' },
-        { provide: LiveKitAudioEngine, useValue: { speakingIds } },
         RoomSoundEffects,
       ],
     });
@@ -140,70 +132,24 @@ describe('RoomSoundEffects', () => {
     return context;
   }
 
-  function unlockGameAudio(): void {
-    window.dispatchEvent(new Event('pointerdown'));
-    TestBed.tick();
-  }
-
-  it('keeps game cues short and prevents them from stacking', async () => {
+  it('uses the solo celebration and timed group applause for standings', async () => {
     const service = createService();
-    unlockGameAudio();
-    service.playAnswerCorrect();
-    const context = audioContext();
-    await vi.waitFor(() => expect(context.sources).toHaveLength(1));
-    expect(context.sources[0]?.start).toHaveBeenCalledWith(0, 0, 0.62);
-    expect(context.gains[1]?.gain.linearRampToValueAtTime).toHaveBeenCalledWith(0, 0.62);
-    expect(context.gains[1]?.connect).toHaveBeenCalledWith(context.gains[0]);
+    service.playGamificationResults(1);
+    await vi.waitFor(() => expect(audioContext().sources).toHaveLength(1));
 
-    service.playYourStoryTurn();
-    expect(fetch).toHaveBeenCalledTimes(1);
-    context.currentTime = 1;
-    service.playYourStoryTurn();
-    await vi.waitFor(() => expect(context.sources).toHaveLength(2));
-    expect(context.sources[1]?.start).toHaveBeenCalledWith(1, 0, 0.48);
-    expect(fetch).toHaveBeenLastCalledWith('/assets/audio/story-turn.mp3', {
+    service.playGamificationResults(2);
+    await vi.waitFor(() => expect(audioContext().sources).toHaveLength(2));
+
+    expect(fetch).toHaveBeenNthCalledWith(1, '/assets/audio/gamification-results-celebration.mp3', {
       cache: 'force-cache',
     });
-  });
-
-  it('ducks the game bus during speech and preserves the separate hand-raise level', async () => {
-    const service = createService();
-    unlockGameAudio();
-    const context = audioContext();
-    expect(context.gains[0]?.gain.setValueAtTime).toHaveBeenCalledWith(0.72, 0);
-    speakingIds.set(['speaker']);
-    TestBed.tick();
-    expect(context.gains[0]?.gain.setTargetAtTime).toHaveBeenLastCalledWith(0.21, 0, 0.018);
-
-    service.playHandRaise();
-    await vi.waitFor(() => expect(context.sources).toHaveLength(1));
-    expect(context.gains[1]?.gain.setValueAtTime).toHaveBeenCalledWith(0.25, 0);
-    expect(context.gains[1]?.connect).toHaveBeenCalledWith(context.destination);
-    speakingIds.set([]);
-    TestBed.tick();
-    expect(context.gains[0]?.gain.setTargetAtTime).toHaveBeenLastCalledWith(0.72, 0, 0.18);
-  });
-
-  it('does not fetch or replay a game cue from before audio unlock', () => {
-    const service = createService();
-    service.playAnswerCorrect();
-    unlockGameAudio();
-    expect(fetch).not.toHaveBeenCalled();
-    expect(audioContext().sources).toHaveLength(0);
-  });
-
-  it('drops a stale cue if loading takes too long', async () => {
-    const service = createService();
-    unlockGameAudio();
-    const time = vi.spyOn(performance, 'now').mockReturnValue(0);
-    try {
-      service.playAnswerCorrect();
-      time.mockReturnValue(800);
-      await vi.waitFor(() => expect(audioContext().decodeAudioData).toHaveBeenCalled());
-      expect(audioContext().sources).toHaveLength(0);
-    } finally {
-      time.mockRestore();
-    }
+    expect(fetch).toHaveBeenNthCalledWith(2, '/assets/audio/standings-applause.mp3', {
+      cache: 'force-cache',
+    });
+    expect(audioContext().gains[1]?.gain.setValueAtTime).toHaveBeenCalledWith(0.65, 0);
+    expect(audioContext().gains[2]?.gain.setValueAtTime).toHaveBeenCalledWith(0.6, 0);
+    expect(audioContext().sources[1]?.start).toHaveBeenCalledWith(0, 0, 2.4);
+    expect(audioContext().gains[2]?.gain.linearRampToValueAtTime).toHaveBeenCalledWith(0, 2.4);
   });
 
   it('removes browser listeners and closes its audio context on destroy', async () => {

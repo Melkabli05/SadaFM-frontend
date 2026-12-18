@@ -1,14 +1,18 @@
 import { isPlatformBrowser } from '@angular/common';
-import { computed, DestroyRef, effect, inject, PLATFORM_ID, Service } from '@angular/core';
-import { LiveKitAudioEngine } from '../data-access/livekit-audio-engine';
+import { DestroyRef, inject, PLATFORM_ID, Service } from '@angular/core';
 
 const PENDING_EFFECT_TTL_MS = 3_000;
-const GAME_CUE_TTL_MS = 750;
-const GAME_GAIN_QUIET = 0.72;
-const GAME_GAIN_DURING_SPEECH = 0.21;
+const ENGAGEMENT_OUTPUT_GAIN = 0.5;
 
-type RoomSoundEffect = 'hand-raise' | 'answer-correct' | 'story-turn';
-type GameCue = Exclude<RoomSoundEffect, 'hand-raise'>;
+type RoomSoundEffect =
+  | 'hand-raise'
+  | 'answer-submitted'
+  | 'answer-reveal'
+  | 'answer-correct'
+  | 'answer-incorrect'
+  | 'story-turn'
+  | 'gamification-results'
+  | 'gamification-applause';
 
 interface SoundEffectAsset {
   readonly url: string;
@@ -18,18 +22,21 @@ interface SoundEffectAsset {
 }
 
 const SOUND_EFFECT_ASSETS: Readonly<Record<RoomSoundEffect, SoundEffectAsset>> = {
-  'hand-raise': { url: '/assets/audio/hand-raise-welcome.mp3', gain: 0.25 },
-  'answer-correct': {
-    url: '/assets/audio/answer-correct.mp3',
-    gain: 0.46,
-    playbackDurationSeconds: 0.62,
-    fadeOutSeconds: 0.18,
+  'hand-raise': { url: '/assets/audio/hand-raise-welcome.mp3', gain: 0.5 },
+  'answer-submitted': { url: '/assets/audio/answer-submit.mp3', gain: 0.45 },
+  'answer-reveal': { url: '/assets/audio/answer-reveal.mp3', gain: 0.45 },
+  'answer-correct': { url: '/assets/audio/answer-correct.mp3', gain: 0.55 },
+  'answer-incorrect': { url: '/assets/audio/answer-incorrect.mp3', gain: 0.4 },
+  'story-turn': { url: '/assets/audio/story-turn.mp3', gain: 0.4 },
+  'gamification-results': {
+    url: '/assets/audio/gamification-results-celebration.mp3',
+    gain: 0.65,
   },
-  'story-turn': {
-    url: '/assets/audio/story-turn.mp3',
-    gain: 0.62,
-    playbackDurationSeconds: 0.48,
-    fadeOutSeconds: 0.13,
+  'gamification-applause': {
+    url: '/assets/audio/standings-applause.mp3',
+    gain: 0.6,
+    playbackDurationSeconds: 2.4,
+    fadeOutSeconds: 0.6,
   },
 };
 
@@ -37,10 +44,6 @@ const SOUND_EFFECT_ASSETS: Readonly<Record<RoomSoundEffect, SoundEffectAsset>> =
 export class RoomSoundEffects {
   private readonly destroyRef = inject(DestroyRef);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
-  private readonly audio = inject(LiveKitAudioEngine);
-  private readonly speaking = computed(() => this.audio.speakingIds().length > 0);
-  private gameCueRevision = 0;
-  private gamePlayingUntil = 0;
   private audioContext: AudioContext | null = null;
   private engagementGain: GainNode | null = null;
   private readonly soundBuffers = new Map<RoomSoundEffect, AudioBuffer>();
@@ -53,7 +56,6 @@ export class RoomSoundEffects {
       window.addEventListener('pointerdown', this.unlockAudio, { capture: true, passive: true });
       window.addEventListener('keydown', this.unlockAudio, { capture: true });
       document.addEventListener('visibilitychange', this.resumeAudioWhenVisible);
-      effect(() => this.updateGameGain(this.speaking()));
     }
 
     this.destroyRef.onDestroy(() => {
@@ -71,24 +73,22 @@ export class RoomSoundEffects {
     this.play('hand-raise');
   }
 
-  playAnswerCorrect(): void {
-    this.playGameCue('answer-correct');
+  playAnswerSubmitted(): void {
+    this.play('answer-submitted');
   }
 
-  playYourStoryTurn(): void {
-    this.playGameCue('story-turn');
+  playAnswerReveal(isCorrect: boolean | null): void {
+    const effect =
+      isCorrect === null ? 'answer-reveal' : isCorrect ? 'answer-correct' : 'answer-incorrect';
+    this.play(effect);
   }
 
-  private playGameCue(cue: GameCue): void {
-    if (!this.browser || document.visibilityState !== 'visible') return;
+  playStoryTurnPassed(): void {
+    this.play('story-turn');
+  }
 
-    // Never replay an old game sound on a later tap or after changing tabs.
-    const context = this.audioContext;
-    if (context?.state !== 'running' || context.currentTime < this.gamePlayingUntil) return;
-    void this.playAsset(context, cue, {
-      revision: ++this.gameCueRevision,
-      expiresAt: performance.now() + GAME_CUE_TTL_MS,
-    });
+  playGamificationResults(playerCount: number): void {
+    this.play(playerCount > 1 ? 'gamification-applause' : 'gamification-results');
   }
 
   cancelPendingHandRaise(): void {
@@ -127,7 +127,6 @@ export class RoomSoundEffects {
   private readonly resumeAudioWhenVisible = (): void => {
     if (document.visibilityState !== 'visible') {
       this.clearPendingEffect();
-      this.gameCueRevision++;
       return;
     }
     const context = this.audioContext;
@@ -148,7 +147,6 @@ export class RoomSoundEffects {
     try {
       context = new AudioContextConstructor();
       this.createEngagementOutput(context);
-      this.gamePlayingUntil = 0;
       this.audioContext = context;
       return context;
     } catch {
@@ -164,7 +162,7 @@ export class RoomSoundEffects {
     const compressor = context.createDynamicsCompressor();
     const now = context.currentTime;
 
-    volume.gain.setValueAtTime(this.speaking() ? GAME_GAIN_DURING_SPEECH : GAME_GAIN_QUIET, now);
+    volume.gain.setValueAtTime(ENGAGEMENT_OUTPUT_GAIN, now);
     compressor.threshold.setValueAtTime(-4, now);
     compressor.knee.setValueAtTime(4, now);
     compressor.ratio.setValueAtTime(12, now);
@@ -176,45 +174,20 @@ export class RoomSoundEffects {
     this.engagementGain = volume;
   }
 
-  private updateGameGain(speaking: boolean): void {
-    const gain = this.engagementGain?.gain;
-    const context = this.audioContext;
-    if (!gain || context?.state !== 'running') return;
-
-    const now = context.currentTime;
-    gain.cancelScheduledValues(now);
-    // Duck quickly; release more slowly to avoid pumping between words.
-    gain.setTargetAtTime(
-      speaking ? GAME_GAIN_DURING_SPEECH : GAME_GAIN_QUIET,
-      now,
-      speaking ? 0.018 : 0.18,
-    );
-  }
-
-  private async playAsset(
-    context: AudioContext,
-    effect: RoomSoundEffect,
-    gameCue?: { revision: number; expiresAt: number },
-  ): Promise<void> {
+  private async playAsset(context: AudioContext, effect: RoomSoundEffect): Promise<void> {
     const buffer = await this.loadSoundBuffer(context, effect);
     if (
       !buffer ||
       !this.browser ||
       document.visibilityState !== 'visible' ||
-      context.state === 'closed' ||
-      (gameCue &&
-        (gameCue.revision !== this.gameCueRevision ||
-          performance.now() > gameCue.expiresAt ||
-          context.currentTime < this.gamePlayingUntil))
+      context.state === 'closed'
     ) {
       return;
     }
 
     if (context.state !== 'running') {
-      if (!gameCue) {
-        this.queuePendingEffect(effect);
-        this.resumeAudioContext(context);
-      }
+      this.queuePendingEffect(effect);
+      this.resumeAudioContext(context);
       return;
     }
 
@@ -233,9 +206,8 @@ export class RoomSoundEffects {
         volume.gain.linearRampToValueAtTime(0, now + duration);
       }
       source.connect(volume);
-      volume.connect(gameCue && this.engagementGain ? this.engagementGain : context.destination);
+      volume.connect(this.engagementGain ?? context.destination);
       source.start(now, 0, duration);
-      if (gameCue) this.gamePlayingUntil = now + duration;
     } catch {
       return;
     }
@@ -269,10 +241,7 @@ export class RoomSoundEffects {
     if (context.state === 'closed') return;
     void context
       .resume()
-      .then(() => {
-        this.updateGameGain(this.speaking());
-        this.flushPendingEffect();
-      })
+      .then(() => this.flushPendingEffect())
       .catch(() => undefined);
   }
 
