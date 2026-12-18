@@ -104,7 +104,11 @@
     // CDK autosize applies inline row bounds. Override only in a short Chats viewport.
     min-block-size: var(--touch-min) !important;
     max-block-size: clamp(var(--touch-min), 28cqh, 3.5rem) !important;
-    padding-block: var(--tonal-composer-padding-block, var(--sp-xs));
+    // Center one line within the touch target without constraining a growing draft.
+    padding-block: max(
+      var(--tonal-composer-padding-block, var(--sp-xs)),
+      calc((var(--touch-min) - 1lh) / 2)
+    );
   }
 }
 
