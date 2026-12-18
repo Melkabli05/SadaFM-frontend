@@ -154,6 +154,16 @@
   flex-direction: column;
   padding: var(--sp-s) var(--sp-m);
   overflow-anchor: auto;
+
+  &[style*='--dm-actions-clearance'] {
+    overflow-anchor: none;
+
+    &::before,
+    &::after {
+      content: '';
+      flex: 0 0 var(--dm-actions-clearance);
+    }
+  }
 }
 .older {
   display: block;

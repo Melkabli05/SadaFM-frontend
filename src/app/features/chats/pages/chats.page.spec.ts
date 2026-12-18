@@ -8,6 +8,7 @@ import { UsersApi } from '../../../core/auth/users-api';
 import { IdentityStore } from '../../../core/auth/identity';
 import { SocialRelationshipStore } from '../../../core/auth/social-relationship.store';
 import { AppStore } from '../../../core/store/app.store';
+import { PreferencesStore } from '../../../core/preferences/preferences.store';
 import { KlipyGifSearch } from '../../../shared/data-access/klipy-gifs';
 import { DmFacade } from '../../dm/dm.facade';
 import type { DmConversation, DmMessage } from '../../dm/models/dm.models';
@@ -106,6 +107,7 @@ function setup(thread: DmConversation | null = conversation) {
       error: () => undefined,
     }),
   };
+  const shareReadReceipts = signal(false);
   const fixture = TestBed.configureTestingModule({
     imports: [ChatsPage],
     providers: [
@@ -125,6 +127,7 @@ function setup(thread: DmConversation | null = conversation) {
       { provide: SocialRelationshipStore, useValue: { isBlocked: () => false } },
       { provide: AppStore, useValue: { activeRoomId: () => null } },
       { provide: RoomsApi, useValue: {} },
+      { provide: PreferencesStore, useValue: { readReceiptSharingConfirmed: shareReadReceipts } },
     ],
   })
     .overrideComponent(ChatsPage, {
@@ -138,7 +141,7 @@ function setup(thread: DmConversation | null = conversation) {
       },
     })
     .createComponent(ChatsPage);
-  return { fixture, dm, users, host: fixture.nativeElement as HTMLElement };
+  return { fixture, dm, users, shareReadReceipts, host: fixture.nativeElement as HTMLElement };
 }
 
 describe('existing Chats components on the F-09 route', () => {
@@ -194,7 +197,7 @@ describe('existing Chats components on the F-09 route', () => {
     ).toBe(true);
   });
 
-  it('keeps correction in message tools and delegates recording to the DM facade', async () => {
+  it('delegates recording to the DM facade without a composer correction shortcut', async () => {
     const { fixture, dm, host } = setup();
     dm.voiceNoteLocked.set(false);
     vi.stubGlobal(
@@ -212,23 +215,13 @@ describe('existing Chats components on the F-09 route', () => {
       expect(dm.startVoiceRecording).toHaveBeenCalledOnce();
       expect(host.querySelector('app-voice-recorder')).toBeNull();
 
-      host.querySelector<HTMLButtonElement>('button[aria-label="Message tools"]')!.click();
-      await fixture.whenStable();
-      const correction = [...document.querySelectorAll<HTMLButtonElement>('[role=menuitem]')].find(
-        (button) => button.textContent.includes('Correction'),
-      );
-      correction!.click();
-      await fixture.whenStable();
-      expect(host.querySelector('.correction-draft input')).not.toBeNull();
-      host.querySelector<HTMLButtonElement>('button[aria-label="Use plain text"]')!.click();
-      await fixture.whenStable();
-      expect(host.querySelector('.correction-draft')).toBeNull();
+      expect(host.querySelector('button[aria-label="Message tools"]')).toBeNull();
     } finally {
       vi.unstubAllGlobals();
     }
   });
 
-  it('offers Correct on a received text and sends a linked suggestion without changing the draft', async () => {
+  it('offers an inline suggestion with a quote and preserves the ordinary draft', async () => {
     const { fixture, dm, host } = setup();
     await fixture.whenStable();
     const draft = host.querySelector('app-message-composer textarea') as HTMLTextAreaElement;
@@ -236,20 +229,20 @@ describe('existing Chats components on the F-09 route', () => {
     draft.dispatchEvent(new Event('input', { bubbles: true }));
     host.querySelector<HTMLButtonElement>('[aria-label="Message actions"]')!.click();
     await fixture.whenStable();
-    const correct = [...document.querySelectorAll<HTMLButtonElement>('[role=menuitem]')].find(
-      (button) => button.textContent.trim().endsWith('Correct'),
-    )!;
+    const correct = [
+      ...document.querySelectorAll<HTMLButtonElement>('[aria-label="Message options"] button'),
+    ].find((button) => button.textContent.trim().endsWith('Suggest correction'))!;
     correct.click();
     await fixture.whenStable();
-    const dialog = document.querySelector('[role=dialog]')!;
-    expect(dialog.querySelector('blockquote')?.textContent?.trim()).toBe(original.body);
-    const input = dialog.querySelector('textarea')!;
-    expect(input.value).toBe(original.body);
-    expect(dialog.querySelector<HTMLButtonElement>('button[type=submit]')!.disabled).toBe(true);
-    input.value = 'A suggested correction';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(document.querySelector('[role=dialog]')).toBeNull();
+    expect(host.querySelector('.reply-banner--learning')?.textContent).toContain(original.body);
+    expect(draft.value).toBe(original.body);
+    const send = host.querySelector<HTMLButtonElement>('[aria-label="Send correction"]')!;
+    expect(send.disabled).toBe(true);
+    draft.value = 'A suggested correction';
+    draft.dispatchEvent(new Event('input', { bubbles: true }));
     await fixture.whenStable();
-    dialog.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
+    send.click();
     await fixture.whenStable();
     expect(dm.sendCorrection).toHaveBeenCalledExactlyOnceWith(
       original.body,
@@ -257,18 +250,18 @@ describe('existing Chats components on the F-09 route', () => {
       original.id,
     );
     expect(draft.value).toBe('My unsent reply');
+    expect(host.querySelector('.reply-banner--learning')).toBeNull();
   });
 
-  it('uses one emoji grid instead of a nested reaction menu', async () => {
+  it('offers quick reactions and opens the remaining emojis in the same strip', async () => {
     const { fixture, dm, host } = setup();
     await fixture.whenStable();
     host.querySelector<HTMLButtonElement>('[aria-label="Message actions"]')!.click();
     await fixture.whenStable();
-    [...document.querySelectorAll<HTMLButtonElement>('[role=menuitem]')]
-      .find((button) => button.textContent.trim().endsWith('React'))!
-      .click();
-    await fixture.whenStable();
     const grid = document.querySelector('[role=group][aria-label=Reactions]')!;
+    expect(grid.querySelectorAll('button')).toHaveLength(6);
+    grid.querySelector<HTMLButtonElement>('[aria-label="More reactions"]')!.click();
+    await fixture.whenStable();
     expect(grid.querySelectorAll('button')).toHaveLength(9);
     grid.querySelector<HTMLButtonElement>('[aria-label=Fire]')!.click();
     await fixture.whenStable();
@@ -277,8 +270,8 @@ describe('existing Chats components on the F-09 route', () => {
     );
   });
 
-  it('shows Sent on the latest own message and Seen only on the exact receipt', async () => {
-    const { fixture, dm, host } = setup();
+  it('shows Sent on the latest own message and Seen only on the exact receipt with consent', async () => {
+    const { fixture, dm, host, shareReadReceipts } = setup();
     dm.messages.set([
       { ...original, id: 'earlier', clientMsgId: 'earlier', senderId: 'me' },
       { ...original, id: 'latest', clientMsgId: 'latest', senderId: 'me' },
@@ -289,6 +282,9 @@ describe('existing Chats components on the F-09 route', () => {
     expect(status('earlier')).toBeUndefined();
     expect(status('latest')).toBe('Sent');
     dm.peerLastReadId.set('earlier');
+    await fixture.whenStable();
+    expect(status('earlier')).toBeUndefined();
+    shareReadReceipts.set(true);
     await fixture.whenStable();
     expect(status('earlier')).toBe('Seen');
     expect(status('latest')).toBe('Sent');

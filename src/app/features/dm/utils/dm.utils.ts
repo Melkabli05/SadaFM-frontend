@@ -53,7 +53,10 @@ export function buildOptimisticMessage(
     senderId: user,
     clientMsgId: payload.clientMsgId,
     kind: payload.kind,
-    body: 'body' in payload ? payload.body : null,
+    body:
+      'body' in payload && !(payload.kind === 'CORRECTION' && payload.replyToMessageId)
+        ? payload.body
+        : null,
     correctedBody: payload.kind === 'CORRECTION' ? payload.correctedBody : null,
     mediaUrl: payload.kind === 'GIF' ? payload.mediaUrl : null,
     hasVoiceNote: payload.kind === 'VOICE_NOTE',
@@ -77,15 +80,36 @@ export function buildOptimisticMessage(
   };
 }
 
-export function compareMessages(a: DmMessage, b: DmMessage): number {
+export function compareDmTimestamp(a: string, b: string): number {
   // Preserve server microseconds rather than comparing Date's millisecond truncation.
   const key = (iso: string) => {
     const match = /^(.*?)(?:\.(\d+))?Z$/.exec(iso);
     return match ? `${match[1]}.${(match[2] ?? '').padEnd(9, '0')}Z` : iso;
   };
-  const timeA = key(a.createdAt),
-    timeB = key(b.createdAt);
-  return timeA < timeB ? -1 : timeA > timeB ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  const timeA = key(a),
+    timeB = key(b);
+  return timeA < timeB ? -1 : timeA > timeB ? 1 : 0;
+}
+
+export function compareMessages(a: DmMessage, b: DmMessage): number {
+  return compareDmTimestamp(a.createdAt, b.createdAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+}
+
+export function inboxPreview(message: DmMessage): string {
+  const body = message.body ?? '';
+  const preview =
+    message.kind === 'CORRECTION'
+      ? message.reply || !body
+        ? 'Correction'
+        : 'Correction: ' + body
+      : message.kind === 'VOICE_NOTE'
+        ? 'Voice note · ' + formatVoiceDuration(message.voiceDurationMs)
+        : message.kind === 'GIF'
+          ? 'GIF'
+          : message.kind === 'ROOM_INVITE'
+            ? body || 'Room invitation'
+            : body;
+  return preview.length > 160 ? preview.slice(0, 157) + '…' : preview;
 }
 
 export function mergeMessages(
@@ -142,7 +166,7 @@ const dmKinds = new Set<DmStreamEvent['type']>([
   'DM_TYPING',
 ]);
 
-// The store never takes message content from SSE; it only uses scoped invalidations and ephemeral indicators.
+// The bridge only passes account-scoped frames; individual event payloads are checked in the store.
 export function isDmStreamEvent(value: unknown): value is DmStreamEvent {
   if (!value || typeof value !== 'object') return false;
   const event = value as Record<string, unknown>;

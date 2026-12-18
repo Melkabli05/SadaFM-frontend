@@ -1,0 +1,110 @@
+:host {
+  display: block;
+  position: relative;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.scrim {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: color-mix(in srgb, var(--mat-sys-scrim) 43%, transparent);
+  touch-action: none;
+}
+
+.reactions,
+.actions {
+  box-sizing: border-box;
+  position: absolute;
+  max-inline-size: var(--dm-action-width, calc(100dvw - 16px));
+  background: var(--mat-sys-surface-container-high);
+  color: var(--mat-sys-on-surface);
+  box-shadow: var(--mat-sys-level3);
+  border-radius: var(--r-xl);
+
+  &:not(.positioned) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+.reactions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  inline-size: max-content;
+  padding: var(--sp-xxs);
+  border-radius: var(--r-l-max);
+}
+
+.emoji {
+  display: grid;
+  place-content: center;
+  inline-size: var(--touch-min);
+  block-size: var(--touch-min);
+  font-size: 1.35rem;
+  flex: none;
+}
+
+.emoji[aria-pressed='true'] {
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+  border-radius: var(--r-m);
+}
+
+.actions {
+  display: grid;
+  inline-size: min(244px, var(--dm-action-width, calc(100dvw - 16px)));
+  padding: var(--sp-xxs);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.actions button {
+  justify-content: flex-start;
+  text-align: start;
+  min-block-size: var(--touch-min);
+  block-size: auto;
+  padding-block: var(--sp-xs);
+  white-space: normal;
+  color: var(--mat-sys-on-surface);
+  border-radius: var(--r-s);
+}
+
+.actions button:first-child {
+  border-start-start-radius: var(--r-l);
+  border-start-end-radius: var(--r-l);
+}
+
+.actions button:last-child {
+  border-end-start-radius: var(--r-l);
+  border-end-end-radius: var(--r-l);
+}
+
+.actions .learning mat-icon {
+  color: var(--mat-sys-tertiary);
+}
+
+.actions button.destructive,
+.actions .destructive mat-icon {
+  color: var(--mat-sys-error);
+}
+
+.actions .first-destructive {
+  margin-block-start: var(--sp-xxs);
+  border-block-start: 1px solid var(--mat-sys-outline-variant);
+}
+
+button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+@media (forced-colors: active) {
+  .reactions,
+  .actions,
+  .emoji[aria-pressed='true'] {
+    border: 1px solid ButtonText;
+  }
+}

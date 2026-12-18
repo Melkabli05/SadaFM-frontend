@@ -15,8 +15,10 @@ export class DmSseBridgeService {
       event: (accountId, payload) => {
         if (accountId === this.store.currentUserId()) this.dispatchRawEvent(payload);
       },
-      refresh: (accountId) => {
-        if (accountId === this.store.currentUserId()) this.notifyStreamReconnected();
+      refresh: (accountId, change) => {
+        if (accountId !== this.store.currentUserId()) return;
+        if (change) this.store.handleSiblingChange(change);
+        else this.notifyStreamReconnected();
       },
     });
     let hiddenAt: number | undefined;

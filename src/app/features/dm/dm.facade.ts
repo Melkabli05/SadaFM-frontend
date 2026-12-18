@@ -72,6 +72,7 @@ export class DmFacade {
   readonly detachedUnreadCount = this.store.detachedUnreadCount;
   readonly highlightedMessageId = this.store.highlightedMessageId;
   readonly peerTyping = this.store.peerTyping;
+  readonly readTarget = this.store.readTarget;
   readonly peerLastReadId = this.store.peerLastReadId;
   readonly replyingTo = this.store.replyingTo;
   readonly editingMessage = this.store.editingMessage;
@@ -246,11 +247,11 @@ export class DmFacade {
     }
     return result;
   }
-  markLatestRead() {
-    return this.store.markLatestRead();
+  markLatestRead(visibleMessageId?: string) {
+    return this.store.markLatestRead(visibleMessageId);
   }
-  notifyTyping(): void {
-    this.store.notifyTyping();
+  notifyTyping(active?: boolean): void {
+    this.store.notifyTyping(active);
   }
   muteConversation(id: string, until: string | null) {
     return this.store.setMute(id, until);
@@ -297,8 +298,7 @@ export class DmFacade {
         scope,
       );
       if (scope.aborted) return { ok: false, reason: 'Conversation changed' };
-      this.store.scheduleRefresh();
-      return { ok: true };
+      return { ok: true }; // The committed invitation arrives over the same DM stream.
     } catch {
       return { ok: false, reason: 'Couldn’t confirm the invitation. Try again.' };
     } finally {

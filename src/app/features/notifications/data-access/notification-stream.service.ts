@@ -5,6 +5,7 @@ import { firstValueFrom, timeout } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { buildAuthHeaders$ } from '../../../core/auth/dpop-headers';
 import type {
+  DmInvalidation,
   NotificationBroadcastMessage,
   NotificationDto,
   NotificationFilter,
@@ -116,9 +117,31 @@ export function parseRetryAfterMs(header: string | null, nowMs = Date.now()): nu
   return null;
 }
 
+function dmInvalidation(event: object): DmInvalidation | undefined {
+  const conversationId: unknown = Reflect.get(event, 'conversationId');
+  const actorId: unknown = Reflect.get(event, 'actorId');
+  const target: unknown = Reflect.get(event, 'targetMessageId');
+  const sequence: unknown = Reflect.get(event, 'sequence');
+  if (
+    typeof conversationId !== 'string' ||
+    typeof actorId !== 'string' ||
+    typeof sequence !== 'number' ||
+    !Number.isSafeInteger(sequence) ||
+    sequence < 1
+  )
+    return undefined;
+  return {
+    conversationId,
+    actorId,
+    sequence,
+    messageId: typeof target === 'string' ? target : undefined,
+    created: Reflect.get(event, 'type') === 'DM_MESSAGE_CREATED',
+  };
+}
+
 interface DmListener {
   readonly event: (accountId: string, payload: unknown) => void;
-  readonly refresh: (accountId: string) => void;
+  readonly refresh: (accountId: string, change?: DmInvalidation) => void;
 }
 
 export interface StreamHandlers {
@@ -134,7 +157,7 @@ export interface StreamHandlers {
   readonly onOpen?: () => void;
   readonly onReconnect?: () => void;
   readonly onDmEvent?: (payload: unknown) => void;
-  readonly onDmReconnect?: () => void;
+  readonly onDmReconnect?: (change?: DmInvalidation) => void;
   readonly isCurrent?: () => boolean;
 }
 
@@ -197,8 +220,11 @@ export class NotificationStreamService {
           }
         : undefined,
       onDmReconnect: accountId
-        ? () => {
-            for (const listener of this.dmListeners) listener.refresh(accountId);
+        ? (change) => {
+            for (const listener of this.dmListeners) {
+              if (change) listener.refresh(accountId, change);
+              else listener.refresh(accountId);
+            }
           }
         : undefined,
     };
@@ -219,7 +245,7 @@ export class NotificationStreamService {
           }
           handlers.onNotification(msg.item, true);
         } else if (msg.type === 'DM_INVALIDATED') {
-          handlers.onDmReconnect?.();
+          handlers.onDmReconnect?.(msg.change);
         } else if (msg.type === 'LEADER_HEARTBEAT') {
           this.noteSiblingHeartbeat();
         } else if (msg.type === 'LIVE_MUTE_CHANGED') {
@@ -588,7 +614,10 @@ export class NotificationStreamService {
               handlers.onDmEvent?.(payload);
               // Same-account sibling tabs refetch with authorization; never relay message bodies or signed URLs.
               if (frame.event !== 'DM_TYPING' && frame.event !== 'DM_READ' && current()) {
-                this.broadcast({ type: 'DM_INVALIDATED' });
+                const change = dmInvalidation(payload);
+                this.broadcast(
+                  change ? { type: 'DM_INVALIDATED', change } : { type: 'DM_INVALIDATED' },
+                );
               }
               continue;
             }

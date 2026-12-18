@@ -1,3 +1,4 @@
+import { Dialog, type DialogRef } from '@angular/cdk/dialog';
 import { DatePipe, DOCUMENT } from '@angular/common';
 import {
   afterNextRender,
@@ -26,6 +27,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { UsersApi } from '../../../core/auth/users-api';
 import { AppStore } from '../../../core/store/app.store';
+import { PreferencesStore } from '../../../core/preferences/preferences.store';
 import { KlipyGifSearch } from '../../../shared/data-access/klipy-gifs';
 import type { GifItem } from '../../../shared/models/gif.model';
 import { AppButton } from '../../../shared/ui/app-button/app-button';
@@ -66,9 +68,13 @@ import { ChatRoomInvite, type ChatRoomInviteState } from '../ui/chat-room-invite
 import { ChatVoiceNote } from '../ui/chat-voice-note/chat-voice-note';
 import { ChatsRecipientPicker } from '../ui/chats-recipient-picker/chats-recipient-picker';
 import {
-  MessageActionsSheet,
-  type MessageActionChoice,
-  type MessageActionsSheetData,
+  AnchoredMessageActions,
+  type AnchoredMessageActionsData,
+} from '../ui/anchored-message-actions/anchored-message-actions';
+import type {
+  MessageActionChoice,
+  MessageActionModel,
+  MessageStandardAction,
 } from '../ui/message-actions/message-actions';
 import { DeleteChatMessageDialog } from '../ui/delete-chat-message-dialog/delete-chat-message-dialog';
 import { ReportMessagePicker, type ReportMessageData } from '../ui/report-message/report-message';
@@ -90,16 +96,6 @@ const emojiLabels: Record<(typeof DM_REACTIONS)[number], string> = {
   '👏': 'Clap',
   '😊': 'Smile',
 };
-
-interface CorrectionDraft {
-  readonly message: DmMessage;
-  readonly original: string;
-  readonly account: string;
-  readonly text: ReturnType<typeof signal<string>>;
-  readonly error: ReturnType<typeof signal<string | null>>;
-  readonly sending: ReturnType<typeof signal<boolean>>;
-  close?: () => void;
-}
 
 @Component({
   selector: 'app-chats.page',
@@ -143,6 +139,7 @@ interface CorrectionDraft {
 export class ChatsPage {
   protected readonly dm = inject(DmFacade);
   protected readonly app = inject(AppStore);
+  protected readonly shareReadReceipts = inject(PreferencesStore).readReceiptSharingConfirmed;
   protected readonly gifs = inject(KlipyGifSearch);
   protected readonly picker = createRecipientSearch();
   private readonly route = inject(ActivatedRoute);
@@ -151,6 +148,7 @@ export class ChatsPage {
   private readonly destroy = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
   private readonly dialogs = inject(MatDialog);
+  private readonly contextDialogs = inject(Dialog);
   private readonly sheets = inject(MatBottomSheet);
   private readonly users = inject(UsersApi);
   private readonly rooms = inject(RoomsApi);
@@ -163,6 +161,7 @@ export class ChatsPage {
   private readonly pickerTemplate = viewChild.required<TemplateRef<unknown>>('recipientPicker');
   private readonly history = viewChild<ElementRef<HTMLElement>>('history');
   private readonly composer = viewChild(MessageComposer);
+  private messageActionsRef?: DialogRef<MessageActionChoice>;
   private pickerRef?: ReturnType<MatBottomSheet['open']>;
   private pinned = true;
   private enteredFor = '';
@@ -199,10 +198,29 @@ export class ChatsPage {
     source: this.draftScope,
     computation: () => this.dm.editingMessage()?.correctedBody ?? '',
   });
-  protected readonly correctionMode = linkedSignal({
+  protected readonly correctionTarget = linkedSignal({
     source: this.draftScope,
-    computation: () => this.dm.editingMessage()?.kind === 'CORRECTION',
+    computation: (): DmMessage | null => null,
   });
+  protected readonly suggestion = linkedSignal(() => this.correctionTarget()?.body?.trim() ?? '');
+  protected readonly editingCorrection = computed(
+    () => this.dm.editingMessage()?.kind === 'CORRECTION',
+  );
+  protected readonly composerText = computed(() =>
+    this.correctionTarget()
+      ? this.suggestion()
+      : this.editingCorrection()
+        ? this.corrected()
+        : this.draft(),
+  );
+  protected readonly teaching = computed(
+    () => !!this.correctionTarget() || this.editingCorrection(),
+  );
+  protected updateComposerText(value: string): void {
+    if (this.correctionTarget()) this.suggestion.set(value);
+    else if (this.editingCorrection()) this.corrected.set(value);
+    else this.draft.set(value);
+  }
   protected readonly canSend = computed(() => {
     const thread = this.dm.activeConversation();
     return (
@@ -341,7 +359,7 @@ export class ChatsPage {
               this.document.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches ??
               true;
             message?.scrollIntoView({ block: 'center', behavior: reduced ? 'instant' : 'smooth' });
-          } else if (!detached && this.pinned) {
+          } else if (!detached && this.pinned && !this.messageActionsRef) {
             history.scrollTop = history.scrollHeight;
             this.readAtEnd();
           }
@@ -350,6 +368,7 @@ export class ChatsPage {
       );
     });
     this.destroy.onDestroy(() => {
+      this.messageActionsRef?.close();
       this.pickerRef?.dismiss();
       this.picker.close();
       this.dm.enterThread(null);
@@ -460,6 +479,7 @@ export class ChatsPage {
   }
 
   protected onHistoryScroll(): void {
+    if (this.messageActionsRef) return;
     const history = this.history()?.nativeElement;
     if (!history) return;
     this.pinned = history.scrollHeight - history.scrollTop - history.clientHeight <= 24;
@@ -469,6 +489,7 @@ export class ChatsPage {
     const history = this.history()?.nativeElement;
     if (
       !history ||
+      this.messageActionsRef ||
       !this.pinned ||
       this.document.hidden ||
       !this.document.hasFocus() ||
@@ -477,7 +498,24 @@ export class ChatsPage {
       history.scrollHeight - history.scrollTop - history.clientHeight > 24
     )
       return;
-    void this.dm.markLatestRead();
+    let visibleId: string | undefined;
+    if (this.shareReadReceipts()) {
+      const target = this.dm.readTarget();
+      if (target) {
+        const bubble = history.querySelector(
+          `[data-message-id="${CSS.escape(target.id)}"] .bubble`,
+        );
+        if (bubble) {
+          const viewport = history.getBoundingClientRect();
+          const bounds = bubble.getBoundingClientRect();
+          const visible =
+            Math.min(bounds.bottom, viewport.bottom, this.document.documentElement.clientHeight) -
+            Math.max(bounds.top, viewport.top, 0);
+          if (bounds.height > 0 && visible >= Math.min(bounds.height, 24)) visibleId = target.id;
+        }
+      }
+    }
+    void this.dm.markLatestRead(visibleId);
   }
   protected async loadEarlier(): Promise<void> {
     const history = this.history()?.nativeElement;
@@ -515,91 +553,108 @@ export class ChatsPage {
     );
   }
 
-  protected correct(message: DmMessage, template: TemplateRef<unknown>): void {
+  protected correct(message: DmMessage): void {
+    if (!this.canCorrect(message)) return;
+    this.error.set(null);
+    this.correctionTarget.set(message);
+    this.composer()?.focus();
+  }
+
+  protected async openMessageActions(
+    message: DmMessage,
+    anchor: HTMLElement,
+    event: Event,
+  ): Promise<void> {
     const account = this.dm.currentUserId();
-    const original = message.body?.trim();
-    if (!account || !original || !this.canCorrect(message)) return;
-    const data: CorrectionDraft = {
-      message,
-      original,
-      account,
-      text: signal(original),
-      error: signal(null),
-      sending: signal(false),
-    };
-    const ref = this.dialogs.open(template, {
-      data,
-      autoFocus: 'textarea',
-      width: 'min(26rem, calc(100vw - 2rem))',
+    const history = this.history()?.nativeElement;
+    if (!account || !history || this.messageActionsRef) return;
+    const current = () =>
+      this.dm.currentUserId() === account && this.id() === message.conversationId
+        ? this.dm.messages().find((row) => row.id === message.id)
+        : undefined;
+    const model = computed<MessageActionModel | null>(() => {
+      const row = current();
+      if (!row) return null;
+      const mine = row.senderId === account;
+      const actions: MessageStandardAction[] = [];
+      if (!row.deleted) {
+        if (this.canSend()) actions.push('reply');
+        if ((row.kind === 'TEXT' && row.body) || (row.kind === 'CORRECTION' && row.correctedBody))
+          actions.push('copy');
+        if (this.canCorrect(row)) actions.push('correct');
+        if (this.dm.canEdit(row)) actions.push('edit');
+        if (!mine) actions.push('report');
+      }
+      actions.push('delete');
+      return {
+        actions,
+        reactions:
+          !row.deleted &&
+          this.dm.canReactInActiveThread() &&
+          !this.dm.pendingReactionIds().has(row.id)
+            ? this.reactionChoices
+            : [],
+        selectedReaction:
+          row.reactions.find((reaction) => reaction.userId === account)?.emoji ?? null,
+        deleteForMeOnly: !mine || row.deleted,
+      };
     });
-    data.close = () => ref.close();
-  }
-
-  protected async submitCorrection(event: Event, data: CorrectionDraft): Promise<void> {
-    event.preventDefault();
-    const text = data.text().trim();
-    if (
-      !text ||
-      text === data.original ||
-      text.length > DM_LIMITS.correctionMaxLength ||
-      data.sending()
-    )
-      return;
-    const current = this.dm.messages().find((message) => message.id === data.message.id);
-    if (
-      !current ||
-      !this.canCorrect(current) ||
-      current.body?.trim() !== data.original ||
-      data.account !== this.dm.currentUserId() ||
-      data.message.conversationId !== this.id()
-    ) {
-      data.error.set('The original message changed or is no longer available.');
-      return;
-    }
-    data.error.set(null);
-    data.sending.set(true);
-    try {
-      const result = await this.dm.sendCorrection(data.original, text, data.message.id);
-      if (result.ok || result.retryClientMsgId) data.close?.();
-      else data.error.set(result.reason);
-    } catch {
-      data.error.set('Couldn’t send the correction. Try again.');
-    } finally {
-      data.sending.set(false);
-    }
-  }
-
-  protected async pickReaction(message: DmMessage): Promise<void> {
-    if (!this.dm.canReactInActiveThread() || this.dm.pendingReactionIds().has(message.id)) return;
-    const account = this.dm.currentUserId();
-    const sheet = this.sheets.open<
-      MessageActionsSheet,
-      MessageActionsSheetData,
-      MessageActionChoice
-    >(MessageActionsSheet, {
-      ariaLabel: 'React to message',
-      data: {
-        model: signal({
-          reactions: this.reactionChoices,
-          selectedReaction:
-            message.reactions.find((reaction) => reaction.userId === account)?.emoji ?? null,
-          actions: [],
-        }),
-        title: 'React to message',
+    const ref = this.contextDialogs.open<MessageActionChoice, AnchoredMessageActionsData>(
+      AnchoredMessageActions,
+      {
+        width: '100dvw',
+        height: '100dvh',
+        maxWidth: 'none',
+        maxHeight: 'none',
+        ariaLabel: 'Message actions',
+        ariaModal: true,
+        autoFocus: 'first-tabbable',
+        restoreFocus: event.currentTarget as HTMLElement,
+        hasBackdrop: false,
+        data: {
+          anchor,
+          history,
+          mine: message.senderId === account,
+          model,
+          copy: () => {
+            const row = current();
+            const body = row?.kind === 'CORRECTION' ? row.correctedBody : row?.body;
+            const clipboard = history.ownerDocument.defaultView?.navigator.clipboard;
+            if (body && clipboard) void this.showResult(clipboard.writeText(body));
+          },
+        },
       },
-    });
-    const choice = await firstValueFrom(sheet.afterDismissed(), { defaultValue: undefined });
-    if (
-      choice?.kind === 'reaction' &&
-      account === this.dm.currentUserId() &&
-      message.conversationId === this.id() &&
-      this.dm.canReactInActiveThread()
-    ) {
-      await this.showResult(this.dm.toggleReaction(message.id, choice.emoji));
+    );
+    this.messageActionsRef = ref;
+    const choice = await firstValueFrom(ref.closed, { defaultValue: undefined });
+    if (this.messageActionsRef === ref) this.messageActionsRef = undefined;
+    const row = current();
+    if (!choice || !row) return;
+    switch (choice.kind) {
+      case 'reaction':
+        if (model()?.reactions.some((reaction) => reaction.emoji === choice.emoji))
+          await this.showResult(this.dm.toggleReaction(row.id, choice.emoji));
+        break;
+      case 'reply':
+        if (model()?.actions.includes('reply')) this.startReply(row);
+        break;
+      case 'correct':
+        if (model()?.actions.includes('correct')) this.correct(row);
+        break;
+      case 'edit':
+        if (model()?.actions.includes('edit')) this.startEdit(row);
+        break;
+      case 'report':
+        if (model()?.actions.includes('report')) await this.report(row);
+        break;
+      case 'delete':
+        await this.remove(row);
+        break;
     }
   }
 
   protected startReply(message: DmMessage): void {
+    this.correctionTarget.set(null);
     this.dm.startReply(message);
     this.composer()?.focus();
   }
@@ -620,39 +675,67 @@ export class ChatsPage {
     );
   }
 
-  protected leaveCorrection(): void {
-    this.correctionMode.set(false);
-    this.composer()?.focus();
-  }
-
   protected startEdit(message: DmMessage): void {
+    this.correctionTarget.set(null);
     this.dm.startEdit(message);
     this.composer()?.focus();
   }
   protected dismissContext(): void {
-    if (this.dm.editingMessage()) this.dm.startEdit(null);
+    if (this.correctionTarget()) {
+      this.correctionTarget.set(null);
+      this.error.set(null);
+      this.composer()?.focus();
+    } else if (this.dm.editingMessage()) this.dm.startEdit(null);
     else this.dm.startReply(null);
   }
+
   protected async sendText(raw: string): Promise<void> {
     const scope = this.draftScope();
-    const original = raw.trim();
-    const corrected = this.corrected().trim();
-    if (!this.canSend() || !original || (this.correctionMode() && !corrected)) return;
+    const text = raw.trim();
+    if (!this.canSend() || !text) return;
+    const target = this.correctionTarget();
+    const editing = this.dm.editingMessage();
+    if (target) {
+      const original = target.body?.trim();
+      if (!original || text === original || text.length > DM_LIMITS.correctionMaxLength) return;
+      const current = this.dm.messages().find((message) => message.id === target.id);
+      if (
+        !current ||
+        !this.canCorrect(current) ||
+        current.body?.trim() !== original ||
+        target.conversationId !== this.id()
+      ) {
+        this.error.set('The original message changed or is no longer available.');
+        return;
+      }
+      this.error.set(null);
+      this.pinned = true;
+      const result = await this.dm.sendCorrection(original, text, target.id);
+      if (
+        scope[0] !== this.dm.currentUserId() ||
+        scope[1] !== this.id() ||
+        this.correctionTarget()?.id !== target.id
+      )
+        return;
+      if (result.ok || result.retryClientMsgId) {
+        if (this.suggestion() === raw) this.correctionTarget.set(null);
+      } else this.error.set(result.reason);
+      return;
+    }
+
     this.pinned = true;
-    const result = await (this.dm.editingMessage()
-      ? this.dm.commitEdit(original, this.correctionMode() ? corrected : undefined)
-      : this.correctionMode()
-        ? this.dm.sendCorrection(original, corrected)
-        : this.dm.sendText(original));
+    const result = await (editing
+      ? editing.kind === 'CORRECTION'
+        ? this.dm.commitEdit(editing.body ?? '', text)
+        : this.dm.commitEdit(text)
+      : this.dm.sendText(text));
     if (scope[0] !== this.dm.currentUserId() || scope[1] !== this.id()) return;
     if (
       (result.ok || result.retryClientMsgId) &&
-      (this.draft() === raw || this.draftScope() !== scope)
-    ) {
+      this.draft() === raw &&
+      this.draftScope() === scope
+    )
       this.draft.set('');
-      this.corrected.set('');
-      this.correctionMode.set(false);
-    }
   }
   protected async sendGif(gif: GifItem, composer: MessageComposer): Promise<void> {
     this.pinned = true;

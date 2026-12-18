@@ -281,11 +281,10 @@ button.quote-preview {
   background: var(--mat-sys-surface);
 }
 
-.composer-add {
+.composer-record {
   color: var(--mat-sys-primary);
 }
 
-.correction-draft,
 .capture-dock {
   display: flex;
   align-items: center;
@@ -304,85 +303,11 @@ button.quote-preview {
   min-inline-size: 0;
 }
 
-.correction-draft {
-  margin-block-end: var(--sp-xs);
-  background: var(--mat-sys-tertiary-container);
-  color: var(--mat-sys-on-tertiary-container);
-}
-
-.correction-draft > mat-icon {
-  flex: none;
-}
-
-.correction-draft label {
-  display: grid;
-  gap: var(--sp-xxs);
-  flex: 1;
-  min-inline-size: 0;
-  font: var(--mat-sys-label-medium);
-}
-
-.correction-draft input {
-  inline-size: 100%;
-  min-block-size: var(--touch-min);
-  padding-inline: var(--sp-xs);
-  border: 0;
-  border-radius: var(--r-xs);
-  background: var(--mat-sys-surface);
-  color: var(--mat-sys-on-surface);
-  font: var(--mat-sys-body-medium);
-}
-
 .dm-menu-learning mat-icon {
   color: var(--mat-sys-tertiary);
 }
 
 .dm-menu-danger,
 .dm-menu-danger mat-icon {
-  color: var(--mat-sys-error);
-}
-
-.dm-correction-content {
-  display: grid;
-  gap: var(--sp-m);
-}
-
-.dm-correction-quote {
-  margin: 0;
-  padding: var(--sp-s) var(--sp-m);
-  border-radius: var(--r-m);
-  border-inline-start: 2px solid var(--mat-sys-tertiary);
-  background: var(--mat-sys-tertiary-container);
-  color: var(--mat-sys-on-tertiary-container);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.dm-correction-field {
-  display: grid;
-  gap: var(--sp-xs);
-  color: var(--mat-sys-on-surface);
-  font: var(--mat-sys-label-medium);
-}
-
-.dm-correction-field textarea {
-  min-block-size: var(--touch-min);
-  inline-size: 100%;
-  padding: var(--sp-s);
-  border: 1px solid var(--mat-sys-outline);
-  border-radius: var(--r-m);
-  background: var(--mat-sys-surface);
-  color: var(--mat-sys-on-surface);
-  resize: vertical;
-  font: var(--mat-sys-body-medium);
-}
-
-.dm-correction-field textarea:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
-.dm-correction-error {
-  margin: 0;
   color: var(--mat-sys-error);
 }

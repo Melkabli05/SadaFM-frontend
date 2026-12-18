@@ -184,8 +184,11 @@ export class DmApi {
     return this.http.post<void>(`${this.message(id)}/report`, { reason });
   }
 
-  read(id: string, lastReadMessageId: string) {
-    return this.http.post<void>(`${this.conversation(id)}/read`, { lastReadMessageId });
+  read(id: string, lastReadMessageId: string, shareReceipt = false) {
+    return this.http.post<void>(`${this.conversation(id)}/read`, {
+      lastReadMessageId,
+      ...(shareReceipt ? { shareReceipt } : {}),
+    });
   }
 
   mute(id: string, mutedUntil: string | null) {

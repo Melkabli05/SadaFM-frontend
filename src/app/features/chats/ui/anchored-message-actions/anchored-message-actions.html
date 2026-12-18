@@ -1,0 +1,78 @@
+<button
+  type="button"
+  class="scrim"
+  tabindex="-1"
+  aria-hidden="true"
+  [hidden]="!layout()"
+  [style.clip-path]="layout()?.clip"
+  (click)="close()"
+></button>
+@if (model(); as menu) {
+  @if (menu.reactions.length) {
+    <div
+      #reactions
+      class="reactions"
+      [class.positioned]="!!layout()"
+      role="group"
+      aria-label="Reactions"
+      [style.left.px]="layout()?.reactions?.x"
+      [style.top.px]="layout()?.reactions?.y"
+    >
+      @for (reaction of menu.reactions.slice(0, expanded() ? undefined : 5); track reaction.emoji) {
+        <button
+          matIconButton
+          type="button"
+          class="emoji"
+          [attr.aria-label]="reaction.label"
+          [attr.aria-pressed]="menu.selectedReaction === reaction.emoji"
+          (click)="choose({ kind: 'reaction', emoji: reaction.emoji })"
+        >
+          <span aria-hidden="true">{{ reaction.emoji }}</span>
+        </button>
+      }
+      @if (!expanded() && menu.reactions.length > 5) {
+        <button
+          matIconButton
+          type="button"
+          class="emoji"
+          aria-label="More reactions"
+          (click)="showMore()"
+        >
+          <mat-icon aria-hidden="true">add_reaction</mat-icon>
+        </button>
+      }
+    </div>
+  }
+}
+<div
+  #actions
+  class="actions"
+  [class.positioned]="!!layout()"
+  role="group"
+  aria-label="Message options"
+  [style.left.px]="layout()?.actions?.x"
+  [style.top.px]="layout()?.actions?.y"
+  [style.max-height.px]="layout()?.actions?.maxHeight"
+>
+  @if (model(); as menu) {
+    @for (action of menu.actions; track action; let first = $first) {
+      @let detail = labels[action];
+      <button
+        matButton
+        type="button"
+        [class.learning]="action === 'correct'"
+        [class.destructive]="detail.destructive"
+        [class.first-destructive]="
+          detail.destructive && !first && !labels[menu.actions[$index - 1]!].destructive
+        "
+        (click)="choose({ kind: action })"
+      >
+        <mat-icon aria-hidden="true">{{ detail.icon }}</mat-icon>
+        {{ action === 'delete' && menu.deleteForMeOnly ? 'Delete for me' : detail.label }}
+      </button>
+    }
+    <button matButton type="button" (click)="close()">
+      <mat-icon aria-hidden="true">close</mat-icon>Close
+    </button>
+  }
+</div>

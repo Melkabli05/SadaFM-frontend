@@ -1,5 +1,9 @@
 @if (contextTarget(); as target) {
-  <div class="reply-banner" [class.reply-banner--reply]="contextIcon() === 'reply'">
+  <div
+    class="reply-banner"
+    [class.reply-banner--reply]="contextIcon() === 'reply'"
+    [class.reply-banner--learning]="contextTone() === 'learning'"
+  >
     <mat-icon aria-hidden="true">{{ contextIcon() }}</mat-icon>
     <span class="reply-banner-copy">
       <span class="reply-banner-label">
@@ -25,7 +29,7 @@
   </div>
 }
 
-@if (selectedGif(); as selection) {
+@if (contextTone() !== 'learning' && selectedGif(); as selection) {
   <div class="reply-banner gif-preview" [class.gif-preview--tonal]="appearance() === 'tonal'">
     @if (selection.stillUrl; as still) {
       <img [src]="still" alt="" referrerpolicy="no-referrer" />

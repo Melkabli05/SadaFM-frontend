@@ -247,6 +247,7 @@
                 <div class="message-main">
                   <div class="message-content">
                     <div
+                      #messageBubble
                       class="bubble"
                       [class.gif-bubble]="message.kind === 'GIF' && !message.deleted"
                       [class.invitation-bubble]="message.kind === 'ROOM_INVITE' && !message.deleted"
@@ -272,7 +273,9 @@
                             <div class="correction-label">
                               <mat-icon>edit_note</mat-icon> Correction
                             </div>
-                            <p class="correction-wording" dir="auto">{{ message.body }}</p>
+                            @if (!message.reply) {
+                              <p class="correction-wording" dir="auto">{{ message.body }}</p>
+                            }
                             <p class="correction-explanation" dir="auto">
                               {{ message.correctedBody }}
                             </p>
@@ -335,52 +338,12 @@
                     <button
                       mat-icon-button
                       class="message-menu-trigger"
-                      [matMenuTriggerFor]="messageMenu"
+                      aria-haspopup="dialog"
+                      (click)="openMessageActions(message, messageBubble, $event)"
                       aria-label="Message actions"
                     >
                       <mat-icon>more_horiz</mat-icon>
                     </button>
-                    <mat-menu #messageMenu="matMenu">
-                      @if (!message.deleted) {
-                        @if (canSend()) {
-                          <button mat-menu-item (click)="startReply(message)">
-                            <mat-icon aria-hidden="true">reply</mat-icon>Reply
-                          </button>
-                        }
-                        @if (canCorrect(message)) {
-                          <button
-                            mat-menu-item
-                            class="dm-menu-learning"
-                            (click)="correct(message, correctionDialog)"
-                          >
-                            <mat-icon aria-hidden="true">spellcheck</mat-icon>Correct
-                          </button>
-                        }
-                        @if (dm.canEdit(message)) {
-                          <button mat-menu-item (click)="startEdit(message)">
-                            <mat-icon aria-hidden="true">edit</mat-icon>Edit
-                          </button>
-                        }
-                        @if (dm.canReactInActiveThread()) {
-                          <button
-                            mat-menu-item
-                            [disabled]="dm.pendingReactionIds().has(message.id)"
-                            (click)="pickReaction(message)"
-                          >
-                            <mat-icon aria-hidden="true">add_reaction</mat-icon>React
-                          </button>
-                        }
-                        @if (!mine) {
-                          <button mat-menu-item (click)="report(message)">
-                            <mat-icon aria-hidden="true">flag</mat-icon>Report
-                          </button>
-                        }
-                        <mat-divider />
-                      }
-                      <button mat-menu-item class="dm-menu-danger" (click)="remove(message)">
-                        <mat-icon aria-hidden="true">delete_outline</mat-icon>Delete
-                      </button>
-                    </mat-menu>
                   }
                 </div>
                 @if (!message.deleted && message.reactions.length) {
@@ -402,7 +365,11 @@
                   </div>
                 }
                 @if (mine && saved && !message.deleted) {
-                  @if (thread.state === 'ACTIVE' && message.id === dm.peerLastReadId()) {
+                  @if (
+                    thread.state === 'ACTIVE' &&
+                    shareReadReceipts() &&
+                    message.id === dm.peerLastReadId()
+                  ) {
                     <span class="delivery-status is-seen">Seen</span>
                   } @else if (message.id === lastSentId()) {
                     <span class="delivery-status">Sent</span>
@@ -483,80 +450,59 @@
             @if (dm.recordingError(); as reason) {
               <p role="alert">{{ reason }}</p>
             }
-            @if (correctionMode()) {
-              <div class="correction-draft">
-                <mat-icon aria-hidden="true">edit_note</mat-icon>
-                <label>
-                  <span>Corrected wording</span>
-                  <input
-                    #correction
-                    type="text"
-                    dir="auto"
-                    [attr.maxlength]="limits.correctionMaxLength"
-                    [value]="corrected()"
-                    (input)="corrected.set(correction.value)"
-                  />
-                </label>
-                <button
-                  mat-icon-button
-                  type="button"
-                  aria-label="Use plain text"
-                  (click)="leaveCorrection()"
-                >
-                  <mat-icon>close</mat-icon>
-                </button>
-              </div>
-            }
+            @let correction = correctionTarget();
+            @let edit = dm.editingMessage();
             <app-message-composer
               #messageComposer
               appearance="tonal"
               voiceMode="external"
-              [voiceEnabled]="!dm.voiceNoteLocked() && !dm.editingMessage() && !correctionMode()"
+              [voiceEnabled]="!dm.voiceNoteLocked() && !edit && !correction"
               (voiceRequested)="dm.startVoiceRecording()"
-              [value]="draft()"
-              (valueChange)="draft.set($event)"
-              [maxLength]="limits.textMaxLength"
+              [value]="composerText()"
+              (valueChange)="updateComposerText($event)"
+              [maxLength]="teaching() ? limits.correctionMaxLength : limits.textMaxLength"
               [sending]="dm.sending() || dm.savingEdit()"
-              [submitDisabled]="correctionMode() && !corrected().trim()"
-              [placeholder]="correctionMode() ? 'Original wording…' : 'Message…'"
-              [sendAriaLabel]="dm.editingMessage() ? 'Save edit' : 'Send message'"
+              [submitDisabled]="!!correction && composerText().trim() === correction.body?.trim()"
+              [placeholder]="teaching() ? 'Corrected wording…' : 'Message…'"
+              [ariaLabel]="teaching() ? 'Corrected wording' : 'Message'"
+              [sendAriaLabel]="correction ? 'Send correction' : edit ? 'Save edit' : 'Send message'"
               [contextLabel]="
-                dm.editingMessage() ? 'Editing message' : dm.replyingTo() ? 'Replying' : null
+                correction
+                  ? 'Correcting'
+                  : edit
+                    ? 'Editing message'
+                    : dm.replyingTo()
+                      ? 'Replying'
+                      : null
               "
-              [contextTarget]="dm.replyingTo()?.body ?? null"
-              [contextDismissAriaLabel]="dm.editingMessage() ? 'Cancel edit' : 'Cancel reply'"
-              [gifEnabled]="!dm.editingMessage() && !correctionMode()"
+              [contextTarget]="correction?.body ?? edit?.body ?? dm.replyingTo()?.body ?? null"
+              [contextTone]="teaching() ? 'learning' : 'default'"
+              [contextIcon]="teaching() ? 'spellcheck' : edit ? 'edit' : 'reply'"
+              [contextDismissAriaLabel]="
+                correction ? 'Cancel correction' : edit ? 'Cancel edit' : 'Cancel reply'
+              "
+              [gifEnabled]="!edit && !correction"
               gifSelection="preview"
               [gifResults]="gifs.results()"
               [gifLoading]="gifs.loading()"
               [gifError]="gifs.error()"
               (contextDismiss)="dismissContext()"
-              (typing)="dm.notifyTyping()"
+              (typing)="dm.notifyTyping(!!$event.value.trim())"
               (gifSearch)="gifs.search($event)"
               (gifSelect)="sendGif($event, messageComposer)"
               (submitMessage)="sendText($event)"
             >
               <div composerTools>
-                @if (!dm.editingMessage() && !correctionMode()) {
+                @if (!edit && !correction && !dm.voiceNoteLocked() && draft().trim()) {
                   <button
                     mat-icon-button
                     type="button"
-                    class="composer-add"
-                    [matMenuTriggerFor]="composerMenu"
-                    aria-label="Message tools"
+                    class="composer-record"
+                    aria-label="Record voice note"
+                    (click)="dm.startVoiceRecording()"
                   >
-                    <mat-icon>add</mat-icon>
+                    <mat-icon>mic</mat-icon>
                   </button>
-                  <mat-menu #composerMenu="matMenu">
-                    <button mat-menu-item (click)="correctionMode.set(true)">
-                      <mat-icon>edit_note</mat-icon>Correction
-                    </button>
-                    @if (!dm.voiceNoteLocked() && draft().trim()) {
-                      <button mat-menu-item (click)="dm.startVoiceRecording()">
-                        <mat-icon>mic</mat-icon>Record voice note
-                      </button>
-                    }
-                  </mat-menu>
                 }
               </div>
             </app-message-composer>
@@ -608,37 +554,4 @@
     <button mat-button mat-dialog-close>Cancel</button>
     <button mat-button [mat-dialog-close]="true">Block</button>
   </mat-dialog-actions>
-</ng-template>
-
-<ng-template #correctionDialog let-data>
-  <h2 mat-dialog-title>Suggest a correction</h2>
-  <form (submit)="submitCorrection($event, data)">
-    <mat-dialog-content class="dm-correction-content">
-      <blockquote class="dm-correction-quote" dir="auto">{{ data.original }}</blockquote>
-      <label class="dm-correction-field">
-        <span>Corrected wording</span>
-        <textarea
-          #wording
-          dir="auto"
-          rows="3"
-          [value]="data.text()"
-          [attr.maxlength]="limits.correctionMaxLength"
-          (input)="data.text.set(wording.value)"
-        ></textarea>
-      </label>
-      @if (data.error(); as reason) {
-        <p role="alert" class="dm-correction-error">{{ reason }}</p>
-      }
-    </mat-dialog-content>
-    <mat-dialog-actions align="end">
-      <button matButton type="button" mat-dialog-close [disabled]="data.sending()">Cancel</button>
-      <button
-        matButton="filled"
-        type="submit"
-        [disabled]="data.sending() || !data.text().trim() || data.text().trim() === data.original"
-      >
-        Send correction
-      </button>
-    </mat-dialog-actions>
-  </form>
 </ng-template>

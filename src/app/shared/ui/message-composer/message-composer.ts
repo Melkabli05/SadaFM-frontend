@@ -117,6 +117,7 @@ export class MessageComposer {
   readonly contextTarget = input<string | null>(null);
   readonly contextDescription = input<string | null>(null);
   readonly contextIcon = input('reply');
+  readonly contextTone = input<'default' | 'learning'>('default');
   readonly contextDismissAriaLabel = input('Cancel reply');
 
   readonly gifEnabled = input(false);

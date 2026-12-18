@@ -87,8 +87,17 @@ describe('NotificationStreamService & SSE parser', () => {
       soundAllowed: false,
     };
     const noticeData = JSON.stringify({ ...notice, body: 'must not escape transport' });
-    const dm = { type: 'DM_MESSAGE_CREATED', conversationId: 'thread-1', actorId: 'peer',
-      message: { body: 'F-09 body must stay off BroadcastChannel' } };
+    const dm = {
+      type: 'DM_MESSAGE_CREATED',
+      conversationId: 'thread-1',
+      actorId: 'peer',
+      sequence: 12,
+      targetMessageId: 'msg-1',
+      message: {
+        body: 'F-09 body must stay off BroadcastChannel',
+        mediaUrl: 'https://private.example/signed',
+      },
+    };
     const framedDm = `event: DM_MESSAGE_CREATED
 data: ${JSON.stringify(dm)}
 
@@ -159,11 +168,27 @@ data: ${JSON.stringify(dm)}
       await vi.waitFor(() => expect(received).toEqual(['n1']));
       expect(channels).toEqual(['sadafm-notifications:account-1']);
       expect(dmListener.event).toHaveBeenCalledExactlyOnceWith('account-1', dm);
-      expect(posted).toContainEqual({ type: 'DM_INVALIDATED' });
+      const invalidation = {
+        type: 'DM_INVALIDATED',
+        change: {
+          conversationId: 'thread-1',
+          actorId: 'peer',
+          sequence: 12,
+          messageId: 'msg-1',
+          created: true,
+        },
+      };
+      expect(posted).toContainEqual(invalidation);
       expect(JSON.stringify(posted)).not.toContain('F-09 body');
+      expect(JSON.stringify(posted)).not.toContain('https://private.example/signed');
+      listeners.get('message')?.({ data: invalidation } as MessageEvent);
+      expect(dmListener.refresh).toHaveBeenLastCalledWith('account-1', invalidation.change);
+      dmListener.refresh.mockClear();
       listeners.get('message')?.({ data: { type: 'DM_INVALIDATED' } } as MessageEvent);
       expect(dmListener.refresh).toHaveBeenCalledExactlyOnceWith('account-1');
-      expect(posted.filter((event) => (event as { type: string }).type.startsWith('MESSAGING_'))).toEqual([]);
+      expect(
+        posted.filter((event) => (event as { type: string }).type.startsWith('MESSAGING_')),
+      ).toEqual([]);
       expect(openSpy).toHaveBeenCalledTimes(1);
       expect(service.streamHealthy()).toBe(true);
       expect(capturedHeaders[0]?.['Authorization']).toBe('DPoP jwt-1');
@@ -310,7 +335,9 @@ describe('SSE wire health and recovery', () => {
   });
 
   it('falls back from a readable HTTP 200 with a wrong MIME type and waits for a verified handshake', async () => {
-    Object.assign(environment, { notificationsStreamUrl: 'https://proxy.invalid/stream?region=eu' });
+    Object.assign(environment, {
+      notificationsStreamUrl: 'https://proxy.invalid/stream?region=eu',
+    });
     const proxyHtml = wire('text/html');
     proxyHtml.write('<html>Proxy login</html>');
     const sse = wire('TEXT/EVENT-STREAM; charset=utf-8');

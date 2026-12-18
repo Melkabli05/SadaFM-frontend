@@ -34,7 +34,8 @@ export type PushCapability =
 
 export type NotificationFilter = 'all' | 'unread' | 'live' | 'social';
 
-export type NotificationRoomStatus = 'live' | 'ended' | 'unknown' | 'unavailable' | 'checking' | 'offline';
+export type NotificationRoomStatus =
+  'live' | 'ended' | 'unknown' | 'unavailable' | 'checking' | 'offline';
 
 export interface NotificationGroup {
   readonly key: 'today' | 'yesterday' | 'earlier';
@@ -82,6 +83,14 @@ export interface MessagingNoticeDto {
   readonly soundAllowed: boolean;
 }
 
+export interface DmInvalidation {
+  readonly conversationId: string;
+  readonly actorId: string;
+  readonly messageId?: string;
+  readonly sequence: number;
+  readonly created: boolean;
+}
+
 export type NotificationBroadcastMessage =
   | {
       readonly type: 'NEW_NOTIFICATION';
@@ -96,5 +105,5 @@ export type NotificationBroadcastMessage =
   | { readonly type: 'CLEAR_FILTER'; readonly filter: NotificationFilter }
   | { readonly type: 'RELATIONSHIP_CHANGED'; readonly item: RelationshipChangedDto }
   | { readonly type: 'SYNC_INBOX' }
-  | { readonly type: 'DM_INVALIDATED' }
+  | { readonly type: 'DM_INVALIDATED'; readonly change?: DmInvalidation }
   | { readonly type: 'LEADER_HEARTBEAT' };

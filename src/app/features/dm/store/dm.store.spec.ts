@@ -1,7 +1,7 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
 import { httpErrorInterceptor } from '../../../core/http/http-error.interceptor';
 import { SessionExpiryHandler } from '../../../core/http/session-expiry';
@@ -57,12 +57,12 @@ describe('F-09 DM store', () => {
     await Promise.resolve();
     TestBed.tick();
   };
-  async function setup(rows: readonly DmMessage[] = [message('m1')]) {
+  async function setup(rows: readonly DmMessage[] = [message('m1')], sequence?: number) {
     store.setCurrentUser(me);
     store.openThread('thread');
     TestBed.tick();
     accounts();
-    request(history).flush({ items: rows, hasMore: true, nextCursor: 'older' });
+    request(history).flush({ items: rows, hasMore: true, nextCursor: 'older', sequence });
     await settle();
   }
 
@@ -311,6 +311,139 @@ describe('F-09 DM store', () => {
     req.flush({ ...message('sent', me), ...req.request.body });
     expect((await result).ok).toBe(true);
     expect(store.replyingTo()?.id).toBe(reply.id);
+  });
+
+  it('sends and applies contiguous live frames without fetching changes, inbox, or unread count', async () => {
+    await setup([message('m1')], 12);
+    const sending = store.sendMessage({ kind: 'TEXT', body: 'one write only' });
+    const post = request(history);
+    expect(post.request.method).toBe('POST');
+    const sent = { ...message('sent', me, '2099-01-01T00:00:01Z'), ...post.request.body };
+    post.flush(sent);
+    expect((await sending).ok).toBe(true);
+    store.handleSseEvent({
+      type: 'DM_MESSAGE_CREATED',
+      sequence: 13,
+      conversationId: 'thread',
+      actorId: me,
+      message: sent,
+      targetMessageId: sent.id,
+    });
+    const inbound = {
+      ...message('peer-echo', peer, '2099-01-01T00:00:02Z'),
+      reply: { messageId: sent.id, snippet: 'one write only', deleted: false },
+    };
+    const event = {
+      type: 'DM_MESSAGE_CREATED' as const,
+      sequence: 14,
+      conversationId: 'thread',
+      actorId: peer,
+      message: inbound,
+      targetMessageId: inbound.id,
+    };
+    store.handleSseEvent(event);
+    store.handleSseEvent(event);
+    expect(store.messages().filter((row) => row.id === sent.id)).toHaveLength(1);
+    expect(store.messages().at(-1)?.reply?.messageId).toBe(sent.id);
+    expect(store.conversations()[0]).toMatchObject({
+      unreadCount: 2,
+      lastMessagePreview: inbound.body,
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 240));
+    http.expectNone((req) => req.method === 'GET' && req.url.startsWith(root));
+  });
+
+  it('ignores the sender’s redacted echo from a sibling tab during its POST', async () => {
+    await setup([message('m1')], 3);
+    const sending = store.sendMessage({ kind: 'TEXT', body: 'sent from this tab' });
+    const post = request(history);
+    const distributed = {
+      conversationId: 'thread',
+      actorId: me,
+      messageId: 'same-tab',
+      sequence: 4,
+      created: true,
+    };
+    store.handleSiblingChange(distributed);
+    post.flush({ ...message('same-tab', me, '2099-01-01T00:00:02Z'), ...post.request.body });
+    await sending;
+    await new Promise((resolve) => setTimeout(resolve, 240));
+    http.expectNone((req) => req.method === 'GET' && req.url.startsWith(root));
+  });
+
+  it('sends just one read POST and only includes the explicitly visible receipt target', async () => {
+    await setup([message('m1')], 8);
+    const first = store.markLatestRead('some-other-message');
+    const read = request(root + '/conversations/thread/read');
+    expect(read.request.body).toEqual({ lastReadMessageId: 'm1' });
+    read.flush(null);
+    await first;
+    expect(store.unreadConversations()).toBe(0);
+    await store.markLatestRead('m1');
+    http.expectNone(root + '/conversations/thread/read');
+
+    const next = message('m2', peer, '2099-01-01T00:00:01Z');
+    store.handleSseEvent({
+      type: 'DM_MESSAGE_CREATED',
+      sequence: 9,
+      conversationId: 'thread',
+      actorId: peer,
+      targetMessageId: next.id,
+      message: next,
+    });
+    expect(store.unreadConversations()).toBe(1);
+    const second = store.markLatestRead(next.id);
+    const shared = request(root + '/conversations/thread/read');
+    expect(shared.request.body).toEqual({ lastReadMessageId: 'm2', shareReceipt: true });
+    shared.flush(null);
+    await second;
+    expect(store.unreadConversations()).toBe(0);
+    http.expectNone((req) => req.method === 'GET' && req.url.startsWith(root));
+  });
+
+  it('uses changes only when the live sequence skips a committed event', async () => {
+    await setup([message('m1')], 8);
+    const next = message('m3', peer, '2099-01-01T00:00:02Z');
+    store.handleSseEvent({
+      type: 'DM_MESSAGE_CREATED',
+      sequence: 10,
+      conversationId: 'thread',
+      actorId: peer,
+      targetMessageId: next.id,
+      message: next,
+    });
+    expect(store.messages().at(-1)?.id).toBe('m3');
+    await new Promise((resolve) => setTimeout(resolve, 180));
+    const catchup = request(change);
+    expect(catchup.request.params.get('afterSequence')).toBe('8');
+    catchup.flush({
+      nextSequence: 10,
+      hasMore: false,
+      resetRequired: false,
+      items: [{ sequence: 9, kind: 'DM_MESSAGE_CREATED', messageId: 'm2' }],
+      updates: [message('m2', peer, '2099-01-01T00:00:01Z')],
+    });
+    await settle();
+    expect(store.messages().map((row) => row.id)).toEqual(['m1', 'm2', 'm3']);
+    http.expectNone(root + '/conversations');
+    http.expectNone(root + '/unread-count');
+  });
+
+  it('does not send a typing POST for a quick type-and-send', async () => {
+    await setup();
+    vi.useFakeTimers();
+    try {
+      store.notifyTyping(true);
+      const sent = store.sendMessage({ kind: 'TEXT', body: 'quick' });
+      const post = request(history);
+      post.flush({ ...message('quick', me), ...post.request.body });
+      await sent;
+      await vi.advanceTimersByTimeAsync(400);
+      http.expectNone(root + '/conversations/thread/typing');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('cancels private history and clears optimistic rows on a direct account switch', async () => {

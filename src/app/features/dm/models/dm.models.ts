@@ -60,6 +60,7 @@ export interface DmPage<T> {
   readonly items: readonly T[];
   readonly hasMore: boolean;
   readonly nextCursor?: string | null;
+  readonly sequence?: number | null;
 }
 
 export type DmSend = {
@@ -123,6 +124,7 @@ export interface DmStreamEvent {
   readonly type: DmThreadChange['kind'] | 'DM_TYPING' | 'DM_READ';
   readonly conversationId: string;
   readonly actorId: string;
+  readonly sequence?: number | null;
   readonly message?: DmMessage | null;
   readonly targetMessageId?: string | null;
   readonly lastReadMessageId?: string | null;
