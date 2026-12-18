@@ -12,6 +12,4 @@ export class ChatsAvailability {
     this.configured && this.identity.isAuthenticated() ? this.identity.userId() ?? null : null,
   );
   readonly available = computed(() => this.accountId() !== null);
-  // Snapshot endpoints are supported by the deployed user service.
-  readonly readSnapshots = this.available;
 }

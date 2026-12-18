@@ -3,7 +3,7 @@ import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bott
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatRadioModule } from '@angular/material/radio';
 import { AppButton } from '../../../../shared/ui/app-button/app-button';
-import type { ReportReason } from '../../data-access/chats.api';
+import type { DmReportReason as ReportReason } from '../../../dm/models/dm.models';
 
 export interface ReportMessageData {
   readonly preview: string | null;

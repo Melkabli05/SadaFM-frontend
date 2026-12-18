@@ -35,37 +35,7 @@ const proxyTo = (target) => ({
 });
 
 module.exports = {
-  '^/api/ws/chat
-  '^/api/v1/notifications/internal(?:/|\\?|$)': proxyTo(liveCommunicationService),
-  '^/api/v1/(conversations|message-requests)(?:/|\\?|$)': proxyTo(userService),
-  '^/api/v1/users(?:/|\\?|$)': proxyTo(userService),
-  '^/api/v1/notifications(?:/|\\?|$)': proxyTo(userService),
-  '^/api(?:/|\\?|$)': proxyTo(liveCommunicationService),
-};
-: {
-    ...proxyTo(userService),
-    headers: {},
-    ws: true,
-    pathRewrite: { '^/api/ws/chat
-  '^/api/v1/notifications/internal(?:/|\\?|$)': proxyTo(liveCommunicationService),
-  '^/api/v1/(conversations|message-requests)(?:/|\\?|$)': proxyTo(userService),
-  '^/api/v1/users(?:/|\\?|$)': proxyTo(userService),
-  '^/api/v1/notifications(?:/|\\?|$)': proxyTo(userService),
-  '^/api(?:/|\\?|$)': proxyTo(liveCommunicationService),
-};
-: '/ws/chat' },
-  },
-  '^/api/v1/conversations/socket-ticket
-  '^/api/v1/notifications/internal(?:/|\\?|$)': proxyTo(liveCommunicationService),
-  '^/api/v1/(conversations|message-requests)(?:/|\\?|$)': proxyTo(userService),
-  '^/api/v1/users(?:/|\\?|$)': proxyTo(userService),
-  '^/api/v1/notifications(?:/|\\?|$)': proxyTo(userService),
-  '^/api(?:/|\\?|$)': proxyTo(liveCommunicationService),
-};
-: { ...proxyTo(userService), headers: {} },
-  '^/api/v1/notifications/internal(?:/|\\?|$)': proxyTo(liveCommunicationService),
-  '^/api/v1/(conversations|message-requests)(?:/|\\?|$)': proxyTo(userService),
-  '^/api/v1/users(?:/|\\?|$)': proxyTo(userService),
-  '^/api/v1/notifications(?:/|\\?|$)': proxyTo(userService),
-  '^/api(?:/|\\?|$)': proxyTo(liveCommunicationService),
+  '^/api/v1/notifications/internal(?:/|$)': proxyTo(liveCommunicationService),
+  '^/api/v1/(users|notifications|conversations|message-requests|dm)(?:/|$)': proxyTo(userService),
+  '^/api(?:/|$)': proxyTo(liveCommunicationService),
 };

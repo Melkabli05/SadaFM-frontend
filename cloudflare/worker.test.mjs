@@ -14,10 +14,8 @@ test('routes user, notification and live requests without altering query strings
     ['/api/v1/users/me/preferences', USER],
     ['/api/v1/notifications?cursor=a%2Fb', USER],
     ['/api/v1/notifications/stream', USER],
-    ['/api/v1/conversations', USER],
-    ['/api/v1/conversations/id/messages?before=30', USER],
-    ['/api/v1/message-requests/page', USER],
-    ['/api/v1/message-requests/id/accept', USER],
+    ['/api/v1/dm/conversations/thread/changes?afterSequence=7', USER],
+    ['/api/v1/dm-extra', LIVE],
     ['/api/v1/conversations-other', LIVE],
     ['/api/v1/rooms?limit=20', LIVE],
     ['/api/v1/users-other', LIVE],
@@ -117,25 +115,18 @@ test('messages never inherit cacheable upstream headers', async (t) => {
     assert.equal(options.cache, 'no-store');
     return Response.json([], { headers: { 'Cache-Control': 'public, max-age=60' } });
   });
-  const result = await worker.fetch(new Request(APP + '/api/v1/conversations'), {});
+  const result = await worker.fetch(new Request(APP + '/api/v1/dm/conversations'), {});
   assert.equal(result.headers.get('Cache-Control'), 'private, no-store');
 });
 
-test('forwards only the exact chat upgrade, preserving the 101 response and protocol', async (t) => {
-  const upgrade = { status: 101, webSocket: {} };
-  const fetch = t.mock.method(globalThis, 'fetch', async (request) => {
-    assert.equal(request.url, USER + '/ws/chat');
-    assert.equal(request.headers.get('Upgrade'), 'websocket');
-    assert.equal(request.headers.get('Sec-WebSocket-Protocol'), 'sadafm-chat-v1, ticket.synthetic');
-    return upgrade;
-  });
-  const request = new Request(APP + '/api/ws/chat', {
-    headers: { Upgrade: 'websocket', 'Sec-WebSocket-Protocol': 'sadafm-chat-v1, ticket.synthetic' },
-  });
-  assert.equal(await worker.fetch(request, {}), upgrade);
-  assert.equal((await worker.fetch(new Request(APP + '/api/ws/chat'), {})).status, 400);
-  assert.equal((await worker.fetch(new Request(APP + '/api/ws/chat?token=not-allowed', request), {})).status, 400);
-  assert.equal(fetch.mock.callCount(), 1);
+test('retired chat paths return a private 404 without forwarding credentials', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => { throw new Error('unexpected proxy'); });
+  for (const path of ['/api/ws/chat', '/api/v1/conversations/socket-ticket', '/api/v1/message-requests/page']) {
+    const result = await worker.fetch(new Request(APP + path, { headers: { Authorization: 'Bearer synthetic' } }), {});
+    assert.equal(result.status, 404);
+    assert.equal(result.headers.get('Cache-Control'), 'private, no-store');
+  }
+  assert.equal(fetch.mock.callCount(), 0);
 });
 
 test('redirects www root and deep links to the apex, preserving path and query', async () => {

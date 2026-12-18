@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ChatItem } from '../data-access/chats.store';
+import type { ChatItem } from './chats.utils';
 import {
   createInboxTimestampFormatter,
   describeChatUpdate,
@@ -92,15 +92,9 @@ describe('createInboxTimestampFormatter', () => {
 function message(key: string, senderId: string, createdAt: string): ChatItem {
   return {
     key,
-    id: key,
-    sequence: Number(key),
     senderId,
     createdAt,
-    clientMessageId: key,
-    conversationId: 'thread',
-    text: 'Hello',
     deletedAt: null,
-    editedAt: null,
     delivery: 'sent',
   };
 }
@@ -185,7 +179,7 @@ describe('groupMessages', () => {
     const compact = groupMessages(entries, '3');
     expect(compact.map((row) => row.message.key)).toEqual(['1', '2', '3', '4', '5']);
     expect(
-      compact.map((row) => [row.tombstone?.count ?? 0, row.tombstone?.latest.sequence]),
+      compact.map((row) => [row.tombstone?.count ?? 0, row.tombstone ? Number(row.tombstone.latest.key) : undefined]),
     ).toEqual([
       [2, 2],
       [0, undefined],
@@ -198,7 +192,7 @@ describe('groupMessages', () => {
 
   it('keeps unconfirmed and failed outgoing messages separate from committed bubbles', () => {
     const sent = message('1', 'A', '2026-07-12T08:00:00');
-    const pending = { ...message('2', 'A', '2026-07-12T08:00:30'), delivery: 'pending' as const };
+    const pending = { ...message('2', 'A', '2026-07-12T08:00:30'), delivery: 'sending' as const };
     const failed = { ...message('3', 'A', '2026-07-12T08:01:00'), delivery: 'failed' as const };
     expect(groupMessages([sent, pending, failed]).map((row) => row.connectsBefore)).toEqual([
       false,
@@ -213,7 +207,7 @@ describe('groupMessages', () => {
     const received = message('3', 'B', '2026-07-12T08:01:00');
     const deleted = { ...message('4', 'A', '2026-07-12T08:02:00'), deletedAt: received.createdAt };
     expect(latestSentIndicator([older, latest, received, deleted], 'A')).toBe('2');
-    for (const delivery of ['pending', 'uploading', 'unknown', 'failed'] as const) {
+    for (const delivery of ['sending', 'unknown', 'failed'] as const) {
       expect(latestSentIndicator([older, { ...latest, delivery }, received], 'A')).toBeNull();
     }
     expect(latestSentIndicator([older, latest, received], null)).toBeNull();
@@ -221,7 +215,7 @@ describe('groupMessages', () => {
 
   it('keeps text and media together unless the unread boundary separates them', () => {
     const text = message('1', 'A', '2026-07-12T08:00:00');
-    const gif: ChatItem = { ...message('2', 'A', '2026-07-12T08:00:30'), kind: 'GIF', text: null };
+    const gif: ChatItem = { ...message('2', 'A', '2026-07-12T08:00:30') };
     expect(
       groupMessages([text, gif]).map(({ connectsBefore, connectsAfter }) => [
         connectsBefore,

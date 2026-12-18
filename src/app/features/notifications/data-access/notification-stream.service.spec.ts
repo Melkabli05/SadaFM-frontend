@@ -87,6 +87,12 @@ describe('NotificationStreamService & SSE parser', () => {
       soundAllowed: false,
     };
     const noticeData = JSON.stringify({ ...notice, body: 'must not escape transport' });
+    const dm = { type: 'DM_MESSAGE_CREATED', conversationId: 'thread-1', actorId: 'peer',
+      message: { body: 'F-09 body must stay off BroadcastChannel' } };
+    const framedDm = `event: DM_MESSAGE_CREATED
+data: ${JSON.stringify(dm)}
+
+`;
     const framedNotice = `event: messaging.notice\ndata: ${noticeData}\n\n`;
 
     let calls = 0;
@@ -100,6 +106,7 @@ describe('NotificationStreamService & SSE parser', () => {
           ? 'id: 2026-12-02T00:00:00Z|n1\ndata: {"id":"n1","actorId":"a1","actorName":"Alice","actorAvatar":null,"type":"HOST_WENT_LIVE","referenceId":"r1","title":"Live","body":"Join","read":false,"createdAt":"2026-12-02T00:00:00Z"}\n\nevent: messaging.refresh\ndata: 9007199254740993\n\nevent: messaging.refresh\ndata: 9007199254740993\n\n' +
             framedNotice +
             framedNotice +
+            framedDm +
             `id: stale-cursor\nevent: messaging.notice\ndata: ${JSON.stringify({ ...notice, id: 'replay' })}\n\n`
           : '';
       const stream = new ReadableStream<Uint8Array>({
@@ -131,6 +138,8 @@ describe('NotificationStreamService & SSE parser', () => {
 
     const service = TestBed.inject(NotificationStreamService);
     const received: string[] = [];
+    const dmListener = { event: vi.fn(), refresh: vi.fn() };
+    const unsubscribeDm = service.subscribeDm(dmListener);
     const openSpy = vi.fn();
     const reconnectSpy = vi.fn();
     let current = true;
@@ -149,6 +158,11 @@ describe('NotificationStreamService & SSE parser', () => {
     try {
       await vi.waitFor(() => expect(received).toEqual(['n1']));
       expect(channels).toEqual(['sadafm-notifications:account-1']);
+      expect(dmListener.event).toHaveBeenCalledExactlyOnceWith('account-1', dm);
+      expect(posted).toContainEqual({ type: 'DM_INVALIDATED' });
+      expect(JSON.stringify(posted)).not.toContain('F-09 body');
+      listeners.get('message')?.({ data: { type: 'DM_INVALIDATED' } } as MessageEvent);
+      expect(dmListener.refresh).toHaveBeenCalledExactlyOnceWith('account-1');
       expect(posted.filter((event) => (event as { type: string }).type.startsWith('MESSAGING_'))).toEqual([]);
       expect(openSpy).toHaveBeenCalledTimes(1);
       expect(service.streamHealthy()).toBe(true);
@@ -190,6 +204,7 @@ describe('NotificationStreamService & SSE parser', () => {
       } as MessageEvent);
       expect(received).toEqual(['n1', 'n2']);
     } finally {
+      unsubscribeDm();
       stop();
       expect(service.streamHealthy()).toBe(false);
       Reflect.set(globalThis, 'fetch', originalFetch);

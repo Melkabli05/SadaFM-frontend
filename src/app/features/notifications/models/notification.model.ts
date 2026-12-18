@@ -96,4 +96,5 @@ export type NotificationBroadcastMessage =
   | { readonly type: 'CLEAR_FILTER'; readonly filter: NotificationFilter }
   | { readonly type: 'RELATIONSHIP_CHANGED'; readonly item: RelationshipChangedDto }
   | { readonly type: 'SYNC_INBOX' }
+  | { readonly type: 'DM_INVALIDATED' }
   | { readonly type: 'LEADER_HEARTBEAT' };

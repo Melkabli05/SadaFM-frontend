@@ -3,7 +3,7 @@ import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { AuthService } from '@auth0/auth0-angular';
-import { lastValueFrom, from, throwError } from 'rxjs';
+import { lastValueFrom, from, throwError, type Observable } from 'rxjs';
 import { vi } from 'vitest';
 import { RoomsApi } from '../../features/rooms/data-access/rooms-api';
 import { roomFeedTransport } from '../http/room-feed-transport';
@@ -12,7 +12,9 @@ import { authBearerInterceptor } from './auth-bearer.interceptor';
 
 describe('authenticated HTTP requests', () => {
   const tokenResponse = { access_token: 'test-token', token_type: 'DPoP' };
-  const token = vi.fn((_options?: { cacheMode?: string }) => from([tokenResponse]));
+  const token = vi.fn<(options?: { cacheMode?: string }) => Observable<typeof tokenResponse>>(
+    () => from([tokenResponse]),
+  );
   const proof = vi.fn(() => from(['proof-1']));
   const requestFor = (url: string) => vi.waitFor(() => TestBed.inject(HttpTestingController).expectOne(url));
 
@@ -102,6 +104,25 @@ describe('authenticated HTTP requests', () => {
     expect(request.request.cache).toBe('no-store');
     request.flush({});
     await result;
+  });
+
+  it('lets DPoP refresh run before the final DM error is normalized', async () => {
+    proof.mockReturnValueOnce(from(['proof-1'])).mockReturnValueOnce(from(['proof-2']));
+    const url = '/api/v1/dm/conversations/id/messages';
+    const result = lastValueFrom(TestBed.inject(HttpClient).post(url, { body: 'hello' }));
+    const rejected = expect(result).rejects.toMatchObject({
+      status: 429, message: 'Too many requests. Try again shortly.',
+    });
+    const first = await requestFor(url);
+    expect(first.request.headers.get('DPoP')).toBe('proof-1');
+    first.flush(null, { status: 401, statusText: 'Unauthorized' });
+    const retry = await requestFor(url);
+    expect(retry.request.headers.get('DPoP')).toBe('proof-2');
+    expect(token.mock.calls[1]?.[0]?.cacheMode).toBe('off');
+    retry.flush({ detail: 'Private message body' }, { status: 429, statusText: 'Rate limited' });
+    await rejected;
+    await expect(result).rejects.not.toHaveProperty('cause');
+    expect(token).toHaveBeenCalledTimes(2);
   });
 
   it('renews a rejected socket proof before forcing an Auth0 token refresh', async () => {

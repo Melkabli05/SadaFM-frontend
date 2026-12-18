@@ -9,8 +9,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { lastValueFrom } from 'rxjs';
 import { vi } from 'vitest';
-import { errorMessage, httpErrorInterceptor } from './http-error.interceptor';
+import { ApiError, errorMessage, httpErrorInterceptor } from './http-error.interceptor';
 import { SessionExpiryHandler } from './session-expiry';
+import { GoogleAnalyticsService } from '../services/google-analytics';
 import { countryNameFor, languageNameFor } from '../utils/language-codes';
 
 describe('httpErrorInterceptor', () => {
@@ -23,6 +24,33 @@ describe('httpErrorInterceptor', () => {
     }),
   );
   afterEach(() => TestBed.inject(HttpTestingController).verify());
+
+  it('does not resolve session-expiry or analytics services for successful requests or expected private failures', async () => {
+    const expiryFactory = vi.fn(() => ({ handle: vi.fn() }));
+    const analyticsFactory = vi.fn(() => ({ sendEvent: vi.fn() }));
+    TestBed.overrideProvider(SessionExpiryHandler, { useFactory: expiryFactory });
+    TestBed.overrideProvider(GoogleAnalyticsService, { useFactory: analyticsFactory });
+    const http = TestBed.inject(HttpClient);
+    const requests = TestBed.inject(HttpTestingController);
+    const success = lastValueFrom(http.get('/api/v1/dm/unread-count'));
+    requests.expectOne('/api/v1/dm/unread-count').flush({ unreadConversations: 2 });
+    await expect(success).resolves.toEqual({ unreadConversations: 2 });
+
+    const failed = lastValueFrom(http.get('/api/v1/dm/conversations'));
+    const rejected = expect(failed).rejects.toMatchObject({ status: 503 });
+    requests.expectOne('/api/v1/dm/conversations').flush(null, { status: 503, statusText: 'Unavailable' });
+    await rejected;
+    expect(expiryFactory).not.toHaveBeenCalled();
+    expect(analyticsFactory).not.toHaveBeenCalled();
+
+    const publicFailure = lastValueFrom(http.get('/api/v1/users'));
+    const publicRejected = expect(publicFailure).rejects.toMatchObject({ status: 503 });
+    requests.expectOne('/api/v1/users').flush(null, { status: 503, statusText: 'Unavailable' });
+    await publicRejected;
+    expect(analyticsFactory).toHaveBeenCalledOnce();
+    expect(analyticsFactory.mock.results[0]?.value.sendEvent).toHaveBeenCalledOnce();
+    expect(expiryFactory).not.toHaveBeenCalled();
+  });
 
   it('rejects with the normalized problem and preserves the original response', async () => {
     const result = lastValueFrom(TestBed.inject(HttpClient).get('/api/profile'));
@@ -156,6 +184,75 @@ describe('httpErrorInterceptor', () => {
       .expectOne('/api/action')
       .flush({ type, title: 'Error', status, detail }, { status, statusText: 'Error' });
     await expect(result).rejects.toMatchObject({ type, status, message: expected });
+  });
+
+  it('normalizes F-09 failures without forwarding private details or response headers', async () => {
+    const url = '/api/v1/dm/messages/private-id';
+    const result = lastValueFrom(TestBed.inject(HttpClient).patch(url, {}));
+    const verification = expect(result).rejects.toMatchObject({
+      status: 409, type: 'https://sadafm.com/problems/message-conflict',
+      statusText: '', message: 'Something went wrong.',
+    });
+    TestBed.inject(HttpTestingController).expectOne(url).flush({
+      type: 'https://sadafm.com/problems/message-conflict', status: 200,
+      detail: 'Private message body', instance: '/api/v1/dm/messages/private-id',
+    }, { status: 409, statusText: 'Private details', headers: {
+      'Content-Type': 'application/problem+json; charset=utf-8',
+      'X-Debug': 'Secret',
+    } });
+    await verification;
+    await expect(result).rejects.toBeInstanceOf(ApiError);
+    await expect(result).rejects.not.toHaveProperty('cause');
+  });
+
+  it('maps the known DM request-limit code and ignores arbitrary 403 copy', async () => {
+    const url = '/api/v1/dm/conversations/id/messages';
+    for (const [message, expected] of [
+      ['REQUEST_PENDING_LIMIT', 'Wait for this person to accept your message request.'],
+      ['User data from the server', 'Messaging unavailable.'],
+    ]) {
+      const result = lastValueFrom(TestBed.inject(HttpClient).post(url, {}));
+      const verification = expect(result).rejects.toMatchObject({ status: 403, message: expected });
+      TestBed.inject(HttpTestingController).expectOne(url).flush({ message },
+        { status: 403, statusText: 'Forbidden' });
+      await verification;
+    }
+  });
+
+  it('recognizes a safe DM code even with separate, untrusted problem detail', async () => {
+    const url = '/api/v1/dm/conversations/id/messages';
+    const result = lastValueFrom(TestBed.inject(HttpClient).post(url, {}));
+    const verification = expect(result).rejects.toMatchObject({
+      status: 403, message: 'Wait for this person to accept your message request.',
+    });
+    TestBed.inject(HttpTestingController).expectOne(url).flush({
+      code: 'REQUEST_PENDING_LIMIT', detail: 'Private backend detail',
+    }, { status: 403, statusText: 'Forbidden' });
+    await verification;
+  });
+
+  it.each([['15', 'Too many tries. Wait 15s.'], ['999999999', 'Too many requests. Try again shortly.']])(
+    'uses only a bounded Retry-After value for DM rate limits (%s)',
+    async (retryAfter, message) => {
+      const url = '/api/v1/dm/conversations/id/messages';
+      const result = lastValueFrom(TestBed.inject(HttpClient).post(url, {}));
+      const verification = expect(result).rejects.toMatchObject({ status: 429, message });
+      TestBed.inject(HttpTestingController).expectOne(url).flush({ detail: 'Private body' },
+        { status: 429, statusText: 'Rate limited', headers: { 'Retry-After': retryAfter } });
+      await verification;
+    },
+  );
+
+  it('keeps private DM server failures out of analytics', async () => {
+    const analytics = TestBed.inject(GoogleAnalyticsService);
+    const sendEvent = vi.spyOn(analytics, 'sendEvent');
+    const url = '/api/v1/dm/inbox';
+    const result = lastValueFrom(TestBed.inject(HttpClient).get(url));
+    const verification = expect(result).rejects.toMatchObject({ status: 503 });
+    TestBed.inject(HttpTestingController).expectOne(url).flush(null, { status: 503, statusText: 'Unavailable' });
+    await verification;
+    await expect(result).rejects.not.toHaveProperty('cause');
+    expect(sendEvent).not.toHaveBeenCalled();
   });
 
   it('triggers session expiry when an authenticated request returns 401', async () => {

@@ -13,9 +13,9 @@ import { LiveRoomStore } from '../../features/room/store/live-room-store';
 import { VoiceRoomDto } from '../../shared/models/voice-room.model';
 import { ToastNotifier } from '../../core/services/toast-notifier';
 import { ChatsAvailability } from '../../core/services/chats-availability';
-import type { MessagingNoticeDto } from '../../features/notifications/models/notification.model';
 import { NotificationStreamService } from '../../features/notifications/data-access/notification-stream.service';
-import { ChatSocketService } from '../../features/chats/data-access/chat-socket.service';
+import type { DmStreamEvent } from '../../features/dm/models/dm.models';
+import { DmSseBridgeService } from '../../features/dm/data-access/dm-sse-bridge.service';
 import { MainLayout } from './main-layout';
 
 @Component({ selector: 'app-test-stub', template: '' })
@@ -134,46 +134,37 @@ describe('MainLayout', () => {
   it('renders chat attention in both shell navigations and opens the chat only on activation', async () => {
     vi.spyOn(document, 'hasFocus').mockReturnValue(true);
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
-    let receiveNotice: (notice: MessagingNoticeDto) => void = () => undefined;
+    let receiveNotice: (event: DmStreamEvent) => void = () => undefined;
     const accountId = signal<string | null>('u-1');
     TestBed.overrideProvider(ChatsAvailability, {
       useValue: { available: computed(() => !!accountId()), accountId },
     });
     TestBed.overrideProvider(NotificationStreamService, {
-      useValue: { start: () => () => undefined, stop: () => undefined },
-    });
-    TestBed.overrideProvider(ChatSocketService, {
       useValue: {
-        onNotice: (listener: (notice: MessagingNoticeDto) => void) => {
-          receiveNotice = listener;
+        start: () => () => undefined, stop: () => undefined,
+        subscribeDm: ({ event }: { event: (account: string, payload: DmStreamEvent) => void }) => {
+          receiveNotice = (notice) => event('u-1', notice);
           return () => { receiveNotice = () => undefined; };
         },
-        messagingRefresh: signal(0),
-        streamHealthy: signal(false),
-        command: (_command: unknown, complete?: (result: { ok: true; value: undefined }) => void) => complete?.({ ok: true, value: undefined }),
       },
     });
+    TestBed.overrideProvider(DmSseBridgeService, { useValue: {} });
     const fixture = TestBed.createComponent(MainLayout);
     const router = TestBed.inject(Router);
     const http = TestBed.inject(HttpTestingController);
     await router.navigateByUrl('/rooms');
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
-    http.expectOne({ method: 'GET', url: '/api/v1/conversations/unread-summary' }).flush({
-      unreadMessages: 125,
-      unreadConversations: 124,
-      pendingRequests: 9,
-      unseenRequests: 2,
-    });
+    http.expectOne({ method: 'GET', url: '/api/v1/dm/unread-count' }).flush({ unreadConversations: 124 });
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(fixture.componentInstance.attention.badgeCount()).toBe(126);
+      expect(fixture.componentInstance.attention.badgeCount()).toBe(124);
     });
     const links = [...host.querySelectorAll<HTMLAnchorElement>('a[href="/chats"]')];
     expect(links).toHaveLength(2);
     for (const link of links) {
       expect(link.getAttribute('aria-label')).toBe(
-        'Chats, 124 unread conversations, 2 new requests',
+        'Chats, 124 unread conversations',
       );
       expect(link.querySelector('app-count-badge')?.textContent?.trim()).toBe('99+');
     }
@@ -181,13 +172,9 @@ describe('MainLayout', () => {
     const messageId = 'e6965f27-3f6c-466f-ad65-2768ff609495';
     host.querySelector('main')?.focus();
     receiveNotice({
-      id: messageId,
-      messageId,
-      conversationId,
-      kind: 'MESSAGE',
-      mediaType: 'TEXT',
-      previewAllowed: false,
-      soundAllowed: false,
+      type: 'DM_MESSAGE_CREATED', actorId: 'peer', conversationId, muted: false, request: false,
+      message: {id: messageId, clientMsgId: messageId, conversationId, senderId: 'peer', kind: 'TEXT',
+        hasVoiceNote: false, deleted: false, reactions: [], createdAt: '2026-01-01T00:00:00Z'},
     });
     fixture.detectChanges();
     const banner = host.querySelector('app-messaging-notice-banner')!;
@@ -207,21 +194,17 @@ describe('MainLayout', () => {
     );
     action.click();
     http
-      .expectOne({ method: 'GET', url: `/api/v1/conversations/${conversationId}` })
-      .flush({ conversationId, status: 'ACTIVE' });
+      .expectOne({ method: 'GET', url: `/api/v1/dm/conversations/${conversationId}` })
+      .flush({ id: conversationId, state: 'ACTIVE' });
     await navigated;
     fixture.detectChanges();
     expect(router.url).toBe(`/chats/${conversationId}`);
     expect(banner.querySelector('.open')).toBeNull();
 
     receiveNotice({
-      id: 'later',
-      messageId,
-      conversationId,
-      kind: 'MESSAGE',
-      mediaType: 'TEXT',
-      previewAllowed: false,
-      soundAllowed: false,
+      type: 'DM_MESSAGE_CREATED', actorId: 'peer', conversationId, muted: false, request: false,
+      message: {id: messageId, clientMsgId: messageId, conversationId, senderId: 'peer', kind: 'TEXT',
+        hasVoiceNote: false, deleted: false, reactions: [], createdAt: '2026-01-01T00:00:00Z'},
     });
     fixture.detectChanges();
     expect(banner.querySelector('.open')).toBeNull();
