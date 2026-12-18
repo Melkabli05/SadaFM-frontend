@@ -42,6 +42,7 @@ import {
   SegmentedControl,
   type SegmentedOption,
 } from '../../../shared/ui/segmented-control/segmented-control';
+import { SwipeReveal, type SwipeRevealSide } from '../../../shared/ui/swipe-reveal/swipe-reveal';
 import { UserAvatar } from '../../../shared/ui/user-avatar/user-avatar';
 import { PEOPLE_PICKER_SHEET } from '../../../shared/utils/people-picker-sheet';
 import { DM_LIMITS } from '../../dm/constants/dm.constants';
@@ -49,6 +50,7 @@ import { DmFacade } from '../../dm/dm.facade';
 import {
   DM_REACTIONS,
   type DmActionResult,
+  type DmConversation,
   type DmEmoji,
   type DmMessage,
   type DmReportReason,
@@ -125,6 +127,7 @@ const emojiLabels: Record<(typeof DM_REACTIONS)[number], string> = {
     ChatGifMedia,
     ChatCorrection,
     SwipeToReply,
+    SwipeReveal,
     ChatInvitationMessage,
     ChatRoomInvite,
     ChatVoiceNote,
@@ -132,7 +135,12 @@ const emojiLabels: Record<(typeof DM_REACTIONS)[number], string> = {
   ],
   providers: [KlipyGifSearch, ChatGifPlayback],
   templateUrl: './chats.page.html',
-  styleUrls: ['./chats.page.scss', './chats.thread.scss', './chats.mobile.scss'],
+  styleUrls: [
+    '../../../shared/ui/swipe-reveal/_swipe-reveal.scss',
+    './chats.page.scss',
+    './chats.thread.scss',
+    './chats.mobile.scss',
+  ],
   styles: `
     .dm-highlighted .bubble {
       outline: 2px solid var(--mat-sys-primary);
@@ -141,7 +149,10 @@ const emojiLabels: Record<(typeof DM_REACTIONS)[number], string> = {
       text-align: center;
     }
   `,
-  host: { '(document:visibilitychange)': 'readAtEnd()', '(window:focus)': 'readAtEnd()' },
+  host: {
+    '(document:visibilitychange)': 'readAtEnd()',
+    '(window:focus)': 'readAtEnd()',
+  },
 })
 export class ChatsPage {
   protected readonly dm = inject(DmFacade);
@@ -170,6 +181,7 @@ export class ChatsPage {
   private readonly pickerTemplate = viewChild.required<TemplateRef<unknown>>('recipientPicker');
   private readonly history = viewChild<ElementRef<HTMLElement>>('history');
   private readonly composer = viewChild(MessageComposer);
+  protected readonly messageActionsId = signal<string | null>(null);
   private messageActionsRef?: DialogRef<MessageActionChoice>;
   private pickerRef?: ReturnType<MatBottomSheet['open']>;
   private pinned = true;
@@ -191,6 +203,26 @@ export class ChatsPage {
     return view === 'unread' || view === 'requests' || view === 'archived' ? view : 'all';
   });
   protected readonly inboxQuery = signal('');
+  protected readonly inboxSwipe = linkedSignal({
+    source: () => [this.dm.currentUserId(), this.view(), this.id(), this.inboxQuery()],
+    computation: (): { id: string; side: SwipeRevealSide } | null => null,
+  });
+  protected readonly pinnedChats = linkedSignal({
+    source: this.dm.currentUserId,
+    computation: (account): ReadonlySet<string> => {
+      if (!account) return new Set();
+      try {
+        const saved: unknown = JSON.parse(
+          this.document.defaultView?.localStorage.getItem(this.pinKey(account)) ?? '[]',
+        );
+        return new Set(
+          Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string') : [],
+        );
+      } catch {
+        return new Set();
+      }
+    },
+  });
   protected readonly opening = signal(false);
   protected readonly error = linkedSignal({
     source: () => [this.dm.currentUserId(), this.id()],
@@ -291,12 +323,16 @@ export class ChatsPage {
   protected readonly rows = computed(() => {
     const term = this.inboxQuery().trim().toLocaleLowerCase();
     const profiles = this.profiles();
+    const pinned = this.pinnedChats();
     return this.dm
       .conversations()
       .filter(
         (row) =>
           (this.view() !== 'unread' || row.unreadCount > 0) &&
           (!term || profiles.get(row.peerId)?.displayName?.toLocaleLowerCase().includes(term)),
+      )
+      .sort(
+        (a, b) => Number(pinned.has(b.id) && !b.archived) - Number(pinned.has(a.id) && !a.archived),
       );
   });
   private readonly inviteRoomIds = computed(
@@ -373,7 +409,10 @@ export class ChatsPage {
             const reduced =
               this.document.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches ??
               true;
-            message?.scrollIntoView({ block: 'center', behavior: reduced ? 'instant' : 'smooth' });
+            message?.scrollIntoView({
+              block: 'center',
+              behavior: reduced ? 'instant' : 'smooth',
+            });
           } else if (!detached && this.pinned && !this.messageActionsRef) {
             history.scrollTop = history.scrollHeight;
             this.readAtEnd();
@@ -461,6 +500,62 @@ export class ChatsPage {
     this.pickerRef?.dismiss();
   }
 
+  protected revealInboxActions(id: string, side: SwipeRevealSide | null): void {
+    if (side) this.inboxSwipe.set({ id, side });
+    else if (this.inboxSwipe()?.id === id) this.inboxSwipe.set(null);
+  }
+
+  protected canPin(row: DmConversation): boolean {
+    return row.state === 'ACTIVE' && !row.incomingRequest && !row.archived;
+  }
+
+  private pinKey(account: string): string {
+    return `sadafm:chat-pins:${account}`;
+  }
+
+  protected togglePin(row: DmConversation): void {
+    const account = this.dm.currentUserId();
+    if (!account || !this.canPin(row)) return;
+    const next = new Set(this.pinnedChats());
+    const unpin = next.delete(row.id);
+    if (!unpin) next.add(row.id);
+    this.pinnedChats.set(next);
+    this.inboxSwipe.set(null);
+    try {
+      const storage = this.document.defaultView?.localStorage;
+      if (next.size > 0) storage?.setItem(this.pinKey(account), JSON.stringify([...next]));
+      else storage?.removeItem(this.pinKey(account));
+    } catch {
+      // Keep the current session usable if private browsing blocks storage.
+    }
+    this.toast.show(unpin ? 'Chat unpinned' : 'Chat pinned');
+  }
+
+  protected async updateInboxConversation(
+    row: DmConversation,
+    action: 'mute' | 'archive',
+  ): Promise<void> {
+    this.inboxSwipe.set(null);
+    const account = this.dm.currentUserId();
+    if (!account) return;
+    this.error.set(null);
+    const result = await (action === 'mute'
+      ? this.dm.muteConversation(row.id, row.muted ? null : this.muteUntil())
+      : this.dm.archiveConversation(row.id, !row.archived));
+    if (this.destroy.destroyed || account !== this.dm.currentUserId()) return;
+    this.toast.show(
+      !result.ok
+        ? result.reason
+        : action === 'mute'
+          ? row.muted
+            ? 'Chat unmuted'
+            : 'Muted for 24 hours'
+          : row.archived
+            ? 'Chat moved back to inbox'
+            : 'Chat archived',
+    );
+  }
+
   protected muteUntil(): string {
     return new Date(Date.now() + 86_400_000).toISOString();
   }
@@ -483,7 +578,9 @@ export class ChatsPage {
     const account = this.dm.currentUserId();
     const thread = this.id();
     const dialog = this.dialogs.open(template);
-    const confirmed = await firstValueFrom(dialog.afterClosed(), { defaultValue: undefined });
+    const confirmed = await firstValueFrom(dialog.afterClosed(), {
+      defaultValue: undefined,
+    });
     if (!confirmed || account !== this.dm.currentUserId() || thread !== this.id()) return;
     await this.showResult(
       this.dm.blockUser(peerId).then(async () => {
@@ -578,7 +675,7 @@ export class ChatsPage {
   protected async openMessageActions(
     message: DmMessage,
     anchor: HTMLElement,
-    event: Event,
+    event: MouseEvent,
   ): Promise<void> {
     const account = this.dm.currentUserId();
     const history = this.history()?.nativeElement;
@@ -614,6 +711,7 @@ export class ChatsPage {
         deleteForMeOnly: !mine || row.deleted,
       };
     });
+    const fromKeyboard = event.detail === 0;
     const ref = this.contextDialogs.open<MessageActionChoice, AnchoredMessageActionsData>(
       AnchoredMessageActions,
       {
@@ -627,8 +725,8 @@ export class ChatsPage {
             : 'ltr',
         ariaLabel: 'Message actions',
         ariaModal: true,
-        autoFocus: 'first-tabbable',
-        restoreFocus: event.currentTarget as HTMLElement,
+        autoFocus: fromKeyboard ? 'first-tabbable' : 'dialog',
+        restoreFocus: fromKeyboard ? (event.currentTarget as HTMLElement) : false,
         hasBackdrop: false,
         data: {
           anchor,
@@ -659,8 +757,14 @@ export class ChatsPage {
       },
     );
     this.messageActionsRef = ref;
-    const choice = await firstValueFrom(ref.closed, { defaultValue: undefined });
-    if (this.messageActionsRef === ref) this.messageActionsRef = undefined;
+    this.messageActionsId.set(message.id);
+    const choice = await firstValueFrom(ref.closed, {
+      defaultValue: undefined,
+    });
+    if (this.messageActionsRef === ref) {
+      this.messageActionsRef = undefined;
+      this.messageActionsId.set(null);
+    }
     const row = current();
     if (!choice || !row) return;
     switch (choice.kind) {
@@ -796,7 +900,9 @@ export class ChatsPage {
     const account = this.dm.currentUserId();
     const result = await (accept ? this.dm.acceptRequest() : this.dm.declineRequest());
     if (!accept && result.ok && id === this.id() && account === this.dm.currentUserId())
-      await this.router.navigate(['/chats'], { queryParams: { view: 'requests' } });
+      await this.router.navigate(['/chats'], {
+        queryParams: { view: 'requests' },
+      });
   }
   protected async remove(message: DmMessage): Promise<void> {
     const account = this.dm.currentUserId();
@@ -810,7 +916,9 @@ export class ChatsPage {
         },
       },
     );
-    const scope = await firstValueFrom(dialog.afterClosed(), { defaultValue: undefined });
+    const scope = await firstValueFrom(dialog.afterClosed(), {
+      defaultValue: undefined,
+    });
     if (scope && account === this.dm.currentUserId() && target === this.id())
       await this.dm.deleteMessage(message.id, scope === 'for-everyone' ? 'EVERYONE' : 'SELF');
   }
@@ -821,7 +929,9 @@ export class ChatsPage {
       ReportMessagePicker,
       { data: { preview: message.body ?? null } },
     );
-    const reason = await firstValueFrom(dialog.afterClosed(), { defaultValue: undefined });
+    const reason = await firstValueFrom(dialog.afterClosed(), {
+      defaultValue: undefined,
+    });
     if (reason && account === this.dm.currentUserId() && target === this.id())
       await this.dm.reportMessage(message.id, reason);
   }

@@ -1,3 +1,5 @@
+@use '@angular/material' as mat;
+
 /* A warm invitation; Ocean is reserved for confirmed room availability. */
 .bubble.invitation-bubble {
   inline-size: min(17rem, 68vi);
@@ -203,6 +205,32 @@ button.quote-preview {
   flex: none;
   align-self: center;
   color: var(--mat-sys-on-surface-variant);
+  @include mat.icon-button-overrides(
+    (
+      focus-state-layer-opacity: 0,
+    )
+  );
+
+  &:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -3px;
+  }
+
+  &[aria-expanded='true'] {
+    background: var(--mat-sys-primary-container);
+    color: var(--mat-sys-on-primary-container);
+  }
+}
+
+@media (hover: none) {
+  .message-menu-trigger {
+    // Touch browsers can retain :hover after a dialog closes.
+    @include mat.icon-button-overrides(
+      (
+        hover-state-layer-opacity: 0,
+      )
+    );
+  }
 }
 
 @media (hover: hover) and (pointer: fine) {

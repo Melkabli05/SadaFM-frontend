@@ -492,3 +492,96 @@ a.row:not([aria-current]):active {
 .chat-swipe .swipe-reveal-content {
   background: var(--mat-sys-surface);
 }
+.chat-inbox-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  border-radius: inherit;
+}
+
+.chat-inbox-row .row {
+  min-inline-size: 0;
+}
+
+.chat-inbox-row time {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.inbox-pin-icon {
+  inline-size: var(--icon-s);
+  block-size: var(--icon-s);
+  font-size: var(--icon-s);
+  color: var(--mat-sys-primary);
+}
+
+.inbox-swipe-actions {
+  position: absolute;
+  inset-block: var(--sp-xxs);
+  display: flex;
+  gap: var(--sp-xxs);
+  opacity: min(1, calc(var(--swipe-reveal-progress) * 1.75));
+  transition: opacity var(--motion-effects) var(--motion-standard-easing);
+}
+
+.inbox-swipe-start {
+  inset-inline-start: var(--sp-xxs);
+  inline-size: calc(var(--swipe-reveal-start-width) - 2 * var(--sp-xxs));
+}
+
+.inbox-swipe-end {
+  inset-inline-end: var(--sp-xxs);
+  inline-size: calc(var(--swipe-reveal-width) - 2 * var(--sp-xxs));
+}
+
+.chat-swipe.is-swipe-reveal-start .inbox-swipe-end,
+.chat-swipe:not(.is-swipe-reveal-start) .inbox-swipe-start {
+  opacity: 0;
+}
+
+.inbox-swipe-action {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--sp-xxs);
+  flex: 1 1 0;
+  min-inline-size: 0;
+  min-block-size: var(--touch-min);
+  border: 0;
+  border-radius: var(--r-m);
+  padding-inline: 0;
+  background: var(--mat-sys-surface-container-highest);
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-label-small);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+
+  &:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -4px;
+  }
+
+  &:active {
+    filter: brightness(0.92);
+  }
+}
+
+.inbox-swipe-action.pin-action {
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+
+.inbox-swipe-action.archive-action {
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+}
+
+.is-swipe-reveal-dragging .inbox-swipe-actions {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inbox-swipe-actions {
+    transition: none;
+  }
+}

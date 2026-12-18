@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 
 const REVEAL = 64;
+export type SwipeRevealSide = 'start' | 'end';
 const COMMIT = 36;
 const INTENT = 10;
 const EDGE = 24;
@@ -21,7 +22,7 @@ interface Drag {
   x: number;
   y: number;
   direction: number;
-  wasOpen: boolean;
+  side: SwipeRevealSide | null;
   offset: number;
   origin: number;
   moving: boolean;
@@ -31,9 +32,11 @@ interface Drag {
 @Directive({
   selector: '[appSwipeReveal]',
   host: {
-    '[class.is-swipe-reveal-open]': 'open()',
+    '[class.is-swipe-reveal-open]': 'side() !== null',
+    '[class.is-swipe-reveal-start]': 'revealingStart()',
     '[class.is-swipe-reveal-dragging]': 'offset() !== null',
-    '[style.--swipe-reveal-width]': 'revealWidth + "px"',
+    '[style.--swipe-reveal-width]': 'swipeRevealWidth() + "px"',
+    '[style.--swipe-reveal-start-width]': 'swipeRevealStartWidth() + "px"',
     '[style.--swipe-reveal-offset]': 'offset() === null ? null : offset() + "px"',
     '[style.--swipe-reveal-progress]': 'progress()',
     '(pointerdown)': 'start($event)',
@@ -46,14 +49,28 @@ interface Drag {
   },
 })
 export class SwipeReveal {
-  readonly open = input(false, { alias: 'appSwipeReveal' });
+  readonly open = input<boolean | SwipeRevealSide | null>(false, {
+    alias: 'appSwipeReveal',
+  });
   readonly swipeRevealDisabled = input(false);
+  readonly swipeRevealWidth = input(REVEAL);
+  readonly swipeRevealStartWidth = input(0);
   readonly openChange = output<boolean>();
+  readonly sideChange = output<SwipeRevealSide | null>();
   readonly offset = signal<number | null>(null);
-  readonly revealWidth = REVEAL;
+  protected readonly side = computed(() => {
+    const state = this.open();
+    return state === true ? 'end' : state || null;
+  });
+  protected readonly revealingStart = computed(() => {
+    const offset = this.offset();
+    return offset === null ? this.side() === 'start' : offset < 0;
+  });
   readonly progress = computed(() => {
     const offset = this.offset();
-    return offset === null ? null : offset / REVEAL;
+    if (offset === null) return null;
+    const width = offset < 0 ? this.swipeRevealStartWidth() : this.swipeRevealWidth();
+    return width > 0 ? Math.abs(offset) / width : 0;
   });
 
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -87,19 +104,27 @@ export class SwipeReveal {
     )
       return;
 
-    const wasOpen = this.open();
+    const side = this.side();
+    const openOffset =
+      side === 'start'
+        ? -this.swipeRevealStartWidth()
+        : side === 'end'
+          ? this.swipeRevealWidth()
+          : 0;
     this.gesture = {
       id: event.pointerId,
       x: event.clientX,
       y: event.clientY,
       direction: view.getComputedStyle(this.element).direction === 'rtl' ? 1 : -1,
-      wasOpen,
-      offset: wasOpen ? REVEAL : 0,
-      origin: wasOpen ? REVEAL : 0,
+      side,
+      offset: openOffset,
+      origin: openOffset,
       moving: false,
     };
     this.element.ownerDocument.addEventListener('pointerdown', this.watchTouches, true);
-    this.element.addEventListener('touchmove', this.claimHorizontalPan, { passive: false });
+    this.element.addEventListener('touchmove', this.claimHorizontalPan, {
+      passive: false,
+    });
   }
 
   move(event: PointerEvent): void {
@@ -113,7 +138,7 @@ export class SwipeReveal {
         return;
       }
       if (Math.abs(dx) < INTENT || Math.abs(dx) <= dy) return;
-      if (dx < 0 && !drag.wasOpen) {
+      if (!this.canMove(drag, dx)) {
         this.cancel(event);
         return;
       }
@@ -121,7 +146,10 @@ export class SwipeReveal {
       drag.moving = true;
       this.element.setPointerCapture?.(event.pointerId);
     }
-    drag.offset = Math.max(0, Math.min(REVEAL, drag.origin + dx));
+    drag.offset = Math.max(
+      -this.swipeRevealStartWidth(),
+      Math.min(this.swipeRevealWidth(), drag.origin + dx),
+    );
     this.offset.set(drag.offset);
   }
 
@@ -132,8 +160,15 @@ export class SwipeReveal {
     this.unwatchTouches();
     if (!drag.moving) return;
     this.ignoreClick = true;
-    const open = drag.wasOpen ? drag.offset > REVEAL - COMMIT : drag.offset >= COMMIT;
-    this.openChange.emit(open);
+    const startThreshold = drag.side === 'start' ? this.swipeRevealStartWidth() - COMMIT : COMMIT;
+    const endThreshold = drag.side === 'end' ? this.swipeRevealWidth() - COMMIT : COMMIT;
+    const side =
+      drag.offset < 0 && -drag.offset >= startThreshold
+        ? 'start'
+        : drag.offset > 0 && drag.offset >= endThreshold
+          ? 'end'
+          : null;
+    this.emitSide(side);
     this.offset.set(null);
   }
 
@@ -156,10 +191,21 @@ export class SwipeReveal {
   }
 
   close(event: Event): void {
-    if (!this.open()) return;
+    if (!this.side()) return;
     event.preventDefault();
     event.stopPropagation();
-    this.openChange.emit(false);
+    this.emitSide(null);
+  }
+
+  private emitSide(side: SwipeRevealSide | null): void {
+    this.openChange.emit(side !== null);
+    this.sideChange.emit(side);
+  }
+
+  private canMove(drag: Drag, dx: number): boolean {
+    return (
+      drag.side !== null || (dx < 0 ? this.swipeRevealStartWidth() : this.swipeRevealWidth()) > 0
+    );
   }
 
   private visibleOffset(fallback: number): number {
@@ -169,7 +215,8 @@ export class SwipeReveal {
     if (!row || !view?.DOMMatrixReadOnly) return fallback;
     const matrix = view.getComputedStyle(row).transform;
     return matrix.startsWith('matrix')
-      ? Math.abs(new view.DOMMatrixReadOnly(matrix).m41)
+      ? new view.DOMMatrixReadOnly(matrix).m41 *
+          (view.getComputedStyle(this.element).direction === 'rtl' ? 1 : -1)
       : fallback;
   }
 
@@ -184,7 +231,7 @@ export class SwipeReveal {
     const dx = (touch.clientX - drag.x) * drag.direction;
     const dy = Math.abs(touch.clientY - drag.y);
     // Claim only deliberate horizontal movement so native pan does not swallow the next tap.
-    if (drag.moving || ((drag.wasOpen || dx > 0) && Math.abs(dx) >= INTENT && Math.abs(dx) > dy))
+    if (drag.moving || (this.canMove(drag, dx) && Math.abs(dx) >= INTENT && Math.abs(dx) > dy))
       event.preventDefault();
   };
 
@@ -200,7 +247,7 @@ export class SwipeReveal {
       event.preventDefault();
       event.stopImmediatePropagation();
     } else if (
-      this.open() &&
+      this.side() &&
       event.target instanceof Element &&
       event.target.closest('.swipe-reveal-content') &&
       !event.target.closest(OTHER_ACTIONS)

@@ -10,7 +10,7 @@
         >New chat</app-button
       >
     </app-page-header>
-    <div class="inbox-scroll">
+    <div class="inbox-scroll" (scroll)="inboxSwipe.set(null)">
       <div class="inbox-controls">
         <app-search-field
           class="inbox-search search-field--tonal"
@@ -43,38 +43,110 @@
       <div class="rows">
         @for (row of rows(); track row.id) {
           @let profile = profiles().get(row.peerId);
-          <a
-            class="row"
-            [class.unread-row]="row.unreadCount > 0"
-            [class.request-row]="row.incomingRequest"
-            [routerLink]="['/chats', row.id]"
-            [queryParams]="{ view: view() === 'all' ? null : view() }"
-            [attr.aria-current]="id() === row.id ? 'page' : null"
+          @let name =
+            profile?.displayName ?? (row.incomingRequest ? 'Message request' : 'Conversation');
+          @let side = inboxSwipe()?.id === row.id ? inboxSwipe()?.side : null;
+          @let canPinRow = canPin(row); @let pinned = canPinRow && pinnedChats().has(row.id);
+          @let muteLabel = row.muted ? 'Unmute' : 'Mute';
+          @let archiveLabel = row.archived ? 'Unarchive' : 'Archive';
+          <div
+            class="swipe-reveal chat-swipe"
+            [appSwipeReveal]="side ?? null"
+            [swipeRevealStartWidth]="canPinRow ? 64 : 0"
+            [swipeRevealWidth]="128"
+            [attr.data-conversation-id]="row.id"
+            (sideChange)="revealInboxActions(row.id, $event)"
           >
-            <app-user-avatar
-              class="avatar"
-              aria-hidden="true"
-              loading="lazy"
-              [src]="profile?.avatarUrl"
-              [name]="profile?.displayName ?? 'Chat participant'"
-            />
-            <span class="summary">
-              <strong>{{
-                profile?.displayName ?? (row.incomingRequest ? 'Message request' : 'Conversation')
-              }}</strong>
-              <span
-                ><bdi>{{ row.lastMessagePreview ?? 'No messages yet' }}</bdi></span
+            @if (canPinRow) {
+              <div
+                class="inbox-swipe-actions inbox-swipe-start"
+                [attr.inert]="side === 'start' ? null : ''"
               >
-            </span>
-            <span class="meta">
-              <time [attr.datetime]="row.lastMessageAt">{{
-                row.lastMessageAt | date: 'shortTime'
-              }}</time>
-              @if (row.unreadCount) {
-                <app-count-badge [count]="row.unreadCount" />
-              }
-            </span>
-          </a>
+                <button
+                  type="button"
+                  class="inbox-swipe-action pin-action"
+                  (click)="togglePin(row)"
+                >
+                  <mat-icon aria-hidden="true">push_pin</mat-icon>
+                  {{ pinned ? 'Unpin' : 'Pin' }}
+                </button>
+              </div>
+            }
+            <div
+              class="inbox-swipe-actions inbox-swipe-end"
+              [attr.inert]="side === 'end' ? null : ''"
+            >
+              <button
+                type="button"
+                class="inbox-swipe-action"
+                (click)="updateInboxConversation(row, 'mute')"
+              >
+                <mat-icon aria-hidden="true">{{
+                  row.muted ? 'notifications_active' : 'notifications_off'
+                }}</mat-icon>
+                {{ muteLabel }}
+              </button>
+              <button
+                type="button"
+                class="inbox-swipe-action archive-action"
+                (click)="updateInboxConversation(row, 'archive')"
+              >
+                <mat-icon aria-hidden="true">{{ row.archived ? 'unarchive' : 'archive' }}</mat-icon>
+                {{ archiveLabel }}
+              </button>
+            </div>
+            <div class="swipe-reveal-content chat-inbox-row">
+              <a
+                class="row"
+                data-swipe-reveal-trigger
+                [class.unread-row]="row.unreadCount > 0"
+                [class.request-row]="row.incomingRequest"
+                [routerLink]="['/chats', row.id]"
+                [queryParams]="{ view: view() === 'all' ? null : view() }"
+                [attr.aria-current]="id() === row.id ? 'page' : null"
+              >
+                <app-user-avatar
+                  class="avatar"
+                  aria-hidden="true"
+                  loading="lazy"
+                  [src]="profile?.avatarUrl"
+                  [name]="name"
+                />
+                <span class="summary">
+                  <span class="inbox-row-line">
+                    <strong>{{ name }}</strong>
+                    @if (pinned) {
+                      <mat-icon class="inbox-pin-icon" aria-label="Pinned chat">push_pin</mat-icon>
+                    }
+                    <time [attr.datetime]="row.lastMessageAt">{{
+                      row.lastMessageAt | date: 'shortTime'
+                    }}</time>
+                  </span>
+                  <span class="inbox-row-line">
+                    <span class="inbox-preview"
+                      ><bdi>{{ row.lastMessagePreview ?? 'No messages yet' }}</bdi></span
+                    >
+                    @if (row.muted) {
+                      <mat-icon class="inbox-muted" aria-label="Muted">notifications_off</mat-icon>
+                    }
+                    @if (row.unreadCount) {
+                      <app-count-badge [count]="row.unreadCount" />
+                    }
+                  </span>
+                </span>
+              </a>
+              <button
+                mat-icon-button
+                type="button"
+                class="inbox-row-menu"
+                [matMenuTriggerFor]="inboxMenu"
+                [matMenuTriggerData]="{ row }"
+                [attr.aria-label]="'Conversation actions for ' + name"
+              >
+                <mat-icon aria-hidden="true">more_horiz</mat-icon>
+              </button>
+            </div>
+          </div>
         } @empty {
           @if (!dm.inboxLoading() && !dm.inboxError()) {
             <app-empty-state
@@ -99,6 +171,26 @@
         >
       }
     </div>
+    <mat-menu #inboxMenu="matMenu" xPosition="before">
+      <ng-template matMenuContent let-row="row">
+        @if (canPin(row)) {
+          <button mat-menu-item type="button" (click)="togglePin(row)">
+            <mat-icon aria-hidden="true">push_pin</mat-icon
+            >{{ pinnedChats().has(row.id) ? 'Unpin' : 'Pin' }}
+          </button>
+        }
+        <button mat-menu-item type="button" (click)="updateInboxConversation(row, 'mute')">
+          <mat-icon aria-hidden="true">{{
+            row.muted ? 'notifications_active' : 'notifications_off'
+          }}</mat-icon>
+          {{ row.muted ? 'Unmute' : 'Mute for 24 hours' }}
+        </button>
+        <button mat-menu-item type="button" (click)="updateInboxConversation(row, 'archive')">
+          <mat-icon aria-hidden="true">{{ row.archived ? 'unarchive' : 'archive' }}</mat-icon>
+          {{ row.archived ? 'Unarchive' : 'Archive' }}
+        </button>
+      </ng-template>
+    </mat-menu>
   </aside>
   <section class="thread" aria-label="Conversation">
     @if (id(); as conversationId) {
@@ -351,6 +443,7 @@
                       mat-icon-button
                       class="message-menu-trigger"
                       aria-haspopup="dialog"
+                      [attr.aria-expanded]="messageActionsId() === message.id"
                       (click)="openMessageActions(message, messageBubble, $event)"
                       aria-label="Message actions"
                     >
@@ -428,7 +521,8 @@
               <span>{{
                 dm.recording()
                   ? 'Recording ' + dm.formatVoiceDuration(dm.recordingElapsedMs())
-                  : 'Requesting microphone…'
+                  : 'Requesting
+          microphone…'
               }}</span>
               <app-button variant="text" (clicked)="dm.cancelVoiceRecording()">Cancel</app-button>
               <app-button
@@ -464,8 +558,7 @@
             @if (dm.recordingError(); as reason) {
               <p role="alert">{{ reason }}</p>
             }
-            @let correction = correctionTarget();
-            @let edit = dm.editingMessage();
+            @let correction = correctionTarget(); @let edit = dm.editingMessage();
             <app-message-composer
               #messageComposer
               appearance="tonal"

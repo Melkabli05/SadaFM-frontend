@@ -26,6 +26,10 @@
   --swipe-reveal-progress: 1;
 }
 
+.is-swipe-reveal-open.is-swipe-reveal-start {
+  --swipe-reveal-offset: calc(-1 * var(--swipe-reveal-start-width));
+}
+
 .is-swipe-reveal-dragging .swipe-reveal-content {
   transition: none;
 }

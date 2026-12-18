@@ -86,6 +86,8 @@ function setup(thread: DmConversation | null = conversation) {
     jumpToMessage: vi.fn(async () => ({ ok: true })),
     jumpToLatest: vi.fn(),
     markRead: vi.fn(),
+    muteConversation: vi.fn(async () => ({ ok: true })),
+    archiveConversation: vi.fn(async () => ({ ok: true })),
     notifyTyping: vi.fn(),
     startVoiceRecording: vi.fn(),
     sendCorrection: vi.fn(async () => ({ ok: true })),
@@ -159,6 +161,90 @@ function setup(thread: DmConversation | null = conversation) {
 }
 
 describe('existing Chats components on the F-09 route', () => {
+  it('reveals both inbox rails without activating them, then pins and archives on explicit taps', async () => {
+    const { fixture, dm, host, toast } = setup();
+    dm.currentUserId.set('swipe-test-account');
+    const key = 'sadafm:chat-pins:swipe-test-account';
+    const other = { ...conversation, id: 'other' };
+    dm.conversations.set([conversation, other]);
+    await fixture.whenStable();
+    const row = (id: string) => host.querySelector<HTMLElement>(`[data-conversation-id="${id}"]`)!;
+    const target = row(other.id);
+    const pin = target.querySelector<HTMLButtonElement>('.pin-action')!;
+    const archive = target.querySelector<HTMLButtonElement>('.archive-action')!;
+    target.setPointerCapture = vi.fn();
+
+    function swipe(startX: number, endX: number, endY = 80): void {
+      const link = target.querySelector('a')!;
+      for (const [type, x, y] of [
+        ['pointerdown', startX, 80],
+        ['pointermove', endX, endY],
+        ['pointerup', endX, endY],
+      ] as const) {
+        const event = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y });
+        Object.defineProperties(event, {
+          pointerType: { value: 'touch' },
+          pointerId: { value: 1 },
+          isPrimary: { value: true },
+        });
+        link.dispatchEvent(event);
+      }
+      fixture.detectChanges();
+    }
+
+    try {
+      swipe(160, 181, 134);
+      expect(target.classList.contains('is-swipe-reveal-open')).toBe(false);
+      swipe(160, 178);
+      expect(pin.parentElement!.hasAttribute('inert')).toBe(true);
+      swipe(160, 223);
+      expect(pin.parentElement!.hasAttribute('inert')).toBe(false);
+      expect(window.localStorage.getItem(key)).toBeNull();
+      expect(dm.archiveConversation).not.toHaveBeenCalled();
+      pin.click();
+      fixture.detectChanges();
+      expect(host.querySelector('[data-conversation-id]')).toBe(target);
+      expect(window.localStorage.getItem(key)).toBe(JSON.stringify([other.id]));
+      expect(toast.show).toHaveBeenCalledWith('Chat pinned');
+
+      swipe(220, 95);
+      expect(archive.parentElement!.hasAttribute('inert')).toBe(false);
+      expect(dm.archiveConversation).not.toHaveBeenCalled();
+      archive.click();
+      await fixture.whenStable();
+      expect(dm.archiveConversation).toHaveBeenCalledExactlyOnceWith(other.id, true);
+      expect(toast.show).toHaveBeenCalledWith('Chat archived');
+      expect(row(other.id).classList.contains('is-swipe-reveal-open')).toBe(false);
+
+      dm.currentUserId.set('different-swipe-test-account');
+      fixture.detectChanges();
+      expect(host.querySelector('[data-conversation-id]')).toBe(row(conversation.id));
+    } finally {
+      window.localStorage.removeItem(key);
+    }
+  });
+
+  it('clears the touch-open message button state after an action and restores keyboard focus', async () => {
+    const { fixture, host } = setup();
+    await fixture.whenStable();
+    const trigger = host.querySelector<HTMLButtonElement>('.message-menu-trigger')!;
+    trigger.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    await fixture.whenStable();
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    document.querySelector<HTMLButtonElement>('[aria-label="Reactions"] button')!.click();
+    await fixture.whenStable();
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).not.toBe(trigger);
+
+    trigger.focus();
+    trigger.click();
+    await fixture.whenStable();
+    document.querySelector<HTMLButtonElement>('[aria-label="Reactions"] button')!.click();
+    await fixture.whenStable();
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(trigger);
+  });
+
   it('reuses the message composer and sends through the facade', async () => {
     const { fixture, dm, host } = setup();
     await fixture.whenStable();
