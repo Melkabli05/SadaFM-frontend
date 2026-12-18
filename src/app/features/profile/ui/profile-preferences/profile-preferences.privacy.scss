@@ -231,7 +231,7 @@
 .pp-privacy-actions {
   gap: var(--sp-xxs);
 }
-.pp-privacy-actions > :first-child {
+.pp-privacy-actions > .pp-privacy-line {
   padding-block: var(--sp-xs);
 }
 

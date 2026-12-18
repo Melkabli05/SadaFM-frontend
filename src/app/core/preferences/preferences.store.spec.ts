@@ -31,6 +31,7 @@ const defaults: UserPreferences = {
     allowRoomInvites: 'EVERYONE',
     showOnlineStatus: true,
     messagingContactPolicy: 'ALLOW_REQUESTS',
+    showReadReceipts: false,
   },
   engagement: { personalizationEnabled: false, preferredCategories: [] },
 };
@@ -131,5 +132,68 @@ it('saves contact preferences through the account API without messaging requests
   TestBed.tick();
   expect(store.preferences()?.privacy.messagingContactPolicy).toBe('ALLOW_REQUESTS');
   http.expectNone(request => request.url.includes('/conversations/'));
+  http.verify();
+});
+
+it('does not share read receipts before server-confirmed consent and suppresses them during opt-out', async () => {
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'],
+  });
+  TestBed.configureTestingModule({
+    providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      {
+        provide: IdentityStore,
+        useValue: {
+          isAuthenticated: signal(true),
+          me: signal({ id: 'alice' }),
+        },
+      },
+      {
+        provide: ThemeService,
+        useValue: {
+          preferenceChanges: new Subject<string>(),
+          applySyncedPreference: vi.fn(),
+        },
+      },
+      { provide: ToastNotifier, useValue: { showAction: vi.fn() } },
+    ],
+  });
+  const store = TestBed.inject(PreferencesStore);
+  const http = TestBed.inject(HttpTestingController);
+  TestBed.tick();
+  http.expectOne({ method: 'GET', url }).flush({
+    ...defaults,
+    privacy: { ...defaults.privacy, showReadReceipts: undefined },
+  });
+  await Promise.resolve();
+  TestBed.tick();
+
+  expect(store.readReceiptsAvailable()).toBe(false);
+  expect(store.readReceiptSharingConfirmed()).toBe(false);
+  expect(store.update({ privacy: { showReadReceipts: true } })).toBe(true);
+  expect(store.readReceiptSaving()).toBe(true);
+  expect(store.readReceiptSharingConfirmed()).toBe(false);
+  await vi.advanceTimersByTimeAsync(300);
+  const enable = http.expectOne({ method: 'PATCH', url });
+  expect(enable.request.body).toEqual({ privacy: { showReadReceipts: true } });
+  enable.flush({
+    ...defaults,
+    privacy: { ...defaults.privacy, showReadReceipts: true },
+  });
+  expect(store.readReceiptsAvailable()).toBe(true);
+  expect(store.readReceiptSharingConfirmed()).toBe(true);
+
+  expect(store.update({ privacy: { showReadReceipts: false } })).toBe(true);
+  expect(store.readReceiptSharingConfirmed()).toBe(false);
+  await vi.advanceTimersByTimeAsync(300);
+  const disable = http.expectOne({ method: 'PATCH', url });
+  expect(disable.request.body).toEqual({
+    privacy: { showReadReceipts: false },
+  });
+  disable.flush(defaults);
+  expect(store.readReceiptSaving()).toBe(false);
+  expect(store.readReceiptSharingConfirmed()).toBe(false);
   http.verify();
 });

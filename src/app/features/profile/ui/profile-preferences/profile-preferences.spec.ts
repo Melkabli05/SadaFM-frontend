@@ -45,6 +45,25 @@ describe('ProfilePreferences', () => {
     }).compileComponents();
   });
 
+  it('offers an off-by-default Read receipts privacy switch with mutual opt-in copy', () => {
+    const fixture = TestBed.createComponent(ProfilePreferences);
+    fixture.componentRef.setInput('category', 'privacy');
+    fixture.componentRef.setInput('preferences', makePrefs());
+    fixture.componentRef.setInput('preferencesOnline', true);
+    fixture.componentRef.setInput('readReceiptsAvailable', true);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const toggle = host.querySelector<HTMLButtonElement>('#showReadReceiptsToggle button')!;
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(host.querySelector('#read-receipts-note')?.textContent).toContain('both turn this on');
+    const change = vi.fn();
+    fixture.componentInstance.preferencesChange.subscribe(change);
+    toggle.click();
+    expect(change).toHaveBeenCalledWith({
+      privacy: { showReadReceipts: true },
+    });
+  });
+
   it('renders social notification controls separately from privacy with an accurate summary', async () => {
     const fixture = TestBed.createComponent(ProfilePreferences);
     fixture.componentRef.setInput('preferences', makePrefs());

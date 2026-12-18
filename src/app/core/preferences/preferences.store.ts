@@ -61,6 +61,8 @@ export interface UserPreferences {
     readonly showOnlineStatus: boolean;
     // Omitted by older user-service revisions during staggered releases.
     readonly messagingContactPolicy?: MessagingContactPolicy;
+    // Omitted by user service versions without mutual read-receipt sharing.
+    readonly showReadReceipts?: boolean;
   };
   readonly engagement: {
     readonly personalizationEnabled: boolean;
@@ -108,6 +110,13 @@ function normalizePreferences(response: PreferencesResponse): UserPreferences {
   return {
     ...response,
     roomLanguages: response.roomLanguages ?? [],
+    privacy: {
+      ...response.privacy,
+      showReadReceipts:
+        typeof response.privacy.showReadReceipts === 'boolean'
+          ? response.privacy.showReadReceipts
+          : undefined,
+    },
     engagement: {
       personalizationEnabled: response.engagement?.personalizationEnabled ?? false,
       preferredCategories: response.engagement?.preferredCategories ?? [],
@@ -182,6 +191,17 @@ export class PreferencesStore {
   readonly loading = this.resource.isLoading;
   readonly error = this.resource.error;
   private readonly pending = computed(() => mergePatch(this.inFlight(), this.queued()));
+  readonly readReceiptsAvailable = computed(
+    () => this.saved()?.privacy.showReadReceipts !== undefined,
+  );
+  readonly readReceiptSaving = computed(
+    () => this.pending().privacy?.showReadReceipts !== undefined,
+  );
+  readonly readReceiptSharingConfirmed = computed(
+    () =>
+      this.saved()?.privacy.showReadReceipts === true &&
+      this.pending().privacy?.showReadReceipts !== false,
+  );
   readonly messagingPolicySaving = computed(() => !!this.pending().privacy?.messagingContactPolicy);
   readonly preferences = computed(() => {
     const saved = this.saved();

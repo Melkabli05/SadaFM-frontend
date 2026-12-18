@@ -480,7 +480,7 @@
 
       <section
         class="pp-privacy-card pp-privacy-actions segmented-list"
-        aria-label="Visibility and blocked people"
+        aria-label="Visibility, read receipts, and blocked people"
       >
         <div class="pp-privacy-line">
           <span class="pp-privacy-icon pp-icon-visibility" aria-hidden="true"
@@ -499,6 +499,31 @@
             (change)="preferencesChange.emit({ privacy: { showOnlineStatus: $event.checked } })"
           />
         </div>
+        @if (readReceiptsAvailable()) {
+          <div class="pp-privacy-line">
+            <span class="pp-privacy-icon pp-icon-visibility" aria-hidden="true"
+              ><mat-icon>done_all</mat-icon></span
+            >
+            <div class="pp-privacy-copy">
+              <span class="pp-privacy-title" id="read-receipts-label">Read receipts</span>
+              <p id="read-receipts-note">
+                Share Seen in accepted chats only when you both turn this on.
+              </p>
+            </div>
+            <mat-slide-toggle
+              id="showReadReceiptsToggle"
+              aria-labelledby="read-receipts-label"
+              aria-describedby="read-receipts-note"
+              [attr.aria-busy]="readReceiptSaving()"
+              [checked]="readReceiptSharingConfirmed()"
+              [disabled]="!preferencesOnline() || readReceiptSaving()"
+              (change)="
+                preferencesChange.emit({ privacy: { showReadReceipts: $event.checked } });
+                $event.source.checked = readReceiptSharingConfirmed()
+              "
+            />
+          </div>
+        }
         <button
           matButton="text"
           type="button"
