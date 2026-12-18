@@ -155,6 +155,15 @@
   flex: 0 0 auto;
 }
 
+.disc-toggle-comments {
+  min-block-size: var(--touch-min);
+}
+
+app-room-discussion-topic[hidden],
+.chat-error[hidden] {
+  display: none;
+}
+
 .chat-error {
   margin: 10px 12px;
   background: var(--mat-sys-error-container);

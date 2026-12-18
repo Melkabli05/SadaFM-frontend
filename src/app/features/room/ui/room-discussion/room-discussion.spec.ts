@@ -60,6 +60,36 @@ describe('RoomDiscussion', () => {
     expect(fixture.componentInstance.draftMessage()).toBe('Hello!');
   });
 
+  it('keeps incoming comments collapsed during a game until the user opens them', () => {
+    const fixture = TestBed.createComponent(RoomDiscussion);
+    fixture.componentRef.setInput('canToggleComments', true);
+    fixture.componentRef.setInput('commentsCollapsed', true);
+    fixture.componentRef.setInput('messages', []);
+    fixture.componentRef.setInput('chatError', false);
+    fixture.componentInstance.toggleComments.subscribe(() =>
+      fixture.componentRef.setInput('commentsCollapsed', false),
+    );
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const history = root.querySelector<HTMLElement>('#discScroll')!;
+    const toggle = root.querySelector<HTMLButtonElement>('.disc-toggle-comments')!;
+    fixture.componentInstance.draftMessage.set('Hello!');
+    fixture.componentRef.setInput('messages', sampleMessages);
+    fixture.detectChanges();
+
+    expect(history.hidden).toBe(true);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(root.querySelector('#composerInput')).not.toBeNull();
+    toggle.click();
+    fixture.detectChanges();
+
+    expect(history.hidden).toBe(false);
+    expect(history.textContent).toContain('Welcome everyone!');
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(fixture.componentInstance.draftMessage()).toBe('Hello!');
+  });
+
   it('adds a keyboard scroll stop only for populated chat and names the topic action by state', () => {
     const fixture = TestBed.createComponent(RoomDiscussion);
     fixture.componentRef.setInput('canModerate', true);

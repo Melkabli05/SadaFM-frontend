@@ -95,9 +95,8 @@ export class RoomPage {
     read: ElementRef,
   });
 
-  private readonly keyboardViewport = signal({ open: false, offset: 0, chat: false });
+  private readonly keyboardViewport = signal({ open: false, offset: 0 });
   readonly keyboardOpen = computed(() => this.keyboardViewport().open);
-  readonly chatKeyboardOpen = computed(() => this.keyboardViewport().chat);
   readonly keyboardOffset = computed(() => this.keyboardViewport().offset);
   readonly engagementCardsCollapsed = signal(false);
   readonly mobilePeekFocus = signal<'activity' | 'poll'>('activity');
@@ -138,6 +137,16 @@ export class RoomPage {
   readonly hasExpandedActivity = computed(
     () => Boolean(this.liveDockActivity()) && !this.engagementCardsCollapsed(),
   );
+  private readonly isMobilePortrait = toSignal(
+    this.breakpoints
+      .observe('(max-width: 47.99rem) and (orientation: portrait)')
+      .pipe(map((state) => state.matches)),
+    { initialValue: false },
+  );
+  readonly canToggleGameComments = computed(
+    () => this.isMobilePortrait() && this.hasExpandedActivity(),
+  );
+  readonly gameCommentsCollapsed = linkedSignal(() => this.canToggleGameComments());
   readonly isCurrentRoom = computed(() => this.facade.roomId() === this.id());
   readonly stageSpeakerIds = computed<ReadonlySet<string>>(
     () => new Set(this.facade.speakers().map((s) => s.id)),
@@ -494,10 +503,9 @@ export class RoomPage {
         Math.abs(vv.scale - 1) < 0.02 &&
         restingHeight - vv.height > KEYBOARD_OFFSET_THRESHOLD_PX;
       const padding = open && offset > KEYBOARD_OFFSET_THRESHOLD_PX ? offset : 0;
-      const chat = open && Boolean(active?.closest('.room-chat-col'));
       const current = this.keyboardViewport();
-      if (current.open !== open || current.offset !== padding || current.chat !== chat) {
-        this.keyboardViewport.set({ open, offset: padding, chat });
+      if (current.open !== open || current.offset !== padding) {
+        this.keyboardViewport.set({ open, offset: padding });
       }
     };
 

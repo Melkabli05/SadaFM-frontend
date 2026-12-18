@@ -101,6 +101,8 @@ export class RoomDiscussion {
   readonly stageSpeakerIds = input<ReadonlySet<string>>(new Set());
   readonly canSend = input(true);
   readonly hideEmptyChat = input(false);
+  readonly canToggleComments = input(false);
+  readonly commentsCollapsed = input(false);
   readonly currentUserId = input<string>('');
   readonly mentionCandidates = input<readonly RoomMentionCandidate[] | undefined>(undefined);
   readonly roomParticipants = input<readonly RoomMentionCandidate[]>([]);
@@ -115,6 +117,7 @@ export class RoomDiscussion {
   readonly isStoryTurn = input(false);
   readonly storyRoundKey = input<string | null>(null);
 
+  readonly toggleComments = output<void>();
   readonly topicChange = output<string>();
   readonly searchGifs = output<string>();
   readonly sendGif = output<GifItem>();
@@ -432,7 +435,7 @@ export class RoomDiscussion {
     });
 
     this.scroller.bind({
-      scrollEl: this.discScrollRef,
+      scrollEl: computed(() => (this.commentsCollapsed() ? undefined : this.discScrollRef())),
       messages: this.messages,
       loading: this.loading,
       chatError: this.chatError,

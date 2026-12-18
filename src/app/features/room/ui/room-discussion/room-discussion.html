@@ -9,7 +9,22 @@
     </div>
 
     <div class="disc-head-actions">
-      @if (effectiveCanModerate()) {
+      @if (canToggleComments()) {
+        <button
+          matButton="text"
+          type="button"
+          class="disc-toggle-comments"
+          aria-controls="discScroll"
+          [attr.aria-expanded]="!commentsCollapsed()"
+          (click)="toggleComments.emit()"
+        >
+          <mat-icon aria-hidden="true">{{
+            commentsCollapsed() ? 'expand_more' : 'expand_less'
+          }}</mat-icon>
+          {{ commentsCollapsed() ? 'Show comments' : 'Hide comments' }}
+        </button>
+      }
+      @if (effectiveCanModerate() && !commentsCollapsed()) {
         <button
           matIconButton
           type="button"
@@ -27,6 +42,7 @@
 
   <app-room-discussion-topic
     id="roomDiscussionTopic"
+    [hidden]="commentsCollapsed()"
     [pinnedTopic]="pinnedTopic()"
     [canModerate]="effectiveCanModerate()"
     [canReply]="canSend()"
@@ -36,7 +52,12 @@
     (engageTopic)="onEngageTopic()"
   />
 
-  <div class="chat-error" id="chatError" role="alert" [hidden]="!hasError || isLoading">
+  <div
+    class="chat-error"
+    id="chatError"
+    role="alert"
+    [hidden]="commentsCollapsed() || !hasError || isLoading"
+  >
     <mat-icon aria-hidden="true">cloud_off</mat-icon>
     <p>
       {{ hasMessages ? "Couldn't refresh chat." : "Couldn't load chat." }}
@@ -53,7 +74,7 @@
     role="region"
     aria-label="Chat history"
     [attr.tabindex]="hasMessages ? 0 : null"
-    [hidden]="!isLoading && !hasMessages && (hasError || hideEmptyChat())"
+    [hidden]="commentsCollapsed() || (!isLoading && !hasMessages && (hasError || hideEmptyChat()))"
     [attr.aria-busy]="isLoading"
     (scroll)="onScrollMessages()"
   >
@@ -177,8 +198,8 @@
       @if (!isLoading && !hasMessages && !hideEmptyChat()) {
         <div class="chat-empty" id="chatEmpty">
           <strong>No messages yet</strong>
-          <span>Say hello to get the conversation going.</span>
-          @if (canSend()) {
+          @if (canSend() && !canToggleComments()) {
+            <span>Say hello to get the conversation going.</span>
             <div class="chat-starter-list" role="group" aria-label="Conversation starters">
               @for (starter of conversationStarters; track starter; let i = $index) {
                 <button
@@ -200,7 +221,10 @@
   </div>
 
   <div class="disc-footer">
-    <div class="new-msgs-wrap" [hidden]="!hasMessages || !showNewMessagesPill()">
+    <div
+      class="new-msgs-wrap"
+      [hidden]="commentsCollapsed() || !hasMessages || !showNewMessagesPill()"
+    >
       <button
         type="button"
         matRipple
