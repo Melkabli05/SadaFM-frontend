@@ -328,10 +328,13 @@ async function showMessagingPush(data, mustShow) {
     if (mustShow) await showGenericPush();
     return;
   }
-  // No notification title/body from the payload is trusted for private messages.
+  // Only the account-bound, explicit preview fields are eligible for display.
+  // Requests are always generic; no preview is copied into notification click data.
   const request = notice.kind === 'REQUEST';
-  await self.registration.showNotification(request ? 'New message request' : 'SadaFM', {
-    body: request ? 'Open Requests to review' : 'New chat activity',
+  const preview = request ? null : readNonEmptyString(data, 'preview')?.slice(0, 120);
+  const sender = preview ? readNonEmptyString(data, 'senderName')?.slice(0, 80) : null;
+  await self.registration.showNotification(request ? 'New message request' : sender || 'SadaFM', {
+    body: request ? 'Open Requests to review' : preview || 'New chat activity',
     icon: '/icons/icon-192x192.png',
     tag,
     silent: true,

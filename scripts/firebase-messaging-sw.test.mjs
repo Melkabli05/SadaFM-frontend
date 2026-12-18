@@ -62,6 +62,8 @@ test('private push is account-bound, generic, data-only, deduplicated and routes
     conversationId: 'thread-1',
     kind: 'REQUEST',
     actorName: 'Private Alice',
+    senderName: 'Private Alice',
+    preview: 'Do not show a request preview',
     url: '/notifications',
   };
   await w.onBackgroundMessage({ data: { ...data, accountId: 'wrong-account' } });
@@ -126,6 +128,26 @@ test('distinct pushes in one conversation replace the same OS notification', asy
   await w.onBackgroundMessage({ data: { ...data, eventId: 'two' } });
   await w.onBackgroundMessage({ data: { ...data, eventId: 'three', conversationId: 'thread-2' } });
   assert.deepEqual(w.notifications.map((row) => row.settings.tag), ['dm-thread-1', 'dm-thread-1', 'dm-thread-2']);
+});
+
+test('an accepted preview is rendered only for the matching account', async () => {
+  const w = worker();
+  const data = {
+    type: 'MESSAGING_NOTICE',
+    accountId: 'account-a',
+    eventId: 'opt-in',
+    conversationId: 'thread-1',
+    kind: 'MESSAGE',
+    senderName: 'Sam',
+    preview: 'x'.repeat(160),
+  };
+  await w.onBackgroundMessage({ data: { ...data, accountId: 'other-account' } });
+  assert.equal(w.notifications.length, 0);
+  await w.onBackgroundMessage({ data });
+  assert.equal(w.notifications[0].title, 'Sam');
+  assert.equal(w.notifications[0].settings.body.length, 120);
+  assert.equal(w.notifications[0].settings.data.preview, undefined);
+  assert.equal(w.notifications[0].settings.data.senderName, undefined);
 });
 
 test('existing Alerts fallback routing is unchanged', async () => {
