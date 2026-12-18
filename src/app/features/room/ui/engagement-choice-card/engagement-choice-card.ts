@@ -91,7 +91,7 @@ import { textDirection } from '../../data-access/quiz-packs/quiz-pack-locale';
         </div>
         @if (revealed() && quizOutcome(); as outcome) {
           @let elapsed = formatElapsed(outcome.elapsedSec);
-          <p class="quiz-feedback" [class.sr-only]="outcome.isCorrect === false" role="status">
+          <p class="quiz-feedback" [class.sr-only]="outcome.isCorrect !== true" role="status">
             @if (outcome.isCorrect) {
               Correct — nice work!
               @if (outcome.points > 0) {
@@ -100,10 +100,8 @@ import { textDirection } from '../../data-access/quiz-packs/quiz-pack-locale';
               @if (outcome.streak >= 2) {
                 · {{ outcome.streak }} in a row
               }
-            } @else if (outcome.isCorrect === false) {
-              Correct answer: {{ outcome.answerText }}
             } @else {
-              The answer was {{ outcome.answerText }}.
+              Correct answer: {{ outcome.answerText }}
             }
           </p>
           @if (outcome.stats.totalVotes > 1) {

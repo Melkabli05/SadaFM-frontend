@@ -173,6 +173,7 @@
   .view-room.has-expanded-activity:not(.is-keyboard-open) .room-chat-col:not(.has-chat-content) {
     --room-discussion-flex-basis: auto;
     --room-discussion-footer-border: transparent;
+    flex-shrink: 0;
   }
 
   .view-room.has-expanded-activity:not(.is-keyboard-open) .room-chat-col.has-chat-content {
@@ -192,10 +193,20 @@
   }
 }
 
-// During portrait chat typing, don't show a clipped game behind the composer.
+// Typing a comment doesn't dismiss the live card. The stage and game take
+// the remaining space and still scroll when the phone keyboard is open.
 @media (max-width: 47.99rem) and (orientation: portrait) {
-  .view-room.is-chat-keyboard-open.has-expanded-activity .room-top-col {
-    display: none;
+  .view-room.is-keyboard-open.are-game-comments-collapsed {
+    .room-top-col {
+      flex: 1 1 auto;
+      max-block-size: none;
+    }
+
+    .room-chat-col {
+      --room-discussion-flex-basis: auto;
+      flex: 0 0 auto;
+      container: normal;
+    }
   }
 }
 

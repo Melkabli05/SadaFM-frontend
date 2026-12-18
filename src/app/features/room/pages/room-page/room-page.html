@@ -1,7 +1,7 @@
 <div
   class="view view-room"
   [class.is-keyboard-open]="keyboardOpen()"
-  [class.is-chat-keyboard-open]="chatKeyboardOpen()"
+  [class.are-game-comments-collapsed]="gameCommentsCollapsed()"
   [class.has-expanded-activity]="hasExpandedActivity()"
   [style.--room-kb-offset.px]="keyboardOffset()"
 >
@@ -238,10 +238,19 @@
 
       <div
         class="room-chat-col"
-        [class.has-chat-content]="facade.messages().length > 0 || facade.messagesLoading() || facade.chatError()"
+        [class.has-chat-content]="
+          !gameCommentsCollapsed() &&
+          (canToggleGameComments() ||
+            facade.messages().length > 0 ||
+            facade.messagesLoading() ||
+            facade.chatError())
+        "
       >
         <app-room-discussion
           [roomId]="id()"
+          [canToggleComments]="canToggleGameComments()"
+          [commentsCollapsed]="gameCommentsCollapsed()"
+          (toggleComments)="gameCommentsCollapsed.set(!gameCommentsCollapsed())"
           [messages]="facade.messages()"
           [sending]="facade.sendingComment()"
           [loading]="facade.messagesLoading()"
@@ -264,7 +273,9 @@
           [gifLoading]="facade.gifLoading()"
           [gifError]="facade.gifError()"
           [canSend]="facade.canSendMessage()"
-          [hideEmptyChat]="(isCompactMobile() && hasExpandedActivity()) || (facade.isHost() && !facade.hasOtherParticipants())"
+          [hideEmptyChat]="
+            !canToggleGameComments() && facade.isHost() && !facade.hasOtherParticipants()
+          "
           [currentUserId]="facade.currentUserId()"
           [mentionCandidates]="facade.mentionCandidates()"
           [roomParticipants]="facade.roomParticipants()"

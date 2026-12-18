@@ -5,7 +5,13 @@ import { EngagementChoiceCard } from './engagement-choice-card';
 describe('EngagementChoiceCard focus', () => {
   const base = { id: 'activity', authorId: 'host', startedAt: 0 };
   const activities = [
-    { ...base, type: 'QUIZ_ROUND', prompt: 'What is the capital?', options: ['Rabat', 'Casablanca'], answerIndex: 0 },
+    {
+      ...base,
+      type: 'QUIZ_ROUND',
+      prompt: 'What is the capital?',
+      options: ['Rabat', 'Casablanca'],
+      answerIndex: 0,
+    },
     { ...base, type: 'TWO_TRUTHS', statements: ['One', 'Two', 'Three'], oddIndex: 0 },
   ] as const satisfies readonly RoomActivity[];
 
@@ -27,35 +33,45 @@ describe('EngagementChoiceCard focus', () => {
     expect(document.activeElement).toBe(list);
   });
 
-  it('marks the answer and shows the explanation without an extra action or missed-answer copy', () => {
-    TestBed.configureTestingModule({ imports: [EngagementChoiceCard] });
-    const fixture = TestBed.createComponent(EngagementChoiceCard);
-    fixture.componentRef.setInput('activity', { ...activities[0], explanation: 'Rabat is the capital.' });
-    fixture.componentRef.setInput('myGuess', 1);
-    fixture.componentRef.setInput('revealed', true);
-    fixture.componentRef.setInput('quizOutcome', {
-      answerIndex: 0,
-      answerText: 'Rabat',
-      stats: { totalVotes: 1, correctCount: 0, wrongCount: 1, accuracyPercent: 0 },
-      myGuess: 1,
-      isCorrect: false,
-      elapsedSec: null,
-      basePoints: 0,
-      streakBonus: 0,
-      points: 0,
-      streak: 0,
-    });
-    fixture.detectChanges();
+  it.each([false, null])(
+    'marks the answer without a redundant banner when outcome is %s',
+    (isCorrect) => {
+      TestBed.configureTestingModule({ imports: [EngagementChoiceCard] });
+      const fixture = TestBed.createComponent(EngagementChoiceCard);
+      fixture.componentRef.setInput('activity', {
+        ...activities[0],
+        explanation: 'Rabat is the capital.',
+      });
+      fixture.componentRef.setInput('myGuess', 1);
+      fixture.componentRef.setInput('revealed', true);
+      fixture.componentRef.setInput('quizOutcome', {
+        answerIndex: 0,
+        answerText: 'Rabat',
+        stats: { totalVotes: 1, correctCount: 0, wrongCount: 1, accuracyPercent: 0 },
+        myGuess: 1,
+        isCorrect,
+        elapsedSec: null,
+        basePoints: 0,
+        streakBonus: 0,
+        points: 0,
+        streak: 0,
+      });
+      fixture.detectChanges();
 
-    const root = fixture.nativeElement as HTMLElement;
-    expect(root.textContent).not.toContain('Not this time');
-    expect(root.querySelector('.quiz-feedback:not(.sr-only)')).toBeNull();
-    expect(root.querySelector('.quiz-feedback.sr-only[role="status"]')?.textContent)
-      .toContain('Correct answer: Rabat');
-    expect(root.querySelector('.truth-option.is-odd')?.textContent).toContain('Rabat');
-    expect(root.querySelector('.truth-explanation')?.textContent).toContain('Rabat is the capital.');
-    expect(root.querySelector('button')).toBeNull();
-  });
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.textContent).not.toContain('Not this time');
+      expect(root.textContent).not.toContain('The answer was');
+      expect(root.querySelector('.quiz-feedback:not(.sr-only)')).toBeNull();
+      expect(root.querySelector('.quiz-feedback.sr-only[role="status"]')?.textContent).toContain(
+        'Correct answer: Rabat',
+      );
+      expect(root.querySelector('.truth-option.is-odd')?.textContent).toContain('Rabat');
+      expect(root.querySelector('.truth-explanation')?.textContent).toContain(
+        'Rabat is the capital.',
+      );
+      expect(root.querySelector('button')).toBeNull();
+    },
+  );
 
   it('does not take focus from outside the activity when a result arrives', async () => {
     TestBed.configureTestingModule({ imports: [EngagementChoiceCard] });
