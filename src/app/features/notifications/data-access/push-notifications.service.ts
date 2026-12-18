@@ -14,7 +14,7 @@ import { getApp, getApps, initializeApp } from 'firebase/app';
 import type { FirebaseApp } from 'firebase/app';
 import { deleteToken, getMessaging, getToken, onMessage } from 'firebase/messaging';
 import type { MessagePayload, Messaging } from 'firebase/messaging';
-import { catchError, firstValueFrom, of } from 'rxjs';
+import { catchError, firstValueFrom, of, timeout } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { BrowserStorage } from '../../../core/services/browser-storage';
 import { GoogleAnalyticsService } from '../../../core/services/google-analytics';
@@ -36,7 +36,7 @@ import {
   resolvePushClickUrl,
 } from '../utils/notification.utils';
 import { NotificationsApi } from './notifications-api';
-import { ChatsApi } from '../../chats/data-access/chats.api';
+import { DmApi } from '../../dm/data-access/dm.api';
 
 const MESSAGING_PUSH_TYPE = 'MESSAGING_NOTICE';
 const MESSAGING_PUSH_CACHE = 'sadafm-messaging-push-v1';
@@ -175,7 +175,7 @@ export class PushNotificationsService {
   private readonly pwa = inject(PwaService);
   private readonly analytics = inject(GoogleAnalyticsService);
   private readonly api = inject(NotificationsApi);
-  private readonly chatsApi = inject(ChatsApi);
+  private readonly dm = inject(DmApi);
   private readonly storage = inject(BrowserStorage);
   private readonly router = inject(Router);
   private readonly sdk = inject(FIREBASE_MESSAGING_SDK);
@@ -767,22 +767,15 @@ export class PushNotificationsService {
       });
       if (!handoff || !current()) return;
       const { conversationId, kind, expiresAt } = handoff;
-      const detail = await this.chatsApi.details(conversationId, { timeoutMs: 8000 });
-      if (!current() || expiresAt <= Date.now() || detail.conversationId !== conversationId) return;
-      if (detail.status === 'ACTIVE') {
+      const detail = await firstValueFrom(this.dm.summary(conversationId).pipe(timeout(8_000)));
+      if (!current() || expiresAt <= Date.now() || detail.id !== conversationId) return;
+      if (detail.state === 'ACTIVE') {
         await this.router.navigate(['/chats', conversationId]);
-      } else if (detail.status === 'PENDING' && kind === 'REQUEST') {
-        const request = await this.chatsApi.pendingRequest(conversationId, { timeoutMs: 8000 });
-        if (
-          current() &&
-          expiresAt > Date.now() &&
-          request.conversationId === conversationId &&
-          Date.parse(request.expiresAt) > Date.now()
-        ) {
-          await this.router.navigate(['/chats', conversationId], {
-            queryParams: { view: 'requests' },
-          });
-        }
+      } else if (detail.state === 'PENDING_REQUEST' && detail.incomingRequest && kind === 'REQUEST' &&
+                 Date.parse(detail.requestExpiresAt ?? '') > Date.now()) {
+        await this.router.navigate(['/chats', conversationId], {
+          queryParams: { view: 'requests' },
+        });
       }
     } catch {
       // Unavailable storage, denied access, and expired requests stay in the Chats inbox.

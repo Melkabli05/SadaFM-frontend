@@ -3,7 +3,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MESSAGE_MAX_LENGTH } from '../../data-access/chats.api';
+import { DM_LIMITS } from '../../../dm/constants/dm.constants';
 import { isTrimmedNonEmpty, sanitizeUserText } from '../../../../shared/utils/form-validators';
 
 const MAX_PHRASE_LENGTH = 120;
@@ -37,7 +37,7 @@ export class ChatLearningDialog {
   private readonly ref = inject<MatDialogRef<ChatLearningDialog>>(MatDialogRef);
   readonly correcting = computed(() => this.data.kind === 'correct');
   readonly maxPhraseLength = MAX_PHRASE_LENGTH;
-  readonly maxMessageLength = MESSAGE_MAX_LENGTH;
+  readonly maxMessageLength = DM_LIMITS.textMaxLength;
   readonly maxNoteLength = MAX_NOTE_LENGTH;
   readonly originalNeedsSelection =
     this.data.original.trim().length > MAX_PHRASE_LENGTH ||
@@ -60,7 +60,7 @@ export class ChatLearningDialog {
       return false;
     return this.correcting()
       ? phrase !== sanitizeUserText(this.data.original, { allowNewlines: true }) &&
-          this.reply().length <= MESSAGE_MAX_LENGTH
+          this.reply().length <= DM_LIMITS.textMaxLength
       : phrase.length <= MAX_PHRASE_LENGTH && !/[\r\n]/.test(this.phrase());
   });
 

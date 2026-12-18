@@ -116,6 +116,11 @@ export function parseRetryAfterMs(header: string | null, nowMs = Date.now()): nu
   return null;
 }
 
+interface DmListener {
+  readonly event: (accountId: string, payload: unknown) => void;
+  readonly refresh: (accountId: string) => void;
+}
+
 export interface StreamHandlers {
   readonly onNotification: (item: NotificationDto, fromSiblingTab: boolean) => void;
   readonly onRelationshipChanged?: (item: RelationshipChangedDto) => void;
@@ -128,6 +133,8 @@ export interface StreamHandlers {
   readonly onSyncInbox?: () => void;
   readonly onOpen?: () => void;
   readonly onReconnect?: () => void;
+  readonly onDmEvent?: (payload: unknown) => void;
+  readonly onDmReconnect?: () => void;
   readonly isCurrent?: () => boolean;
 }
 
@@ -169,12 +176,32 @@ export class NotificationStreamService {
   private hiddenSinceMs: number | null = null;
   private running = false;
 
+  private readonly dmListeners = new Set<DmListener>();
+
+  subscribeDm(listener: DmListener): () => void {
+    this.dmListeners.add(listener);
+    return () => this.dmListeners.delete(listener);
+  }
+
   start(handlers: StreamHandlers, accountId?: string, isCurrent?: () => boolean): () => void {
     if (!isPlatformBrowser(this.platformId) || this.running) {
       return () => undefined;
     }
     this.running = true;
-    handlers = { ...handlers, isCurrent: isCurrent ?? handlers.isCurrent };
+    handlers = {
+      ...handlers,
+      isCurrent: isCurrent ?? handlers.isCurrent,
+      onDmEvent: accountId
+        ? (payload) => {
+            for (const listener of this.dmListeners) listener.event(accountId, payload);
+          }
+        : undefined,
+      onDmReconnect: accountId
+        ? () => {
+            for (const listener of this.dmListeners) listener.refresh(accountId);
+          }
+        : undefined,
+    };
     const sessionController = new AbortController();
     this.sessionController = sessionController;
 
@@ -191,6 +218,8 @@ export class NotificationStreamService {
             this.lastEventId = msg.eventId;
           }
           handlers.onNotification(msg.item, true);
+        } else if (msg.type === 'DM_INVALIDATED') {
+          handlers.onDmReconnect?.();
         } else if (msg.type === 'LEADER_HEARTBEAT') {
           this.noteSiblingHeartbeat();
         } else if (msg.type === 'LIVE_MUTE_CHANGED') {
@@ -343,7 +372,10 @@ export class NotificationStreamService {
 
   private resolveStreamUrls(): readonly string[] {
     const configured = environment.notificationsStreamUrl?.trim() || DEFAULT_STREAM_PATH;
-    const urls = configured !== DEFAULT_STREAM_PATH ? [configured, DEFAULT_STREAM_PATH] : [DEFAULT_STREAM_PATH];
+    const urls =
+      configured !== DEFAULT_STREAM_PATH
+        ? [configured, DEFAULT_STREAM_PATH]
+        : [DEFAULT_STREAM_PATH];
     return urls.map((url) => url.split('#', 1)[0] ?? url);
   }
 
@@ -508,6 +540,8 @@ export class NotificationStreamService {
         this.retryAfterOverrideMs = null;
         if (reconnecting) {
           handlers.onReconnect?.();
+          handlers.onDmReconnect?.();
+          if (current()) this.broadcast({ type: 'DM_INVALIDATED' });
         } else {
           handlers.onOpen?.();
         }
@@ -541,6 +575,23 @@ export class NotificationStreamService {
           // Private chat events now belong exclusively to the authenticated chat socket.
           if (frame.event?.startsWith('messaging.')) continue;
           try {
+            if (frame.event?.startsWith('DM_')) {
+              const payload: unknown = JSON.parse(frame.data);
+              if (
+                !payload ||
+                typeof payload !== 'object' ||
+                Reflect.get(payload, 'type') !== frame.event
+              )
+                continue;
+              noteActivity();
+              if (!current()) break;
+              handlers.onDmEvent?.(payload);
+              // Same-account sibling tabs refetch with authorization; never relay message bodies or signed URLs.
+              if (frame.event !== 'DM_TYPING' && frame.event !== 'DM_READ' && current()) {
+                this.broadcast({ type: 'DM_INVALIDATED' });
+              }
+              continue;
+            }
             if (frame.event === 'relationship') {
               const rel = JSON.parse(frame.data) as RelationshipChangedDto;
               if (rel && typeof rel.userId === 'string') {

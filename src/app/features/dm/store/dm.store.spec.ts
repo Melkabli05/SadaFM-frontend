@@ -1,0 +1,306 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { API_BASE_URL } from '../../../core/http/api-base-url.token';
+import { httpErrorInterceptor } from '../../../core/http/http-error.interceptor';
+import { SessionExpiryHandler } from '../../../core/http/session-expiry';
+import { GoogleAnalyticsService } from '../../../core/services/google-analytics';
+import type { DmMessage } from '../models/dm.models';
+import { DmStore } from './dm.store';
+
+const root = '/api/v1/dm';
+const history = root + '/conversations/thread/messages';
+const change = root + '/conversations/thread/changes';
+const me = 'me';
+const peer = 'peer';
+
+function message(
+  id: string,
+  senderId = peer,
+  createdAt = '2099-01-01T00:00:00.123456Z',
+): DmMessage {
+  return {
+    id,
+    conversationId: 'thread',
+    clientMsgId: id,
+    senderId,
+    kind: 'TEXT',
+    body: id,
+    hasVoiceNote: false,
+    reactions: [],
+    deleted: false,
+    createdAt,
+  };
+}
+const conversation = {
+  id: 'thread',
+  peerId: peer,
+  state: 'ACTIVE',
+  incomingRequest: false,
+  lastMessageAt: '2099-01-01T00:00:00Z',
+  archived: false,
+  muted: false,
+  unreadCount: 1,
+};
+
+describe('F-09 DM store', () => {
+  let store: DmStore;
+  let http: HttpTestingController;
+  const request = (url: string) => http.expectOne((req) => req.url === url);
+  const accounts = () => {
+    const inbox = http.match((req) => req.url === root + '/conversations');
+    for (const req of inbox) req.flush({ items: [conversation], hasMore: false });
+    for (const req of http.match(root + '/unread-count')) req.flush({ unreadConversations: 1 });
+  };
+  const settle = async () => {
+    await Promise.resolve();
+    TestBed.tick();
+  };
+  async function setup(rows: readonly DmMessage[] = [message('m1')]) {
+    store.setCurrentUser(me);
+    store.openThread('thread');
+    TestBed.tick();
+    accounts();
+    request(history).flush({ items: rows, hasMore: true, nextCursor: 'older' });
+    await settle();
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([httpErrorInterceptor])),
+        { provide: SessionExpiryHandler, useValue: { handle: () => undefined } },
+        { provide: GoogleAnalyticsService, useValue: { sendEvent: () => undefined } },
+        provideHttpClientTesting(),
+        { provide: API_BASE_URL, useValue: '/api' },
+      ],
+    });
+    store = TestBed.inject(DmStore);
+    store.showInbox(true);
+    http = TestBed.inject(HttpTestingController);
+  });
+  afterEach(() => {
+    store.reset();
+    http.verify({ ignoreCancelled: true });
+  });
+
+  it('preserves a same-folder inbox and unread count through 503s, but not across folders', async () => {
+    store.setCurrentUser(me);
+    TestBed.tick();
+    request(root + '/conversations').flush({
+      items: [conversation],
+      hasMore: true,
+      nextCursor: 'more',
+    });
+    request(root + '/unread-count').flush({ unreadConversations: 4 });
+    await settle();
+    const pagination = store.loadMoreInbox();
+    const next = request(root + '/conversations');
+    expect(next.request.params.get('cursor')).toBe('more');
+    next.flush({
+      items: [{ ...conversation, id: 'appended' }],
+      hasMore: true,
+      nextCursor: 'after-appended',
+    });
+    await pagination;
+    expect(store.conversations().map((row) => row.id)).toEqual(['thread', 'appended']);
+
+    await store.onSseReconnected();
+    TestBed.tick();
+    request(root + '/conversations').flush(null, { status: 503, statusText: 'Unavailable' });
+    request(root + '/unread-count').flush(null, { status: 503, statusText: 'Unavailable' });
+    await settle();
+    expect(store.inboxError()).toMatchObject({ status: 503 });
+    expect(store.unreadError()).toMatchObject({ status: 503 });
+    expect(store.conversations().map((row) => row.id)).toEqual(['thread', 'appended']);
+    expect(store.unreadConversations()).toBe(4);
+    expect(store.inboxHasMore()).toBe(true);
+
+    store.setTab('REQUESTS');
+    TestBed.tick();
+    const requests = request(root + '/conversations');
+    expect(requests.request.params.get('tab')).toBe('REQUESTS');
+    requests.flush(null, { status: 503, statusText: 'Unavailable' });
+    await settle();
+    expect(store.conversations()).toEqual([]);
+    expect(store.inboxHasMore()).toBe(false);
+    expect(store.unreadConversations()).toBe(4);
+
+    store.setCurrentUser('new-account');
+    TestBed.tick();
+    request(root + '/conversations').flush(null, { status: 503, statusText: 'Unavailable' });
+    request(root + '/unread-count').flush(null, { status: 503, statusText: 'Unavailable' });
+    await settle();
+    expect(store.conversations()).toEqual([]);
+    expect(store.unreadConversations()).toBe(0);
+  });
+
+  it('reports an initial history read error without throwing from message projections', async () => {
+    store.setCurrentUser(me);
+    store.openThread('thread');
+    TestBed.tick();
+    accounts();
+    request(history).flush(null, { status: 503, statusText: 'Unavailable' });
+    await settle();
+    expect(store.messagesError()).toMatchObject({ status: 503 });
+    expect(store.messages()).toEqual([]);
+  });
+
+  it('uses only the committed sequence and advances after a returned page', async () => {
+    await setup();
+    const first = store.onSseReconnected();
+    const page = request(change);
+    expect(page.request.params.get('afterSequence')).toBe('0');
+    page.flush({
+      items: [{ kind: 'DM_MESSAGE_CREATED', sequence: 17, messageId: 'm2' }],
+      updates: [message('m2', peer, '2099-01-01T00:00:00.123457Z')],
+      nextSequence: 17,
+      hasMore: true,
+      resetRequired: false,
+    });
+    await settle();
+    const second = request(change);
+    expect(second.request.params.get('afterSequence')).toBe('17');
+    second.flush({
+      items: [],
+      updates: [],
+      nextSequence: 19,
+      hasMore: false,
+      resetRequired: false,
+    });
+    await first;
+    accounts();
+    expect(store.messages().map((row) => row.id)).toEqual(['m1', 'm2']);
+  });
+
+  it('keeps historical windows contiguous and masks quotes on a private hide', async () => {
+    await setup();
+    const target = message('old'),
+      quote = {
+        ...message('quote'),
+        reply: { messageId: 'old', deleted: false, snippet: 'private text' },
+      };
+    const jump = store.jumpToMessage('old');
+    request(history + '/old/context').flush({
+      anchorMessageId: 'old',
+      items: [target, quote],
+      hasOlder: true,
+      olderCursor: 'before',
+      hasNewer: true,
+      newerCursor: 'after',
+    });
+    await jump;
+    const sync = store.onSseReconnected();
+    request(change).flush({
+      items: [
+        { sequence: 3, kind: 'DM_MESSAGE_HIDDEN', messageId: 'old' },
+        { sequence: 4, kind: 'DM_MESSAGE_CREATED', messageId: 'new' },
+      ],
+      updates: [message('new', peer, '2099-01-02T00:00:00Z')],
+      nextSequence: 4,
+      hasMore: false,
+      resetRequired: false,
+    });
+    await sync;
+    accounts();
+    expect(store.isDetachedWindow()).toBe(true);
+    expect(store.detachedUnreadCount()).toBe(1);
+    expect(store.messages()).toEqual([
+      { ...quote, reply: { messageId: 'old', senderId: undefined, deleted: true } },
+    ]);
+    const newer = store.loadNewerMessages();
+    const next = request(history);
+    expect(next.request.params.get('direction')).toBe('NEWER');
+    next.flush({ items: [message('next')], hasMore: false });
+    await newer;
+    expect(store.messages().some((m) => m.id === 'new')).toBe(false);
+  });
+
+  it('rolls back only the failed reaction while an unrelated message arrives', async () => {
+    await setup();
+    const pending = store.toggleReaction('m1', '👍');
+    expect(store.mutationPending()).toBe(true);
+    expect(store.mutationError()).toBeNull();
+    expect(store.messages()[0]?.reactions).toEqual([{ emoji: '👍', userId: me }]);
+    expect((await store.toggleReaction('m1', '🔥')).ok).toBe(false);
+    const reaction = request(history + '/m1/reaction');
+    const sync = store.onSseReconnected();
+    request(change).flush({
+      items: [{ kind: 'DM_MESSAGE_CREATED', sequence: 1, messageId: 'm2' }],
+      updates: [message('m2')],
+      nextSequence: 1,
+      hasMore: false,
+      resetRequired: false,
+    });
+    await sync;
+    reaction.flush(null, { status: 409, statusText: 'Conflict' });
+    expect((await pending).ok).toBe(false);
+    expect(store.mutationPending()).toBe(false);
+    expect(store.mutationError()).toEqual({
+      key: 'message:m1',
+      message: 'Couldn’t save the reaction.',
+      problem: { type: 'about:blank', status: 409 },
+    });
+    accounts();
+    expect(store.messages().map((row) => row.id)).toEqual(['m1', 'm2']);
+    expect(store.messages()[0]?.reactions).toEqual([]);
+  });
+
+  it('keeps the page cursor on failure and tracks an explicit retry as a pending read', async () => {
+    await setup();
+    const load = store.loadOlderMessages();
+    expect(store.pendingReadKeys().has('older')).toBe(true);
+    expect(store.operationStatus()).toBe('pending');
+    await store.loadOlderMessages();
+    const interrupted = request(history);
+    expect(interrupted.request.params.get('cursor')).toBe('older');
+    interrupted.flush(null, { status: 503, statusText: 'Unavailable' });
+    await load;
+    expect(store.operationStatus()).toBe('error');
+    expect(store.operationError()).toMatchObject({ key: 'older', problem: { status: 503 } });
+    expect(store.messages().map((row) => row.id)).toEqual(['m1']);
+    const retry = store.loadOlderMessages();
+    const next = request(history);
+    expect(next.request.params.get('cursor')).toBe('older');
+    next.flush({ items: [message('m0')], hasMore: false });
+    await retry;
+    expect(store.operationStatus()).toBe('success');
+    expect(store.operationError()).toBeNull();
+    expect(store.messages().map((row) => row.id)).toEqual(['m0', 'm1']);
+  });
+
+  it('can retry an errored initial history read without touching the selected thread', async () => {
+    store.setCurrentUser(me);
+    store.openThread('thread');
+    TestBed.tick();
+    accounts();
+    request(history).flush(null, { status: 503, statusText: 'Unavailable' });
+    await settle();
+    expect(store.messagesError()).toMatchObject({ status: 503 });
+    store.retryMessages();
+    TestBed.tick();
+    request(history).flush({ items: [message('restored')], hasMore: false });
+    await settle();
+    expect(store.messagesError()).toBeUndefined();
+    expect(store.messages().map((row) => row.id)).toEqual(['restored']);
+  });
+
+  it('cancels private history and clears optimistic rows on a direct account switch', async () => {
+    await setup();
+    const page = store.loadOlderMessages();
+    const staleHistory = request(history);
+    const send = store.sendMessage({ kind: 'TEXT', body: 'account A only' });
+    const staleSend = request(history);
+    expect(store.messages().some((row) => row.body === 'account A only')).toBe(true);
+    store.setCurrentUser('account-b');
+    expect(staleHistory.cancelled).toBe(true);
+    expect(staleSend.cancelled).toBe(true);
+    await page;
+    await send;
+    TestBed.tick();
+    accounts();
+    expect(store.messages()).toEqual([]);
+    expect(store.activeConversationId()).toBeNull();
+  });
+});

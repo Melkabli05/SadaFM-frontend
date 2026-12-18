@@ -1,1248 +1,534 @@
-@if (!availability.available()) {
-  <div class="notice">
-    <h1>Chats</h1>
-    <p>Sign in to access your conversations.</p>
-    <app-button variant="text" [routerLink]="'/people'">Back to People</app-button>
-  </div>
-} @else {
-  <div class="workspace" [class.focused]="focused()">
-    <aside class="inbox" aria-label="Chats inbox">
-      <app-page-header class="inbox-header" [title]="requestsView() ? 'Requests' : 'Chats'">
-        @if (requestsView()) {
-          <app-button headerActions variant="text" [routerLink]="'/chats'" icon="arrow_back">
-            Back to chats
-          </app-button>
-        } @else {
-          <app-button
-            headerActions
-            variant="primary"
-            type="button"
-            ariaHasPopup="dialog"
-            icon="edit"
-            (clicked)="chooseRecipient()"
-          >
-            New chat
-          </app-button>
-        }
-      </app-page-header>
-      <div
-        class="inbox-scroll"
-        (pointerdown)="closeConversationSwipe($event)"
-        #inboxScroll
-        (scroll)="onInboxScroll(inboxScroll)"
-        tabindex="0"
-        role="region"
-        aria-label="Conversation list"
+<div class="workspace" [class.focused]="id() || recipientId()">
+  <aside class="inbox" aria-label="Chats inbox">
+    <app-page-header class="inbox-header" [title]="view() === 'requests' ? 'Requests' : 'Chats'">
+      <app-button
+        headerActions
+        variant="primary"
+        icon="edit"
+        ariaHasPopup="dialog"
+        (clicked)="openPicker()"
+        >New chat</app-button
       >
-        @if (showInboxControls()) {
-          <div class="inbox-controls">
-            <app-search-field
-              class="inbox-search search-field--tonal"
-              appearance="fill"
-              [disabled]="!media()?.inboxFilters"
-              [value]="inboxSearch()"
-              placeholder="Search chats"
-              ariaLabel="Search chats by name"
-              (valueChange)="inboxSearch.set($event)"
-            />
-            <app-segmented-control
-              class="inbox-views"
-              [fullWidth]="true"
-              [slidingIndicator]="true"
-              [disabled]="!media()?.inboxFilters"
-              ariaLabel="Chat views"
-              [options]="inboxViews()"
-              [value]="inboxView()"
-              (valueChange)="selectInboxView($event)"
-            />
-          </div>
-        }
-        @if (!requestsView() && pendingRequestCount(); as count) {
+    </app-page-header>
+    <div class="inbox-scroll">
+      <div class="inbox-controls">
+        <app-search-field
+          class="inbox-search search-field--tonal"
+          appearance="fill"
+          [value]="inboxQuery()"
+          placeholder="Search chats"
+          ariaLabel="Filter loaded chats by name"
+          (valueChange)="inboxQuery.set($event)"
+        />
+        <app-segmented-control
+          class="inbox-views"
+          [fullWidth]="true"
+          ariaLabel="Chat views"
+          [options]="tabs"
+          [value]="view()"
+          (valueChange)="selectView($event)"
+        />
+      </div>
+      @if (dm.inboxLoading()) {
+        <mat-progress-bar mode="indeterminate" aria-label="Loading chats" />
+      }
+      @if (dm.inboxError()) {
+        <app-empty-state variant="error" title="Couldn’t load chats">
+          <app-button variant="text" (clicked)="dm.retryInbox()">Retry</app-button>
+        </app-empty-state>
+      }
+      @if (!id() && !recipientId() && error(); as reason) {
+        <p class="notice" role="alert">{{ reason }}</p>
+      }
+      <div class="rows">
+        @for (row of rows(); track row.id) {
+          @let profile = profiles().get(row.peerId);
           <a
-            class="requests-entry"
-            routerLink="/chats"
-            [queryParams]="{ view: 'requests' }"
-            [attr.aria-label]="'Message requests: ' + count + ' pending'"
+            class="row"
+            [class.unread-row]="row.unreadCount > 0"
+            [class.request-row]="row.incomingRequest"
+            [routerLink]="['/chats', row.id]"
+            [queryParams]="{ view: view() === 'all' ? null : view() }"
+            [attr.aria-current]="id() === row.id ? 'page' : null"
           >
-            <mat-icon class="request-entry-icon" aria-hidden="true">mail_outline</mat-icon>
-            <strong>Requests · {{ count }}</strong>
-            <mat-icon class="request-chevron" aria-hidden="true">chevron_right</mat-icon>
+            <app-user-avatar
+              class="avatar"
+              aria-hidden="true"
+              loading="lazy"
+              [src]="profile?.avatarUrl"
+              [name]="profile?.displayName ?? 'Chat participant'"
+            />
+            <span class="summary">
+              <strong>{{
+                profile?.displayName ?? (row.incomingRequest ? 'Message request' : 'Conversation')
+              }}</strong>
+              <span
+                ><bdi>{{ row.lastMessagePreview ?? 'No messages yet' }}</bdi></span
+              >
+            </span>
+            <span class="meta">
+              <time [attr.datetime]="row.lastMessageAt">{{
+                row.lastMessageAt | date: 'shortTime'
+              }}</time>
+              @if (row.unreadCount) {
+                <app-count-badge [count]="row.unreadCount" />
+              }
+            </span>
           </a>
-        }
-        @if (!focused() && store.actionError()) {
-          <p class="notice" role="alert">{{ store.actionError() }}</p>
-        }
-        @if (requestsView()) {
-          @if (store.loadingRequests() && !visibleRequests().length) {
-            <mat-progress-bar mode="indeterminate" aria-label="Loading requests" />
-          }
-          @if (store.requestsError()) {
-            <app-empty-state variant="error" icon="error_outline" title="Couldn’t load requests">
-              <app-button variant="outlined" type="button" (clicked)="store.refresh()">Try again</app-button>
-            </app-empty-state>
-          }
-          <div class="rows">
-            @for (request of visibleRequests(); track request.conversationId) {
-              <a
-                class="row request-row"
-                [routerLink]="['/chats', request.conversationId]"
-                [queryParams]="{ view: 'requests' }"
-                [attr.aria-current]="id() === request.conversationId ? 'page' : null"
-                [attr.data-conversation-id]="request.conversationId"
-              >
-                @if (requesterProfiles().get(request.requesterId); as sender) {
-                  <app-user-avatar
-                    class="avatar"
-                    aria-hidden="true"
-                    loading="lazy"
-                    [src]="sender.avatarUrl"
-                    [name]="sender.displayName"
-                  />
-                } @else {
-                  <span class="avatar request-icon" aria-hidden="true"
-                    ><mat-icon>mail_outline</mat-icon></span
-                  >
-                }
-                <span class="summary"
-                  ><strong>{{ requestName(request.requesterId) }}</strong
-                  ><span><bdi>{{ request.initialMessage.text }}</bdi></span></span
-                >
-              </a>
-            } @empty {
-              @if (!store.loadingRequests() && !store.requestsError()) {
-                <app-empty-state icon="done_all" title="No message requests" />
-              }
-            }
-          </div>
-          @if (store.hasMoreRequests()) {
-            <app-button
-              variant="text"
-              [disabled]="store.loadingRequests()"
-              (clicked)="store.loadMoreRequests()"
-            >
-              More requests
-            </app-button>
-          }
-        } @else {
-          @let loadingRows = store.loadingInbox() && !store.inbox().length;
-          @if (loadingRows) {
-            <div class="sr-only" role="status">Loading chats</div>
-          }
-          @if (store.inboxError()) {
-            @if (store.inbox().length) {
-              <div class="inbox-retry" role="status">
-                <span>Couldn’t refresh chats</span>
-                <app-button variant="text" type="button" (clicked)="store.refresh()">Retry</app-button>
-              </div>
-            } @else {
-              <app-empty-state
-                variant="error"
-                [icon]="offline() ? 'wifi_off' : 'error_outline'"
-                [title]="offline() ? 'You’re offline' : 'Couldn’t load chats'"
-                [message]="offline() ? 'Try again when you’re connected.' : null"
-              >
-                <app-button variant="outlined" type="button" (clicked)="store.refresh()">Retry</app-button>
-              </app-empty-state>
-            }
-          }
-          <div class="rows" [attr.aria-busy]="loadingRows">
-            @for (row of store.inbox(); track row.conversationId) {
-              @let preview = store.inboxPreviews().get(row.conversationId);
-              @let enabled =
-                media()?.conversationDelete === true && row.status === 'ACTIVE' && !offline();
-              @let revealed = enabled && swipedConversation() === row.conversationId;
-              <div
-                class="swipe-reveal chat-swipe"
-                [appSwipeReveal]="revealed"
-                [swipeRevealDisabled]="!enabled"
-                [attr.data-swipe-conversation]="row.conversationId"
-                (openChange)="setConversationSwipe(row.conversationId, $event)"
-              >
-                @if (enabled) {
-                  <button
-                    type="button"
-                    class="swipe-reveal-delete"
-                    [disabled]="!revealed || deletingConversation()"
-                    [attr.aria-hidden]="!revealed ? 'true' : null"
-                    [attr.aria-label]="'Delete conversation with ' + row.participant.displayName"
-                    (click)="
-                      confirmConversationDeletion(row.conversationId, deleteConversationDialog)
-                    "
-                  >
-                    <mat-icon aria-hidden="true">delete_outline</mat-icon>
-                  </button>
-                }
-                <div class="swipe-reveal-content">
-                  <a
-                    class="row chat-row"
-                    data-swipe-reveal-trigger
-                    [class.unread-row]="row.unreadCount > 0 && preview?.kind !== 'restricted'"
-                    [routerLink]="['/chats', row.conversationId]"
-                    [queryParams]="inboxParams()"
-                    [attr.aria-current]="id() === row.conversationId ? 'page' : null"
-                    [attr.data-conversation-id]="row.conversationId"
-                  >
-                    <app-user-avatar
-                      class="avatar"
-                      aria-hidden="true"
-                      loading="lazy"
-                      [src]="row.participant.avatarUrl"
-                      [name]="row.participant.displayName"
-                    />
-                    <span class="summary">
-                      <span class="inbox-row-line">
-                        <strong><bdi>{{ row.participant.displayName }}</bdi></strong>
-                        @if (inboxTimestamps().get(row.conversationId); as stamp) {
-                          <time
-                            [attr.datetime]="stamp.dateTime"
-                            [attr.aria-label]="stamp.accessibleLabel"
-                            [title]="stamp.accessibleLabel"
-                            >{{ stamp.label }}</time
-                          >
-                        }
-                      </span>
-                      <span class="inbox-row-line">
-                        <span class="inbox-preview">
-                          @switch (preview?.kind) {
-                            @case ('restricted') {
-                              <span>Messaging unavailable</span>
-                            }
-                            @case ('failed') {
-                              <span class="failed-preview"
-                                ><mat-icon aria-hidden="true">error_outline</mat-icon> Not sent</span
-                              >
-                            }
-                            @case ('unknown') {
-                              <span>Couldn’t confirm delivery</span>
-                            }
-                            @case ('draft') {
-                              <span class="draft-preview"
-                                >Draft: <bdi>{{ preview?.text }}</bdi></span
-                              >
-                            }
-                            @case ('pending') {
-                              <span>{{
-                                preview?.source === 'request' ? 'Request sent' : 'Sending…'
-                              }}</span>
-                            }
-                            @case ('latest') {
-                              @if (row.lastMessageKind === 'GIF') {
-                                <span class="media-preview"
-                                  ><mat-icon aria-hidden="true">gif_box</mat-icon> GIF</span
-                                >
-                              } @else if (row.lastMessageKind === 'VOICE') {
-                                <span class="media-preview">
-                                  <mat-icon aria-hidden="true">graphic_eq</mat-icon> Voice note
-                                  @if (row.lastMessageDurationMs; as duration) {
-                                    · {{ durationLabel(duration) }}
-                                  }
-                                </span>
-                              } @else {
-                                <span><bdi>{{ preview?.text }}</bdi></span>
-                              }
-                            }
-                          }
-                        </span>
-                        <span class="meta">
-                          @if (mutedConversations().has(row.conversationId) && preview?.kind !== 'restricted') {
-                            <mat-icon class="inbox-muted" aria-hidden="true"
-                              >notifications_off</mat-icon
-                            >
-                            <span class="sr-only">Muted</span>
-                          }
-                          @if (row.unreadCount && preview?.kind !== 'restricted') {
-                            <app-count-badge
-                              [count]="row.unreadCount"
-                              tone="primary"
-                              size="sm"
-                              [ariaLabel]="row.unreadCount + ' unread messages'"
-                            />
-                          }
-                        </span>
-                      </span>
-                    </span>
-                  </a>
-                </div>
-              </div>
-            } @empty {
-              @if (loadingRows) {
-                @for (placeholder of [0, 1, 2]; track placeholder) {
-                  <div class="row chat-row inbox-placeholder" aria-hidden="true">
-                    <app-skeleton-loader
-                      variant="circle"
-                      width="var(--inbox-avatar-size)"
-                      height="var(--inbox-avatar-size)"
-                      [animated]="false"
-                    />
-                    <span class="summary">
-                      <app-skeleton-loader width="40%" height="0.8rem" [animated]="false" />
-                      <app-skeleton-loader width="65%" height="0.8rem" [animated]="false" />
-                    </span>
-                  </div>
-                }
-              } @else if (!store.inboxError()) {
-                @if (store.inboxFilter().query) {
-                  <app-empty-state
-                    icon="search"
-                    title="No matching chats"
-                    message="Try another name."
-                  >
-                    <app-button variant="outlined" type="button" (clicked)="inboxSearch.set('')">
-                      Clear search
-                    </app-button>
-                  </app-empty-state>
-                } @else if (unreadView()) {
-                  <app-empty-state
-                    icon="done_all"
-                    title="You’re all caught up"
-                  />
-                } @else {
-                  <app-empty-state
-                    class="first-chat"
-                    icon="forum"
-                    title="No chats yet"
-                  />
-                }
-              }
-            }
-          </div>
-          @if (store.hasMoreInbox()) {
-            <app-button variant="text" [disabled]="store.loadingInbox()" (clicked)="store.loadMoreInbox()">
-              More chats
-            </app-button>
+        } @empty {
+          @if (!dm.inboxLoading() && !dm.inboxError()) {
+            <app-empty-state
+              [title]="
+                inboxQuery()
+                  ? 'No matching chats'
+                  : view() === 'requests'
+                    ? 'No message requests'
+                    : view() === 'unread'
+                      ? 'All caught up'
+                      : view() === 'archived'
+                        ? 'No archived chats'
+                        : 'No chats yet'
+              "
+            />
           }
         }
       </div>
-    </aside>
-    <section class="thread" aria-label="Conversation">
-      @if (focused()) {
-        <header class="thread-header" animate.enter="thread-header-enter">
-          <a
-            mat-icon-button
-            class="back"
-            routerLink="/chats"
-            [queryParams]="inboxParams()"
-            [attr.aria-label]="requestsView() ? 'Back to requests' : 'Back to chats'"
-            ><mat-icon class="back-icon" aria-hidden="true">arrow_back</mat-icon></a
-          >
-          @let person = threadParticipant();
-          <div class="thread-identity">
-            <h2 tabindex="-1" #threadHeading>
-              @if (person) {
-                <button
-                  class="thread-profile"
-                  type="button"
-                  [attr.aria-label]="'View profile: ' + person.displayName"
-                  (click)="previewProfile()"
-                >
-                  <app-user-avatar
-                    class="thread-avatar"
-                    aria-hidden="true"
-                    [src]="person.avatarUrl"
-                    [name]="person.displayName"
-                  />
-                  <span class="thread-profile-copy">
-                    <bdi>{{ person.displayName }}</bdi>
-                    @if (peerTyping() !== null) {
-                      <span class="thread-language is-typing">Typing…</span>
-                    } @else if (spokenLanguage(); as language) {
-                      <span class="thread-language">Speaks {{ language }}</span>
-                    }
-                  </span>
-                </button>
-              } @else {
-                <bdi>{{
-                  incoming()
-                    ? requestName(incoming()!.requesterId)
-                    : recipient()
-                      ? recipientName()
-                      : 'Conversation'
-                }}</bdi>
-              }
-            </h2>
-          </div>
-          @if (roomInvitationScope(); as invitation) {
-            @if (person) {
-              <app-chat-room-invite
-                [scopeKey]="invitation.key"
-                [state]="roomInvitationState()"
-                [roomTitle]="app.activeRoomTitle()"
-                [roomLanguage]="app.activeRoomLang()"
-                [participantName]="person.displayName"
-                [persistent]="invitation.persistent"
-                [disabled]="offline()"
-                (sendRequested)="sendRoomInvitation()"
-              />
-            }
-          }
-          @if (person || blockTarget()) {
-            <button
-              #conversationMenuTrigger="matMenuTrigger"
-              mat-icon-button
-              type="button"
-              aria-label="Conversation settings"
-              [matMenuTriggerFor]="threadActions"
-            >
-              <mat-icon aria-hidden="true">more_vert</mat-icon>
-            </button>
-            <mat-menu #threadActions="matMenu" aria-label="Conversation settings">
-              @if (person) {
-                <button mat-menu-item type="button" (click)="previewProfile()">
-                  <mat-icon aria-hidden="true">person_outline</mat-icon> View profile
-                </button>
-              }
-              @if (canMute()) {
-                <button
-                  mat-menu-item
-                  type="button"
-                  [disabled]="savingMute() || offline()"
-                  (click)="changeMute(muteDialog, conversationMuted())"
-                >
-                  <mat-icon aria-hidden="true">{{
-                    conversationMuted() ? 'notifications_none' : 'notifications_off'
-                  }}</mat-icon>
-                  {{ conversationMuted() ? 'Unmute conversation' : 'Mute conversation' }}
-                </button>
-              }
-              @if (
-                media()?.conversationDelete === true && store.activeStatus() === 'ACTIVE' && id()
-              ) {
-                <button
-                  mat-menu-item
-                  type="button"
-                  class="destructive"
-                  [disabled]="offline() || deletingConversation()"
-                  (click)="confirmConversationDeletion(id()!, deleteConversationDialog)"
-                >
-                  <mat-icon aria-hidden="true">delete_outline</mat-icon> Delete conversation
-                </button>
-              }
-              @if (blockTarget()) {
-                <button
-                  mat-menu-item
-                  type="button"
-                  class="destructive"
-                  [disabled]="blocking() || offline() || deciding()"
-                  (click)="confirmBlock(blockConfirmation)"
-                >
-                  <mat-icon aria-hidden="true">block</mat-icon> Block user
-                </button>
-              }
-            </mat-menu>
-          }
-        </header>
-        @if (offline()) {
-          <p class="notice" role="status">
-            You’re offline. Your draft will stay here while this tab is open.
-          </p>
-        }
-        @if (id()) {
-          @if (incoming(); as request) {
-            <div class="request request-incoming" #reviewingRequest>
-              <h3>Message request</h3>
-              <p class="request-message" dir="auto">{{ request.initialMessage.text }}</p>
-              <p class="request-hint">Accept to reply and let them keep messaging you.</p>
-              <div class="request-actions">
-                <button
-                  mat-flat-button
-                  [disabled]="deciding() || blocking()"
-                  (click)="decide('accept')"
-                >
-                  Accept</button
-                ><button
-                  mat-button
-                  [disabled]="deciding() || blocking()"
-                  (click)="decide('decline')"
-                >
-                  Decline</button
-                ><button
-                  mat-icon-button
-                  #requestActionsTrigger="matMenuTrigger"
-                  [matMenuTriggerFor]="requestActionsMenu"
-                  aria-label="Message request actions"
-                >
-                  <mat-icon>more_vert</mat-icon>
-                </button>
-              </div>
-              <mat-menu #requestActionsMenu="matMenu" aria-label="Message request actions">
-                <button
-                  mat-menu-item
-                  type="button"
-                  class="destructive"
-                  [disabled]="offline()"
-                  (click)="
-                    reportRequest(
-                      request.initialMessage.id,
-                      request.initialMessage.text,
-                      requestActionsTrigger
-                    )
-                  "
-                >
-                  <mat-icon aria-hidden="true">flag</mat-icon> Report request
-                </button>
-              </mat-menu>
-            </div>
-          } @else {
-            @if (contextLoading()) {
-              <mat-progress-bar mode="indeterminate" aria-label="Loading original message" />
-            }
-            @if (replyContext()) {
-              <div class="reply-history-controls">
-                <span>Earlier messages</span>
-                <app-button variant="text" type="button" (clicked)="backToLatest()">Back to latest</app-button>
-              </div>
-            }
-            @let initialHistoryLoading = store.loadingHistory() && !store.messages().length && !store.historyError();
-            @if (initialHistoryLoading) {
-              <p class="sr-only" role="status">Loading messages…</p>
-            }
-            <div
-              class="history"
-              [attr.aria-busy]="initialHistoryLoading || null"
-              #history
-              (scroll)="onScroll(history)"
-              (animationend)="finishMessageMotion($event)"
-              (animationcancel)="finishMessageMotion($event)"
-              role="region"
-              aria-label="Message history"
-              tabindex="0"
-            >
-              @if (copyConfirmed()) {
-                <div class="copy-feedback-anchor" aria-hidden="true">
-                  <span class="copy-feedback">Copied</span>
-                </div>
-              }
-              @if (store.hasOlder() && !replyContext()) {
-                <button
-                  mat-button
-                  class="older"
-                  (click)="older(history, $event)"
-                  [attr.aria-disabled]="store.loadingOlder() || null"
-                >
-                  Earlier messages
-                </button>
-              }
-              @if (store.historyError(); as error) {
-                @if (store.messages().length) {
-                  <div class="history-recovery">
-                    <p role="status">Couldn’t refresh messages.</p>
-                    <app-button variant="text" type="button" (clicked)="store.refresh()">Try again</app-button>
-                  </div>
-                } @else {
-                  <app-empty-state
-                    variant="error"
-                    [headingLevel]="3"
-                    icon="error_outline"
-                    [title]="error"
-                  >
-                    <app-button variant="outlined" type="button" (clicked)="store.refresh()">
-                      Try again
-                    </app-button>
-                  </app-empty-state>
-                }
-              }
-              @if (initialHistoryLoading) {
-                <div class="messages thread-skeletons" aria-hidden="true">
-                  <app-skeleton-loader variant="pill" height="2rem" [animated]="false" />
-                  <app-skeleton-loader variant="pill" height="2.5rem" [animated]="false" />
-                  <app-skeleton-loader variant="pill" height="2rem" [animated]="false" />
-                </div>
-              }
-              <ol class="messages" [hidden]="initialHistoryLoading">
-                @let failure = scopedDeleteFailure();
-                @for (row of messageRows(); track row.message.key) {
-                  @let msg = row.message;
-                  @let own = msg.senderId === store.accountId();
-                  @let deleted = row.deleted;
-                  @let controls = messageControls().get(msg.key);
-                  @let canAct = !!controls;
-                  @let inFlight = msg.delivery === 'pending' || msg.delivery === 'uploading';
-                  @let showTimestamp = msg.delivery === 'sent' && !row.connectsAfter;
-                  @let showMetadata =
-                    inFlight || showTimestamp || (msg.delivery === 'sent' && !!msg.editedAt && !deleted);
-                  @let entering = enteringMessages().has(msg.key);
-                  @let tombstoneMoving =
-                    row.tombstone && fadingTombstones().has(row.tombstone.latest.key);
-                  @let mediaMessage =
-                    !deleted &&
-                    (msg.kind === 'GIF' ||
-                      (msg.kind === 'VOICE' && msg.voice && (msg.id || msg.recording)));
-                  @if (row.startsDay) {
-                    <li class="message-date">
-                      <time [attr.datetime]="msg.createdAt">{{
-                        todayMessageKeys().has(msg.key) ? 'Today' : (msg.createdAt | date: 'mediumDate')
-                      }}</time>
-                    </li>
-                  }
-                  @if (firstUnreadMessage() === msg.key) {
-                    <li class="unread-divider">Unread messages</li>
-                  }
-                  <li
-                    class="message"
-                    [class.mine]="own"
-                    [class.connects-before]="row.connectsBefore"
-                    [class.connects-after]="row.connectsAfter"
-                    [class.entering]="entering"
-                    [attr.data-motion-key]="
-                      entering ? msg.key : tombstoneMoving ? row.tombstone?.latest?.key : null
-                    "
-                    [class.tombstone-row]="deleted"
-                    [hidden]="deleted && !row.tombstone"
-                    [class.tombstone-changing]="tombstoneMoving"
-                    [class.actions-selected]="selectedMessageActions() === msg.key"
-                    [class.swipe-reply]="controls?.reply"
-                    [class.has-actions]="canAct"
-                    [class.voice-message]="mediaMessage && msg.kind === 'VOICE'"
-                    (pointerdown)="canAct && startMessageHold($event, msg)"
-                    (click)="canAct && revealMessageActions($event, msg.key)"
-                    (keydown)="handleMessageActionKey($event)"
-                    (contextmenu)="onMessageContextMenu($event)"
-                    [attr.data-sequence]="row.tombstone?.latest.sequence ?? msg.sequence"
-                    [attr.data-message-id]="msg.id"
-                    [attr.tabindex]="msg.id && !deleted ? -1 : null"
-                  >
-                    <span class="sr-only"
-                      >{{
-                        own
-                          ? 'You'
-                          : conversation()?.participant?.displayName || 'Other participant'
-                      }}:
-                    </span>
-                    @if (msg.delivery === 'sent' && !showTimestamp && !deleted) {
-                      <time class="sr-only" [attr.datetime]="msg.createdAt">{{
-                        msg.createdAt | date: 'shortTime'
-                      }}</time>
-                    }
-                    <ng-template #messageReactions>
-                      @if (!deleted && msg.reactions?.length) {
-                        <ul class="message-reactions" aria-label="Message reactions">
-                          @for (reaction of msg.reactions; track reaction.emoji) {
-                            <li [class.reacted-by-me]="reaction.reactedByMe">
-                              @if (canReactTo(msg) && !offline()) {
-                                <button
-                                  type="button"
-                                  class="reaction-chip"
-                                  [attr.aria-label]="
-                                    reactionLabel(reaction.emoji) + ', ' + reaction.count
-                                  "
-                                  [attr.aria-pressed]="reaction.reactedByMe"
-                                  (click)="
-                                    chooseReactionChip(
-                                      $event,
-                                      msg,
-                                      reaction.emoji,
-                                      reaction.reactedByMe
-                                    )
-                                  "
-                                >
-                                  <span aria-hidden="true"
-                                    >{{ reaction.emoji }} {{ reaction.count }}</span
-                                  >
-                                </button>
-                              } @else {
-                                <span class="sr-only"
-                                  >{{ reactionLabel(reaction.emoji) }}, {{ reaction.count }}.</span
-                                >
-                                <span aria-hidden="true"
-                                  >{{ reaction.emoji }} {{ reaction.count }}</span
-                                >
-                              }
-                            </li>
-                          }
-                        </ul>
-                      }
-                    </ng-template>
-                    <div class="message-main">
-                      <div class="message-content">
-                        <ng-template #quotedMessage>
-                          @if (msg.reply; as quote) {
-                            @let preview = quotePreviews().get(msg.key);
-                            @if (preview?.available) {
-                              <button
-                                type="button"
-                                class="quote-preview"
-                                [attr.data-quote-key]="msg.key"
-                                [attr.aria-label]="
-                                  'Go to original message from ' + preview.sender
-                                "
-                                (click)="goToReply(quote, msg.key)"
-                              >
-                                <bdi>{{ preview.sender }}</bdi>
-                                <span dir="auto">{{ preview?.text }}</span>
-                              </button>
-                            } @else {
-                              <div class="quote-preview quote-unavailable">
-                                {{ preview?.text }}
-                              </div>
-                            }
-                          }
-                        </ng-template>
-                        @if (row.tombstone; as summary) {
-                          <div class="message-tombstone">
-                            <span>{{
-                              summary.count === 1
-                                ? 'Message deleted'
-                                : summary.count + ' messages deleted'
-                            }}</span>
-                            <time [attr.datetime]="summary.latest.createdAt">{{
-                              summary.latest.createdAt | date: 'shortTime'
-                            }}</time>
-                          </div>
-                        } @else if (deleted) {
-                          <!-- This member retains its tracked identity; the run is summarized above. -->
-                        } @else if (msg.kind === 'GIF') {
-                          <ng-container [ngTemplateOutlet]="quotedMessage" />
-                          <div class="bubble media-bubble" [class.gif-bubble]="msg.gif">
-                            @if (msg.gif; as gif) {
-                              <app-chat-gif-media [gif]="gif" />
-                            } @else {
-                              <span>GIF</span>
-                            }
-                          </div>
-                          @if (showMetadata || msg.reactions?.length) {
-                            <div class="gif-footer">
-                              <ng-container [ngTemplateOutlet]="messageReactions" />
-                              @if (showMetadata) {
-                                <ng-container [ngTemplateOutlet]="messageTimestamp" />
-                              }
-                            </div>
-                          }
-                        } @else if (
-                          msg.kind === 'VOICE' && msg.voice && (msg.id || msg.recording)
-                        ) {
-                          <div class="bubble media-bubble voice-bubble">
-                            <ng-container [ngTemplateOutlet]="quotedMessage" />
-                            @defer (on viewport) {
-                              <app-chat-voice-note
-                                [loadRecording]="loadVoiceRecording"
-                                [conversationId]="msg.conversationId"
-                                [messageId]="msg.id"
-                                [recording]="msg.recording"
-                                [durationMs]="msg.voice.durationMs"
-                                [waveform]="msg.voice.waveform || []"
-                              />
-                            } @placeholder {
-                              <span class="media-placeholder voice-placeholder">Voice message</span>
-                            }
-                            @if (msg.delivery === 'uploading') {
-                              <mat-progress-bar
-                                mode="indeterminate"
-                                aria-label="Uploading voice note"
-                              />
-                            }
-                            @if (showMetadata) {
-                              <ng-container [ngTemplateOutlet]="messageTimestamp" />
-                            }
-                          </div>
-                        } @else {
-                          <div class="bubble" [class.correction-bubble]="msg.correction" [class.invitation-bubble]="msg.invitation">
-                            @if (!msg.correction) {
-                              <ng-container [ngTemplateOutlet]="quotedMessage" />
-                            }
-                            @if (msg.invitation; as invitation) {
-                              <app-chat-invitation-message
-                                #roomInvitationCard
-                                [attr.data-room-id]="invitation.roomId"
-                                [title]="invitation.title"
-                                [language]="invitationLanguage(invitation.targetLanguage)"
-                                [status]="msg.delivery !== 'sent' ? 'pending' : offline() ? 'offline' : invitationStatuses().get(invitation.roomId) ?? 'unknown'"
-                                [returning]="msg.delivery === 'sent' && app.activeRoomId() === invitation.roomId"
-                                [switching]="!!app.activeRoomId() && app.activeRoomId() !== invitation.roomId"
-                                [opening]="invitationNavigation()?.roomId === invitation.roomId && invitationNavigation()?.pending === true"
-                                [navigationFailed]="invitationNavigation()?.roomId === invitation.roomId && invitationNavigation()?.pending === false"
-                                [announceCheck]="invitationCheck()?.roomId === invitation.roomId"
-                                (action)="actOnInvitedRoom(invitation.roomId)"
-                              >
-                                @if (showMetadata) {
-                                  <span invitationMetadata><ng-container [ngTemplateOutlet]="messageTimestamp" /></span>
-                                }
-                              </app-chat-invitation-message>
-                            } @else if (msg.correction; as correction) {
-                              <div class="correction-label">
-                                <mat-icon aria-hidden="true">spellcheck</mat-icon>
-                                <span>Correction</span>
-                              </div>
-                              <div class="correction-wording" dir="auto">{{ correction.wording }}</div>
-                              <ng-container [ngTemplateOutlet]="quotedMessage" />
-                              @if (correction.explanation) {
-                                <div class="correction-explanation" dir="auto">{{ correction.explanation }}</div>
-                              }
-                            } @else {
-                              <span class="message-text" dir="auto">{{
-                                msg.text || 'Message unavailable'
-                              }}</span>
-                            }
-                            @if (showMetadata && !msg.invitation) {
-                              <ng-container [ngTemplateOutlet]="messageTimestamp" />
-                            }
-                          </div>
-                        }
-                      </div>
-                      @if (controls?.reply) {
-                        <mat-icon class="swipe-reply-indicator" aria-hidden="true">reply</mat-icon>
-                      }
-                      @if (canAct) {
-                        <button
-                          mat-icon-button
-                          type="button"
-                          class="media-actions"
-                          #messageActionTrigger="matMenuTrigger"
-                          [matMenuTriggerFor]="useMessageActionSheet() ? null : messageActions"
-                          [attr.aria-haspopup]="useMessageActionSheet() ? 'dialog' : 'menu'"
-                          (click)="openMessageActionSheet($event, msg)"
-                          (menuOpened)="setOpenedMessageMenu(msg, messageActionTrigger)"
-                          (menuClosed)="clearOpenedMessageMenu(msg.key)"
-                          [attr.aria-label]="
-                            'Message actions for ' +
-                            (own ? 'your ' : 'received ') +
-                            (msg.kind === 'GIF'
-                              ? 'GIF'
-                              : msg.kind === 'VOICE'
-                                ? 'voice message'
-                                : 'message') +
-                            ' at ' +
-                            (msg.createdAt | date: 'shortTime')
-                          "
-                        >
-                          <mat-icon aria-hidden="true">more_horiz</mat-icon>
-                        </button>
-                        <mat-menu
-                          #messageActions="matMenu"
-                          class="thread-message-actions"
-                          aria-label="Message actions"
-                          (closed)="restoreClosedMessageMenu($event, messageActionTrigger)"
-                        >
-                          <ng-template matMenuContent>
-                            @let model = actionModel(msg);
-                            @if (model.reactions.length) {
-                              <div
-                                class="message-action-reaction-strip"
-                                role="group"
-                                aria-label="Reactions"
-                                (keydown)="navigateReactionStrip($event)"
-                              >
-                                @for (option of model.reactions; track option.emoji) {
-                                  <button
-                                    mat-menu-item
-                                    type="button"
-                                    role="menuitemcheckbox"
-                                    [attr.aria-label]="option.label"
-                                    [attr.aria-checked]="model.selectedReaction === option.emoji"
-                                    (click)="
-                                      chooseDesktopMessageAction(
-                                        { kind: 'reaction', emoji: option.emoji },
-                                        msg,
-                                        messageActionTrigger
-                                      )
-                                    "
-                                  >
-                                    <span aria-hidden="true">{{ option.emoji }}</span>
-                                  </button>
-                                }
-                              </div>
-                            }
-                            @for (action of model.actions; track action; let index = $index) {
-                              @if (
-                                actionLabels[action].destructive &&
-                                index > 0 &&
-                                !actionLabels[model.actions[index - 1]!].destructive
-                              ) {
-                                <mat-divider />
-                              }
-                              <button
-                                mat-menu-item
-                                type="button"
-                                [class.menu-item-danger]="actionLabels[action].destructive && !(action === 'delete' && model.deleteDisabled)"
-                                [disabled]="(action === 'delete' && model.deleteDisabled === true) || (action === 'edit' && model.editDisabled === true)"
-                                (click)="
-                                  chooseDesktopMessageAction(
-                                    { kind: action },
-                                    msg,
-                                    messageActionTrigger
-                                  )
-                                "
-                              >
-                                <mat-icon aria-hidden="true">{{
-                                  actionLabels[action].icon
-                                }}</mat-icon>
-                                {{ action === 'delete' && model.deleteForMeOnly ? 'Delete for me' : actionLabels[action].label }}
-                                @if (action === 'delete' && model.reconnectToDelete) {
-                                  <small class="message-delete-reconnect">Reconnect to delete</small>
-                                }
-                              </button>
-                            }
-                            @if (model.loading) {
-                              <p role="status" class="sr-only">
-                                Loading message options…
-                              </p>
-                            }
-                          </ng-template>
-                        </mat-menu>
-                      }
-                    </div>
-                    @if (msg.kind !== 'GIF') {
-                      <ng-container [ngTemplateOutlet]="messageReactions" />
-                    }
-                    @if (failure && failure.target.message === msg.id && !msg.deletedAt) {
-                      <div class="delete-notice">
-                        <span>{{ failure.retryable ? 'Couldn’t delete' : 'Message couldn’t be deleted' }}</span>
-                        @if (failure.retryable) {
-                          <app-button variant="text" type="button"
-                            [disabled]="!canRetryMessageDeletion()" (clicked)="retryMessageDeletion(failure)">
-                            Retry
-                          </app-button>
-                        }
-                      </div>
-                    }
-                    @if (msg.delivery === 'unknown' || msg.delivery === 'failed') {
-                      <div class="message-meta delivery-recovery">
-                        <span [class.failed-preview]="msg.delivery === 'failed'">
-                          {{ msg.delivery === 'unknown' ? 'Couldn’t confirm delivery' : (msg.deliveryError ?? 'Not sent') }}
-                        </span>
-                        <app-button
-                          variant="text"
-                          type="button"
-                          [disabled]="!canRetryOutgoing(msg)"
-                          (clicked)="retryOutgoing(msg)"
-                        >
-                          Try again
-                        </app-button>
-                        <app-button
-                          variant="text"
-                          type="button"
-                          (clicked)="store.dismissFailed(msg.clientMessageId)"
-                        >
-                          Discard
-                        </app-button>
-                      </div>
-                    }
-                    <ng-template #messageTimestamp>
-                      <span class="bubble-timestamp" [class.own-timestamp]="own">
-                        @if (inFlight) {
-                          <span>{{
-                            msg.delivery === 'uploading' ? 'Uploading voice note…' : 'Sending…'
-                          }}</span>
-                        } @else {
-                          @if (showTimestamp) {
-                            <time [attr.datetime]="msg.createdAt">{{
-                              msg.createdAt | date: 'shortTime'
-                            }}</time>
-                          }
-                          @if (msg.editedAt && !deleted) {
-                            <span>Edited</span>
-                          }
-                          @if (sentIndicatorKey() === msg.key) {
-                            <mat-icon class="sent-icon" aria-hidden="true" title="Sent"
-                              >check</mat-icon
-                            >
-                            <span class="sr-only">Sent</span>
-                          }
-                        }
-                      </span>
-                    </ng-template>
-                  </li>
-                }
-              </ol>
-            </div>
-            @if (unseen() && !replyContext()) {
-              <button
-                class="jump"
-                mat-stroked-button
-                animate.enter="jump-enter"
-                (click)="jump(history)"
-              >
-                New messages <mat-icon aria-hidden="true">arrow_downward</mat-icon>
-              </button>
-            }
-            <ng-container [ngTemplateOutlet]="threadRoomPlayer" />
-            @if (canSend()) {
-              @for (scope of [composerScope()]; track scope) {
-                <app-message-composer
-                  #threadComposer
-                  class="composer"
-                  (focusin)="selectedMessageActions.set(null)"
-                  appearance="tonal"
-                  inputId="chat-draft"
-                  placeholder="Message…"
-                  [ariaLabel]="editMessage() ? 'Edit message' : 'Message'"
-                  [formAriaLabel]="editMessage() ? 'Edit message' : 'Message composer'"
-                  [sendAriaLabel]="editMessage() ? 'Save edit' : 'Send message'"
-                  [sendIcon]="editMessage() ? 'check' : 'arrow_upward'"
-                  [autosize]="true"
-                  [enterToSend]="enterToSend()"
-                  [blockImages]="false"
-                  [maxLength]="maxLength"
-                  [charCountThreshold]="maxLength - 100"
-                  [value]="composerText()"
-                  [contextLabel]="editMessage() ? null : 'Replying to'"
-                  [contextTarget]="editMessage() ? 'Editing message' : draftQuotePreview()?.sender ?? null"
-                  [contextDescription]="editMessage() ? null : draftQuotePreview()?.text ?? null"
-                  [contextIcon]="editMessage() ? 'edit' : 'reply'"
-                  [contextDismissAriaLabel]="editMessage() ? 'Cancel edit' : 'Cancel reply'"
-                  (contextDismiss)="dismissComposerContext()"
-                  gifSelection="preview"
-                  [selectedGif]="store.gifDraft()"
-                  (selectedGifChange)="changeGifDraft(scope, $event)"
-                  [gifEnabled]="!editMessage() && media()?.gif === true && !offline()"
-                  [gifResults]="gifs.results()"
-                  [gifLoading]="gifs.loading()"
-                  [gifError]="gifs.error()"
-                  [voiceEnabled]="
-                    !editMessage() &&
-                    !!voiceLimits() &&
-                    !roomMicInUse() &&
-                    store.canKeepVoiceDraft()
-                  "
-                  [voiceMaxDuration]="voiceLimits()?.duration ?? 0"
-                  [voiceMaxBytes]="voiceLimits()?.bytes ?? 0"
-                  [voiceDraft]="editMessage() ? null : store.voiceDraft()"
-                  (voiceDraftChange)="changeVoiceDraft(scope, $event)"
-                  (gifSearch)="gifs.search($event)"
-                  (gifSelect)="sendGif($event, threadComposer)"
-                  (submitVoice)="sendVoice($event, threadComposer)"
-                  [disabled]="!!editMessage() && savingEdit()"
-                  [sending]="!!editMessage() && savingEdit()"
-                  [submitDisabled]="offline() || !!editMessage()?.conflict"
-                  (valueChange)="changeComposerText($event)"
-                  (submitMessage)="submitComposer($event)"
-                />
-              }
-              @if (media()?.voice && roomMicInUse() && !store.draft().trim()) {
-                <p class="voice-room-note">Leave the voice room to record a private voice note.</p>
-              } @else if (voiceLimits() && !store.canKeepVoiceDraft() && !store.draft().trim()) {
-                <p class="voice-room-note">
-                  Send or discard a voice note in another chat to record here.
-                </p>
-              }
-            } @else if (store.loadingHistory()) {
-              <ng-container [ngTemplateOutlet]="composerPlaceholder" />
-            } @else {
-              @switch (store.activeStatus()) {
-                @case ('PENDING') {
-                  <div class="thread-state" role="status">
-                    <mat-icon aria-hidden="true">schedule</mat-icon>
-                    <div>
-                      <strong>Request sent</strong
-                      ><span>You can continue chatting if they accept.</span>
-                    </div>
-                  </div>
-                }
-                @case ('RESTRICTED') {
-                  <div class="thread-state" role="status">
-                    <mat-icon aria-hidden="true">lock_outline</mat-icon>
-                    <span>You can’t send messages in this conversation.</span>
-                  </div>
-                }
-                @case ('CLOSED') {
-                  <div class="thread-state" role="status">
-                    <mat-icon aria-hidden="true">chat_bubble_outline</mat-icon>
-                    <span>This conversation is closed.</span>
-                  </div>
-                }
-                @default {
-                  @if (checkingPermission()) {
-                    <span class="sr-only" role="status">Checking messaging permissions…</span>
-                    <ng-container [ngTemplateOutlet]="composerPlaceholder" />
-                  } @else if (store.activeDetails()?.canSend === false) {
-                    <div class="thread-state" role="status">
-                      <mat-icon aria-hidden="true">lock_outline</mat-icon>
-                      <span>You can’t send messages in this conversation.</span>
-                    </div>
-                  } @else if (!store.historyError()) {
-                    <div class="thread-state" role="status">
-                      <span>Couldn’t check whether you can send messages.</span>
-                      <app-button variant="text" type="button" (clicked)="retryConversation()">
-                        Try again
-                      </app-button>
-                    </div>
-                  }
-                }
-              }
-            }
-          }
-        } @else if (recipient()) {
-          @if (recipientLookup() === 'loading' || recipientLookup() === 'found') {
-            <mat-progress-bar
-              mode="indeterminate"
-              aria-label="Checking for an existing conversation"
+      @if (dm.inboxHasMore()) {
+        <app-button variant="text" [disabled]="dm.loadingMoreInbox()" (clicked)="dm.loadMoreInbox()"
+          >Load more</app-button
+        >
+      }
+    </div>
+  </aside>
+  <section class="thread" aria-label="Conversation">
+    @if (id(); as conversationId) {
+      @let thread = dm.activeConversation();
+      @let profile = thread ? profiles().get(thread.peerId) : null;
+      <header class="thread-header">
+        <a
+          mat-icon-button
+          class="back"
+          routerLink="/chats"
+          [queryParams]="{ view: view() }"
+          aria-label="Back to chats"
+          ><mat-icon>arrow_back</mat-icon></a
+        >
+        <app-user-avatar
+          class="thread-avatar"
+          aria-hidden="true"
+          [src]="profile?.avatarUrl"
+          [name]="profile?.displayName ?? 'Conversation'"
+        />
+        <h2>
+          {{
+            profile?.displayName ?? (thread?.incomingRequest ? 'Message request' : 'Conversation')
+          }}
+        </h2>
+        @if (thread) {
+          @if (thread.state === 'ACTIVE' && app.activeRoomId(); as roomId) {
+            <app-chat-room-invite
+              [scopeKey]="conversationId + ':' + roomId"
+              [state]="inviteState()"
+              [participantName]="profile?.displayName ?? 'this person'"
+              [roomTitle]="app.activeRoomTitle()"
+              [roomLanguage]="app.activeRoomLang()"
+              [persistent]="true"
+              (sendRequested)="invite(roomId)"
             />
-          } @else if (recipientLookup() === 'error') {
-            <app-empty-state
-              variant="error"
-              icon="error_outline"
-              title="Couldn’t check your conversation"
-            >
-              <app-button variant="outlined" type="button" (clicked)="retryRecipientLookup()">
-                Try again
-              </app-button>
-            </app-empty-state>
-          } @else {
-            <div class="intro-space" aria-hidden="true"></div>
-            <ng-container [ngTemplateOutlet]="threadRoomPlayer" />
-            @if (showStarters()) {
-              <div class="starter-panel" role="group" aria-label="Suggested first message">
-                <button class="starter-suggestion" type="button" (click)="useStarter()">
-                  <mat-icon aria-hidden="true">auto_awesome</mat-icon>
-                  <span dir="auto">{{ conversationStarter() }}</span>
-                </button>
-                <button
-                  mat-icon-button
-                  type="button"
-                  aria-label="Dismiss suggestion"
-                  (click)="dismissStarters()"
-                >
-                  <mat-icon aria-hidden="true">close</mat-icon>
-                </button>
-              </div>
-            }
-            @if (availability.available()) {
-              <app-message-composer
-                #startComposer
-                class="composer"
-                appearance="tonal"
-                inputId="chat-first-message"
-                ariaLabel="First message"
-                sendAriaLabel="Send first message"
-                sendIcon="arrow_upward"
-                [autosize]="true"
-                [enterToSend]="enterToSend()"
-                [blockImages]="false"
-                [maxLength]="maxLength"
-                [charCountThreshold]="maxLength - 100"
-                [value]="draftStart()"
-                [disabled]="starting()"
-                [submitDisabled]="offline() || store.starting()"
-                [sending]="starting()"
-                (valueChange)="setStartDraft($event)"
-                (submitMessage)="start($event)"
-              />
-            } @else {
-              <p class="notice">This conversation is not available.</p>
-            }
-            @if (startError(); as error) {
-              <p role="alert" class="notice">{{ error }}</p>
-            }
           }
+          <button
+            mat-icon-button
+            [matMenuTriggerFor]="threadMenu"
+            aria-label="Conversation actions"
+          >
+            <mat-icon>more_vert</mat-icon>
+          </button>
+          <mat-menu #threadMenu="matMenu">
+            <button
+              mat-menu-item
+              (click)="
+                showResult(dm.muteConversation(conversationId, thread.muted ? null : muteUntil()))
+              "
+            >
+              {{ thread.muted ? 'Unmute' : 'Mute for 24 hours' }}
+            </button>
+            <button
+              mat-menu-item
+              (click)="showResult(dm.archiveConversation(conversationId, !thread.archived))"
+            >
+              {{ thread.archived ? 'Unarchive' : 'Archive' }}
+            </button>
+            <button mat-menu-item (click)="confirmBlock(blockDialog, thread.peerId)">Block</button>
+          </mat-menu>
         }
-        @if (incoming() || (!id() && recipient() && recipientLookup() !== 'new')) {
-          <ng-container [ngTemplateOutlet]="threadRoomPlayer" />
-        }
-        @if (store.actionError()) {
-          <p role="alert" class="notice">{{ store.actionError() }}</p>
-        }
-        @if (reportNotice()) {
-          <p role="status" class="notice">{{ reportNotice() }}</p>
-        }
-      } @else {
-        <div class="select-thread">
-          <mat-icon aria-hidden="true">chat_bubble_outline</mat-icon>
-          <p>Choose a chat to read or reply.</p>
+      </header>
+
+      @if (thread?.incomingRequest) {
+        <div class="notice" role="region" aria-label="Message request">
+          <p>Accept to reply, react, and send voice notes.</p>
+          <app-button variant="primary" [disabled]="dm.handlingRequest()" (clicked)="decide(true)"
+            >Accept</app-button
+          >
+          <app-button variant="text" [disabled]="dm.handlingRequest()" (clicked)="decide(false)"
+            >Decline</app-button
+          >
         </div>
       }
-    </section>
-  </div>
-}
-
-<ng-template #threadRoomPlayer>
-  @if (app.inRoom()) {
-    <app-inroom-banner
-      class="thread-room-player"
-      [visible]="true"
-      [compact]="true"
-      [roomTitle]="app.activeRoomTitle()"
-      [hostUserId]="app.activeRoomHostId()"
-      [hostName]="app.activeRoomHostName()"
-      [hostAvatarUrl]="app.activeRoomHostAvatarUrl()"
-      [micOn]="app.activeRoomMicOn()"
-      [canPublish]="app.activeRoomCanPublish()"
-      [mutedByHost]="app.activeRoomMutedByHost()"
-      [audioStatus]="app.activeRoomAudioStatus()"
-      (backToRoom)="app.backToRoom(destroyRef)"
-      (openHostProfile)="app.openActiveRoomHostProfile(destroyRef)"
-      (toggleMic)="app.toggleActiveRoomMic()"
-      (leaveRoom)="app.leaveActiveRoom(destroyRef)"
-    />
-  }
-</ng-template>
-
-<ng-template #blockConfirmation let-name>
-  <h2 mat-dialog-title>Block {{ name }}?</h2>
-  <mat-dialog-content
-    >You won’t be able to message each other. You can unblock them in Settings.</mat-dialog-content
-  >
-  <mat-dialog-actions align="end">
-    <button mat-button [mat-dialog-close]="false">Cancel</button>
-    <button matButton="filled" [mat-dialog-close]="true">Block</button>
-  </mat-dialog-actions>
-</ng-template>
-
-<ng-template #muteDialog>
-  <h2 mat-dialog-title>Mute conversation</h2>
-  <mat-dialog-content>
-    <p>You’ll still receive messages.</p>
-    <mat-radio-group
-      class="mute-options"
-      aria-label="Mute duration"
-      [value]="muteChoice()"
-      (change)="muteChoice.set($event.value)"
-    >
-      @for (option of muteOptions; track option.value) {
-        <mat-radio-button [value]="option.value">{{ option.label }}</mat-radio-button>
+      @if (dm.threadSummaryError() && !thread) {
+        <app-empty-state variant="error" title="Conversation unavailable">
+          <app-button variant="text" (clicked)="dm.resolveThreadSummary()">Retry</app-button>
+        </app-empty-state>
       }
-    </mat-radio-group>
-  </mat-dialog-content>
-  <mat-dialog-actions align="end">
-    <button mat-button mat-dialog-close>Cancel</button>
-    <button matButton="filled" [mat-dialog-close]="muteChoice()">Mute</button>
-  </mat-dialog-actions>
-</ng-template>
+      @if (dm.isDetachedWindow()) {
+        <div class="history-context" role="status">
+          <app-button variant="text" (clicked)="latest()"
+            >Jump to latest
+            @if (dm.detachedUnreadCount()) {
+              ({{ dm.detachedUnreadCount() }} new)
+            }
+          </app-button>
+        </div>
+      }
+      @if (dm.messagesLoading() || dm.threadSummaryLoading()) {
+        <mat-progress-bar mode="indeterminate" aria-label="Loading conversation" />
+      }
+      @if (thread) {
+        <div
+          #history
+          class="history"
+          tabindex="0"
+          role="region"
+          aria-label="Message history"
+          (scroll)="onHistoryScroll()"
+        >
+          @if (dm.messagesError()) {
+            <app-empty-state variant="error" title="Couldn’t load messages">
+              <app-button variant="text" (clicked)="dm.retryMessages()">Retry</app-button>
+            </app-empty-state>
+          }
+          @if (dm.hasOlder()) {
+            <app-button variant="text" [disabled]="dm.loadingOlder()" (clicked)="loadEarlier()"
+              >Load earlier messages</app-button
+            >
+          }
+          @for (message of dm.messages(); track message.senderId + ':' + message.clientMsgId) {
+            @let mine = message.senderId === dm.currentUserId();
+            @let saved = !message.deliveryStatus || message.deliveryStatus === 'SENT';
+            <article
+              class="message"
+              [class.mine]="mine"
+              [attr.data-message-id]="message.id"
+              [class.dm-highlighted]="message.id === dm.highlightedMessageId()"
+            >
+              <div class="message-content">
+                <div
+                  class="bubble"
+                  [class.gif-bubble]="message.kind === 'GIF' && !message.deleted"
+                  [class.invitation-bubble]="message.kind === 'ROOM_INVITE' && !message.deleted"
+                >
+                  @if (message.deleted) {
+                    <span class="message-text">Message deleted</span>
+                  } @else {
+                    @if (message.reply; as quote) {
+                      @if (quote.deleted) {
+                        <span class="quote-preview">Original message unavailable</span>
+                      } @else {
+                        <button
+                          type="button"
+                          class="quote-preview"
+                          (click)="jump(quote.messageId)"
+                        >
+                          <bdi>{{ quote.snippet || 'Original message' }}</bdi>
+                        </button>
+                      }
+                    }
+                    @switch (message.kind) {
+                      @case ('CORRECTION') {
+                        <div class="correction-label">
+                          <mat-icon>edit_note</mat-icon> Correction
+                        </div>
+                        <p class="correction-wording" dir="auto">{{ message.body }}</p>
+                        <p class="correction-explanation" dir="auto">{{ message.correctedBody }}</p>
+                      }
+                      @case ('GIF') {
+                        @if (message.mediaUrl && dm.isAllowedKlipyUrl(message.mediaUrl)) {
+                          <app-chat-gif-media
+                            [gif]="{ providerId: message.id, url: message.mediaUrl }"
+                          />
+                        } @else {
+                          <span>GIF unavailable</span>
+                        }
+                      }
+                      @case ('VOICE_NOTE') {
+                        @if (saved && message.hasVoiceNote) {
+                          <app-chat-voice-note
+                            [conversationId]="conversationId"
+                            [messageId]="message.id"
+                            [durationMs]="message.voiceDurationMs ?? 0"
+                            [waveform]="voices().get(message.id) ?? []"
+                            [loadRecording]="dm.loadVoiceRecording"
+                          />
+                        } @else {
+                          <span>Voice note</span>
+                        }
+                      }
+                      @case ('ROOM_INVITE') {
+                        @if (message.invitation; as invitation) {
+                          <app-chat-invitation-message
+                            [title]="invitation.title"
+                            [language]="invitation.targetLanguage"
+                            [status]="roomStatus(invitation.roomId)"
+                            [returning]="app.activeRoomId() === invitation.roomId"
+                            [switching]="
+                              !!app.activeRoomId() && app.activeRoomId() !== invitation.roomId
+                            "
+                            [opening]="joiningRoom() === invitation.roomId"
+                            (action)="joinRoom(invitation.roomId)"
+                          />
+                        }
+                      }
+                      @default {
+                        <p class="message-text" dir="auto">{{ message.body }}</p>
+                      }
+                    }
+                  }
+                  <time class="bubble-timestamp" [attr.datetime]="message.createdAt">
+                    @if (message.editedAt && !message.deleted) {
+                      Edited ·
+                    }
+                    {{ message.createdAt | date: 'shortTime' }}
+                  </time>
+                </div>
+                @if (!message.deleted && message.reactions.length) {
+                  <div class="message-reactions">
+                    @for (reaction of message.reactions; track reaction.userId) {
+                      <button
+                        type="button"
+                        class="reaction-chip"
+                        [attr.aria-label]="emojiLabels[reaction.emoji]"
+                        [attr.aria-pressed]="reaction.userId === dm.currentUserId()"
+                        [disabled]="
+                          !dm.canReactInActiveThread() || dm.pendingReactionIds().has(message.id)
+                        "
+                        (click)="showResult(dm.toggleReaction(message.id, reaction.emoji))"
+                      >
+                        <span>{{ reaction.emoji }}</span>
+                      </button>
+                    }
+                  </div>
+                }
+                @if (message.deliveryStatus === 'FAILED') {
+                  <app-button
+                    variant="text"
+                    (clicked)="showResult(dm.retryMessage(message.clientMsgId))"
+                    >Not sent · Try again</app-button
+                  >
+                } @else if (message.deliveryStatus === 'SENDING') {
+                  <span role="status">Sending…</span>
+                }
+              </div>
+              @if (saved) {
+                <button
+                  mat-icon-button
+                  class="bubble-action"
+                  [matMenuTriggerFor]="messageMenu"
+                  aria-label="Message actions"
+                >
+                  <mat-icon>more_horiz</mat-icon>
+                </button>
+                <mat-menu #messageMenu="matMenu">
+                  @if (!message.deleted) {
+                    @if (canSend()) {
+                      <button mat-menu-item (click)="startReply(message)">Reply</button>
+                    }
+                    @if (dm.canEdit(message)) {
+                      <button mat-menu-item (click)="startEdit(message)">Edit</button>
+                    }
+                    @if (dm.canReactInActiveThread()) {
+                      <button mat-menu-item [matMenuTriggerFor]="reactionMenu">React</button>
+                    }
+                    @if (!mine) {
+                      <button mat-menu-item (click)="report(message)">Report</button>
+                    }
+                  }
+                  <button mat-menu-item (click)="remove(message)">Delete</button>
+                </mat-menu>
+                <mat-menu #reactionMenu="matMenu">
+                  @for (emoji of reactions; track emoji) {
+                    <button
+                      mat-menu-item
+                      [disabled]="dm.pendingReactionIds().has(message.id)"
+                      (click)="showResult(dm.toggleReaction(message.id, emoji))"
+                    >
+                      {{ emoji }} {{ emojiLabels[emoji] }}
+                    </button>
+                  }
+                </mat-menu>
+              }
+            </article>
+          } @empty {
+            @if (!dm.messagesLoading() && !dm.messagesError() && thread) {
+              <app-empty-state title="No messages yet" />
+            }
+          }
+          @if (dm.hasNewer()) {
+            <app-button
+              variant="text"
+              [disabled]="dm.loadingNewer()"
+              (clicked)="dm.loadNewerMessages()"
+              >Load newer messages</app-button
+            >
+          }
+        </div>
+      }
+      @if (dm.peerTyping() && thread) {
+        <span class="typing-indicator" role="status">Typing…</span>
+      }
+      @if (error() || dm.mutationError()?.message || dm.operationError()?.message; as reason) {
+        <p class="notice" role="alert">{{ reason }}</p>
+      }
+      @if (canSend()) {
+        <div class="composer">
+          @if (dm.recordingState() !== 'idle' && !dm.pendingVoiceNote()) {
+            <div class="notice" role="group" aria-label="Voice recording controls">
+              <span>{{
+                dm.recording()
+                  ? 'Recording ' + dm.formatVoiceDuration(dm.recordingElapsedMs())
+                  : 'Requesting microphone…'
+              }}</span>
+              <app-button variant="text" (clicked)="dm.cancelVoiceRecording()">Cancel</app-button>
+              <app-button
+                variant="primary"
+                [disabled]="!dm.recording()"
+                (clicked)="dm.stopVoiceRecording()"
+                >Stop</app-button
+              >
+            </div>
+          } @else if (dm.pendingVoiceNote(); as voice) {
+            <div class="notice" role="group" aria-label="Voice note preview">
+              <app-chat-voice-note
+                [conversationId]="conversationId"
+                [recording]="voice.blob"
+                [durationMs]="voice.durationMs"
+                [waveform]="normalizeWaveform(voice.waveform)"
+                [loadRecording]="dm.loadVoiceRecording"
+              />
+              <app-button
+                variant="text"
+                [disabled]="dm.uploadingVoice()"
+                (clicked)="dm.discardPendingVoice()"
+                >Discard</app-button
+              >
+              <app-button
+                variant="primary"
+                [disabled]="dm.uploadingVoice()"
+                (clicked)="showResult(dm.sendPendingVoice())"
+                >Send voice note</app-button
+              >
+            </div>
+          } @else {
+            @if (dm.recordingError(); as reason) {
+              <p role="alert">{{ reason }}</p>
+            }
+            @if (correctionMode()) {
+              <label
+                >Corrected wording
+                <input
+                  #correction
+                  type="text"
+                  dir="auto"
+                  [attr.maxlength]="limits.correctionMaxLength"
+                  [value]="corrected()"
+                  (input)="corrected.set(correction.value)"
+                />
+              </label>
+            }
+            <app-message-composer
+              #messageComposer
+              appearance="tonal"
+              [value]="draft()"
+              (valueChange)="draft.set($event)"
+              [maxLength]="limits.textMaxLength"
+              [sending]="dm.sending() || dm.savingEdit()"
+              [submitDisabled]="correctionMode() && !corrected().trim()"
+              [placeholder]="correctionMode() ? 'Original wording…' : 'Write a message…'"
+              [sendAriaLabel]="dm.editingMessage() ? 'Save edit' : 'Send message'"
+              [contextLabel]="
+                dm.editingMessage() ? 'Editing message' : dm.replyingTo() ? 'Replying' : null
+              "
+              [contextTarget]="dm.replyingTo()?.body ?? null"
+              [contextDismissAriaLabel]="dm.editingMessage() ? 'Cancel edit' : 'Cancel reply'"
+              [gifEnabled]="!dm.editingMessage() && !correctionMode()"
+              gifSelection="preview"
+              [gifResults]="gifs.results()"
+              [gifLoading]="gifs.loading()"
+              [gifError]="gifs.error()"
+              (contextDismiss)="dismissContext()"
+              (typing)="dm.notifyTyping()"
+              (gifSearch)="gifs.search($event)"
+              (gifSelect)="sendGif($event, messageComposer)"
+              (submitMessage)="sendText($event)"
+            />
+            @if (!dm.editingMessage() && !correctionMode()) {
+              <app-button variant="text" icon="edit_note" (clicked)="correctionMode.set(true)"
+                >Correction</app-button
+              >
+              @if (!dm.voiceNoteLocked()) {
+                <app-button variant="text" icon="mic" (clicked)="dm.startVoiceRecording()"
+                  >Record voice note</app-button
+                >
+              }
+            } @else if (!dm.editingMessage()) {
+              <app-button variant="text" (clicked)="correctionMode.set(false)"
+                >Use plain text</app-button
+              >
+            }
+          }
+        </div>
+      }
+    } @else if (recipientId(); as recipient) {
+      <header class="thread-header">
+        <a mat-icon-button class="back" routerLink="/chats" aria-label="Back to chats"
+          ><mat-icon>arrow_back</mat-icon></a
+        >
+        <h2>{{ profiles().get(recipient)?.displayName ?? 'New chat' }}</h2>
+      </header>
+      <app-empty-state [title]="error() ?? 'Start a conversation'">
+        <app-button variant="primary" [disabled]="opening()" (clicked)="openRecipient(recipient)"
+          >Open chat</app-button
+        >
+      </app-empty-state>
+    } @else {
+      <app-empty-state title="Choose a conversation" />
+    }
+  </section>
+</div>
 
-<ng-template #deleteConversationDialog let-dialogRef="dialogRef">
-  <h2 mat-dialog-title>Delete conversation?</h2>
-  <mat-dialog-content id="delete-conversation-description">
-    Only your copy is deleted, including its messages. The other person keeps theirs.
-    A new message can reopen the chat.
-  </mat-dialog-content>
-  <mat-dialog-actions align="end">
-    <button matButton type="button" [mat-dialog-close]="false" class="delete-conversation-cancel">
-      Cancel
-    </button>
-    <app-button variant="destructive" (clicked)="dialogRef.close(true)">Delete for me</app-button>
-  </mat-dialog-actions>
-</ng-template>
-
-<ng-template #recipientPickerContent>
+<ng-template #recipientPicker>
   <app-chats-recipient-picker
-    [query]="recipientPicker.query()"
-    [term]="recipientPicker.term()"
-    [canSearch]="recipientPicker.canSearch()"
-    [recent]="recipientPicker.recent()"
-    [followed]="recipientPicker.followed()"
-    [loadingSuggestions]="recipientPicker.loadingSuggestions()"
-    [suggestionsFailed]="recipientPicker.suggestionsFailed()"
-    [loading]="recipientPicker.loading()"
-    [failed]="recipientPicker.failed()"
-    [recipients]="recipientPicker.recipients()"
-    (queryChange)="recipientPicker.query.set($event)"
-    (recipientSelected)="selectRecipient($event)"
-    (closed)="closeRecipientPicker()"
-    (retrySearch)="recipientPicker.retrySearch()"
-    (retrySuggestions)="recipientPicker.retrySuggestions()"
+    [query]="picker.query()"
+    [term]="picker.term()"
+    [canSearch]="picker.canSearch()"
+    [recent]="picker.recent()"
+    [followed]="picker.followed()"
+    [loadingSuggestions]="picker.loadingSuggestions()"
+    [suggestionsFailed]="picker.suggestionsFailed()"
+    [loading]="picker.loading()"
+    [failed]="picker.failed()"
+    [recipients]="picker.recipients()"
+    (queryChange)="picker.query.set($event)"
+    (recipientSelected)="chooseRecipient($event)"
+    (closed)="closePicker()"
+    (retrySearch)="picker.retrySearch()"
+    (retrySuggestions)="picker.retrySuggestions()"
   />
 </ng-template>
 
-<ng-template #composerPlaceholder>
-  <div class="composer composer-placeholder" aria-hidden="true">
-    <app-skeleton-loader
-      variant="pill"
-      height="max(var(--touch-min), calc(1.375rem + 2 * var(--tonal-composer-padding-block, 0.75rem)))"
-      [animated]="false"
-    />
-    <app-skeleton-loader
-      variant="circle"
-      width="var(--touch-min)"
-      height="var(--touch-min)"
-      [animated]="false"
-    />
-  </div>
+<ng-template #blockDialog>
+  <h2 mat-dialog-title>Block this person?</h2>
+  <mat-dialog-content>They won’t be able to send you messages.</mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button mat-button mat-dialog-close>Cancel</button>
+    <button mat-button [mat-dialog-close]="true">Block</button>
+  </mat-dialog-actions>
 </ng-template>

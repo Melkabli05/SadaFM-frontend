@@ -154,7 +154,6 @@ function render(production) {
     `  cloudflareWebAnalyticsToken: ${JSON.stringify(production ? values.cloudflareWebAnalyticsToken : '')},\n` +
     `  apiBaseUrl: '${values.apiBaseUrl}',\n` +
     `  userServiceOrigin: '${userServiceOrigin}',\n` +
-    `  chatSocketViaProxy: ${!production || cloudflareBuild},\n` +
     `  voiceServiceOrigin: '${voiceServiceOrigin}',\n` +
     `  notificationsStreamUrl: '${streamUrl}',\n` +
     `  firebase: {\n` +

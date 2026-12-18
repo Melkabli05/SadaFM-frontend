@@ -2,7 +2,7 @@ import { Component, inject, type Signal } from '@angular/core';
 import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import type { ChatReactionEmoji } from '../../data-access/chats.api';
+import type { DmEmoji as ChatReactionEmoji } from '../../../dm/models/dm.models';
 
 export type MessageStandardAction =
   'reply' | 'copy' | 'correct' | 'save' | 'edit' | 'delete' | 'report';

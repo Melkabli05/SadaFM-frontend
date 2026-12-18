@@ -1,7 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
-import type { MessageActionCapabilities } from '../../data-access/chats.api';
 
 @Component({
   selector: 'app-delete-chat-message-dialog',
@@ -11,7 +10,7 @@ import type { MessageActionCapabilities } from '../../data-access/chats.api';
 })
 export class DeleteChatMessageDialog {
   protected readonly actions =
-    inject<Pick<MessageActionCapabilities, 'canDeleteForMe' | 'canDeleteForEveryone'>>(
+    inject<{ readonly canDeleteForMe: boolean; readonly canDeleteForEveryone: boolean }>(
       MAT_DIALOG_DATA,
     );
 }

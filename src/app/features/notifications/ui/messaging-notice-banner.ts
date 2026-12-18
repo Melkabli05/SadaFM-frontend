@@ -1,12 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { UserAvatar } from '../../../shared/ui/user-avatar/user-avatar';
 import { MessagingAttentionService } from '../data-access/messaging-attention.service';
 
 @Component({
   selector: 'app-messaging-notice-banner',
-  imports: [MatButtonModule, MatIconModule, UserAvatar],
+  imports: [MatButtonModule, MatIconModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div role="status" aria-atomic="true" class="sr-only">{{ attention.announcement() }}</div>
@@ -19,17 +18,9 @@ import { MessagingAttentionService } from '../data-access/messaging-attention.se
         (focusin)="attention.setInteracting(true)"
         (focusout)="onFocusOut($event, card)"
       >
-        @if (item.preview; as preview) {
-          <app-user-avatar
-            [avatarUrl]="preview.senderAvatarUrl"
-            [name]="preview.senderName"
-            aria-hidden="true"
-          />
-        } @else {
-          <mat-icon aria-hidden="true">{{
-            item.notice.kind === 'REQUEST' ? 'mail_outline' : 'chat_bubble_outline'
-          }}</mat-icon>
-        }
+        <mat-icon aria-hidden="true">{{
+          item.notice.kind === 'REQUEST' ? 'mail_outline' : 'chat_bubble_outline'
+        }}</mat-icon>
         <div class="notice-copy">
           <strong dir="auto">{{ title() }}</strong>
           @if (subtitle(); as text) {
@@ -143,30 +134,16 @@ export class MessagingNoticeBanner {
     const item = this.banner();
     if (!item) return '';
     if (item.grouped) return 'New chat activity';
-    return (
-      item.preview?.senderName ||
-      (item.notice.kind === 'REQUEST'
-        ? 'New message request'
-        : item.count > 1
-          ? 'New messages'
-          : 'New private message')
-    );
+    return item.notice.kind === 'REQUEST'
+      ? 'New message request'
+      : item.count > 1
+        ? 'New messages'
+        : 'New private message';
   });
   protected readonly subtitle = computed(() => {
     const item = this.banner();
     if (!item) return '';
-    if (item.count > 1) return `${item.count} new updates`;
-    if (!item.preview) return '';
-    if (item.notice.kind === 'REQUEST') return 'Message request';
-    if (item.notice.mediaType === 'GIF') return 'Sent a GIF';
-    if (item.notice.mediaType === 'VOICE') {
-      const ms = item.preview.durationMs;
-      if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) return 'Sent a voice note';
-      const seconds = Math.floor(ms / 1000);
-      const duration = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-      return `Voice note · ${duration}`;
-    }
-    return item.preview.text ?? '';
+    return item.count > 1 ? `${item.count} new updates` : '';
   });
   protected readonly action = computed(() => {
     const item = this.banner();

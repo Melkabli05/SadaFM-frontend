@@ -1,4 +1,11 @@
-import type { ChatItem } from '../data-access/chats.store';
+export interface ChatItem {
+  readonly key: string;
+  readonly createdAt: string;
+  readonly senderId: string;
+  readonly deletedAt?: string | null;
+  readonly locallyDeleted?: boolean;
+  readonly delivery: 'sent' | 'sending' | 'failed' | 'unknown';
+}
 
 interface DeliveryAnnouncement {
   kind: 'TEXT' | 'GIF' | 'VOICE';

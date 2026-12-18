@@ -32,7 +32,7 @@ export function resolveDpopRequestUrl(
     parsed.pathname,
   );
   const isUserService =
-    /^\/api\/v1\/(conversations|message-requests)(?:\/|$)/.test(parsed.pathname) ||
+    /^\/api\/v1\/(conversations|message-requests|dm)(?:\/|$)/.test(parsed.pathname) ||
     /^\/api\/v1\/users(?:\/|$)/.test(parsed.pathname) ||
     (/^\/api\/v1\/notifications(?:\/|$)/.test(parsed.pathname) && !isInternalNotification);
   const upstreamOrigin = isUserService ? config.userServiceOrigin : config.voiceServiceOrigin;

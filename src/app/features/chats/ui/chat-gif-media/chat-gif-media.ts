@@ -11,9 +11,21 @@ import {
   PLATFORM_ID,
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
-import type { ChatGif } from '../../data-access/chats.api';
+import { isAllowedKlipyUrl } from '../../../dm/utils/dm.utils';
 import { gifRenditionSize } from '../../utils/chats.utils';
 import { ChatGifPlayback } from '../../data-access/chat-gif-playback';
+
+export interface ChatGif {
+  providerId: string;
+  url: string;
+  previewUrl?: string | null;
+  stillUrl?: string | null;
+  altText?: string | null;
+  width?: number | null;
+  height?: number | null;
+  previewWidth?: number | null;
+  previewHeight?: number | null;
+}
 
 interface GifRendition {
   readonly url: string;
@@ -30,9 +42,7 @@ function rendition(
   try {
     const url = new URL(value);
     if (
-      url.origin !== 'https://static.klipy.com' ||
-      url.username ||
-      url.password ||
+      !isAllowedKlipyUrl(value) ||
       !format.test(url.pathname)
     ) {
       return null;

@@ -5,8 +5,8 @@ import { TestBed } from '@angular/core/testing';
 import { NavigationEnd, NavigationStart, Router } from '@angular/router';
 import type { MessagePayload } from 'firebase/messaging';
 import { vi } from 'vitest';
-import { Subject } from 'rxjs';
-import { ChatsApi } from '../../chats/data-access/chats.api';
+import { of, Subject } from 'rxjs';
+import { DmApi } from '../../dm/data-access/dm.api';
 import { PwaService } from '../../../core/services/pwa';
 import { environment } from '../../../../environments/environment';
 import {
@@ -156,7 +156,7 @@ describe('PushNotificationsService', () => {
       navigate: vi.fn().mockResolvedValue(true),
       events: new Subject<NavigationEnd | NavigationStart>(),
     };
-    const chats = { details: vi.fn(), pendingRequest: vi.fn() };
+    const dm = { summary: vi.fn() };
     let pending: Record<string, unknown> | null;
     let lockDescriptor: PropertyDescriptor | undefined;
     let cacheRead: ReturnType<typeof vi.fn>;
@@ -164,15 +164,9 @@ describe('PushNotificationsService', () => {
     beforeEach(() => {
       route.url = '/chats';
       route.navigate.mockClear();
-      chats.details
-        .mockReset()
-        .mockResolvedValue({ conversationId: 'thread-1', status: 'ACTIVE' });
-      chats.pendingRequest.mockReset().mockResolvedValue({
-        conversationId: 'thread-1',
-        expiresAt: new Date(Date.now() + 60_000).toISOString(),
-      });
+      dm.summary.mockReset().mockReturnValue(of({ id: 'thread-1', state: 'ACTIVE' }));
       TestBed.overrideProvider(Router, { useValue: route });
-      TestBed.overrideProvider(ChatsApi, { useValue: chats });
+      TestBed.overrideProvider(DmApi, { useValue: dm });
       pending = {
         accountId: 'account-a',
         conversationId: 'thread-1',
@@ -216,35 +210,35 @@ describe('PushNotificationsService', () => {
       route.url = '/';
       const push = TestBed.inject(PushNotificationsService);
       push.setMessagingPushAccount('account-a');
-      expect(chats.details).not.toHaveBeenCalled();
+      expect(dm.summary).not.toHaveBeenCalled();
       route.events.next(new NavigationStart(1, '/chats'));
       route.url = '/chats';
       route.events.next(new NavigationEnd(1, '/chats', '/chats'));
       push.setMessagingPushAccount('account-a');
       await vi.waitFor(() => expect(route.navigate).toHaveBeenCalledWith(['/chats', 'thread-1']));
-      expect(chats.details).toHaveBeenCalledTimes(1);
+      expect(dm.summary).toHaveBeenCalledTimes(1);
       expect(route.navigate).toHaveBeenCalledTimes(1);
       expect(pending).toBeNull();
     });
 
     it('revalidates pending requests before opening the Requests view', async () => {
       pending!['kind'] = 'REQUEST';
-      chats.details.mockResolvedValue({ conversationId: 'thread-1', status: 'PENDING' });
+      dm.summary.mockReturnValue(of({ id: 'thread-1', state: 'PENDING_REQUEST', incomingRequest: true,
+        requestExpiresAt: new Date(Date.now() + 60_000).toISOString() }));
       TestBed.inject(PushNotificationsService).setMessagingPushAccount('account-a');
       await vi.waitFor(() =>
         expect(route.navigate).toHaveBeenCalledWith(['/chats', 'thread-1'], {
           queryParams: { view: 'requests' },
         }),
       );
-      expect(chats.pendingRequest).toHaveBeenCalledWith('thread-1', { timeoutMs: 8000 });
+      expect(dm.summary).toHaveBeenCalledWith('thread-1');
     });
 
     it('stays in Chats if the request is no longer available', async () => {
       pending!['kind'] = 'REQUEST';
-      chats.details.mockResolvedValue({ conversationId: 'thread-1', status: 'PENDING' });
-      chats.pendingRequest.mockRejectedValue(new Error('Request expired'));
+      dm.summary.mockReturnValue(of({ id: 'thread-1', state: 'EXPIRED' }));
       TestBed.inject(PushNotificationsService).setMessagingPushAccount('account-a');
-      await vi.waitFor(() => expect(chats.pendingRequest).toHaveBeenCalledWith('thread-1', { timeoutMs: 8000 }));
+      await vi.waitFor(() => expect(dm.summary).toHaveBeenCalledWith('thread-1'));
       expect(route.navigate).not.toHaveBeenCalled();
     });
 
@@ -252,19 +246,20 @@ describe('PushNotificationsService', () => {
       if (reason === 'expired') pending!['expiresAt'] = Date.now() - 1;
       else pending!['accountId'] = 'account-b';
       TestBed.inject(PushNotificationsService).setMessagingPushAccount('account-a');
-      await vi.waitFor(() => expect(pending).toBeNull());
-      expect(chats.details).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(cacheRead).toHaveBeenCalled());
+      if (reason === 'expired') await vi.waitFor(() => expect(pending).toBeNull());
+      expect(dm.summary).not.toHaveBeenCalled();
       expect(route.navigate).not.toHaveBeenCalled();
     });
 
     it('does not open a thread if the account switches while checking access', async () => {
-      let resolveDetails!: (detail: { conversationId: string; status: string }) => void;
-      chats.details.mockReturnValue(new Promise((resolve) => { resolveDetails = resolve; }));
+      const response = new Subject<{ id: string; state: string }>();
+      dm.summary.mockReturnValue(response);
       const push = TestBed.inject(PushNotificationsService);
       push.setMessagingPushAccount('account-a');
-      await vi.waitFor(() => expect(chats.details).toHaveBeenCalled());
+      await vi.waitFor(() => expect(dm.summary).toHaveBeenCalled());
       push.setMessagingPushAccount('account-b');
-      resolveDetails({ conversationId: 'thread-1', status: 'ACTIVE' });
+      response.next({ id: 'thread-1', state: 'ACTIVE' });
       await Promise.resolve();
       expect(route.navigate).not.toHaveBeenCalled();
     });

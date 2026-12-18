@@ -2,7 +2,7 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, vi } from 'vitest';
 import { ChatGifPlayback } from '../../data-access/chat-gif-playback';
-import type { ChatGif } from '../../data-access/chats.api';
+import type { ChatGif } from './chat-gif-media';
 import { ChatGifMedia } from './chat-gif-media';
 
 const poster = 'https://static.klipy.com/gifs/preview.jpg';

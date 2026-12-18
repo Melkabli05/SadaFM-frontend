@@ -169,7 +169,12 @@ app.use('/api/v1/notifications', (req, res) => {
   void proxyToUpstream(req, res, userServiceOrigin);
 });
 
-app.use(['/api/v1/conversations', '/api/v1/message-requests'], (req, res) => {
+app.use(['/api/ws/chat', '/api/v1/conversations', '/api/v1/message-requests'], (_, res) => {
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.sendStatus(404);
+});
+
+app.use('/api/v1/dm', (req, res) => {
   void proxyToUpstream(req, res, userServiceOrigin, true);
 });
 
