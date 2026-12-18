@@ -278,6 +278,9 @@
               </div>
 
               <div class="engage-round-meta">
+                @if (active.type === 'WORD_CHALLENGE' && showActivityTimer() && isActivityEndingSoon()) {
+                  <span class="engage-word-countdown" aria-hidden="true">{{ activitySeconds() }}s</span>
+                }
                 @if (
                   active.type === 'QUIZ_ROUND' &&
                   (personalHud().quizAnsweredCount > 0 || personalHud().quizPoints > 0)
@@ -532,16 +535,26 @@
                   canModerate() && active.type === 'WORD_CHALLENGE' && canRevealAnotherWordLetter()
                 ) {
                   <button
-                    matButton="tonal"
+                    matButton="filled"
                     type="button"
                     id="revealWordLetterBtn"
-                    class="btn-banner-pill"
+                    class="btn-banner-pill engage-primary-cta"
                     (click)="revealNextWordLetter()"
                   >
-                    Hint letter
+                    Reveal a letter
                   </button>
                 }
-                @if (canModerate() && active.type !== 'QUIZ_ROUND' && isUnrevealedGuessGame()) {
+                @if (canModerate() && active.type === 'WORD_CHALLENGE' && isUnrevealedGuessGame()) {
+                  <button
+                    matButton="text"
+                    type="button"
+                    id="revealActivityBtn"
+                    class="btn-banner-pill"
+                    (click)="confirmWordReveal()"
+                  >
+                    Reveal answer
+                  </button>
+                } @else if (canModerate() && active.type !== 'QUIZ_ROUND' && isUnrevealedGuessGame()) {
                   <button
                     matButton="filled"
                     type="button"

@@ -1,6 +1,7 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
+import { Subject } from 'rxjs';
 import { PreferencesStore } from '../../../../core/preferences/preferences.store';
 import type { EngagementSnapshot } from '../../../../shared/models/voice-room.model';
 import type { RoomListener, RoomSpeaker } from '../../models/live-room.model';
@@ -134,6 +135,97 @@ describe('RoomEngagementPanel', () => {
         },
       ],
     }).compileComponents();
+  });
+
+  it('keeps the Word Clue guess field during typing and shows numbers only at the end', () => {
+    const fixture = createPanelFixture();
+    const now = Date.now();
+    const host = fixture.nativeElement as HTMLElement;
+    const wordRound = (seconds: number): EngagementSnapshot => ({
+      revision: 1,
+      serverNow: now,
+      microMicEnabled: false,
+      activity: {
+        id: 'word-typing',
+        authorId: 'host-1',
+        type: 'WORD_CHALLENGE',
+        startedAt: now,
+        endsAt: now + seconds * 1000,
+        prompt: 'A vehicle that runs on rails.',
+        wordMask: '_ _ _ _ _',
+      },
+    });
+    fixture.componentRef.setInput('currentUserId', 'sp-2');
+    fixture.componentRef.setInput('canSendChat', true);
+    fixture.componentRef.setInput('snapshot', wordRound(30));
+    fixture.detectChanges();
+    const guess = host.querySelector<HTMLInputElement>('#wordGuessInput');
+    expect(guess).not.toBeNull();
+    guess?.focus();
+    fixture.componentRef.setInput('keyboardOpen', true);
+    fixture.detectChanges();
+    expect(host.querySelector('#wordGuessInput')).toBe(guess);
+    expect(document.activeElement).toBe(guess);
+    expect(host.querySelector('.engage-word-countdown')).toBeNull();
+
+    fixture.componentRef.setInput('snapshot', wordRound(8));
+    fixture.componentInstance.now.set(now);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.activitySeconds()).toBeLessThanOrEqual(10);
+    expect(host.querySelector('.engage-word-countdown')?.textContent?.trim())
+      .toBe(`${fixture.componentInstance.activitySeconds()}s`);
+    expect(host.querySelector('.engage-word-countdown')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('reveals a Word Clue answer only after confirmation for the same round', () => {
+    let decision = new Subject<boolean>();
+    const open = vi.fn(() => {
+      const result = (decision = new Subject<boolean>());
+      return { afterClosed: () => result };
+    });
+    const close = (confirmed: boolean) => {
+      decision.next(confirmed);
+      decision.complete();
+    };
+    TestBed.overrideProvider(MatDialog, { useValue: { getDialogById: () => undefined, open } });
+    const fixture = createPanelFixture();
+    const now = Date.now();
+    const host = fixture.nativeElement as HTMLElement;
+    const revealed: string[] = [];
+    fixture.componentInstance.revealActivity.subscribe((id) => revealed.push(id));
+    const update = (startedAt: number) => {
+      fixture.componentRef.setInput('snapshot', {
+        revision: 1,
+        serverNow: now,
+        microMicEnabled: false,
+        activity: {
+          id: 'word-reveal',
+          authorId: 'host-1',
+          type: 'WORD_CHALLENGE',
+          startedAt,
+          prompt: 'A vehicle that runs on rails.',
+          wordMask: '_ _ _ _ _',
+          canRevealWordHint: true,
+        },
+      } satisfies EngagementSnapshot);
+      fixture.detectChanges();
+    };
+    fixture.componentRef.setInput('canModerate', true);
+    update(now);
+    host.querySelector<HTMLButtonElement>('#revealActivityBtn')?.click();
+    expect(revealed).toEqual([]);
+    expect(open).toHaveBeenCalledTimes(1);
+    update(now + 1000);
+    close(true);
+    expect(revealed).toEqual([]);
+
+    host.querySelector<HTMLButtonElement>('#revealActivityBtn')?.click();
+    close(false);
+    expect(revealed).toEqual([]);
+
+    host.querySelector<HTMLButtonElement>('#revealActivityBtn')?.click();
+    close(true);
+    expect(revealed).toEqual(['word-reveal']);
   });
 
   it('shows the full first activity and only minimizes it when asked', () => {

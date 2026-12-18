@@ -1,7 +1,7 @@
 <div
   class="view view-room"
   [class.is-keyboard-open]="keyboardOpen()"
-  [class.are-game-comments-collapsed]="gameCommentsCollapsed()"
+  [class.are-game-comments-collapsed]="effectiveGameCommentsCollapsed()"
   [class.has-expanded-activity]="hasExpandedActivity()"
   [style.--room-kb-offset.px]="keyboardOffset()"
 >
@@ -239,7 +239,7 @@
       <div
         class="room-chat-col"
         [class.has-chat-content]="
-          !gameCommentsCollapsed() &&
+          !effectiveGameCommentsCollapsed() &&
           (canToggleGameComments() ||
             facade.messages().length > 0 ||
             facade.messagesLoading() ||
@@ -248,8 +248,8 @@
       >
         <app-room-discussion
           [roomId]="id()"
-          [canToggleComments]="canToggleGameComments()"
-          [commentsCollapsed]="gameCommentsCollapsed()"
+          [canToggleComments]="canToggleGameComments() && !keepWordBoardDuringTyping()"
+          [commentsCollapsed]="effectiveGameCommentsCollapsed()"
           (toggleComments)="gameCommentsCollapsed.set(!gameCommentsCollapsed())"
           [messages]="facade.messages()"
           [sending]="facade.sendingComment()"

@@ -13,6 +13,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -29,6 +30,7 @@ import type {
   WordChainProgress,
 } from '../../../../shared/models/voice-room.model';
 import type {
+  ConfirmActionDialogData,
   DiscussionMessage,
   MicroMicIntent,
   QueueJoinPayload,
@@ -67,6 +69,7 @@ import type {
 import { buildWordTileGroups, type WordClueSolverEntry } from '../../utils/word-clue-game.utils';
 import { deriveActivityStatusCue } from '../../utils/engagement-status.utils';
 import { textDirection } from '../../data-access/quiz-packs/quiz-pack-locale';
+import { ConfirmActionDialog } from '../confirm-action-dialog/confirm-action-dialog';
 import { EngagementChoiceCard } from '../engagement-choice-card/engagement-choice-card';
 import { EngagementHotSeatView } from '../engagement-hot-seat-view/engagement-hot-seat-view';
 import { EngagementIcon } from '../engagement-icon/engagement-icon';
@@ -350,9 +353,13 @@ export class RoomEngagementPanel {
       type === 'FINISH_SENTENCE'
     );
   });
-  readonly effectiveCardsCollapsed = computed(
-    () => this.cardsCollapsed() || this.keyboardOpen() || this.chatScrolled(),
-  );
+  readonly effectiveCardsCollapsed = computed(() => {
+    if (this.cardsCollapsed()) return true;
+    const keepWordBoard =
+      this.activity()?.type === 'WORD_CHALLENGE' &&
+      this.effectiveMobileCardFocus() === 'activity';
+    return !keepWordBoard && (this.keyboardOpen() || this.chatScrolled());
+  });
   readonly effectiveMobileCardFocus = computed<'activity' | 'poll'>(() => {
     if (!this.activity()) return 'poll';
     if (!this.visiblePoll()) return 'activity';
@@ -1691,6 +1698,41 @@ export class RoomEngagementPanel {
 
   onRevealTruths(activityId: string): void {
     this.revealActivity.emit(activityId);
+  }
+
+  confirmWordReveal(): void {
+    const active = this.activity();
+    const dialogId = 'reveal-word-answer';
+    if (
+      active?.type !== 'WORD_CHALLENGE' ||
+      !this.canModerate() ||
+      this.isWordChallengeRevealed() ||
+      this.dialog.getDialogById(dialogId)
+    ) return;
+
+    this.dialog
+      .open<ConfirmActionDialog, ConfirmActionDialogData, boolean>(ConfirmActionDialog, {
+        id: dialogId,
+        autoFocus: 'first-tabbable',
+        data: {
+          title: 'Reveal the answer?',
+          message: 'This shows the word to everyone and ends guessing for this round.',
+          confirmLabel: 'Reveal answer',
+        },
+      })
+      .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((confirmed) => {
+        const current = this.activity();
+        if (
+          confirmed &&
+          current?.type === 'WORD_CHALLENGE' &&
+          current.id === active.id &&
+          current.startedAt === active.startedAt &&
+          this.canModerate() &&
+          !this.isWordChallengeRevealed()
+        ) this.revealActivity.emit(active.id);
+      });
   }
 
   revealNextWordLetter(): void {

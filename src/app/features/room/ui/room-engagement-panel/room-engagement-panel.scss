@@ -50,6 +50,12 @@
   color: var(--on-accent-secondary-container);
 }
 
+.engage-word-countdown {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-medium);
+  font-variant-numeric: tabular-nums;
+}
+
 .engage-card {
   transition:
     opacity var(--motion-effects) var(--motion-standard-easing),

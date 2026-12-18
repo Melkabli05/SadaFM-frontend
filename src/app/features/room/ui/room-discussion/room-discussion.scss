@@ -133,6 +133,10 @@
   background: var(--room-discussion-header-bg, transparent);
 }
 
+.disc-head.is-collapsed {
+  padding-block: 0;
+}
+
 .disc-head-main {
   display: inline-flex;
   align-items: center;
