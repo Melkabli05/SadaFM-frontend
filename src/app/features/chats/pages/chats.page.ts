@@ -141,6 +141,7 @@ const emojiLabels: Record<(typeof DM_REACTIONS)[number], string> = {
   styleUrls: [
     '../../../shared/ui/swipe-reveal/_swipe-reveal.scss',
     './chats.page.scss',
+    './chats.inbox-swipe.scss',
     './chats.thread.scss',
     './chats.mobile.scss',
   ],
