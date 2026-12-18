@@ -41,6 +41,21 @@ const gap = 8;
 const clamp = (x: number, min: number, max: number): number =>
   Math.min(Math.max(x, min), Math.max(min, max));
 
+function bubbleCutout(
+  viewport: DOMRect,
+  box: { left: number; top: number; right: number; bottom: number },
+  style: CSSStyleDeclaration,
+): string {
+  const { left: l, top: t, right: r, bottom: b } = box;
+  const max = Math.max(0, Math.min(r - l, b - t) / 2);
+  const radius = (value: string) => clamp(Number.parseFloat(value) || 0, 0, max);
+  const tl = radius(style.borderTopLeftRadius),
+    tr = radius(style.borderTopRightRadius);
+  const br = radius(style.borderBottomRightRadius),
+    bl = radius(style.borderBottomLeftRadius);
+  return `path(evenodd, "M0 0H${viewport.width}V${viewport.height}H0Z M${l + tl} ${t}H${r - tr}Q${r} ${t} ${r} ${t + tr}V${b - br}Q${r} ${b} ${r - br} ${b}H${l + bl}Q${l} ${b} ${l} ${b - bl}V${t + tl}Q${l} ${t} ${l + tl} ${t}Z")`;
+}
+
 /** The scrim reveals the real message; the portal never contains a copy of private text. */
 @Component({
   selector: 'app-anchored-message-actions',
@@ -158,7 +173,8 @@ export class AnchoredMessageActions {
     }
 
     const historyBounds = history.getBoundingClientRect();
-    const alignRight = this.data.mine !== (win.getComputedStyle(anchor).direction === 'rtl');
+    const bubbleStyle = win.getComputedStyle(anchor);
+    const alignRight = this.data.mine !== (bubbleStyle.direction === 'rtl');
     const bubbleX = (width: number) =>
       clamp((alignRight ? bubble.right - width : bubble.left) - viewport.left, left, right - width);
     const reactionY = clamp(
@@ -171,16 +187,16 @@ export class AnchoredMessageActions {
       top + reactionHeight + gap,
       bottom - listHeight,
     );
-    const holeLeft = Math.max(0, bubble.left - viewport.left - 3);
-    const holeRight = Math.min(viewport.width, bubble.right - viewport.left + 3);
+    const holeLeft = Math.max(0, bubble.left - viewport.left);
+    const holeRight = Math.min(viewport.width, bubble.right - viewport.left);
     const holeTop = Math.max(
       reactions ? reactionY + reactionHeight : top,
-      bubble.top - viewport.top - 3,
+      bubble.top - viewport.top,
       historyBounds.top - viewport.top,
     );
     const holeBottom = Math.max(
       holeTop,
-      Math.min(actionY - 1, bubble.bottom - viewport.top + 3, historyBounds.bottom - viewport.top),
+      Math.min(actionY - 1, bubble.bottom - viewport.top, historyBounds.bottom - viewport.top),
     );
 
     this.layout.set({
@@ -190,7 +206,16 @@ export class AnchoredMessageActions {
         y: actionY,
         maxHeight: Math.max(48, bottom - actionY),
       },
-      clip: `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${holeLeft}px ${holeTop}px, ${holeRight}px ${holeTop}px, ${holeRight}px ${holeBottom}px, ${holeLeft}px ${holeBottom}px, ${holeLeft}px ${holeTop}px, 0 0)`,
+      clip: bubbleCutout(
+        viewport,
+        {
+          left: holeLeft,
+          top: holeTop,
+          right: holeRight,
+          bottom: holeBottom,
+        },
+        bubbleStyle,
+      ),
     });
   }
 }

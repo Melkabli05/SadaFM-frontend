@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { Dialog, type DialogRef } from '@angular/cdk/dialog';
 import { DatePipe, DOCUMENT } from '@angular/common';
 import {
@@ -26,6 +27,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { UsersApi } from '../../../core/auth/users-api';
+import { ToastNotifier } from '../../../core/services/toast-notifier';
 import { AppStore } from '../../../core/store/app.store';
 import { PreferencesStore } from '../../../core/preferences/preferences.store';
 import { KlipyGifSearch } from '../../../shared/data-access/klipy-gifs';
@@ -47,6 +49,7 @@ import { DmFacade } from '../../dm/dm.facade';
 import {
   DM_REACTIONS,
   type DmActionResult,
+  type DmEmoji,
   type DmMessage,
   type DmReportReason,
 } from '../../dm/models/dm.models';
@@ -62,6 +65,7 @@ import {
   createRecipientSearch,
   type PickerRecipient,
 } from '../data-access/chat-recipient-suggestions';
+import { ChatCorrection } from '../ui/chat-correction/chat-correction';
 import { ChatGifMedia } from '../ui/chat-gif-media/chat-gif-media';
 import { ChatInvitationMessage } from '../ui/chat-invitation-message/chat-invitation-message';
 import { ChatRoomInvite, type ChatRoomInviteState } from '../ui/chat-room-invite/chat-room-invite';
@@ -118,6 +122,7 @@ const emojiLabels: Record<(typeof DM_REACTIONS)[number], string> = {
     MatMenuModule,
     MatProgressBarModule,
     ChatGifMedia,
+    ChatCorrection,
     ChatInvitationMessage,
     ChatRoomInvite,
     ChatVoiceNote,
@@ -149,6 +154,8 @@ export class ChatsPage {
   private readonly document = inject(DOCUMENT);
   private readonly dialogs = inject(MatDialog);
   private readonly contextDialogs = inject(Dialog);
+  private readonly toast = inject(ToastNotifier);
+  private readonly announcer = inject(LiveAnnouncer);
   private readonly sheets = inject(MatBottomSheet);
   private readonly users = inject(UsersApi);
   private readonly rooms = inject(RoomsApi);
@@ -226,6 +233,12 @@ export class ChatsPage {
     return (
       thread?.state === 'ACTIVE' || (thread?.state === 'PENDING_REQUEST' && !thread.incomingRequest)
     );
+  });
+  protected readonly visibleText = computed(() => {
+    const text = new Map<string, string>();
+    for (const row of this.dm.messages())
+      if (!row.deleted && row.kind === 'TEXT' && row.body) text.set(row.id, row.body);
+    return text;
   });
   protected readonly lastSentId = computed(() => {
     if (this.dm.isDetachedWindow()) return undefined;
@@ -624,7 +637,21 @@ export class ChatsPage {
             const row = current();
             const body = row?.kind === 'CORRECTION' ? row.correctedBody : row?.body;
             const clipboard = history.ownerDocument.defaultView?.navigator.clipboard;
-            if (body && clipboard) void this.showResult(clipboard.writeText(body));
+            if (!body) return;
+            const notify = (copied: boolean) => {
+              if (
+                !this.destroy.destroyed &&
+                this.dm.currentUserId() === account &&
+                this.id() === message.conversationId
+              )
+                this.toast.show(copied ? 'Copied' : 'Couldn’t copy. Select the text to copy it.');
+            };
+            if (clipboard)
+              void clipboard.writeText(body).then(
+                () => notify(true),
+                () => notify(false),
+              );
+            else notify(false);
           },
         },
       },
@@ -637,7 +664,7 @@ export class ChatsPage {
     switch (choice.kind) {
       case 'reaction':
         if (model()?.reactions.some((reaction) => reaction.emoji === choice.emoji))
-          await this.showResult(this.dm.toggleReaction(row.id, choice.emoji));
+          await this.react(row.id, choice.emoji);
         break;
       case 'reply':
         if (model()?.actions.includes('reply')) this.startReply(row);
@@ -781,14 +808,30 @@ export class ChatsPage {
     if (reason && account === this.dm.currentUserId() && target === this.id())
       await this.dm.reportMessage(message.id, reason);
   }
-  protected async showResult(request: Promise<DmActionResult | void>): Promise<void> {
+  protected react(messageId: string, emoji: DmEmoji): Promise<void> {
+    const user = this.dm.currentUserId();
+    const mine = this.dm
+      .messages()
+      .find((row) => row.id === messageId)
+      ?.reactions.some((reaction) => reaction.userId === user && reaction.emoji === emoji);
+    const name = this.emojiLabels[emoji];
+    return this.showResult(this.dm.toggleReaction(messageId, emoji), () => {
+      void this.announcer.announce(mine ? `${name} reaction removed` : `${name} reaction added`);
+    });
+  }
+
+  protected async showResult(
+    request: Promise<DmActionResult | void>,
+    onSuccess?: () => void,
+  ): Promise<void> {
     const id = this.id();
     const account = this.dm.currentUserId();
     this.error.set(null);
     try {
       const result = await request;
-      if (result && !result.ok && id === this.id() && account === this.dm.currentUserId())
-        this.error.set(result.reason);
+      if (this.destroy.destroyed || id !== this.id() || account !== this.dm.currentUserId()) return;
+      if (result?.ok) onSuccess?.();
+      else if (result) this.error.set(result.reason);
     } catch {
       if (id === this.id() && account === this.dm.currentUserId())
         this.error.set('Couldn’t complete the action. Try again.');

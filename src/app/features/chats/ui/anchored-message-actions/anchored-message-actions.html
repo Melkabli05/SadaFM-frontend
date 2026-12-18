@@ -51,14 +51,20 @@
         matButton
         type="button"
         [class.learning]="action === 'correct'"
-        [class.destructive]="detail.destructive"
+        [class.destructive]="action === 'delete'"
         [class.first-destructive]="
           detail.destructive && !first && !labels[menu.actions[$index - 1]!].destructive
         "
         (click)="choose({ kind: action })"
       >
         <mat-icon aria-hidden="true">{{ detail.icon }}</mat-icon>
-        {{ action === 'delete' && menu.deleteForMeOnly ? 'Delete for me' : detail.label }}
+        {{
+          action === 'delete' && menu.deleteForMeOnly
+            ? 'Delete for me'
+            : action === 'copy'
+              ? 'Copy'
+              : detail.label
+        }}
       </button>
     }
   }

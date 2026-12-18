@@ -9,8 +9,12 @@
   position: absolute;
   inset: 0;
   border: 0;
-  background: color-mix(in srgb, var(--mat-sys-scrim) 43%, transparent);
+  background: color-mix(in srgb, var(--mat-sys-scrim) 37%, transparent);
   touch-action: none;
+
+  &[hidden] {
+    display: none;
+  }
 }
 
 .reactions,
@@ -20,7 +24,7 @@
   max-inline-size: var(--dm-action-width, calc(100dvw - 16px));
   background: var(--mat-sys-surface-container-high);
   color: var(--mat-sys-on-surface);
-  box-shadow: var(--mat-sys-level3);
+  box-shadow: var(--mat-sys-level2);
   border-radius: var(--r-xl);
 
   &:not(.positioned) {
@@ -111,5 +115,30 @@ button:focus-visible,
   .actions,
   .emoji[aria-pressed='true'] {
     border: 1px solid ButtonText;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .reactions.positioned,
+  .actions.positioned {
+    animation: dm-context-enter var(--motion-effects) var(--motion-standard-easing) both;
+  }
+
+  .reactions {
+    --dm-enter-offset: var(--sp-xxs);
+  }
+  .actions {
+    --dm-enter-offset: calc(-1 * var(--sp-xxs));
+  }
+
+  .emoji:active > span {
+    transform: scale(0.94);
+  }
+}
+
+@keyframes dm-context-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--dm-enter-offset));
   }
 }

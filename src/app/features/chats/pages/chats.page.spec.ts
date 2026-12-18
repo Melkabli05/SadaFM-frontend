@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
@@ -7,6 +8,7 @@ import { vi } from 'vitest';
 import { UsersApi } from '../../../core/auth/users-api';
 import { IdentityStore } from '../../../core/auth/identity';
 import { SocialRelationshipStore } from '../../../core/auth/social-relationship.store';
+import { ToastNotifier } from '../../../core/services/toast-notifier';
 import { AppStore } from '../../../core/store/app.store';
 import { PreferencesStore } from '../../../core/preferences/preferences.store';
 import { KlipyGifSearch } from '../../../shared/data-access/klipy-gifs';
@@ -108,6 +110,8 @@ function setup(thread: DmConversation | null = conversation) {
     }),
   };
   const shareReadReceipts = signal(false);
+  const toast = { show: vi.fn() };
+  const announcer = { announce: vi.fn() };
   const fixture = TestBed.configureTestingModule({
     imports: [ChatsPage],
     providers: [
@@ -127,6 +131,8 @@ function setup(thread: DmConversation | null = conversation) {
       { provide: SocialRelationshipStore, useValue: { isBlocked: () => false } },
       { provide: AppStore, useValue: { activeRoomId: () => null } },
       { provide: RoomsApi, useValue: {} },
+      { provide: ToastNotifier, useValue: toast },
+      { provide: LiveAnnouncer, useValue: announcer },
       { provide: PreferencesStore, useValue: { readReceiptSharingConfirmed: shareReadReceipts } },
     ],
   })
@@ -141,7 +147,15 @@ function setup(thread: DmConversation | null = conversation) {
       },
     })
     .createComponent(ChatsPage);
-  return { fixture, dm, users, shareReadReceipts, host: fixture.nativeElement as HTMLElement };
+  return {
+    fixture,
+    dm,
+    users,
+    shareReadReceipts,
+    toast,
+    announcer,
+    host: fixture.nativeElement as HTMLElement,
+  };
 }
 
 describe('existing Chats components on the F-09 route', () => {
@@ -254,7 +268,7 @@ describe('existing Chats components on the F-09 route', () => {
   });
 
   it('keeps all quick reactions in one scrollable tray without a Close action', async () => {
-    const { fixture, dm, host } = setup();
+    const { fixture, dm, announcer, host } = setup();
     await fixture.whenStable();
     host.querySelector<HTMLButtonElement>('[aria-label="Message actions"]')!.click();
     await fixture.whenStable();
@@ -273,6 +287,7 @@ describe('existing Chats components on the F-09 route', () => {
     await vi.waitFor(() =>
       expect(dm.toggleReaction).toHaveBeenCalledExactlyOnceWith(original.id, '🔥'),
     );
+    expect(announcer.announce).toHaveBeenCalledExactlyOnceWith('Fire reaction added');
   });
 
   it('shows Sent on the latest own message and Seen only on the exact receipt with consent', async () => {

@@ -1,0 +1,49 @@
+<div class="label">
+  <mat-icon aria-hidden="true">edit_note</mat-icon>
+  <span>Correction</span>
+</div>
+
+<ng-template #originalWording>
+  @if (diff(); as comparison) {
+    @for (part of comparison.originalParts; track $index) {
+      @if (part.changed) {
+        <del>{{ part.text }}</del>
+      } @else {
+        {{ part.text }}
+      }
+    }
+  } @else {
+    {{ reply()?.snippet || 'Original message' }}
+  }
+</ng-template>
+
+@if (reply(); as quote) {
+  @if (quote.deleted) {
+    <p class="original unavailable">Original message unavailable</p>
+  } @else {
+    <button type="button" class="original quote" (click)="jump.emit(quote.messageId)">
+      <span class="visually-hidden">Jump to original message: </span>
+      <bdi class="excerpt"><ng-container [ngTemplateOutlet]="originalWording" /></bdi>
+    </button>
+  }
+} @else if (diff()) {
+  <p class="original" dir="auto">
+    <span class="visually-hidden">Original wording: </span>
+    <ng-container [ngTemplateOutlet]="originalWording" />
+  </p>
+}
+
+<p class="suggestion" dir="auto">
+  <span class="visually-hidden">Suggested wording: </span>
+  @if (diff(); as comparison) {
+    @for (part of comparison.correctedParts; track $index) {
+      @if (part.changed) {
+        <mark>{{ part.text }}</mark>
+      } @else {
+        {{ part.text }}
+      }
+    }
+  } @else {
+    {{ corrected() }}
+  }
+</p>

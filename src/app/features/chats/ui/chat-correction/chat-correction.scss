@@ -1,0 +1,79 @@
+:host {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--sp-xxs);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.label {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-xxs);
+  color: var(--mat-sys-tertiary);
+  font: var(--mat-sys-label-medium);
+}
+
+.label mat-icon {
+  inline-size: 1rem;
+  block-size: 1rem;
+  font-size: 1rem;
+}
+
+.original,
+.suggestion {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.original {
+  padding-inline-start: var(--sp-xs);
+  border-inline-start: 2px solid var(--mat-sys-tertiary);
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
+.quote {
+  display: grid;
+  align-items: center;
+  min-block-size: var(--touch-min);
+  padding-block: var(--sp-xxs);
+  border-block: 0;
+  border-inline-end: 0;
+  background: transparent;
+  text-align: start;
+  cursor: pointer;
+}
+
+.excerpt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+del {
+  text-decoration-thickness: 0.12em;
+}
+
+mark {
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
+  border-radius: var(--r-xs);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.quote:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  block-size: 1px;
+  inline-size: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  overflow: hidden;
+}

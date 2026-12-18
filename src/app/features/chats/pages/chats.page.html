@@ -255,7 +255,7 @@
                       @if (message.deleted) {
                         <span class="message-text">Message deleted</span>
                       } @else {
-                        @if (message.reply; as quote) {
+                        @if (message.kind !== 'CORRECTION' && message.reply; as quote) {
                           @if (quote.deleted) {
                             <span class="quote-preview">Original message unavailable</span>
                           } @else {
@@ -270,15 +270,16 @@
                         }
                         @switch (message.kind) {
                           @case ('CORRECTION') {
-                            <div class="correction-label">
-                              <mat-icon>edit_note</mat-icon> Correction
-                            </div>
-                            @if (!message.reply) {
-                              <p class="correction-wording" dir="auto">{{ message.body }}</p>
-                            }
-                            <p class="correction-explanation" dir="auto">
-                              {{ message.correctedBody }}
-                            </p>
+                            <app-chat-correction
+                              [reply]="message.reply ?? null"
+                              [original]="
+                                message.reply
+                                  ? (visibleText().get(message.reply.messageId) ?? null)
+                                  : (message.body ?? null)
+                              "
+                              [corrected]="message.correctedBody ?? ''"
+                              (jump)="jump($event)"
+                            />
                           }
                           @case ('GIF') {
                             @if (message.mediaUrl && dm.isAllowedKlipyUrl(message.mediaUrl)) {
@@ -352,12 +353,14 @@
                       <button
                         type="button"
                         class="reaction-chip"
+                        animate.enter="dm-reaction-enter"
+                        [attr.aria-busy]="dm.pendingReactionIds().has(message.id) ? 'true' : null"
                         [attr.aria-label]="emojiLabels[reaction.emoji]"
                         [attr.aria-pressed]="reaction.userId === dm.currentUserId()"
                         [disabled]="
                           !dm.canReactInActiveThread() || dm.pendingReactionIds().has(message.id)
                         "
-                        (click)="showResult(dm.toggleReaction(message.id, reaction.emoji))"
+                        (click)="react(message.id, reaction.emoji)"
                       >
                         <span>{{ reaction.emoji }}</span>
                       </button>
