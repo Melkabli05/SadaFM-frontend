@@ -9,7 +9,7 @@
   position: absolute;
   inset: 0;
   border: 0;
-  background: color-mix(in srgb, var(--mat-sys-scrim) 37%, transparent);
+  background: color-mix(in srgb, var(--mat-sys-scrim) 27%, transparent);
   touch-action: none;
 
   &[hidden] {
@@ -22,10 +22,10 @@
   box-sizing: border-box;
   position: absolute;
   max-inline-size: var(--dm-action-width, calc(100dvw - 16px));
-  background: var(--mat-sys-surface-container-high);
+  background: var(--mat-sys-surface-container-low);
   color: var(--mat-sys-on-surface);
-  box-shadow: var(--mat-sys-level2);
-  border-radius: var(--r-xl);
+  box-shadow: var(--mat-sys-level1);
+  border-radius: var(--r-l-inc);
 
   &:not(.positioned) {
     opacity: 0;
@@ -37,6 +37,11 @@
   display: flex;
   flex-wrap: nowrap;
   inline-size: max-content;
+  // Leave a partial next reaction on narrow touch screens as a swipe cue.
+  max-inline-size: min(
+    var(--dm-action-width, calc(100dvw - 16px)),
+    calc(6.5 * var(--touch-min) + 2 * var(--sp-xxs))
+  );
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
@@ -63,7 +68,9 @@
 
 .actions {
   display: grid;
-  inline-size: min(244px, var(--dm-action-width, calc(100dvw - 16px)));
+  inline-size: max-content;
+  min-inline-size: min(10rem, var(--dm-action-width, calc(100dvw - 16px)));
+  max-inline-size: min(13rem, var(--dm-action-width, calc(100dvw - 16px)));
   padding: var(--sp-xxs);
   overflow: auto;
   overscroll-behavior: contain;
@@ -78,6 +85,13 @@
   white-space: normal;
   color: var(--mat-sys-on-surface);
   border-radius: var(--r-s);
+}
+
+.actions mat-icon {
+  flex: none;
+  inline-size: var(--icon-m);
+  block-size: var(--icon-m);
+  font-size: var(--icon-m);
 }
 
 .actions button:first-child {
