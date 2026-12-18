@@ -235,7 +235,10 @@
         />
       </div>
 
-      <div class="room-chat-col">
+      <div
+        class="room-chat-col"
+        [class.has-chat-content]="facade.messages().length > 0 || facade.messagesLoading() || facade.chatError()"
+      >
         <app-room-discussion
           [roomId]="id()"
           [messages]="facade.messages()"
@@ -260,7 +263,7 @@
           [gifLoading]="facade.gifLoading()"
           [gifError]="facade.gifError()"
           [canSend]="facade.canSendMessage()"
-          [hideEmptyChat]="facade.isHost() && !facade.hasOtherParticipants()"
+          [hideEmptyChat]="(isCompactMobile() && hasExpandedActivity()) || (facade.isHost() && !facade.hasOtherParticipants())"
           [currentUserId]="facade.currentUserId()"
           [mentionCandidates]="facade.mentionCandidates()"
           [roomParticipants]="facade.roomParticipants()"

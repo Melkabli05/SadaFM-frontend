@@ -157,14 +157,26 @@
     flex-shrink: 0;
   }
 
-  // Give the live card space first, not an empty message history. The composer
-  // and microphone remain anchored; unusually long cards scroll in the top pane.
+  // Keep both panes reachable. Let empty chat fit its controls; give real
+  // messages their own scroll area without pushing the composer offscreen.
   .view-room.has-expanded-activity:not(.is-keyboard-open) .room-top-col {
     flex: 1 1 auto;
   }
 
   .view-room.has-expanded-activity:not(.is-keyboard-open) .room-chat-col {
-    flex: 0 0 clamp(6.75rem, 18dvh, 9rem);
+    --room-discussion-header-bg: var(--room-bottom-surface);
+    flex: 0 1 auto;
+    max-block-size: 55%;
+    border-block-start: 1px solid var(--mat-sys-outline-variant);
+  }
+
+  .view-room.has-expanded-activity:not(.is-keyboard-open) .room-chat-col:not(.has-chat-content) {
+    --room-discussion-flex-basis: auto;
+    --room-discussion-footer-border: transparent;
+  }
+
+  .view-room.has-expanded-activity:not(.is-keyboard-open) .room-chat-col.has-chat-content {
+    flex: 0 0 clamp(11.5rem, 32dvh, 16rem);
   }
 
   .view-room.is-keyboard-open {
@@ -298,6 +310,12 @@
 
   .view-room.is-keyboard-open .room-top-col {
     max-block-size: none;
+  }
+
+  .view-room.has-expanded-activity:not(.is-keyboard-open) .room-chat-col {
+    --room-discussion-header-bg: transparent;
+    max-block-size: none;
+    border-block-start: 0;
   }
 
   .room-chat-col {
