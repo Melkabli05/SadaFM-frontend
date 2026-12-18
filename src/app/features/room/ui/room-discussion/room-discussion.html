@@ -53,7 +53,7 @@
     role="region"
     aria-label="Chat history"
     [attr.tabindex]="hasMessages ? 0 : null"
-    [hidden]="hasError && !isLoading && !hasMessages"
+    [hidden]="!isLoading && !hasMessages && (hasError || hideEmptyChat())"
     [attr.aria-busy]="isLoading"
     (scroll)="onScrollMessages()"
   >

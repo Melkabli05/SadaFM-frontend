@@ -35,11 +35,29 @@ describe('RoomDiscussion', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('#chatEmpty')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#discScroll').hidden).toBe(true);
     expect(fixture.nativeElement.querySelector('#composer')).not.toBeNull();
 
     fixture.componentRef.setInput('hideEmptyChat', false);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.chat-starter-btn')).not.toBeNull();
+  });
+
+  it('reveals the first message without interrupting a draft when the empty history was hidden', () => {
+    const fixture = TestBed.createComponent(RoomDiscussion);
+    fixture.componentRef.setInput('hideEmptyChat', true);
+    fixture.componentRef.setInput('messages', []);
+    fixture.componentRef.setInput('chatError', false);
+    fixture.detectChanges();
+
+    fixture.componentInstance.draftMessage.set('Hello!');
+    fixture.componentRef.setInput('messages', sampleMessages);
+    fixture.detectChanges();
+
+    const history = fixture.nativeElement.querySelector('#discScroll') as HTMLElement;
+    expect(history.hidden).toBe(false);
+    expect(history.textContent).toContain('Welcome everyone!');
+    expect(fixture.componentInstance.draftMessage()).toBe('Hello!');
   });
 
   it('adds a keyboard scroll stop only for populated chat and names the topic action by state', () => {
