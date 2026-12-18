@@ -192,6 +192,13 @@
   }
 }
 
+// During portrait chat typing, don't show a clipped game behind the composer.
+@media (max-width: 47.99rem) and (orientation: portrait) {
+  .view-room.is-chat-keyboard-open.has-expanded-activity .room-top-col {
+    display: none;
+  }
+}
+
 @media (min-width: 48rem) {
   .view-room {
     position: static;

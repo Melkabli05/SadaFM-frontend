@@ -95,8 +95,9 @@ export class RoomPage {
     read: ElementRef,
   });
 
-  private readonly keyboardViewport = signal({ open: false, offset: 0 });
+  private readonly keyboardViewport = signal({ open: false, offset: 0, chat: false });
   readonly keyboardOpen = computed(() => this.keyboardViewport().open);
+  readonly chatKeyboardOpen = computed(() => this.keyboardViewport().chat);
   readonly keyboardOffset = computed(() => this.keyboardViewport().offset);
   readonly engagementCardsCollapsed = signal(false);
   readonly mobilePeekFocus = signal<'activity' | 'poll'>('activity');
@@ -493,9 +494,10 @@ export class RoomPage {
         Math.abs(vv.scale - 1) < 0.02 &&
         restingHeight - vv.height > KEYBOARD_OFFSET_THRESHOLD_PX;
       const padding = open && offset > KEYBOARD_OFFSET_THRESHOLD_PX ? offset : 0;
+      const chat = open && Boolean(active?.closest('.room-chat-col'));
       const current = this.keyboardViewport();
-      if (current.open !== open || current.offset !== padding) {
-        this.keyboardViewport.set({ open, offset: padding });
+      if (current.open !== open || current.offset !== padding || current.chat !== chat) {
+        this.keyboardViewport.set({ open, offset: padding, chat });
       }
     };
 

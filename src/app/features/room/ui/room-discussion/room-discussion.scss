@@ -247,6 +247,7 @@
 
 @media (max-width: 47.99rem) {
   .disc-footer {
+    margin-block-start: auto;
     padding: var(--sp-s) var(--room-bottom-inset, 10px) var(--sp-xxs);
     background: var(--room-bottom-surface, var(--mat-sys-surface));
   }

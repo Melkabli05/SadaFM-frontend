@@ -78,20 +78,29 @@ describe('RoomPage', () => {
     fixture.componentRef.setInput('id', 'typing');
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
+    const chatColumn = document.createElement('div');
+    chatColumn.className = 'room-chat-col';
     const field = document.createElement('textarea');
-    root.append(field);
+    chatColumn.append(field);
+    const gameField = document.createElement('input');
+    root.append(chatColumn, gameField);
     field.focus();
     const page = fixture.componentInstance;
-    const check = async (open: boolean, offset: number) => {
+    const check = async (open: boolean, offset: number, chat = open) => {
       viewport.dispatchEvent(new Event('resize'));
       await vi.waitFor(() => {
         expect(page.keyboardOpen()).toBe(open);
         expect(page.keyboardOffset()).toBe(offset);
+        expect(page.chatKeyboardOpen()).toBe(chat);
       });
     };
 
     try {
       layoutHeight = visualHeight = 450; // Chrome: interactive-widget=resizes-content.
+      await check(true, 0);
+      gameField.focus();
+      await check(true, 0, false);
+      field.focus();
       await check(true, 0);
       layoutHeight = 740; // Safari: only the visual viewport shrinks.
       await check(true, 290);

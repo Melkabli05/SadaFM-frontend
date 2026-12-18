@@ -1,6 +1,7 @@
 <div
   class="view view-room"
   [class.is-keyboard-open]="keyboardOpen()"
+  [class.is-chat-keyboard-open]="chatKeyboardOpen()"
   [class.has-expanded-activity]="hasExpandedActivity()"
   [style.--room-kb-offset.px]="keyboardOffset()"
 >
