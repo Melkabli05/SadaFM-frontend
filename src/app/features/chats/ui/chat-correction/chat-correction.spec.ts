@@ -32,6 +32,27 @@ describe('ChatCorrection', () => {
     expect(jump).toHaveBeenCalledExactlyOnceWith('original');
   });
 
+  it.each([
+    ['ddhd', 'ddrrr'],
+    ['ddhd', 'ddhL'],
+    ['note  book', 'notebook'],
+    ['notebook', 'note book'],
+    ['مرحبا؟', 'مرحبا!'],
+  ])('preserves all authored whitespace from %s to %s', (original, corrected) => {
+    const fixture = TestBed.createComponent(ChatCorrection);
+    fixture.componentRef.setInput('reply', {
+      messageId: 'source',
+      kind: 'TEXT',
+      snippet: original,
+      deleted: false,
+    });
+    fixture.componentRef.setInput('corrected', corrected);
+    fixture.detectChanges();
+    const host: HTMLElement = fixture.nativeElement;
+    expect(host.querySelector('.excerpt')?.textContent).toBe(original);
+    expect(host.querySelector('.suggestion .wording')?.textContent).toBe(corrected);
+  });
+
   it('does not consult cached text for a masked original or diff a clipped preview', () => {
     const fixture = TestBed.createComponent(ChatCorrection);
     fixture.componentRef.setInput('reply', {

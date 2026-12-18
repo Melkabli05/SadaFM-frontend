@@ -7,13 +7,13 @@
   @if (diff(); as comparison) {
     @for (part of comparison.originalParts; track $index) {
       @if (part.changed) {
-        <del>{{ part.text }}</del>
+        <del [textContent]="part.text"></del>
       } @else {
-        {{ part.text }}
+        <span [textContent]="part.text"></span>
       }
     }
   } @else {
-    {{ reply()?.snippet || 'Original message' }}
+    <span [textContent]="reply()?.snippet || 'Original message'"></span>
   }
 </ng-template>
 
@@ -29,21 +29,23 @@
 } @else if (diff()) {
   <p class="original" dir="auto">
     <span class="visually-hidden">Original wording: </span>
-    <ng-container [ngTemplateOutlet]="originalWording" />
+    <span class="wording"><ng-container [ngTemplateOutlet]="originalWording" /></span>
   </p>
 }
 
 <p class="suggestion" dir="auto">
   <span class="visually-hidden">Suggested wording: </span>
-  @if (diff(); as comparison) {
-    @for (part of comparison.correctedParts; track $index) {
-      @if (part.changed) {
-        <mark>{{ part.text }}</mark>
-      } @else {
-        {{ part.text }}
+  <span class="wording">
+    @if (diff(); as comparison) {
+      @for (part of comparison.correctedParts; track $index) {
+        @if (part.changed) {
+          <mark [textContent]="part.text"></mark>
+        } @else {
+          <span [textContent]="part.text"></span>
+        }
       }
+    } @else {
+      <span [textContent]="corrected()"></span>
     }
-  } @else {
-    {{ corrected() }}
-  }
+  </span>
 </p>
