@@ -104,12 +104,24 @@ describe('ChatSocketService', () => {
     expect(socket.protocols).toEqual(['sadafm-chat-v1', 'ticket.' + ticket]);
     expect(socket.url).not.toContain(ticket);
     expect(service.streamHealthy()).toBe(true);
-    expect(chatSocketUrl('/api', 'https://sadafm.com')).toBe('wss://sadafm.com/api/ws/chat');
+  });
+
+  it('routes by the deployed transport, not the frontend hostname', () => {
+    const backend = 'https://sadafm-user-service.onrender.com';
+    expect(chatSocketUrl('/api', 'https://sadafm.com', backend, false))
+      .toBe('wss://sadafm-user-service.onrender.com/ws/chat');
+    expect(chatSocketUrl('/api', 'https://sadafm.com', backend, true))
+      .toBe('wss://sadafm.com/api/ws/chat');
+    expect(chatSocketUrl('/api', 'http://localhost:4200', backend, true))
+      .toBe('ws://localhost:4200/api/ws/chat');
+    expect(chatSocketUrl('https://custom-api.example/api', 'https://sadafm.com', backend, true))
+      .toBe('wss://custom-api.example/ws/chat');
     expect(
       chatSocketUrl(
         '/api',
         'https://jtalk-mocha.vercel.app',
-        'https://sadafm-user-service.onrender.com',
+        backend,
+        false,
       ),
     ).toBe('wss://sadafm-user-service.onrender.com/ws/chat');
   });

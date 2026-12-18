@@ -97,15 +97,15 @@ export function chatSocketUrl(
   apiBase: string,
   origin: string,
   userServiceOrigin = environment.userServiceOrigin,
+  viaProxy = environment.chatSocketViaProxy === true,
 ): string {
   const api = new URL(apiBase, origin);
-  // The legacy Vercel deployment has no user-service WebSocket rewrite.
-  // Connect directly to Render there; retain the Cloudflare WebSocket proxy.
-  const url =
-    api.origin === origin && new URL(origin).hostname.endsWith('.vercel.app')
-      ? new URL(userServiceOrigin)
-      : api;
-  url.pathname = url.origin === origin ? '/api/ws/chat' : '/ws/chat';
+  const sameOrigin = api.origin === origin;
+  const useProxy = sameOrigin && viaProxy;
+  // A vanity hostname can be served by Vercel or a Worker. Only builds with
+  // the actual upgrade proxy should send the socket to the frontend host.
+  const url = sameOrigin && !useProxy ? new URL(userServiceOrigin) : api;
+  url.pathname = useProxy ? '/api/ws/chat' : '/ws/chat';
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
   url.search = '';
   url.hash = '';

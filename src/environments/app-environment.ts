@@ -4,6 +4,8 @@ export interface AppEnvironment {
   readonly cloudflareWebAnalyticsToken?: string;
   readonly apiBaseUrl: string;
   readonly userServiceOrigin: string;
+  /** True only when this build is served behind a WebSocket-capable same-origin proxy. */
+  readonly chatSocketViaProxy?: boolean;
   readonly voiceServiceOrigin: string;
   readonly notificationsStreamUrl: string;
   /** Firebase Cloud Messaging web config (project "SadaFM Push"). */
