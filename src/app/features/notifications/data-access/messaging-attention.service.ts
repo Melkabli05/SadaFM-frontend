@@ -12,15 +12,12 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { ChatsAvailability } from '../../../core/services/chats-availability';
-import {
-  PreferencesStore,
-} from '../../../core/preferences/preferences.store';
+import { PreferencesStore } from '../../../core/preferences/preferences.store';
 import { PrivateChatAttention } from '../../../core/services/private-chat-attention';
 import { DmApi } from '../../dm/data-access/dm.api';
 import { DmSseBridgeService } from '../../dm/data-access/dm-sse-bridge.service';
 import { DmStore } from '../../dm/store/dm.store';
 import { dmRequest, isDmStreamEvent } from '../../dm/utils/dm.utils';
-import type { MessagingNoticeDto } from '../models/notification.model';
 import { NotificationStreamService } from './notification-stream.service';
 
 export interface MessagingContext {
@@ -28,10 +25,14 @@ export interface MessagingContext {
   readonly conversationId?: string;
   readonly voice: 'NONE' | 'LISTENING' | 'SPEAKING';
 }
-type MessagingPreferences = {
+interface MessagingPreferences {
   readonly privateMessages?: boolean;
-};
-type Notice = Pick<MessagingNoticeDto, 'conversationId' | 'kind'> & { readonly id: string };
+}
+interface Notice {
+  readonly id: string;
+  readonly conversationId: string;
+  readonly kind: 'MESSAGE' | 'REQUEST' | 'ROOM_INVITE';
+}
 interface Banner {
   readonly account: string;
   readonly notice: Notice;
@@ -42,7 +43,7 @@ interface Banner {
 export function acceptsMessagingNotice(
   context: MessagingContext,
   foreground: boolean,
-  notice: Pick<MessagingNoticeDto, 'conversationId' | 'kind'>,
+  notice: Pick<Notice, 'conversationId' | 'kind'>,
   preferences?: MessagingPreferences,
 ): boolean {
   return (
@@ -72,9 +73,7 @@ export class MessagingAttentionService {
   private readonly current = signal<Banner | null>(null);
   private readonly interacting = signal(false);
   private readonly openingState = signal(false);
-  private readonly account = computed(() =>
-    this.availability.accountId(),
-  );
+  private readonly account = computed(() => this.availability.accountId());
   private readonly lifetime = new AbortController();
   private dismissTimer?: ReturnType<typeof setTimeout>;
 
@@ -92,7 +91,6 @@ export class MessagingAttentionService {
     const item = this.current();
     return item?.account === this.account() && this.canShow(item.notice) ? item : null;
   });
-  readonly announcement = computed(() => (this.banner() ? 'New chat activity' : ''));
 
   constructor() {
     if (!isPlatformBrowser(inject(PLATFORM_ID))) return;
@@ -108,12 +106,17 @@ export class MessagingAttentionService {
             payload.message &&
             payload.actorId !== account &&
             payload.muted === false &&
+            payload.archived !== true &&
             typeof payload.request === 'boolean'
           ) {
             this.receive(account, {
               id: payload.message.id,
               conversationId: payload.conversationId,
-              kind: payload.request ? 'REQUEST' : 'MESSAGE',
+              kind: payload.request
+                ? 'REQUEST'
+                : payload.message.kind === 'ROOM_INVITE'
+                  ? 'ROOM_INVITE'
+                  : 'MESSAGE',
             });
           } else if (
             payload.type === 'DM_MESSAGE_DELETED' &&

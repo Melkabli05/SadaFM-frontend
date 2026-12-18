@@ -131,7 +131,10 @@ describe('MainLayout', () => {
     expect(host.querySelector('app-mobile-tabbar')).toBeFalsy();
   });
 
-  it('renders chat attention in both shell navigations and opens the chat only on activation', async () => {
+  it.each([
+    { kind: 'TEXT', title: 'New message', label: 'New message. Open chat' },
+    { kind: 'ROOM_INVITE', title: 'Room invitation', label: 'Room invitation. View in chat' },
+  ] as const)('shows $title without moving focus and only opens the chat on activation', async ({ kind, title, label }) => {
     vi.spyOn(document, 'hasFocus').mockReturnValue(true);
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
     let receiveNotice: (event: DmStreamEvent) => void = () => undefined;
@@ -174,7 +177,7 @@ describe('MainLayout', () => {
     host.querySelector('main')?.focus();
     receiveNotice({
       type: 'DM_MESSAGE_CREATED', actorId: 'peer', conversationId, muted: false, request: false,
-      message: {id: messageId, clientMsgId: messageId, conversationId, senderId: 'peer', kind: 'TEXT',
+      message: {id: messageId, clientMsgId: messageId, conversationId, senderId: 'peer', kind,
         hasVoiceNote: false, deleted: false, reactions: [], createdAt: '2026-01-01T00:00:00Z'},
     });
     fixture.detectChanges();
@@ -182,14 +185,14 @@ describe('MainLayout', () => {
     await vi.waitFor(
       () => {
         fixture.detectChanges();
-        expect(banner.textContent).toContain('New private message');
+        expect(banner.textContent).toContain(title);
       },
       { timeout: 1_500 },
     );
     expect(document.activeElement).toBe(host.querySelector('main'));
     expect(router.url).toBe('/rooms');
     const action = banner.querySelector<HTMLButtonElement>('.open')!;
-    expect(action.textContent?.trim()).toBe('Open chat');
+    expect(action.getAttribute('aria-label')).toBe(label);
     const navigated = firstValueFrom(
       router.events.pipe(filter((event) => event instanceof NavigationEnd)),
     );
@@ -204,7 +207,7 @@ describe('MainLayout', () => {
 
     receiveNotice({
       type: 'DM_MESSAGE_CREATED', actorId: 'peer', conversationId, muted: false, request: false,
-      message: {id: messageId, clientMsgId: messageId, conversationId, senderId: 'peer', kind: 'TEXT',
+      message: {id: messageId, clientMsgId: messageId, conversationId, senderId: 'peer', kind,
         hasVoiceNote: false, deleted: false, reactions: [], createdAt: '2026-01-01T00:00:00Z'},
     });
     fixture.detectChanges();
