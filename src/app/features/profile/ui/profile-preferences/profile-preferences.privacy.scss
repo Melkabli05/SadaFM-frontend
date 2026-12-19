@@ -41,18 +41,18 @@
 }
 
 .pp-policy-icon[data-policy='OFF'] {
-  --policy-bg: var(--mat-sys-tertiary-container);
-  --policy-ink: var(--mat-sys-on-tertiary-container);
+  --policy-bg: var(--mat-sys-surface-container-high);
+  --policy-ink: var(--mat-sys-on-surface-variant);
 }
 
 .pp-policy-icon[data-policy='MUTUALS'] {
-  --policy-bg: var(--mat-sys-primary-container);
-  --policy-ink: var(--mat-sys-on-primary-container);
+  --policy-bg: var(--spoken-container);
+  --policy-ink: var(--on-spoken-container);
 }
 
 .pp-policy-icon[data-policy='ALLOW_REQUESTS'] {
-  --policy-bg: var(--mat-sys-secondary-container);
-  --policy-ink: var(--mat-sys-on-secondary-container);
+  --policy-bg: var(--social-container);
+  --policy-ink: var(--on-social-container);
 }
 
 .pp-message-card {
@@ -98,8 +98,9 @@
 }
 
 .pp-icon-invites {
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
+  background-color: var(--social-container);
+  background-image: var(--brand-wash-coral);
+  color: var(--on-social-container);
 }
 
 .pp-icon-social {

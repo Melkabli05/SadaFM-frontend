@@ -354,9 +354,6 @@ button[mat-icon-button] {
 .row.unread-row strong {
   font-weight: var(--type-weight-semibold, 600);
 }
-.row.request-row {
-  background: var(--mat-sys-secondary-container);
-}
 .row[aria-current='page'] {
   background: var(--mat-sys-primary-container);
   color: var(--mat-sys-on-primary-container);
@@ -375,16 +372,21 @@ a.row:not([aria-current]):active {
 .request-icon {
   display: grid;
   place-items: center;
-  inline-size: var(--touch-min);
-  block-size: var(--touch-min);
   flex: none;
-  border-radius: var(--r-l) var(--r-l) var(--r-l-inc) var(--r-xs);
-  color: var(--mat-sys-on-secondary);
-  background: var(--mat-sys-secondary);
+  align-self: center;
+  inline-size: var(--icon-m);
+  block-size: var(--icon-m);
+  border-radius: var(--r-xs);
+  font-size: var(--icon-s);
+  color: var(--on-social-container);
+  background-color: var(--social-container);
+  background-image: var(--brand-wash-coral);
 }
-.request-row .request-icon {
-  inline-size: 44px;
-  block-size: 44px;
+
+.notice .request-hint {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-xs);
 }
 .summary .draft-preview {
   color: var(--mat-sys-primary);

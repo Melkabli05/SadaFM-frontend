@@ -19,6 +19,8 @@ export interface DiscoveryBannerState {
   readonly category?: string;
   readonly language?: string;
   readonly topic?: string;
+  readonly refreshable?: boolean;
+  readonly liveParticipantCount?: number;
 }
 
 @Component({
@@ -49,4 +51,5 @@ export class DiscoveryBanner {
     if (variant === 'social' || variant === 'for-you' || variant === 'welcome') return 'live';
     return this.browsingLanguage() && variant !== 'greeting' ? 'language-filter' : null;
   });
+  readonly refresh = output<void>();
 }

@@ -262,8 +262,9 @@
                               [fallbackText]="groupActorInitial(entry.items)"
                             />
                             <span
-                              class="notifications-group-badge"
-                              [class.is-comments]="entry.kind === 'comments'"
+                              class="notifications-group-badge alert-event-badge"
+                              [attr.data-type]="groupActor?.type"
+                              aria-hidden="true"
                             >
                               <mat-icon>{{
                                 entry.kind === 'host-live' ? 'graphic_eq' : 'forum'

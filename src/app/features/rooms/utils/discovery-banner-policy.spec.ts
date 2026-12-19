@@ -1,7 +1,7 @@
 import { dailyKindFor, dailyRoomLanguage, selectBannerVariant, timePeriodFor, type BannerPolicyInput } from './discovery-banner-policy';
 
 const base: BannerPolicyInput = {
-  preference: 'smart', loaded: true, unavailable: false, followedHostLive: false,
+  preference: 'smart', online: true, liveConfirmed: true, followedHostLive: false,
   relevantRooms: false, isNewUser: false, roomCount: 0, date: new Date(2026, 11, 13, 19),
 };
 
@@ -15,9 +15,17 @@ describe('discovery banner policy', () => {
   it('honours preferences and unavailable state', () => {
     expect(selectBannerVariant({ ...base, preference: 'hidden' })).toBeNull();
     expect(selectBannerVariant({ ...base, preference: 'minimal' })).toBe('greeting');
-    expect(selectBannerVariant({ ...base, unavailable: true })).toBeNull();
-    expect(selectBannerVariant({ ...base, loaded: false })).toBeNull();
+    expect(selectBannerVariant({ ...base, online: false })).toBeNull();
     expect(selectBannerVariant({ ...base, activeRoom: true, followedHostLive: true })).toBeNull();
+  });
+  it('falls back to a starter and never advertises stale live rooms while the feed settles', () => {
+    expect(selectBannerVariant({
+      ...base,
+      liveConfirmed: false,
+      followedHostLive: true,
+      relevantRooms: true,
+      roomCount: 3,
+    })).toBe('starter');
   });
   it('daily mode explicitly opts out of live suggestions', () => {
     const daily = { ...base, preference: 'daily' as const, roomCount: 3 };

@@ -74,14 +74,21 @@
   </a>
 </nav>
 @if (showRoomAction() && !inRoom()) {
-  <button
-    matMiniFab
-    class="mobile-golive-fab"
-    type="button"
-    aria-label="Start a room"
-    matTooltip="Start a room"
-    (click)="startRoom.emit()"
-  >
-    <mat-icon aria-hidden="true">add</mat-icon>
-  </button>
+  <div class="mobile-golive">
+    <span class="mobile-golive-ink" aria-hidden="true"></span>
+    <button
+      matMiniFab
+      class="mobile-golive-fab"
+      type="button"
+      [attr.aria-label]="startRoomOpening() ? 'Opening room setup' : 'Start a room'"
+      aria-haspopup="dialog"
+      [attr.aria-busy]="startRoomOpening() ? 'true' : null"
+      [attr.aria-disabled]="startRoomOpening() ? 'true' : null"
+      matTooltip="Start a room"
+      [matTooltipDisabled]="startRoomOpening()"
+      (click)="!startRoomOpening() && startRoom.emit()"
+    >
+      <mat-icon aria-hidden="true">{{ startRoomOpening() ? 'more_horiz' : 'add' }}</mat-icon>
+    </button>
+  </div>
 }

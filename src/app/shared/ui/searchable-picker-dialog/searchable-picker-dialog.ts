@@ -8,6 +8,11 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import {
+  MAT_BOTTOM_SHEET_DATA,
+  MatBottomSheet,
+  MatBottomSheetRef,
+} from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
@@ -24,6 +29,7 @@ import {
   type IndexedPickerOption,
   type PickerOptionItem,
 } from '../../../core/utils/picker-search.utils';
+import { keepSheetAboveKeyboard } from '../../utils/keep-sheet-above-keyboard';
 import { DialogHeader } from '../dialog-header/dialog-header';
 import { SearchField } from '../search-field/search-field';
 
@@ -42,12 +48,23 @@ export interface SearchablePickerDialogData {
   readonly fallbackIcon?: string;
 }
 
+const PICKER_SHEET_CLASS = 'sada-searchable-picker-sheet';
+
 export function openSearchablePicker(
   dialog: MatDialog,
   breakpoints: BreakpointObserver,
   data: SearchablePickerDialogData,
+  bottomSheet?: MatBottomSheet,
 ): Observable<string | undefined> {
   const isMobile = breakpoints.isMatched('(max-width: 47.99rem)');
+  if (isMobile && bottomSheet) {
+    return bottomSheet
+      .open<SearchablePickerDialog, SearchablePickerDialogData, string>(
+        SearchablePickerDialog,
+        { data, ariaLabel: data.title, panelClass: PICKER_SHEET_CLASS, autoFocus: 'dialog' },
+      )
+      .afterDismissed();
+  }
   const config: MatDialogConfig<SearchablePickerDialogData> = isMobile
     ? {
         data,
@@ -89,10 +106,15 @@ export function openSearchablePicker(
   styleUrl: './searchable-picker-dialog.scss',
 })
 export class SearchablePickerDialog {
-  private readonly dialogRef = inject(
-    MatDialogRef<SearchablePickerDialog, string | undefined>,
-  );
-  readonly data = inject<SearchablePickerDialogData>(MAT_DIALOG_DATA);
+  private readonly sheetRef = inject(MatBottomSheetRef<SearchablePickerDialog, string>, {
+    optional: true,
+  });
+  private readonly dialogRef = inject(MatDialogRef<SearchablePickerDialog, string>, {
+    optional: true,
+  });
+  readonly data = this.sheetRef
+    ? inject<SearchablePickerDialogData>(MAT_BOTTOM_SHEET_DATA)
+    : inject<SearchablePickerDialogData>(MAT_DIALOG_DATA);
 
   private readonly searchFieldRef = viewChild<SearchField>('searchField');
   private readonly listboxRef =
@@ -138,8 +160,10 @@ export class SearchablePickerDialog {
   });
 
   constructor() {
+    if (this.sheetRef) keepSheetAboveKeyboard(PICKER_SHEET_CLASS);
     afterNextRender(() => {
       if (
+        !this.sheetRef &&
         typeof window !== 'undefined' &&
         window.matchMedia?.('(pointer: fine)').matches
       ) {
@@ -166,7 +190,12 @@ export class SearchablePickerDialog {
   }
 
   select(value: string): void {
-    this.dialogRef.close(value);
+    if (this.sheetRef) this.sheetRef.dismiss(value);
+    else this.dialogRef?.close(value);
+  }
+
+  dismissSheet(): void {
+    this.sheetRef?.dismiss();
   }
 
   onSearchSubmitted(): void {

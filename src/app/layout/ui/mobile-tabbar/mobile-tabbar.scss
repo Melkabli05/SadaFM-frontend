@@ -1,6 +1,8 @@
 @use '@angular/material' as mat;
+@use '../../../../styles/brand-color-flow' as brand-flow;
 
 :host {
+  --mobile-control-icon-size: var(--icon-l);
   position: fixed;
   z-index: 50;
   left: max(var(--sp-m), env(safe-area-inset-left, 0px));
@@ -70,19 +72,25 @@
   outline-offset: -4px;
 }
 
+.mobile-tab-icon,
+.mobile-tab-icon mat-icon,
+.mobile-tab-avatar,
+.mobile-golive-fab mat-icon {
+  inline-size: var(--mobile-control-icon-size);
+  block-size: var(--mobile-control-icon-size);
+}
+
+.mobile-tab-icon mat-icon,
+.mobile-golive-fab mat-icon {
+  font-size: var(--mobile-control-icon-size);
+  line-height: 1;
+}
+
 .mobile-tab-icon {
   position: relative;
   display: grid;
   flex: none;
   place-items: center;
-  inline-size: var(--icon-l);
-  block-size: var(--icon-l);
-
-  mat-icon {
-    inline-size: var(--icon-l);
-    block-size: var(--icon-l);
-    font-size: var(--icon-l);
-  }
 }
 
 .mobile-tab-label {
@@ -105,8 +113,6 @@
 
 .mobile-tab-avatar {
   display: grid;
-  inline-size: var(--icon-l);
-  block-size: var(--icon-l);
   place-items: center;
   overflow: hidden;
   border-radius: var(--r-full);
@@ -123,27 +129,131 @@
   --count-badge-shadow: 0 0 0 2px var(--selected-bg);
 }
 
+.mobile-golive {
+  --create-shape: var(--r-l-inc);
+  position: relative;
+  isolation: isolate;
+}
+
 .mobile-golive-fab {
   @include mat.fab-overrides(
     (
-      small-container-shape: var(--r-l-inc),
-      small-container-color: var(--mat-sys-primary),
+      small-container-shape: var(--create-shape),
+      small-container-color: transparent,
       small-foreground-color: var(--mat-sys-on-primary),
       small-container-elevation-shadow: none,
       small-state-layer-color: var(--mat-sys-on-primary),
     )
   );
+  display: flex;
   inline-size: 56px;
   block-size: 56px;
   pointer-events: auto;
 }
 
-// At 320px or with enlarged text, show all labels without shrinking targets.
-@container mobile-navigation (width < 19rem) {
-  .mobile-tab-nav {
-    border-radius: var(--r-l-max);
+.mobile-golive-ink {
+  --create-flow-direction: 1;
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  border-radius: var(--create-shape);
+  background-color: var(--mat-sys-primary);
+  pointer-events: none;
+}
+
+:host(:dir(rtl)) .mobile-golive-ink {
+  --create-flow-direction: -1;
+}
+
+.mobile-golive-ink::before,
+.mobile-golive-ink::after {
+  content: '';
+  position: absolute;
+  inset: -24%;
+}
+
+// Use the Rooms blue family for distinct highlights, with enough contrast for the icon.
+.mobile-golive-ink::before {
+  background: radial-gradient(
+    ellipse 52% 46% at 48% 52% in srgb,
+    light-dark(
+      var(--rooms-daily-blue),
+      color-mix(in srgb, var(--mat-sys-primary) 74%, var(--mat-sys-inverse-primary))
+    ) 18%,
+    transparent 100%
+  );
+  transform: translate(calc(23% * var(--create-flow-direction)), 10%);
+}
+
+.mobile-golive-ink::after {
+  background: radial-gradient(
+    ellipse 51% 47% at 52% 47% in srgb,
+    light-dark(
+      color-mix(in srgb, var(--rooms-daily-blue) 65%, var(--rooms-daily-blue-shift)),
+      color-mix(in srgb, var(--mat-sys-primary) 60%, var(--mat-sys-inverse-primary))
+    ) 19%,
+    transparent 100%
+  );
+  transform: translate(calc(-12% * var(--create-flow-direction)), -11%);
+}
+
+.mobile-golive-fab[aria-busy='true'] {
+  cursor: progress;
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .mobile-golive:has(.mobile-golive-fab:is(:active, [aria-busy='true'])) {
+    --create-shape: var(--r-s);
   }
 
+  // Morph the paint, not the hit target. The existing Material ripple still runs.
+  .mobile-golive-ink,
+  .mobile-golive-fab {
+    transition: border-radius var(--motion-effects) var(--motion-spring-easing);
+  }
+
+  .mobile-golive:has(.mobile-golive-fab:is(:active, [aria-busy='true'])) .mobile-golive-ink,
+  .mobile-golive-fab:is(:active, [aria-busy='true']) {
+    transition-timing-function: var(--motion-standard-easing);
+  }
+
+  .mobile-golive-ink::before,
+  .mobile-golive-ink::after {
+    animation: create-room-color-flow 8s ease-in-out infinite;
+  }
+
+  .mobile-golive-ink::after {
+    animation-delay: -4s;
+  }
+
+  .mobile-golive:has(.mobile-golive-fab:is(:focus-visible, :active, [aria-busy='true'])) .mobile-golive-ink::before,
+  .mobile-golive:has(.mobile-golive-fab:is(:focus-visible, :active, [aria-busy='true'])) .mobile-golive-ink::after {
+    animation-play-state: paused;
+  }
+}
+
+@media (hover: hover) {
+  .mobile-golive:hover .mobile-golive-ink::before,
+  .mobile-golive:hover .mobile-golive-ink::after {
+    animation-play-state: paused;
+  }
+}
+
+@include brand-flow.orbit(create-room-color-flow, var(--create-flow-direction));
+
+@media (forced-colors: active) {
+  .mobile-golive-fab {
+    border: 1px solid ButtonText;
+  }
+
+  .mobile-golive-ink {
+    display: none;
+  }
+}
+
+// Keep both compact layouts in sync while their available width differs.
+@mixin stacked-tab-labels {
   .mobile-tab,
   .mobile-tab.active {
     flex: 1 0 var(--touch-min);
@@ -152,7 +262,10 @@
     border-radius: var(--r-l-inc);
   }
 
-  .mobile-tab-label,
+  .mobile-tab:not(.active) .mobile-tab-label {
+    position: absolute;
+  }
+
   .mobile-tab.active .mobile-tab-label {
     max-inline-size: 100%;
     margin-inline-start: 0;
@@ -162,6 +275,14 @@
     font-size: 0.75rem;
     text-align: center;
   }
+}
+
+@container mobile-navigation (width < 19rem) {
+  .mobile-tab-nav {
+    border-radius: var(--r-l-max);
+  }
+
+  @include stacked-tab-labels;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -186,22 +307,8 @@
     inline-size: var(--touch-min);
     block-size: var(--touch-min);
   }
-  :host(.with-chats) .mobile-tab,
-  :host(.with-chats) .mobile-tab.active {
-    flex: 1 0 var(--touch-min);
-    flex-direction: column;
-    gap: 2px;
-    border-radius: var(--r-l-inc);
-  }
-  :host(.with-chats) .mobile-tab-label,
-  :host(.with-chats) .mobile-tab.active .mobile-tab-label {
-    max-inline-size: 100%;
-    margin-inline-start: 0;
-    overflow-wrap: anywhere;
-    opacity: 1;
-    white-space: normal;
-    font-size: 0.75rem;
-    text-align: center;
+  :host(.with-chats) {
+    @include stacked-tab-labels;
   }
 }
 :host(.with-chats) {
@@ -214,7 +321,7 @@
   }
 }
 
-// The labelled fallback must fit five full hit targets even with safe-area
+// The compact layout must fit five full hit targets even with safe-area
 // gutters. If the FAB no longer fits beside it, give it its own grid row.
 @container mobile-navigation (width <= 19rem) {
   :host(.with-chats:has(.mobile-golive-fab)) .mobile-tab-nav {
@@ -222,7 +329,7 @@
     grid-row: 2;
   }
 
-  :host(.with-chats) .mobile-golive-fab {
+  :host(.with-chats) .mobile-golive {
     grid-column: 1 / -1;
     grid-row: 1;
     justify-self: end;

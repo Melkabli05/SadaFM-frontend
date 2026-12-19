@@ -65,11 +65,13 @@
 
 .pls-list.is-view-mode .pls-view-card.is-native {
   background: var(--spoken-container);
+  background-image: var(--brand-wash-ocean);
   color: var(--on-spoken-container);
 }
 
 .pls-list.is-view-mode .pls-view-card.is-learning {
   background: var(--learning-container);
+  background-image: var(--brand-wash-lavender);
   color: var(--on-learning-container);
 }
 
@@ -174,8 +176,13 @@
   inline-size: 3rem;
   block-size: 3rem;
   border-radius: var(--r-l);
-  background: var(--mat-sys-secondary-container);
-  color: var(--mat-sys-on-secondary-container);
+  background: var(--spoken-container);
+  color: var(--on-spoken-container);
+
+  .is-learning & {
+    background: var(--learning-container);
+    color: var(--on-learning-container);
+  }
   font-size: 1.1rem;
   font-weight: var(--type-title-emphasized);
   line-height: 1;

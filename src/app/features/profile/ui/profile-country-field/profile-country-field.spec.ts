@@ -1,7 +1,9 @@
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MAT_DIALOG_DEFAULT_OPTIONS } from '@angular/material/dialog';
+import { vi } from 'vitest';
 import { POPULAR_COUNTRY_CODES } from '../../../../core/utils/language-codes';
 import { ProfileCountryField } from './profile-country-field';
 
@@ -141,6 +143,7 @@ describe('ProfileCountryField', () => {
       imports: [ProfileCountryField],
       providers: [
         provideZonelessChangeDetection(),
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         {
           provide: MAT_DIALOG_DEFAULT_OPTIONS,
           useValue: { enterAnimationDuration: '0ms', exitAnimationDuration: '0ms' },
@@ -171,8 +174,19 @@ describe('ProfileCountryField', () => {
     await new Promise((r) => setTimeout(r, 30));
 
     const overlay = TestBed.inject(OverlayContainer).getContainerElement();
-    expect(overlay.querySelector('.spd-sheet-panel')).toBeTruthy();
+    const sheet = overlay.querySelector('mat-bottom-sheet-container[aria-label="Choose country"]');
+    expect(sheet?.closest('.sada-searchable-picker-sheet')).toBeTruthy();
+    expect(overlay.querySelector('mat-dialog-container')).toBeNull();
+    expect(document.activeElement?.id).not.toBe('pickerSearchInput');
 
+    sheet?.querySelector<HTMLButtonElement>('app-dialog-header button')?.click();
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(overlay.querySelector('mat-bottom-sheet-container')).toBeNull());
+    expect(document.activeElement).toBe(pickerBtn);
+
+    pickerBtn.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
     const pickerInput = overlay.querySelector('#pickerSearchInput') as HTMLInputElement;
     pickerInput.value = 'الامارات';
     pickerInput.dispatchEvent(new Event('input'));

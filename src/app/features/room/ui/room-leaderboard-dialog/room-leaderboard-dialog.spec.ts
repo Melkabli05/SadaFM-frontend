@@ -1,5 +1,7 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MatBottomSheet } from '@angular/material/bottom-sheet';
+import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import type {
   EngagementPlayerStats,
@@ -85,6 +87,37 @@ describe('RoomLeaderboardDialog', () => {
 
   afterEach(() => {
     TestBed.inject(MatDialog).closeAll();
+  });
+
+  it('keeps the result actions in the mobile sheet and opens the next game once it dismisses', async () => {
+    TestBed.overrideProvider(MATERIAL_ANIMATIONS, { useValue: { animationsDisabled: true } });
+    const chooseNext = vi.fn(() => {
+      expect(document.querySelector('mat-bottom-sheet-container')).toBeNull();
+    });
+    TestBed.inject(MatBottomSheet).open(RoomLeaderboardDialog, {
+      ariaLabel: 'Quiz standings',
+      panelClass: 'sada-room-leaderboard-sheet',
+      data: {
+        snapshot: signal(null),
+        currentUserId: signal('u-1'),
+        speakers: signal(speakers),
+        listeners: signal(listeners),
+        presentation: 'QUIZ_RESULTS',
+        canChooseNextGame: signal(true),
+        onChooseNextGame: chooseNext,
+      } satisfies RoomLeaderboardDialogData,
+    });
+    TestBed.tick();
+
+    const sheet = document.querySelector('mat-bottom-sheet-container[aria-label="Quiz standings"]');
+    expect(sheet?.closest('.sada-room-leaderboard-sheet')).toBeTruthy();
+    expect(sheet?.querySelector('[role="tablist"]')).toBeTruthy();
+    const next = sheet?.querySelector<HTMLButtonElement>('#leaderboardChooseNextGameBtn');
+    expect(next).toBeTruthy();
+    next?.click();
+    next?.click();
+    expect(chooseNext).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(chooseNext).toHaveBeenCalledTimes(1));
   });
 
   function openLeaderboard(overrides: Partial<RoomLeaderboardDialogData> = {}) {

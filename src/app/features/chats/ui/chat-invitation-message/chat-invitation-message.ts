@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { AppButton } from '../../../../shared/ui/app-button/app-button';
+import { StatusCue, type StatusCueTone } from '../../../../shared/ui/status-cue/status-cue';
 import type { RoomInvitationStatus } from '../../../rooms/data-access/room-availability-feed';
 
 const STATUS_TEXT: Record<RoomInvitationStatus, string> = {
@@ -20,9 +21,27 @@ const STATUS_TEXT: Record<RoomInvitationStatus, string> = {
   pending: '',
 };
 
+const STATUS_TONE: Record<RoomInvitationStatus, StatusCueTone> = {
+  available: 'primary',
+  unavailable: 'negative',
+  checking: 'pending',
+  unknown: 'neutral',
+  offline: 'neutral',
+  pending: 'neutral',
+};
+
+const STATUS_ICON: Record<RoomInvitationStatus, string> = {
+  available: 'sensors',
+  unavailable: 'event_busy',
+  checking: 'schedule',
+  unknown: 'help_outline',
+  offline: 'wifi_off',
+  pending: 'schedule',
+};
+
 @Component({
   selector: 'app-chat-invitation-message',
-  imports: [MatIconModule, AppButton],
+  imports: [MatIconModule, AppButton, StatusCue],
   templateUrl: './chat-invitation-message.html',
   styleUrl: './chat-invitation-message.scss',
   host: {
@@ -56,6 +75,8 @@ export class ChatInvitationMessage {
       changed: previous !== undefined,
     }),
   });
+  readonly statusTone = computed(() => STATUS_TONE[this.displayStatus()]);
+  readonly statusIcon = computed(() => STATUS_ICON[this.displayStatus()]);
   readonly actionLabel = computed(() => {
     if (this.opening()) return this.returning() ? 'Opening room…' : 'Joining room…';
     switch (this.displayStatus()) {

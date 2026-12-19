@@ -41,8 +41,10 @@ describe('EngagementChoiceCard focus', () => {
       fixture.componentRef.setInput('activity', {
         ...activities[0],
         explanation: 'Rabat is the capital.',
+        counts: [0, 1],
       });
       fixture.componentRef.setInput('myGuess', 1);
+      fixture.componentRef.setInput('totalVotes', 1);
       fixture.componentRef.setInput('revealed', true);
       fixture.componentRef.setInput('quizOutcome', {
         answerIndex: 0,
@@ -65,7 +67,12 @@ describe('EngagementChoiceCard focus', () => {
       expect(root.querySelector('.quiz-feedback.sr-only[role="status"]')?.textContent).toContain(
         'Correct answer: Rabat',
       );
-      expect(root.querySelector('.truth-option.is-odd')?.textContent).toContain('Rabat');
+      expect(root.querySelector('.quiz-is-correct')?.textContent).toContain('Rabat');
+      expect(root.querySelector('.quiz-is-incorrect')?.textContent).toContain('Your answer, incorrect');
+      expect(root.querySelector('.quiz-is-correct mat-icon')?.textContent?.trim()).toBe('check');
+      expect(root.querySelector('.quiz-is-incorrect mat-icon')?.textContent?.trim()).toBe('close');
+      expect(root.textContent).not.toMatch(/\b(?:0|100)%/);
+      expect(root.querySelector('.truth-fill-bar, .truth-outcome')).toBeNull();
       expect(root.querySelector('.truth-explanation')?.textContent).toContain(
         'Rabat is the capital.',
       );

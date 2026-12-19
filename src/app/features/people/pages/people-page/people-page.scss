@@ -47,15 +47,18 @@
     white-space: normal;
     overflow-wrap: anywhere;
     text-align: start;
+    @include mat.button-overrides(
+      (
+        tonal-container-color: var(--filter-chip-surface, var(--spoken-container)),
+        tonal-label-text-color: var(--filter-chip-ink, var(--on-spoken-container)),
+        tonal-state-layer-color: var(--filter-chip-ink, var(--on-spoken-container)),
+      )
+    );
   }
 
   .people-applied-learning {
-    @include mat.button-overrides(
-      (
-        tonal-container-color: var(--mat-sys-secondary-container),
-        tonal-label-text-color: var(--mat-sys-on-secondary-container),
-      )
-    );
+    --filter-chip-surface: var(--learning-container);
+    --filter-chip-ink: var(--on-learning-container);
   }
 }
 

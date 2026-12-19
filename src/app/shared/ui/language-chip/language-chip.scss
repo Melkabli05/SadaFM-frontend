@@ -22,11 +22,13 @@
 
 .language-chip.tone-spoken {
   background: var(--spoken-container, var(--mat-sys-primary-container));
+  background-image: var(--brand-wash-ocean);
   color: var(--on-spoken-container, var(--mat-sys-on-primary-container));
 }
 
 .language-chip.tone-learning {
   background: var(--learning-container, var(--mat-sys-tertiary-container));
+  background-image: var(--brand-wash-lavender);
   color: var(--on-learning-container, var(--mat-sys-on-tertiary-container));
 }
 

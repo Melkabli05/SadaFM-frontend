@@ -40,8 +40,8 @@
     }
   ],
   "prefer_related_applications": false,
-  "theme_color": "#F5FAFA",
-  "background_color": "#F5FAFA",
+  "theme_color": "#F6F8FC",
+  "background_color": "#F6F8FC",
   "icons": [
     {
       "src": "/icons/icon-192x192.png",

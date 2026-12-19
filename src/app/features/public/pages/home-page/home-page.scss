@@ -160,6 +160,7 @@
             text-label-text-weight: 600,
         ));
     background: var(--mat-sys-primary-container);
+    background-image: var(--brand-wash-ocean);
     max-inline-size: 100%;
     min-block-size: 56px;
     min-inline-size: 0;
@@ -196,6 +197,7 @@
     --tilt: 8deg;
     --float-delay: -3s;
     background: var(--mat-sys-secondary-container);
+    background-image: var(--brand-wash-coral);
     color: var(--mat-sys-on-secondary-container);
     border-radius: 1rem 2rem 2rem 2rem;
     rotate: var(--tilt);
@@ -210,8 +212,9 @@
 .home-art-french {
     --tilt: 6deg;
     --float-delay: -4s;
-    background: var(--mat-sys-surface-container-high);
-    color: var(--mat-sys-on-surface);
+    background: var(--learning-container);
+    background-image: var(--brand-wash-lavender);
+    color: var(--on-learning-container);
     border-radius: 1rem 2rem 2rem 2rem;
     rotate: var(--tilt);
 }
@@ -221,6 +224,7 @@
     --float-delay: -2s;
     border-radius: 50%;
     background: var(--mat-sys-primary-container);
+    background-image: var(--brand-wash-ocean);
     color: var(--mat-sys-on-primary-container);
 
     svg {

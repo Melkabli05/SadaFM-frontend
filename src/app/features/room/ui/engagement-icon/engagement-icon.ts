@@ -681,6 +681,7 @@ export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
       justify-content: center;
       border-radius: 10px;
       background: var(--badge-bg);
+      background-image: var(--badge-wash, none);
       border: 1px solid var(--badge-ring);
       flex: 0 0 auto;
       transition:
@@ -692,6 +693,7 @@ export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
       --badge-accent: var(--activity-quiz-accent);
       --badge-secondary: var(--activity-quiz-on-container);
       --badge-bg: var(--activity-quiz-container);
+      --badge-wash: var(--brand-wash-lavender);
       --badge-shape: 38% 38% 16px 38%;
     }
 
@@ -706,6 +708,7 @@ export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
       --badge-accent: var(--activity-hot-seat-accent);
       --badge-secondary: var(--activity-hot-seat-on-container);
       --badge-bg: var(--activity-hot-seat-container);
+      --badge-wash: var(--brand-wash-coral);
       --badge-shape: 38% 38% 14px 38%;
     }
 
@@ -713,6 +716,7 @@ export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
       --badge-accent: var(--activity-word-accent);
       --badge-secondary: var(--activity-word-on-container);
       --badge-bg: var(--activity-word-container);
+      --badge-wash: var(--brand-wash-ocean);
       --badge-shape: 16px 38% 16px 38%;
     }
 

@@ -570,6 +570,13 @@ describe('existing Chats components on the F-09 route', () => {
     });
     await fixture.whenStable();
     expect(host.querySelector('app-message-composer')).toBeNull();
+    const notice = host.querySelector('[role=region][aria-label="Message request"]');
+    expect(notice?.querySelector('.request-icon')?.getAttribute('aria-hidden')).toBe('true');
+    expect(notice?.textContent).toContain('Accept to reply');
+    dm.conversations.set([{ ...conversation, state: 'PENDING_REQUEST', incomingRequest: true }]);
+    await fixture.whenStable();
+    const requestIcon = host.querySelector('.inbox-row-line [aria-label="Message request"]');
+    expect(requestIcon?.getAttribute('aria-hidden')).toBe('false');
     const actions = [...host.querySelectorAll<HTMLButtonElement>('button')];
     actions.find((button) => button.textContent.trim() === 'Accept')!.click();
     await fixture.whenStable();

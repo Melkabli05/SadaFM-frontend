@@ -15,6 +15,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
+import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
@@ -146,6 +147,7 @@ type PendingSuggestionStart =
 })
 export class RoomEngagementPanel {
   private readonly dialog = inject(MatDialog);
+  private readonly bottomSheet = inject(MatBottomSheet);
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly injector = inject(Injector);
   private readonly hostElement = inject(ElementRef<HTMLElement>);
@@ -1427,28 +1429,40 @@ export class RoomEngagementPanel {
       if (dialogRef.componentInstance instanceof RoomLeaderboardDialog) dialogRef.close();
     }
 
-    const isMobile = this.breakpoints.isMatched('(max-width: 47.99rem)');
+    const data: RoomLeaderboardDialogData = {
+      snapshot: this.snapshot,
+      currentUserId: this.currentUserId,
+      speakers: this.speakers,
+      listeners: this.listeners,
+      presentation,
+      ...(completedActivity ? { completedActivity } : {}),
+      canChooseNextGame: this.canModerate,
+      onChooseNextGame: () => this.openStudio('warmup'),
+    };
+
+    if (this.breakpoints.isMatched('(max-width: 47.99rem)')) {
+      this.bottomSheet.open<RoomLeaderboardDialog, RoomLeaderboardDialogData, void>(
+        RoomLeaderboardDialog,
+        {
+          data,
+          ariaLabel: presentation === 'QUIZ_RESULTS' ? 'Quiz standings' : 'Room standings',
+          autoFocus: 'dialog',
+          panelClass: 'sada-room-leaderboard-sheet',
+        },
+      );
+      return;
+    }
+
     this.dialog.open<RoomLeaderboardDialog, RoomLeaderboardDialogData, void>(
       RoomLeaderboardDialog,
       {
-        data: {
-          snapshot: this.snapshot,
-          currentUserId: this.currentUserId,
-          speakers: this.speakers,
-          listeners: this.listeners,
-          presentation,
-          ...(completedActivity ? { completedActivity } : {}),
-          canChooseNextGame: this.canModerate,
-          onChooseNextGame: () => this.openStudio('warmup'),
-        },
+        data,
         ariaLabelledBy: 'roomLeaderboardHeading',
         autoFocus: 'dialog',
-        maxHeight: isMobile ? '88dvh' : 'min(760px, calc(100dvh - 48px))',
-        maxWidth: isMobile ? '100vw' : 'calc(100vw - 32px)',
-        width: isMobile ? '100vw' : 'min(660px, calc(100vw - 32px))',
-        panelClass: isMobile
-          ? ['spd-sheet-panel', 'leaderboard-dialog-panel']
-          : 'leaderboard-dialog-panel',
+        maxHeight: 'min(760px, calc(100dvh - 48px))',
+        maxWidth: 'calc(100vw - 32px)',
+        width: 'min(660px, calc(100vw - 32px))',
+        panelClass: 'leaderboard-dialog-panel',
       },
     );
   }

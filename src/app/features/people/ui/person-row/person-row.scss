@@ -130,8 +130,12 @@
   display: inline-flex;
   flex-wrap: wrap;
   align-items: baseline;
-  color: var(--mat-sys-on-surface-variant);
-  column-gap: var(--sp-xs);
+  padding: var(--sp-xxs) var(--sp-xs);
+  border-radius: var(--r-s);
+  background: var(--language-role-container);
+  background-image: var(--language-role-wash);
+  color: var(--language-role-ink);
+  column-gap: var(--sp-xxs);
   row-gap: 0;
   max-inline-size: 100%;
   min-inline-size: 0;
@@ -140,11 +144,15 @@
 }
 
 .person-spoken-language {
-  --language-role-ink: var(--mat-sys-primary);
+  --language-role-container: var(--spoken-container);
+  --language-role-wash: var(--brand-wash-ocean);
+  --language-role-ink: var(--on-spoken-container);
 }
 
 .person-learning-language {
-  --language-role-ink: var(--mat-sys-secondary);
+  --language-role-container: var(--learning-container);
+  --language-role-wash: var(--brand-wash-lavender);
+  --language-role-ink: var(--on-learning-container);
 }
 
 .person-language-label {
@@ -155,7 +163,6 @@
   overflow-wrap: anywhere;
   font: var(--mat-sys-body-small);
   font-weight: var(--type-weight-medium);
-  color: var(--language-role-ink);
 }
 
 .person-language-more {

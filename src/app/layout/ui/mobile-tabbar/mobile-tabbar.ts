@@ -26,6 +26,7 @@ export class MobileTabbar {
   readonly avatarUrl = input<string | null>(null);
   readonly inRoom = input(false);
   readonly showRoomAction = input(true);
+  readonly startRoomOpening = input(false);
   readonly chatsBadgeCount = input(0);
   readonly chatsLabel = input('Chats');
   readonly unreadNotificationsCount = input(0);

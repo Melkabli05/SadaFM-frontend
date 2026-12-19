@@ -81,7 +81,7 @@ describe('PeopleFacade', () => {
     http.verify();
   });
 
-  it('debounces the query, cancels obsolete requests and retains matchmaking on clear', async () => {
+  it('cancels stale searches, clears to Explore, and retains recommendations on return', async () => {
     const facade = TestBed.inject(PeopleFacade);
     const http = TestBed.inject(HttpTestingController);
     const partner = makeUser({
@@ -124,6 +124,20 @@ describe('PeopleFacade', () => {
 
     facade.setQuery('');
     TestBed.tick();
+    expect(facade.view()).toBe('explore');
+    http.expectOne('/api/v1/users/explore?size=100').flush({
+      content: [makeUser({ id: 'explore', displayName: 'Explore result' })],
+      hasNext: false,
+      nextAfterCreatedAt: null,
+      nextAfterId: null,
+    });
+    await vi.waitFor(() =>
+      expect(facade.people().map((p) => p.displayName)).toEqual(['Explore result']),
+    );
+
+    facade.selectView('for-you');
+    TestBed.tick();
+    http.expectNone('/api/v1/users/matchmaking?size=24');
     expect(facade.people().map((p) => p.displayName)).toEqual(['Partner']);
     expect(facade.hasMore()).toBe(true);
     facade.loadMore();

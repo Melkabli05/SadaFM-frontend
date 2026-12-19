@@ -65,7 +65,7 @@ export class MainLayout {
   private tutorialBeginReported = false;
 
   private readonly navigationBars = viewChildren(MobileTabbar, { read: ElementRef<HTMLElement> });
-  readonly chatNavHeight = signal<string | null>(null);
+  readonly mobileNavHeight = signal<string | null>(null);
   readonly chatViewportHeight = signal<string | null>(null);
 
   readonly isPhoneViewport = toSignal(
@@ -115,12 +115,16 @@ export class MainLayout {
   constructor() {
     effect((onCleanup) => {
       const nav = this.navigationBars()[0]?.nativeElement;
-      if (!nav || typeof ResizeObserver === 'undefined') return;
+      if (!nav) {
+        this.mobileNavHeight.set(null);
+        return;
+      }
       const measure = () =>
-        this.chatNavHeight.set(`${Math.ceil(nav.getBoundingClientRect().height)}px`);
+        this.mobileNavHeight.set(`${Math.ceil(nav.getBoundingClientRect().height)}px`);
+      measure();
+      if (typeof ResizeObserver === 'undefined') return;
       const observer = new ResizeObserver(measure);
       observer.observe(nav);
-      measure();
       onCleanup(() => observer.disconnect());
     });
     this.destroyRef.onDestroy(() => this.attention.updateContext(null));

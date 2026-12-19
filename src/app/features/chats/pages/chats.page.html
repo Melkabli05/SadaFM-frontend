@@ -100,7 +100,6 @@
                 class="row"
                 data-swipe-reveal-trigger
                 [class.unread-row]="row.unreadCount > 0"
-                [class.request-row]="row.incomingRequest"
                 [routerLink]="['/chats', row.id]"
                 [queryParams]="{ view: view() === 'all' ? null : view() }"
                 [attr.aria-current]="id() === row.id ? 'page' : null"
@@ -126,6 +125,15 @@
                     <span class="inbox-preview"
                       ><bdi>{{ row.lastMessagePreview ?? 'No messages yet' }}</bdi></span
                     >
+                    @if (row.incomingRequest) {
+                      <mat-icon
+                        class="request-icon"
+                        role="img"
+                        aria-hidden="false"
+                        aria-label="Message request"
+                        >person_add</mat-icon
+                      >
+                    }
                     @if (row.muted) {
                       <mat-icon class="inbox-muted" aria-label="Muted">notifications_off</mat-icon>
                     }
@@ -270,7 +278,10 @@
 
       @if (thread?.incomingRequest) {
         <div class="notice" role="region" aria-label="Message request">
-          <p>Accept to reply, react, and send voice notes.</p>
+          <p class="request-hint">
+            <mat-icon class="request-icon" aria-hidden="true">person_add</mat-icon>
+            Accept to reply, react, and send voice notes.
+          </p>
           <app-button variant="primary" [disabled]="dm.handlingRequest()" (clicked)="decide(true)"
             >Accept</app-button
           >
@@ -365,7 +376,9 @@
                             <button
                               type="button"
                               class="quote-preview"
-                              [attr.aria-label]="'Jump to original: ' + (quote.snippet || 'Message')"
+                              [attr.aria-label]="
+                                'Jump to original: ' + (quote.snippet || 'Message')
+                              "
                               (click)="jump(quote.messageId)"
                             >
                               <span class="quote-line">

@@ -41,9 +41,9 @@ import { textDirection } from '../../data-access/quiz-packs/quiz-pack-locale';
         >
           @for (option of options; track $index) {
             @let isPicked = myGuess() === $index;
-            @let isAnswer = revealed() && active.answerIndex === $index;
-            @let pct = votePercent($index);
-            @let count = active.counts?.[$index] ?? 0;
+            @let answer = active.answerIndex;
+            @let isAnswer = answer === $index;
+            @let isMiss = isPicked && answer !== null && answer !== undefined && answer >= 0 && answer < options.length && !isAnswer;
             @if (!revealed()) {
               <button
                 type="button"
@@ -65,25 +65,21 @@ import { textDirection } from '../../data-access/quiz-packs/quiz-pack-locale';
                 role="listitem"
                 class="truth-option is-revealed"
                 [attr.dir]="textDirection(active.prompt)"
-                [class.is-odd]="isAnswer"
-                [class.is-selected]="isPicked"
+                [class.quiz-is-correct]="isAnswer"
+                [class.quiz-is-incorrect]="isMiss"
               >
-                <span class="truth-fill-bar" [style.width.%]="pct" aria-hidden="true"></span>
-                <span class="truth-index">{{ $index + 1 }}</span>
+                <span class="truth-index" aria-hidden="true">
+                  @if (isAnswer || isMiss) {
+                    <mat-icon class="quiz-result-icon">{{ isAnswer ? 'check' : 'close' }}</mat-icon>
+                  } @else {
+                    {{ $index + 1 }}
+                  }
+                </span>
                 <span class="truth-text" dir="auto">{{ option }}</span>
-                @if (isAnswer || isPicked || count > 0) {
-                  <span class="truth-outcome">
-                    @if (isAnswer) {
-                      <mat-icon aria-hidden="true">check_circle</mat-icon>
-                      <span class="sr-only">Correct answer</span>
-                    }
-                    @if (isPicked && !isAnswer) {
-                      <span class="truth-outcome-you">You</span>
-                    }
-                    @if (totalVotes() > 0 && (isAnswer || count > 0)) {
-                      <span>{{ pct }}%</span>
-                    }
-                  </span>
+                @if (isAnswer) {
+                  <span class="sr-only">{{ isPicked ? 'Your answer, correct' : 'Correct answer' }}</span>
+                } @else if (isMiss) {
+                  <span class="sr-only">Your answer, incorrect</span>
                 }
               </div>
             }
@@ -106,9 +102,7 @@ import { textDirection } from '../../data-access/quiz-packs/quiz-pack-locale';
           </p>
           @if (outcome.stats.totalVotes > 1) {
             <p class="engage-round-summary" id="quizRoundSummary">
-              {{ outcome.stats.correctCount }} of {{ outcome.stats.totalVotes }} right ({{
-                outcome.stats.accuracyPercent
-              }}%)
+              {{ outcome.stats.correctCount }} of {{ outcome.stats.totalVotes }} right
             </p>
           }
         }

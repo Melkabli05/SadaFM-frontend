@@ -112,17 +112,20 @@
   flex: 0 0 auto;
 
   &.is-forum {
-    background: var(--primary-container);
-    color: var(--on-primary-container);
+    background: var(--social-container);
+    background-image: var(--brand-wash-coral);
+    color: var(--on-social-container);
   }
 
   &.is-listen {
     background: var(--spoken-container);
+    background-image: var(--brand-wash-ocean);
     color: var(--on-spoken-container);
   }
 
   &.is-mic {
     background: var(--primary-container);
+    background-image: var(--brand-wash-ocean);
     color: var(--on-primary-container);
   }
 }

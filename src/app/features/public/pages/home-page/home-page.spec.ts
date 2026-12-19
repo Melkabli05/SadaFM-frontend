@@ -6,7 +6,7 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { AuthService } from '@auth0/auth0-angular';
 import { from } from 'rxjs';
-import { vi } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
 import { PwaService } from '../../../../core/services/pwa';
 import { HomeStore } from '../../store/home.store';
 import { HomePage } from './home-page';
@@ -16,6 +16,19 @@ class DummyTarget {}
 
 describe('HomePage', () => {
   const loginSpy = vi.fn(() => from([undefined]));
+
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      media: query,
+      matches: query === '(prefers-reduced-motion: reduce)',
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    }));
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
 
   function setup(options: { authenticated: boolean; loading?: boolean; error?: Error | null }) {
     const { authenticated, loading = false, error = null } = options;
@@ -62,15 +75,15 @@ describe('HomePage', () => {
     expect(el.textContent).toContain(
       "Listen in first, and talk when you're ready.",
     );
-    expect(el.querySelectorAll('.home-greeting').length).toBe(6);
+    expect(el.querySelectorAll('.home-greeting-word').length).toBe(6);
 
-    (el.querySelector('.home-signin-btn') as HTMLButtonElement).click();
+    (el.querySelector('.home-primary-btn') as HTMLButtonElement).click();
     expect(loginSpy).toHaveBeenCalledWith({ appState: { target: '/rooms' } });
 
-    (el.querySelector('.home-secondary-btn') as HTMLButtonElement).click();
+    (el.querySelector('.home-secondary-btn button') as HTMLButtonElement).click();
     expect(loginSpy).toHaveBeenCalledWith({ appState: { target: '/rooms?action=start' } });
 
-    const themeBtn = el.querySelector('.home-theme-btn') as HTMLButtonElement | null;
+    const themeBtn = el.querySelector('button[aria-label="Switch to dark mode"]') as HTMLButtonElement | null;
     const brandImg = el.querySelector('.home-brand img.brand-mark') as HTMLImageElement | null;
     expect(themeBtn).toBeTruthy();
     expect(brandImg?.getAttribute('src')).toBe('brand/SadaFM-mark.svg');
@@ -97,23 +110,26 @@ describe('HomePage', () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/?next=//evil.example/phish', HomePage);
 
-    const btn = harness.routeNativeElement?.querySelector('.home-signin-btn') as HTMLButtonElement;
+    const btn = harness.routeNativeElement?.querySelector('.home-primary-btn') as HTMLButtonElement;
     btn.click();
     expect(loginSpy).toHaveBeenCalledWith({ appState: { target: '/rooms' } });
   });
 
-  it('disables sign-in buttons and blocks clicks while Auth0 session or callback is loading', async () => {
+  it('blocks duplicate entry during the Auth0 callback, not during a background session check', async () => {
     await setup({ authenticated: false, loading: true });
-    const fixture = TestBed.createComponent(HomePage);
-    fixture.detectChanges();
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/', HomePage);
 
-    const el = fixture.nativeElement as HTMLElement;
-    const signInBtn = el.querySelector('.home-signin-btn') as HTMLButtonElement;
-    expect(signInBtn.disabled).toBe(true);
-    expect(signInBtn.textContent?.trim()).toBe('Signing in…');
+    const entry = () =>
+      harness.routeNativeElement!.querySelector<HTMLButtonElement>('.home-primary-btn')!;
+    expect(entry().disabled).toBe(false);
 
-    fixture.componentInstance.enterRooms();
-    fixture.componentInstance.openStartRoom();
+    const page = await harness.navigateByUrl('/?code=test&state=test', HomePage);
+    expect(entry().disabled).toBe(true);
+    expect(entry().textContent).toContain('Signing in…');
+
+    page.enterRooms();
+    page.openStartRoom();
     expect(loginSpy).not.toHaveBeenCalled();
   });
 
@@ -122,9 +138,9 @@ describe('HomePage', () => {
     const fixture = TestBed.createComponent(HomePage);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('[role="alert"]')?.textContent).toContain(
-      "Sign-in didn't go through. Try again.",
-    );
+    const alert = el.querySelector('[role="alert"]');
+    expect(alert?.textContent).toContain("Couldn't sign in.");
+    expect(alert?.querySelector('button')?.textContent).toContain('Try again');
     fixture.destroy();
   });
 
@@ -136,7 +152,7 @@ describe('HomePage', () => {
     const fixture = TestBed.createComponent(HomePage);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('.home-header-install-btn')).toBeNull();
+    expect(el.querySelector('.home-install-btn button')).toBeNull();
 
     const prompt = vi.fn().mockResolvedValue(undefined);
     const installEvent = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
@@ -146,14 +162,14 @@ describe('HomePage', () => {
     window.dispatchEvent(installEvent);
     fixture.detectChanges();
 
-    const headerInstallBtn = el.querySelector('.home-header-install-btn') as HTMLButtonElement | null;
+    const headerInstallBtn = el.querySelector('.home-install-btn button') as HTMLButtonElement | null;
     expect(headerInstallBtn).toBeTruthy();
     headerInstallBtn?.click();
     expect(prompt).toHaveBeenCalledTimes(1);
 
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(el.querySelector('.home-header-install-btn')).toBeNull();
+      expect(el.querySelector('.home-install-btn button')).toBeNull();
     });
   });
 });

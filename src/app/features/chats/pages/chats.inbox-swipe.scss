@@ -103,11 +103,6 @@
   color: var(--mat-sys-on-primary-container);
 }
 
-.inbox-swipe-action.archive-action {
-  --inbox-swipe-action-bg: var(--mat-sys-secondary-container);
-  color: var(--mat-sys-on-secondary-container);
-}
-
 .is-swipe-reveal-dragging .inbox-swipe-actions {
   transition: none;
 }

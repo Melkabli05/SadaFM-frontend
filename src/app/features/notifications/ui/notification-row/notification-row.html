@@ -11,11 +11,11 @@
       [seed]="n.actorId || n.id"
       loading="lazy"
     />
-    <span class="notif-type-badge" [attr.data-type]="n.type" aria-hidden="true">
+    <span class="notif-type-badge alert-event-badge" [attr.data-type]="n.type" aria-hidden="true">
       <mat-icon>{{ typeIcon() }}</mat-icon>
     </span>
   } @else {
-    <span class="notif-event-icon" [attr.data-type]="n.type" aria-hidden="true">
+    <span class="notif-event-icon alert-event-badge" [attr.data-type]="n.type" aria-hidden="true">
       <mat-icon>{{ typeIcon() }}</mat-icon>
     </span>
   }

@@ -70,6 +70,9 @@ describe('ProfileOnboardingForm', () => {
     expect(document.activeElement).toBe(root.querySelector('h1'));
     expect(root.querySelector('h1')?.textContent).toContain('Your languages');
     expect(root.querySelector('#onboardingProgress')?.textContent).toContain('Step 2 of 3');
+    expect(root.querySelector('.pof-progress-track span:nth-child(1).is-complete')).toBeTruthy();
+    expect(root.querySelector('.pof-progress-track span:nth-child(2).is-current')).toBeTruthy();
+    expect(root.querySelector('.pof-progress-track span:nth-child(3)[class]')?.className).toBeFalsy();
     expect(saved).not.toHaveBeenCalled();
     expect(root.querySelector('#onboardingLanguagesHint')).toBeNull();
     submit();

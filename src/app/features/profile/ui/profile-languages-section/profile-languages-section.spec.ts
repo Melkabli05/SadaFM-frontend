@@ -2,6 +2,7 @@ import { BreakpointObserver } from '@angular/cdk/layout';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MAT_DIALOG_DEFAULT_OPTIONS } from '@angular/material/dialog';
 import { of } from 'rxjs';
 import type { ProfileLanguageRow } from '../../utils/profile-format.utils';
@@ -71,6 +72,8 @@ describe('ProfileLanguagesSection', () => {
     fixture.detectChanges();
     expect(host.querySelector('#addLanguageRow')).toBeTruthy();
     expect(host.querySelector('.pls-list.is-view-mode')).toBeNull();
+    expect(host.querySelector('[data-lang-code="ar"].is-native .pls-glyph')).toBeTruthy();
+    expect(host.querySelector('[data-lang-code="en"].is-learning .pls-glyph')).toBeTruthy();
 
     // Add Japanese as learning
     comp.onAddOptionSelected('ja');
@@ -85,6 +88,8 @@ describe('ProfileLanguagesSection', () => {
     comp.changeRowRole('en', 'NATIVE');
     comp.makePrimary('en');
     fixture.detectChanges();
+    expect(host.querySelector('[data-lang-code="en"].is-native .pls-glyph')).toBeTruthy();
+    expect(host.querySelector('[data-lang-code="en"].is-learning')).toBeNull();
     expect(comp.draftRows()[0]).toEqual({
       code: 'en',
       role: 'NATIVE',
@@ -200,6 +205,7 @@ describe('ProfileLanguagesSection', () => {
     await new Promise((r) => setTimeout(r, 30));
 
     const overlay = TestBed.inject(OverlayContainer).getContainerElement();
+    expect(overlay.querySelector('mat-dialog-container')).toBeTruthy();
     const koOption = overlay.querySelector('button[data-picker-value="ko"]') as HTMLButtonElement;
     expect(koOption).toBeTruthy();
     expect(koOption.querySelector('.spd-flag')?.className).toContain('fi-');
@@ -248,6 +254,7 @@ describe('ProfileLanguagesSection', () => {
   });
 
   it('uses the shared flagged picker on mobile and adds the first native language in one selection', async () => {
+    TestBed.overrideProvider(MATERIAL_ANIMATIONS, { useValue: { animationsDisabled: true } });
     TestBed.overrideProvider(BreakpointObserver, {
       useValue: {
         observe: () => of({ matches: true, breakpoints: {} }),
@@ -272,6 +279,7 @@ describe('ProfileLanguagesSection', () => {
     await new Promise((r) => setTimeout(r, 30));
 
     const overlay = TestBed.inject(OverlayContainer).getContainerElement();
+    expect(overlay.querySelector('.sada-searchable-picker-sheet mat-bottom-sheet-container')).toBeTruthy();
     const arOption = overlay.querySelector('button[data-picker-value="ar"]') as HTMLButtonElement;
     expect(arOption).toBeTruthy();
     expect(arOption.querySelector('.spd-flag')?.className).toContain('fi-');

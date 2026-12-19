@@ -1,0 +1,26 @@
+// Keep event identity consistent across grouped alerts, avatars, and rows without avatars.
+.alert-event-badge {
+  background-color: var(--alert-event-bg, var(--mat-sys-surface-container-high));
+  background-image: var(--alert-event-wash, none);
+  color: var(--alert-event-ink, var(--mat-sys-on-surface-variant));
+
+  &[data-type='HOST_WENT_LIVE'] {
+    --alert-event-bg: var(--spoken-container);
+    --alert-event-wash: var(--brand-wash-ocean);
+    --alert-event-ink: var(--on-spoken-container);
+  }
+
+  &[data-type='COMMENT_MENTION'],
+  &[data-type='COMMENT_REPLY'] {
+    --alert-event-bg: var(--learning-container);
+    --alert-event-wash: var(--brand-wash-lavender);
+    --alert-event-ink: var(--on-learning-container);
+  }
+
+  &[data-type='ROOM_DIRECT_INVITE'],
+  &[data-type='NEW_FOLLOWER'] {
+    --alert-event-bg: var(--social-container);
+    --alert-event-wash: var(--brand-wash-coral);
+    --alert-event-ink: var(--on-social-container);
+  }
+}

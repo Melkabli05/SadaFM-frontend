@@ -6,7 +6,7 @@
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="color-scheme" content="light" />
-    <meta name="theme-color" content="#f5fafa" />
+    <meta name="theme-color" content="#f6f8fc" />
     <script>
       var preference = 'light';
       try {
@@ -17,7 +17,7 @@
         window.matchMedia('(prefers-color-scheme: dark)').matches;
       document.documentElement.style.colorScheme = preference === 'system' ? 'light dark' : preference;
       document.querySelector('meta[name="theme-color"]').content =
-        preference === 'dark' || systemDark ? '#101819' : '#f5fafa';
+        preference === 'dark' || systemDark ? '#101820' : '#f6f8fc';
     </script>
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />

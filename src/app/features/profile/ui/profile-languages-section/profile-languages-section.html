@@ -29,8 +29,8 @@
         <li
           class="pls-row"
           [class.pls-view-card]="!isEditing"
-          [class.is-native]="!isEditing && row.role === 'NATIVE'"
-          [class.is-learning]="!isEditing && row.role === 'LEARNING'"
+          [class.is-native]="row.role === 'NATIVE'"
+          [class.is-learning]="row.role === 'LEARNING'"
           [attr.data-lang-code]="row.code"
         >
           @if (!isEditing) {

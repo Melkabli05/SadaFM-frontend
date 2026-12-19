@@ -16,6 +16,17 @@ import { PeopleFacade } from '../../store/people.facade';
 import { PeopleStore } from '../../store/people.store';
 import { PeoplePage } from './people-page';
 
+function signedInIdentity() {
+  return {
+    isAuthenticated: () => true,
+    userId: signal(null),
+    me: signal(null),
+    userDirectory: signal(new Map()),
+    mergeUserSummaries: vi.fn(),
+    refreshSocialStats: vi.fn(),
+  };
+}
+
 describe('PeoplePage', () => {
   const toastSpy = { show: vi.fn() };
 
@@ -101,7 +112,7 @@ describe('PeoplePage', () => {
     expect(page.facade.view()).toBe('for-you');
     page.facade.selectView('explore');
     await vi.waitFor(() => expect(router.url).toBe('/people?view=explore'));
-    expect(page.facade.status()).toBe('local');
+    expect(page.facade.status()).toBe('idle');
     expect(page.facade.people()).toEqual([]);
 
     page.facade.setQuery('amira');
@@ -117,7 +128,8 @@ describe('PeoplePage', () => {
     expect(page.facade.query()).toBe('amira');
   });
 
-  it('does not request personalized matches when opened directly on Explore', async () => {
+  it('loads general Explore results without requesting recommendations for a signed-in user', async () => {
+    TestBed.overrideProvider(IdentityStore, { useValue: signedInIdentity() });
     const harness = await RouterTestingHarness.create();
     const http = TestBed.inject(HttpTestingController);
     const page = await harness.navigateByUrl('/people?view=explore', PeoplePage);
@@ -125,6 +137,24 @@ describe('PeoplePage', () => {
     expect(page.facade.view()).toBe('explore');
     TestBed.tick();
     http.expectNone((request) => request.url.startsWith('/api/v1/users/matchmaking'));
+    http.expectOne((request) => request.url === '/api/v1/users/explore').flush({
+      content: [{
+        id: 'explore-1',
+        displayName: 'Amira',
+        username: 'amira',
+        avatarUrl: null,
+        nativeLanguage: 'ar',
+        followedByMe: false,
+      }],
+      hasNext: false,
+      nextAfterCreatedAt: null,
+      nextAfterId: null,
+    });
+    await vi.waitFor(() => {
+      expect(page.facade.status()).toBe('resolved');
+      expect(page.facade.people().map(({ id }) => id)).toEqual(['explore-1']);
+    });
+    http.verify();
   });
 
   it('hydrates language filters and updates them without dropping search state', async () => {
@@ -164,14 +194,7 @@ describe('PeoplePage', () => {
         provideHttpClientTesting(),
         {
           provide: IdentityStore,
-          useValue: {
-            isAuthenticated: () => true,
-            userId: signal(null),
-            me: signal(null),
-            userDirectory: signal(new Map()),
-            mergeUserSummaries: vi.fn(),
-            refreshSocialStats: vi.fn(),
-          },
+          useValue: signedInIdentity(),
         },
         PeopleStore,
         PeopleFacade,

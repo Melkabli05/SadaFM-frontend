@@ -4,7 +4,7 @@
   display: flex;
   flex-direction: column;
   max-block-size: min(92vh, 48rem);
-  max-block-size: min(92dvh, 48rem);
+  max-block-size: min(92dvh, 48rem, calc(var(--sheet-visible-height, 100dvh) - var(--sp-s)));
   container: room-creation / inline-size;
 }
 
@@ -104,8 +104,9 @@ app-dialog-header,
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   inline-size: 100%;
+  block-size: auto;
   min-block-size: var(--touch-min);
-  padding: var(--sp-m);
+  padding: var(--sp-s) var(--sp-m);
   border: 0;
   border-radius: inherit;
   background: transparent;
@@ -356,7 +357,7 @@ app-dialog-header,
 
 @media (max-width: 47.99rem) {
   .sr-actions {
-    padding-block-end: calc(var(--sp-m) + env(safe-area-inset-bottom, 0px));
+    padding-block-end: max(var(--sp-m), env(safe-area-inset-bottom, 0px));
   }
 }
 

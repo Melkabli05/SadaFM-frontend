@@ -41,6 +41,24 @@ describe('RoomsPage', () => {
     expect(fixture.nativeElement.querySelector('app-language-chips')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('#live-h')?.textContent).toContain('Happening now');
     expect(fixture.nativeElement.querySelector('.rooms-recap-banner')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.profile-welcome')).toBeNull();
+  });
+
+  it('shows the one-time profile welcome and focuses the directory from its action', async () => {
+    const harness = await RouterTestingHarness.create();
+    await TestBed.inject(Router).navigateByUrl('/rooms', { info: 'profile-created' });
+    harness.detectChanges();
+
+    const root = harness.routeNativeElement!;
+    const welcome = root.querySelector<HTMLElement>('.profile-welcome')!;
+    expect(welcome.textContent).toContain('Ready to practise');
+    const directory = root.querySelector<HTMLElement>('.rooms-directory')!;
+    const focus = vi.spyOn(directory, 'focus');
+
+    welcome.querySelector<HTMLButtonElement>('button')!.click();
+    harness.detectChanges();
+    expect(root.querySelector('.profile-welcome')).toBeNull();
+    expect(focus).toHaveBeenCalledOnce();
   });
 
   it('hydrates language filter from URL query param and delegates filtering to RoomsStore', async () => {
@@ -163,7 +181,7 @@ describe('RoomsPage', () => {
         .reverse()
         .map((room) => ({ ...room, participantCount: room.participantCount + 4 })),
     });
-    expect(page.banner()?.state).toEqual(selected);
+    expect(page.banner()?.state).toEqual({ ...selected, liveParticipantCount: (selected?.liveParticipantCount ?? 0) + 4 });
     expect(page.displayedRooms().map(({ id }) => id)).toEqual([
       'followed-room',
       'learning-room',
@@ -209,7 +227,7 @@ describe('RoomsPage', () => {
       type: 'ROOM_STATS', roomId: 'z', live: { speakers: ['host-z'], participantCount: 5, handRaiseCount: 0 },
     });
     feed.applyFeedEvent({ type: 'ROOM_OPENED', room: room('a', 'host-a') });
-    expect(page.banner()?.state).toEqual(followed);
+    expect(page.banner()?.state).toEqual({ ...followed, liveParticipantCount: 5 });
     expect(page.banner()?.room?.id).toBe('z');
 
     feed.applyFeedEvent({ type: 'ROOM_CLOSED', roomId: 'z' });
@@ -260,6 +278,49 @@ describe('RoomsPage', () => {
     button.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     harness.detectChanges();
     expect(page.shownBanner()?.state.variant).toBe('social');
+  });
+
+  it('keeps the banner mounted and updates its starter while a new language feed loads', async () => {
+    const harness = await RouterTestingHarness.create();
+    const page = await harness.navigateByUrl('/rooms?lang=fr', RoomsPage);
+    const root = harness.routeNativeElement!;
+    const banner = root.querySelector('app-discovery-banner');
+    expect(banner).not.toBeNull();
+    expect(page.shownBanner()?.state.language).toBe('fr');
+
+    page.facade.applyFeedEvent({ type: 'SNAPSHOT', rooms: [] });
+    harness.detectChanges();
+    page.bannerFocused.set(true);
+    page.onFilterChange('en');
+    harness.detectChanges();
+
+    expect(page.roomAvailabilityUnknown()).toBe(true);
+    expect(root.querySelector('app-discovery-banner')).toBe(banner);
+    expect(page.shownBanner()?.state.language).toBe('en');
+    expect(page.shownBanner()?.state.ctaLabel).toBe('Start a room');
+
+    page.facade.applyFeedEvent({ type: 'SNAPSHOT', rooms: [] });
+    harness.detectChanges();
+    expect(root.querySelector('app-discovery-banner')).toBe(banner);
+    expect(root.querySelector('#roomsEmptyHint')?.textContent).toContain('No English rooms');
+  });
+
+  it('refreshes the daily idea in place while the banner has focus', async () => {
+    const harness = await RouterTestingHarness.create();
+    const page = await harness.navigateByUrl('/rooms?lang=en', RoomsPage);
+    page.facade.applyFeedEvent({ type: 'SNAPSHOT', rooms: [] });
+    harness.detectChanges();
+
+    const topic = page.shownBanner()?.state.topic;
+    const refresh = Array.from(harness.routeNativeElement!.querySelectorAll('button'))
+      .find((button) => button.getAttribute('aria-label') === 'Show another room idea')!;
+    refresh.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    refresh.click();
+    harness.detectChanges();
+
+    expect(page.shownBanner()?.state.topic).not.toBe(topic);
+    expect(page.shownBanner()?.state.language).toBe('en');
+    expect(refresh.isConnected).toBe(true);
   });
 
   it('uses curated content from the existing own-profile response when the date matches', async () => {

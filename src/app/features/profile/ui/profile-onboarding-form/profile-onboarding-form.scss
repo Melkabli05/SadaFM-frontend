@@ -54,6 +54,10 @@
   }
 
   .is-complete {
+    background: var(--spoken-container);
+  }
+
+  .is-current {
     background: var(--mat-sys-primary);
   }
 }
@@ -100,6 +104,7 @@
   padding: 0;
   border-radius: var(--r-full);
   background: var(--mat-sys-primary-container);
+  background-image: var(--brand-wash-ocean);
   color: var(--mat-sys-on-primary-container);
 }
 

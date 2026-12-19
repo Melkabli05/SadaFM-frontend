@@ -38,16 +38,14 @@
       >
         <span>{{ roomTitle() }}</span>
       </button>
-      <span
+      <app-status-cue
         class="banner-room-status"
         role="status"
-        [class.is-connected]="audioStatus() === 'connected'"
-      >
-        @if (audioStatus() === 'connected') {
-          <span class="banner-room-status-indicator" aria-hidden="true"></span>
-        }
-        <span class="banner-room-status-label">{{ connectionSummary() }}</span>
-      </span>
+        aria-live="polite"
+        [label]="connectionSummary()"
+        [tone]="connectionTone()"
+        [icon]="connectionIcon()"
+      />
     </div>
     <div class="banner-actions">
       @if (showMicControl()) {

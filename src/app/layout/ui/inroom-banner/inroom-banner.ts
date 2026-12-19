@@ -1,13 +1,15 @@
-import { Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import type { LiveKitConnectionStatus } from '../../../features/room/models/livekit.model';
+import { StatusCue, type StatusCueTone } from '../../../shared/ui/status-cue/status-cue';
 import { UserAvatar } from '../../../shared/ui/user-avatar/user-avatar';
 
 @Component({
   selector: 'app-inroom-banner',
-  imports: [MatButtonModule, MatIconModule, MatTooltipModule, UserAvatar],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [MatButtonModule, MatIconModule, MatTooltipModule, StatusCue, UserAvatar],
   templateUrl: './inroom-banner.html',
   styleUrl: './inroom-banner.scss',
 })
@@ -31,6 +33,24 @@ export class InRoomBanner {
   readonly showMicControl = computed(() => this.canPublish() || this.mutedByHost());
   readonly hostInitial = computed(() => this.hostName().trim().charAt(0).toUpperCase() || 'H');
   readonly micDisabled = computed(() => this.mutedByHost() || this.audioStatus() !== 'connected');
+  readonly connectionTone = computed<StatusCueTone>(() => {
+    switch (this.audioStatus()) {
+      case 'connected':
+        return 'primary';
+      case 'connecting':
+      case 'reconnecting':
+        return 'pending';
+      case 'failed':
+        return 'negative';
+      default:
+        return 'neutral';
+    }
+  });
+  readonly connectionIcon = computed(() => {
+    const status = this.audioStatus();
+    if (status === 'connected') return 'sensors';
+    return status === 'idle' || status === 'failed' ? 'wifi_off' : null;
+  });
   readonly micLabel = computed(() => {
     if (this.mutedByHost()) return 'Muted by host';
     if (this.audioStatus() !== 'connected') return 'Connecting mic…';

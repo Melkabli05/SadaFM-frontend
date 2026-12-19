@@ -83,16 +83,19 @@
 
 .settings-icon:is(.category-appearance, .category-activities) {
   background: var(--mat-sys-tertiary-container);
+  background-image: var(--brand-wash-lavender);
   color: var(--mat-sys-on-tertiary-container);
 }
 
 .settings-icon:is(.category-notifications, .category-account) {
   background: var(--mat-sys-secondary-container);
+  background-image: var(--brand-wash-coral);
   color: var(--mat-sys-on-secondary-container);
 }
 
 .settings-icon:is(.category-voice, .category-privacy) {
   background: var(--mat-sys-primary-container);
+  background-image: var(--brand-wash-ocean);
   color: var(--mat-sys-on-primary-container);
 }
 

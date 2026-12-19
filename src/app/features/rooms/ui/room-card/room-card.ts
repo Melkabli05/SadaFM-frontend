@@ -8,6 +8,7 @@ import type { RoomSpeakerSummary, VoiceRoomDto } from '../../../../shared/models
 import { CountBadge } from '../../../../shared/ui/count-badge/count-badge';
 import { AppButton, type AppButtonVariant } from '../../../../shared/ui/app-button/app-button';
 import { LanguageChip } from '../../../../shared/ui/language-chip/language-chip';
+import { StatusCue } from '../../../../shared/ui/status-cue/status-cue';
 import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
 import { avatarChipClassFor } from '../../../../shared/utils/avatar-chip.utils';
 import { ROOM_CARD_AVATAR_LIMIT } from '../../constants/rooms.constants';
@@ -70,6 +71,7 @@ function toAvatarBadge(
     MatTooltipModule,
     LanguageChip,
     CountBadge,
+    StatusCue,
     UserAvatar,
   ],
   templateUrl: './room-card.html',

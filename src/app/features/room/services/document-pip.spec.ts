@@ -81,8 +81,14 @@ describe('DocumentPipService', () => {
     const hostFocus = vi.fn();
     const requestWindow = vi.fn().mockResolvedValue(fakePipWin);
 
+    const container = 'light-dark(#b8ecfc, #144c60)';
     const fakeDocument = {
       defaultView: {
+        document,
+        getComputedStyle: () => ({
+          fontFamily: 'system-ui',
+          getPropertyValue: (name: string) => name === '--mat-sys-primary-container' ? container : '',
+        }),
         focus: hostFocus,
         documentPictureInPicture: { requestWindow },
       },
@@ -116,6 +122,8 @@ describe('DocumentPipService', () => {
     TestBed.flushEffects();
 
     const doc = fakePipWin.document;
+    expect(doc.documentElement.style.getPropertyValue('--mat-sys-primary-container')).toBe(container);
+    expect(doc.documentElement.style.colorScheme).toBe('light');
     expect(doc.querySelector('.pip-live')?.textContent).toContain('Live · English · 6 in room');
     expect(doc.querySelector('.pip-title')?.textContent).toBe('English practice');
 
@@ -146,7 +154,8 @@ describe('DocumentPipService', () => {
       activeSpeakers: ['Maya'],
     }));
     TestBed.flushEffects();
-    expect(doc.body.classList.contains('pip-dark')).toBe(true);
+    expect(doc.documentElement.style.colorScheme).toBe('dark');
+    expect(doc.documentElement.style.getPropertyValue('--mat-sys-primary-container')).toBe(container);
     expect(doc.querySelectorAll('.pip-speaker img')[0]).toBe(firstImg);
 
     // Quick reaction tray sends reaction

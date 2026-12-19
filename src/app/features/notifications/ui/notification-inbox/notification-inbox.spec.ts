@@ -219,6 +219,9 @@ describe('NotificationInbox', () => {
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
     const summary = root.querySelector<HTMLButtonElement>('.notifications-group-head')!;
+    expect(summary.querySelector('.notifications-group-badge')?.getAttribute('data-type')).toBe(
+      'HOST_WENT_LIVE',
+    );
     expect(summary.getAttribute('aria-expanded')).toBe('false');
     summary.click();
     fixture.detectChanges();

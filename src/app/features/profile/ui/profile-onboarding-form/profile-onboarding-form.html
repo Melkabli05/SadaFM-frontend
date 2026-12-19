@@ -14,9 +14,9 @@
   <div class="pof-progress">
     <p id="onboardingProgress">Step {{ step() }} of 3</p>
     <div class="pof-progress-track" aria-hidden="true">
-      <span class="is-complete"></span>
-      <span [class.is-complete]="step() >= 2"></span>
-      <span [class.is-complete]="step() === 3"></span>
+      @for (index of [1, 2, 3]; track index) {
+        <span [class.is-complete]="index < step()" [class.is-current]="index === step()"></span>
+      }
     </div>
   </div>
   <h1

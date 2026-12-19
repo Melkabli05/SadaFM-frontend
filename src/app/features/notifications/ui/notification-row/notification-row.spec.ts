@@ -25,6 +25,26 @@ describe('NotificationRow', () => {
     }).compileComponents();
   });
 
+  it.each(['HOST_WENT_LIVE', 'ROOM_DIRECT_INVITE', 'COMMENT_REPLY', 'NEW_FOLLOWER'] as const)(
+    'keeps the same event icon and color selector with or without an actor for %s',
+    (type) => {
+      const fixture = TestBed.createComponent(NotificationRow);
+      fixture.componentRef.setInput('item', { ...SAMPLE, type });
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      const badge = root.querySelector('.notif-type-badge');
+      expect(badge?.getAttribute('data-type')).toBe(type);
+      const icon = badge?.textContent?.trim();
+      expect(icon).toBeTruthy();
+
+      fixture.componentRef.setInput('item', { ...SAMPLE, type, actorId: '', actorName: null });
+      fixture.detectChanges();
+      const fallback = root.querySelector('.notif-event-icon');
+      expect(fallback?.getAttribute('data-type')).toBe(type);
+      expect(fallback?.textContent?.trim()).toBe(icon);
+    },
+  );
+
   it('keeps unread and live status without a corner dot', () => {
     const fixture = TestBed.createComponent(NotificationRow);
     fixture.componentRef.setInput('item', SAMPLE);

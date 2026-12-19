@@ -69,7 +69,7 @@ describe('ChatRoomInvite', () => {
     fixture.detectChanges();
     const preview = open();
     expect(preview.querySelector('[role="alert"]')?.textContent).toContain(
-      persistent ? 'same invitation ID' : 'may create another alert',
+      'Retry won’t send a duplicate invitation.',
     );
     expect(preview.querySelector('app-button[variant="primary"] button')?.textContent).toContain(
       persistent ? 'Retry' : 'Send again',

@@ -24,6 +24,7 @@ describe('RoomLauncher', () => {
   const toastSpy = { show: vi.fn() };
   let returnedConfig: CreateVoiceRoomPayload | undefined;
   const dialogSpy = {
+    openDialogs: [],
     getDialogById: vi.fn(() => undefined),
     closeAll: vi.fn(),
     open: vi.fn<
@@ -82,8 +83,10 @@ describe('RoomLauncher', () => {
     const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
     launcher.openStartRoom();
+    expect(launcher.startRoomOpening()).toBe(true);
 
     await vi.waitFor(() => expect(dialogSpy.open).toHaveBeenCalledTimes(1));
+    expect(launcher.startRoomOpening()).toBe(false);
     expect(roomStore.resumeRoomId()).toBeNull();
     expect(navSpy).not.toHaveBeenCalled();
     expect(toastSpy.show).not.toHaveBeenCalled();

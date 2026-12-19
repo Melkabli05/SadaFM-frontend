@@ -58,7 +58,7 @@
 // --- Mobile tabbar clearance for dialogs & sheets -------------------------
 // The floating bottom nav overlays the lowest --mobile-tabbar-clearance of
 // the viewport. Reserve that zone for every CDK dialog / bottom sheet so
-// sheet content (quick profile, profile Preview, start-a-room) never ends
+// floating sheet content (quick profile, profile Preview) never ends
 // underneath the nav: the global overlay wrapper gets the clearance as
 // bottom padding, which lifts bottom-anchored sheets and centres dialogs
 // in the space above the nav, and panel/sheet max-heights shrink to match.
@@ -153,7 +153,9 @@
 }
 
 .sada-room-creation-sheet .mat-bottom-sheet-container,
-.sada-people-picker-sheet .mat-bottom-sheet-container {
+.sada-people-picker-sheet .mat-bottom-sheet-container,
+.sada-searchable-picker-sheet .mat-bottom-sheet-container,
+.sada-room-leaderboard-sheet .mat-bottom-sheet-container {
   max-block-size: none;
   padding: 0;
   overflow: hidden;
@@ -162,23 +164,36 @@
 }
 
 @media (max-width: 47.99rem) {
-  .cdk-global-overlay-wrapper:has(> .sada-people-picker-sheet) {
+  .cdk-global-overlay-wrapper:has(> :is(.sada-room-creation-sheet, .sada-people-picker-sheet, .sada-searchable-picker-sheet, .sada-room-leaderboard-sheet)) {
     padding-block-end: 0;
+  }
+
+  :is(.sada-room-creation-sheet, .sada-people-picker-sheet, .sada-searchable-picker-sheet, .sada-room-leaderboard-sheet) {
+    // Docked sheets cover the tab bar. Only the keyboard moves them up.
+    margin-block-end: var(--sheet-keyboard-inset, 0px) !important;
+  }
+
+  .sada-searchable-picker-sheet {
+    --searchable-picker-max-block: calc(
+      min(84dvh, var(--sheet-visible-height, 100dvh)) - var(--sp-s)
+    );
   }
 
   .sada-people-picker-sheet {
     --people-picker-max-block: calc(
-      min(92dvh, var(--people-picker-visible-height, 100dvh)) - var(--sp-s)
+      min(92dvh, var(--sheet-visible-height, 100dvh)) - var(--sp-s)
     );
-    // The modal covers the bottom bar; move it only for the keyboard.
-    margin-block-end: var(--people-picker-keyboard-inset, 0px) !important;
+  }
+
+  :is(.sada-room-creation-sheet, .sada-people-picker-sheet, .sada-searchable-picker-sheet, .sada-room-leaderboard-sheet) .mat-bottom-sheet-container {
+    width: 100dvw;
+    margin-inline: 0;
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
   }
 
   .sada-people-picker-sheet .mat-bottom-sheet-container {
-    width: 100dvw;
     padding-block-end: env(safe-area-inset-bottom, 0px);
-    border-end-start-radius: 0;
-    border-end-end-radius: 0;
   }
 }
 

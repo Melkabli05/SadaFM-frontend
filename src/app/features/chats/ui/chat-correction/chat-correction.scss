@@ -15,9 +15,15 @@
 }
 
 .label mat-icon {
-  inline-size: 1rem;
-  block-size: 1rem;
-  font-size: 1rem;
+  display: grid;
+  place-items: center;
+  inline-size: var(--icon-m);
+  block-size: var(--icon-m);
+  border-radius: var(--r-xs);
+  font-size: var(--icon-s);
+  color: var(--on-learning-container);
+  background-color: var(--learning-container);
+  background-image: var(--brand-wash-lavender);
 }
 
 .original,
@@ -57,8 +63,8 @@ del {
 }
 
 mark {
-  background: var(--mat-sys-tertiary-container);
-  color: var(--mat-sys-on-tertiary-container);
+  background: var(--learning-container);
+  color: var(--on-learning-container);
   border-radius: var(--r-xs);
   text-decoration: underline;
   text-underline-offset: 0.15em;

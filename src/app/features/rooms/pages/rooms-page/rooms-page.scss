@@ -11,6 +11,47 @@
   gap: var(--sp-m);
 }
 
+.profile-welcome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-s);
+  padding: var(--sp-m);
+  border-radius: var(--r-l);
+  background: var(--mat-sys-surface-container-low);
+}
+
+.profile-welcome-icon {
+  display: grid;
+  flex: 0 0 var(--avatar-size-md);
+  block-size: var(--avatar-size-md);
+  place-items: center;
+  border-radius: var(--r-m);
+  background: var(--social-container);
+  background-image: var(--brand-wash-coral);
+  color: var(--on-social-container);
+}
+
+.profile-welcome-copy {
+  flex: 1 1 11rem;
+  min-inline-size: 0;
+}
+
+.profile-welcome h2,
+.profile-welcome p {
+  margin: 0;
+}
+
+.profile-welcome h2 {
+  font: var(--mat-sys-title-medium);
+  font-weight: var(--type-title-emphasized);
+}
+
+.profile-welcome p {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
 // Room grid and contextual states
 .cards > :not(.room-card):not(app-room-card) {
   grid-column: 1 / -1;
