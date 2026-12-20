@@ -494,7 +494,7 @@
       }
       @if (store.hasMore()) {
         <div class="notifications-load-more">
-          <app-button variant="outlined" [busy]="store.loadingMore()" (clicked)="store.loadMore()">
+          <app-button variant="text" [busy]="store.loadingMore()" (clicked)="store.loadMore()">
             {{ store.loadingMore() ? 'Loading…' : 'Load more' }}
           </app-button>
         </div>

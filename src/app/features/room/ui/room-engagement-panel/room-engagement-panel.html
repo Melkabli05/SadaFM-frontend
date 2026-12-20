@@ -756,7 +756,7 @@
       </div>
 
       <div class="floating-banner-actions">
-        <button matButton="outlined" type="button" (click)="leaveStage.emit()">Leave stage</button>
+        <button matButton="text" type="button" (click)="leaveStage.emit()">Leave stage</button>
         @if (microMicSeconds() === 0) {
           <button matButton="filled" type="button" (click)="extendMicroMic.emit(microSpeaker.id)">
             Add 30 seconds
@@ -788,7 +788,7 @@
         </div>
       </div>
       <div class="floating-banner-actions">
-        <button matButton="outlined" type="button" (click)="respond(false)">Not now</button>
+        <button matButton="text" type="button" (click)="respond(false)">Not now</button>
         <button matButton="filled" type="button" (click)="respond(true)">Join the mic</button>
       </div>
     </div>

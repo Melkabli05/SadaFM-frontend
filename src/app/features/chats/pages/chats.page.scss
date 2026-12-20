@@ -76,7 +76,7 @@
   color: var(--mat-sys-on-surface);
   text-decoration: none;
   border-radius: var(--r-l);
-  transition: background-color var(--motion-fast) var(--motion-standard-easing);
+  transition: background-color var(--motion-fast-effects);
 }
 .row:focus-visible {
   outline: 2px solid var(--focus-ring);
@@ -243,16 +243,14 @@
   border-end-end-radius: var(--r-xs);
 }
 .message.entering .message-content {
-  animation: chat-message-arrive var(--motion-standard) var(--motion-standard-easing) both;
+  animation: chat-message-arrive var(--motion-default-effects) both;
 }
 @keyframes chat-message-arrive {
   from {
     opacity: 0;
-    transform: translateY(var(--sp-xxs));
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 :host-context([dir='rtl']) .back-icon {

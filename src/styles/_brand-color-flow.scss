@@ -3,7 +3,10 @@
   @keyframes #{$name} {
     0%,
     100% {
-      transform: translate(calc(23% * #{$direction}), 10%) scale(1);
+      transform: translate(
+        calc(var(--flow-origin-x, 23%) * #{$direction}),
+        var(--flow-origin-y, 10%)
+      ) scale(var(--flow-origin-scale, 1));
     }
   
     28% {

@@ -90,8 +90,8 @@
   --menu-variant: var(--mat-sys-on-surface-variant);
   --menu-hover: var(--mat-sys-surface-container-high);
   --menu-danger: var(--mat-sys-error);
-  --elevation-1: light-dark(0 6px 20px 0 rgb(0 0 0 / 12%), 0 8px 26px 0 rgb(0 0 0 / 36%));
-  --elevation-2: light-dark(0 14px 36px 0 rgb(0 0 0 / 18%), 0 16px 42px 0 rgb(0 0 0 / 48%));
+  --elevation-1: var(--mat-sys-level1);
+  --elevation-2: var(--mat-sys-level2);
 
   --mic-muted-bg: var(--mat-sys-surface-container-high);
   --mic-muted-ink: var(--mat-sys-on-surface-variant);
@@ -166,20 +166,25 @@
   );
   --inroom-banner-height: 60px;
 
-  --r-xs: 4px;
-  --r-s: 8px;
-  --r-m: 12px;
-  --r-l: 16px;
-  --r-l-inc: 20px;
+  --r-xs: var(--shape-xs);
+  --r-s: var(--shape-s);
+  --r-m: var(--shape-m);
+  --r-l: var(--shape-l);
+  --r-l-inc: var(--shape-l-increased);
   --r-l-max: 24px;
-  --r-xl: 28px;
-  --r-xl-inc: 32px;
-  --r-full: 9999px;
-  --shape-s: var(--r-s);
-  --shape-m: var(--r-m);
-  --shape-l: var(--r-l);
-  --shape-xl: var(--r-xl); /* 28px */
-  --shape-full: var(--r-full);
+  --r-xl: var(--shape-xl);
+  --r-xl-inc: var(--shape-xl-increased);
+  --r-full: var(--shape-full);
+  --shape-none: var(--mat-sys-corner-none);
+  --shape-xs: var(--mat-sys-corner-extra-small);
+  --shape-s: var(--mat-sys-corner-small);
+  --shape-m: var(--mat-sys-corner-medium);
+  --shape-l: var(--mat-sys-corner-large);
+  --shape-l-increased: 20px;
+  --shape-xl: var(--mat-sys-corner-extra-large);
+  --shape-xl-increased: 32px;
+  --shape-xxl: 48px;
+  --shape-full: var(--mat-sys-corner-full);
 
   --font: #{theme.$font-family};
   --font-brand: var(--font);
@@ -252,11 +257,19 @@
   --skeleton-base: var(--mat-sys-surface-container-high);
   --skeleton-sheen: var(--mat-sys-surface-container-lowest);
 
+  // Legacy duration aliases stay valid while feature motion adopts property-specific springs.
+  --motion-fast-spatial: 300ms cubic-bezier(.25, .75, .25, 1);
+  --motion-default-spatial: 430ms cubic-bezier(.2, 0, 0, 1);
+  --motion-slow-spatial: 600ms cubic-bezier(.2, 0, 0, 1);
+  --motion-fast-effects: 140ms ease-out;
+  --motion-default-effects: 220ms ease-out;
+  --motion-slow-effects: 320ms ease-out;
+
   --motion-fast: 120ms;
   --motion-standard: 220ms;
   --motion-spatial: 300ms;
   --motion-effects: 180ms;
-  --motion-energy: var(--motion-effects) var(--motion-spring-easing);
+  --motion-energy: var(--motion-fast-spatial);
   --motion-standard-easing: cubic-bezier(0.2, 0, 0, 1);
   --motion-spring-easing: cubic-bezier(0.34, 1.28, 0.64, 1);
   --motion-duration-fast: var(--motion-fast);
@@ -473,5 +486,44 @@
     --type-profile-name: 1.125rem;
     --type-size-headline: 1.375rem;
     --type-size-title: 1.125rem;
+  }
+}
+
+@supports (animation-timing-function: linear(0, 1)) {
+  :root {
+    --motion-fast-spatial: 300ms linear(0, .1847, .5274, .8269, 1.0111, 1.0863, 1.0906, 1.0632, 1.031, 1.0072, .9947, .991, 1);
+    --motion-default-spatial: 430ms linear(0, .1673, .4571, .7051, .8695, .9601, 1.001, 1.0141, 1.0144, 1.0104, 1.0062, 1.0031, 1);
+    --motion-slow-spatial: 600ms linear(0, .1706, .464, .7127, .8755, .9638, 1.0027, 1.0144, 1.0141, 1.0099, 1.0057, 1.0027, 1);
+    --motion-fast-effects: 140ms linear(0, .1625, .4213, .635, .7817, .8739, .929, .9607, .9786, .9885, .9938, .9967, 1);
+    --motion-default-effects: 220ms linear(0, .1675, .431, .6454, .7907, .8807, .9337, .9638, .9806, .9895, .9946, .9972, 1);
+    --motion-slow-effects: 320ms linear(0, .1749, .445, .6605, .8034, .8901, .9402, .968, .9831, .9912, .9955, .9977, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast-spatial: 0ms linear;
+    --motion-default-spatial: 0ms linear;
+    --motion-slow-spatial: 0ms linear;
+    --motion-fast-effects: 0ms linear;
+    --motion-default-effects: 0ms linear;
+    --motion-slow-effects: 0ms linear;
+  }
+}
+
+// All 15 emphasized roles, built on Angular's current baseline sizes and line heights.
+$m3-emphasis: (
+  display-large: 500, display-medium: 500, display-small: 500,
+  headline-large: 500, headline-medium: 500, headline-small: 500,
+  title-large: 500, title-medium: 700, title-small: 700,
+  body-large: 500, body-medium: 500, body-small: 500,
+  label-large: 700, label-medium: 700, label-small: 700,
+);
+
+@each $role, $weight in $m3-emphasis {
+  .sada-type-#{$role}-emphasized {
+    font: var(--mat-sys-#{$role});
+    font-weight: $weight;
+    letter-spacing: var(--mat-sys-#{$role}-tracking);
   }
 }

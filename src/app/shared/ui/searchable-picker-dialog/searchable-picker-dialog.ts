@@ -68,7 +68,7 @@ export function openSearchablePicker(
   const config: MatDialogConfig<SearchablePickerDialogData> = isMobile
     ? {
         data,
-        panelClass: 'spd-sheet-panel',
+        panelClass: ['spd-sheet-panel', 'sada-picker-dialog'],
         width: '100%',
         maxWidth: '100%',
         maxHeight: '86dvh',
@@ -77,6 +77,7 @@ export function openSearchablePicker(
       }
     : {
         data,
+        panelClass: 'sada-picker-dialog',
         width: 'min(460px, 92vw)',
         maxWidth: '92vw',
         maxHeight: '82dvh',

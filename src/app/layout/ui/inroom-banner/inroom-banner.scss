@@ -181,16 +181,12 @@
   margin-block-end: var(--sp-xs);
   border: 0;
   border-radius: var(--r-l);
-  background: var(--mat-sys-primary-container);
+  background: var(--mat-sys-surface-container-low);
   box-shadow: none;
 
   .banner-audio-icon {
     background: var(--mat-sys-surface-container-low);
     color: var(--mat-sys-primary);
-  }
-
-  .banner-room-name {
-    color: var(--mat-sys-on-primary-container);
   }
 
   .banner-actions button {

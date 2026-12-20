@@ -9,7 +9,7 @@
   gap: var(--sp-xs);
   min-inline-size: 0;
   padding: var(--sp-m);
-  border-radius: var(--r-l-max);
+  border-radius: var(--shape-l-increased);
   background: var(--mat-sys-surface-container);
   color: var(--mat-sys-on-surface);
 }
@@ -48,9 +48,7 @@
   margin: 0;
   padding-block-start: var(--sp-xs);
   font: var(--mat-sys-title-large);
-  font-size: var(--type-size-title);
   font-weight: var(--type-weight-medium);
-  line-height: 1.35;
   overflow-wrap: anywhere;
 }
 

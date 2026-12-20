@@ -1,3 +1,5 @@
+@use '@angular/material' as mat;
+
 .SadaFM-dialog mat-dialog-actions {
   flex-wrap: wrap;
   gap: var(--sp-s);
@@ -205,25 +207,21 @@
   border-start-end-radius: var(--r-xl);
 }
 
-.cdk-overlay-pane.mat-mdc-dialog-panel:has(app-room-engagement-dialog) {
-  .mat-mdc-dialog-surface {
-    overflow: hidden;
-  }
-
+.engagement-studio-panel {
   app-room-engagement-dialog {
     max-block-size: min(90dvh, 50rem);
   }
 }
 
 @media (max-width: 47.99rem) {
-  .cdk-overlay-pane.mat-mdc-dialog-panel:has(app-room-engagement-dialog)
+  .engagement-studio-panel
     app-room-engagement-dialog {
     max-block-size: min(90dvh, calc(100dvh - var(--mobile-tabbar-clearance) - var(--sp-m)));
   }
 }
 
 @media (min-width: 48rem) {
-  .cdk-overlay-pane.mat-mdc-dialog-panel:has(app-room-engagement-dialog) {
+  .engagement-studio-panel {
     inline-size: min(35rem, calc(100vw - 32px)) !important;
   }
 }
@@ -232,4 +230,22 @@
 .mat-mdc-menu-panel:has(.message-action-reaction-strip) {
   min-width: min(calc(6 * var(--touch-min) + var(--sp-s)), 95vw);
   max-width: min(22rem, 95vw);
+}
+
+.sada-picker-dialog {
+  @include mat.dialog-overrides((
+    container-color: var(--mat-sys-surface-container-high),
+    container-shape: var(--shape-xl),
+  ));
+}
+
+.sada-searchable-picker-sheet,
+.sada-room-leaderboard-sheet,
+.sada-room-creation-sheet,
+.sada-people-picker-sheet,
+.sada-people-filters-sheet {
+  @include mat.bottom-sheet-overrides((
+    container-shape: var(--shape-xl) var(--shape-xl) 0 0,
+    container-background-color: var(--mat-sys-surface-container-low),
+  ));
 }

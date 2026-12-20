@@ -371,7 +371,7 @@ button.notifications-group-item-main:focus-visible {
   border-radius: var(--r-full);
   background: var(--mat-sys-on-surface-variant);
   opacity: 0;
-  transition: opacity var(--motion-effects) var(--motion-standard-easing);
+  transition: opacity var(--motion-fast-effects);
 
   &.is-unread {
     opacity: 1;
@@ -423,7 +423,7 @@ button.notifications-group-item-main:focus-visible {
 
 .notifications-group-chevron {
   color: var(--mat-sys-on-surface-variant);
-  transition: transform var(--motion-spatial) var(--motion-standard-easing);
+  transition: transform var(--motion-fast-spatial);
 }
 
 .is-expanded .notifications-group-chevron {

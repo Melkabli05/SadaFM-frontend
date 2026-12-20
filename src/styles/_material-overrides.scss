@@ -9,8 +9,7 @@
 :root {
   // One button palette everywhere (AppButton mirrors these tokens):
   // primary = filled primary/on-primary, tonal = primary-container/
-  // on-primary-container, text = primary, outlined = quiet surface
-  // with no outline. One pill shape for every appearance.
+  // on-primary-container, text = primary, outlined = a visible outline on a transparent surface. One pill shape for every appearance.
   @include mat.button-overrides(
     (
       filled-container-color: var(--mat-sys-primary),
@@ -22,45 +21,46 @@
       tonal-container-shape: var(--r-full),
       tonal-container-height: var(--button-height),
       tonal-horizontal-padding: 20px,
-      tonal-label-text-font: var(--font),
-      tonal-label-text-size: var(--type-control-label-size, 0.9375rem),
-      tonal-label-text-weight: var(--type-control-label-weight, 600),
-      tonal-label-text-tracking: 0,
+      tonal-label-text-font: var(--mat-sys-label-large-font),
+      tonal-label-text-size: var(--mat-sys-label-large-size),
+      tonal-label-text-weight: var(--mat-sys-label-large-weight),
+      tonal-label-text-tracking: var(--mat-sys-label-large-tracking),
 
       filled-container-shape: var(--r-full),
       filled-container-height: var(--button-height),
       filled-horizontal-padding: 20px,
-      filled-label-text-font: var(--font),
-      filled-label-text-size: var(--type-control-label-size, 0.9375rem),
-      filled-label-text-weight: var(--type-control-label-weight, 600),
-      filled-label-text-tracking: 0,
+      filled-label-text-font: var(--mat-sys-label-large-font),
+      filled-label-text-size: var(--mat-sys-label-large-size),
+      filled-label-text-weight: var(--mat-sys-label-large-weight),
+      filled-label-text-tracking: var(--mat-sys-label-large-tracking),
 
       outlined-container-shape: var(--r-full),
       outlined-container-height: var(--button-height),
       outlined-horizontal-padding: 16px,
-      outlined-outline-width: 0px,
-      outlined-outline-color: transparent,
-      outlined-label-text-color: var(--mat-sys-on-surface),
-      outlined-label-text-font: var(--font),
-      outlined-label-text-size: var(--type-control-label-size, 0.9375rem),
-      outlined-label-text-weight: var(--type-control-label-weight, 550),
-      outlined-label-text-tracking: 0,
+      outlined-outline-width: 1px,
+      outlined-outline-color: var(--mat-sys-outline),
+      outlined-state-layer-color: var(--mat-sys-primary),
+      outlined-label-text-color: var(--mat-sys-primary),
+      outlined-label-text-font: var(--mat-sys-label-large-font),
+      outlined-label-text-size: var(--mat-sys-label-large-size),
+      outlined-label-text-weight: var(--mat-sys-label-large-weight),
+      outlined-label-text-tracking: var(--mat-sys-label-large-tracking),
 
       text-container-shape: var(--r-full),
       text-container-height: var(--button-height),
       text-horizontal-padding: 14px,
       text-label-text-color: var(--mat-sys-primary),
-      text-label-text-font: var(--font),
-      text-label-text-size: var(--type-control-label-size, 0.9375rem),
-      text-label-text-weight: var(--type-control-label-weight, 600),
-      text-label-text-tracking: 0,
+      text-label-text-font: var(--mat-sys-label-large-font),
+      text-label-text-size: var(--mat-sys-label-large-size),
+      text-label-text-weight: var(--mat-sys-label-large-weight),
+      text-label-text-tracking: var(--mat-sys-label-large-tracking),
     )
   );
 
   // Rounded-square icon actions align with the app's voice and social controls.
   @include mat.icon-button-overrides(
     (
-      container-shape: 14px,
+      container-shape: var(--shape-m),
       icon-color: var(--mat-sys-on-surface-variant),
       icon-size: 20px,
       state-layer-size: 48px,
@@ -71,7 +71,7 @@
   // The compact room action remains distinct from ordinary buttons.
   @include mat.fab-overrides(
     (
-      small-container-shape: 18px,
+      small-container-shape: var(--shape-l),
       small-container-color: var(--primary-btn),
       small-foreground-color: var(--on-primary-btn),
       small-container-elevation-shadow: none,
@@ -84,10 +84,10 @@
   // Tonal cards establish hierarchy without stacking shadows.
   @include mat.card-overrides(
     (
-      filled-container-shape: 24px,
+      filled-container-shape: var(--shape-l-increased),
       filled-container-color: var(--card),
       filled-container-elevation: none,
-      outlined-container-shape: 20px,
+      outlined-container-shape: var(--shape-l-increased),
       outlined-container-color: var(--mat-sys-surface-container-lowest),
       outlined-outline-color: var(--mat-sys-outline),
       outlined-outline-width: 1px,
@@ -119,9 +119,9 @@
   // Menus use a raised tonal surface and compact list rhythm.
   @include mat.menu-overrides(
     (
-      container-shape: 20px,
+      container-shape: var(--shape-l-increased),
       container-color: var(--menu-bg),
-      container-elevation-shadow: var(--elevation-1),
+      container-elevation-shadow: var(--mat-sys-level2),
       item-label-text-color: var(--menu-ink),
       item-icon-color: var(--menu-variant),
       item-hover-state-layer-color: var(--menu-hover),
@@ -143,9 +143,9 @@
   // Dialogs use a larger corner family than their controls.
   @include mat.dialog-overrides(
     (
-      container-shape: 28px,
+      container-shape: var(--shape-xl),
       container-color: var(--dialog-surface),
-      container-elevation-shadow: var(--elevation-2),
+      container-elevation-shadow: var(--mat-sys-level3),
       subhead-color: var(--mat-sys-on-surface),
       supporting-text-color: var(--muted),
       subhead-font: var(--font),
@@ -167,7 +167,7 @@
   // Inputs preserve clear focus boundaries and use the medium control shape.
   @include mat.form-field-overrides(
     (
-      outlined-container-shape: 14px,
+      outlined-container-shape: var(--shape-m),
       outlined-outline-color: var(--mat-sys-outline),
       outlined-hover-outline-color: var(--mat-sys-on-surface-variant),
       outlined-focus-outline-color: var(--mat-sys-primary),
@@ -236,6 +236,7 @@
   @include mat.bottom-sheet-overrides(
     (
       container-background-color: var(--dialog-surface),
+      container-shape: var(--shape-xl),
       container-text-color: var(--mat-sys-on-surface),
     )
   );
@@ -420,8 +421,8 @@
   :root {
     @include mat.card-overrides(
       (
-        filled-container-shape: 18px,
-        outlined-container-shape: 16px,
+        filled-container-shape: var(--shape-l),
+        outlined-container-shape: var(--shape-l),
       )
     );
   }

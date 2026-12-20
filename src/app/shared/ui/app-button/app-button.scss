@@ -115,19 +115,6 @@
   );
 }
 
-.app-button.is-outlined {
-  @include mat.button-overrides(
-    (
-      outlined-outline-width: 0px,
-      outlined-outline-color: transparent,
-      outlined-label-text-color: var(--mat-sys-on-surface),
-      outlined-container-shape: var(--r-full),
-    )
-  );
-
-  background: var(--mat-sys-surface-container-low);
-}
-
 .app-button.is-text {
   @include mat.button-overrides(
     (

@@ -71,7 +71,7 @@
   gap: var(--sp-s) var(--sp-l);
   padding: var(--sp-m) var(--sp-l);
   color: var(--mat-sys-on-surface);
-  animation: banner-arrive 220ms cubic-bezier(0.2, 0, 0, 1) both;
+  animation: banner-arrive var(--motion-default-effects) both;
 }
 
 .banner-ink {
@@ -85,6 +85,9 @@
 
 .banner-ink::before,
 .banner-ink::after {
+  --flow-origin-x: -12%;
+  --flow-origin-y: -11%;
+  --flow-origin-scale: .92;
   content: '';
   position: absolute;
   inset: -34% -18%;
@@ -118,11 +121,7 @@
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .banner-ink::before,
   .banner-ink::after {
-    animation: banner-color-flow 11s ease-in-out infinite;
-  }
-
-  .banner-ink::after {
-    animation-delay: -5.5s;
+    animation: banner-color-flow 4800ms ease-in-out 1;
   }
 
   .banner-card:has(:focus-visible) .banner-ink::before,
@@ -172,9 +171,9 @@
   background-image: var(--banner-mark-fill);
   color: var(--banner-on-accent);
   transition:
-    background-color var(--motion-effects) var(--motion-standard-easing),
-    color var(--motion-effects) var(--motion-standard-easing),
-    border-radius var(--motion-effects) var(--motion-standard-easing);
+    background-color var(--motion-fast-effects),
+    color var(--motion-fast-effects),
+    border-radius var(--motion-fast-spatial);
 }
 
 @media (hover: hover) {
@@ -252,12 +251,10 @@ h2 {
 @keyframes banner-arrive {
   from {
     opacity: 0;
-    transform: translateY(0.25rem) scale(0.99);
   }
 
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
   }
 }
 

@@ -51,7 +51,8 @@ def fixture():
   --rooms-daily-blue: light-dark(#2568a1, #92ccf8);
   --rooms-daily-blue-shift: #90d8ff;
   --r-l-inc: 18px; --r-l-max: 20px; --r-full: 999px; --r-s: 8px;
-  --motion-effects: 120ms; --motion-spring-easing: ease-out; --motion-standard-easing: ease;
+  --motion-fast-spatial: 300ms cubic-bezier(.25, .75, .25, 1);
+  --motion-fast-effects: 140ms ease-out; --motion-effects: 120ms; --motion-spring-easing: ease-out; --motion-standard-easing: ease;
 }}
 * {{ box-sizing: border-box }}
 body {{ margin: 0; font-family: system-ui }}
@@ -111,6 +112,9 @@ def main():
         page.wait_for_function("""() => document.querySelector('.mobile-golive-ink').getAnimations({subtree:true})
           .some(animation => animation.currentTime > 2400)""")
         assert button.screenshot(animations="allow") != first, "The color layer must visibly move"
+        # A decorative introduction must not keep replaying.
+        assert ink.evaluate("""(element) => element.getAnimations({subtree:true})
+          .every(animation => animation.effect.getTiming().iterations === 1)""")
         # Media preference does not change the native hit target.
         original_bounds = button.bounding_box()
         button.hover()

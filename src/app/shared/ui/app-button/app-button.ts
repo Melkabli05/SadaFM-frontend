@@ -1,6 +1,6 @@
 import { NgClass, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
+import { MatButtonModule, type MatButtonAppearance } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenu, MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -14,8 +14,6 @@ export type AppButtonPopup = 'false' | 'true' | 'menu' | 'listbox' | 'tree' | 'g
 export type AppButtonIconPosition = 'start' | 'end';
 export type AppButtonLinkTarget = '_self' | '_blank' | '_parent' | '_top';
 
-type MatButtonAppearance = 'filled' | 'tonal' | 'outlined' | 'text';
-
 /**
  * The one shared action button for SadaFM.
  *
@@ -23,8 +21,8 @@ type MatButtonAppearance = 'filled' | 'tonal' | 'outlined' | 'text';
  * mirrored for raw matButton anchors in _material-overrides.scss):
  * `primary` is filled primary/on-primary for the main CTA, `tonal` is
  * primary-container/on-primary-container for secondary actions,
- * `destructive` is filled in the error tokens, `outlined` is a quiet
- * surface with no outline, `text` is primary. All pill-shaped.
+ * `destructive` is filled in the error tokens, `outlined` has a visible border
+ * and no fill, `text` is primary. All pill-shaped.
  * `lowEmphasis` drops a tonal button to the neutral surface treatment
  * (the old `.btn-neutral-tonal` / compact Following look) without
  * inventing another variant.

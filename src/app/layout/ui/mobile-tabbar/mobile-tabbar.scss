@@ -45,8 +45,8 @@
   text-decoration: none;
   transition:
     flex-grow var(--motion-spatial) var(--motion-standard-easing),
-    background-color var(--motion-effects) var(--motion-standard-easing),
-    color var(--motion-effects) var(--motion-standard-easing);
+    background-color var(--motion-fast-effects),
+    color var(--motion-fast-effects);
 }
 
 .mobile-tab.active {
@@ -102,7 +102,7 @@
   transition:
     max-inline-size var(--motion-spatial) var(--motion-standard-easing),
     margin-inline-start var(--motion-spatial) var(--motion-standard-easing),
-    opacity var(--motion-effects) var(--motion-standard-easing);
+    opacity var(--motion-fast-effects);
 }
 
 .mobile-tab.active .mobile-tab-label {
@@ -168,6 +168,9 @@
 
 .mobile-golive-ink::before,
 .mobile-golive-ink::after {
+  --flow-origin-x: -12%;
+  --flow-origin-y: -11%;
+  --flow-origin-scale: .92;
   content: '';
   position: absolute;
   inset: -24%;
@@ -210,7 +213,7 @@
   // Morph the paint, not the hit target. The existing Material ripple still runs.
   .mobile-golive-ink,
   .mobile-golive-fab {
-    transition: border-radius var(--motion-effects) var(--motion-spring-easing);
+    transition: border-radius var(--motion-fast-spatial);
   }
 
   .mobile-golive:has(.mobile-golive-fab:is(:active, [aria-busy='true'])) .mobile-golive-ink,
@@ -220,11 +223,7 @@
 
   .mobile-golive-ink::before,
   .mobile-golive-ink::after {
-    animation: create-room-color-flow 8s ease-in-out infinite;
-  }
-
-  .mobile-golive-ink::after {
-    animation-delay: -4s;
+    animation: create-room-color-flow 4800ms ease-in-out 1;
   }
 
   .mobile-golive:has(.mobile-golive-fab:is(:focus-visible, :active, [aria-busy='true'])) .mobile-golive-ink::before,
