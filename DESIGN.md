@@ -47,6 +47,18 @@ Expression tier is **Excellent**: emphasis is reserved for joining a room, the s
 - **Color roles pair and layer as intended** for contrast across standard/medium/high user-controlled contrast ([m3.material.io, Color roles](https://m3.material.io/styles/color/roles)); aqua stays selected/spoken-language, coral social-only, green live/success-only.
 - **Buttons morph shape when pressed/selected** in Expressive ([m3.material.io, Buttons](https://m3.material.io/components/buttons)); Angular Material 22.3.2 exposes `showProgress`/`progressIndicator` on buttons but no split button, button group, FAB menu or loading indicator ([material.angular.dev, Button](https://v22.material.angular.dev/components/button)), so those stay unbuilt until a surface needs them.
 
+### 2.3 Google app references: borrow the behavior, not the skin
+
+These are interaction references, not components to copy. Start with SadaFM's existing Angular Material components, CDK behavior, and Ocean & Coral tokens. Google products help answer *what should happen*; they do not decide what SadaFM looks like.
+
+| Reference | Apply it in the responsive web redesign |
+| --- | --- |
+| [Gmail: search and inbox hierarchy](https://blog.google/products-and-platforms/products/gmail/gmail-design-update/) | Keep search and supported filters easy to find in Rooms, People and Chats. Make each row easy to scan: identity or topic first, then only the metadata that helps someone choose. Keep one entry point for New chat. |
+| [Google Messages: voice messages](https://support.google.com/messages/answer/6080324?hl=en) | Keep record, review and send distinct. Stop opens review, never sends. Show elapsed time and use actual audio for the waveform when available. Keep Play, Send and Discard keyboard-accessible; a swipe may reveal an action but must not commit it on release. |
+| [YouTube: Miniplayer continuity](https://support.google.com/youtube/answer/9162927) | Keep the live voice session active while people browse. Use one compact return bar with the room name, confirmed mic state and separate Return, Mic and Leave targets. Keep it clear of the mobile keyboard and composer. Borrow the interaction, not video or a floating player window. |
+
+Start with Rooms and the persistent room bar, then Chats and the directory. Compare real layouts on mobile Safari, Android Chrome and desktop with the same state, rather than matching app screenshots pixel for pixel. Include keyboard-only use, focus restoration, RTL and reduced motion; check that browsing, opening a profile and returning to a room never reconnects or unmutes the participant. Keep daily blue and reserve stronger cues for a real state change.
+
 ## 3. Brand and color
 
 Use the **Ocean & Coral** identity in the Angular Material theme at `src/styles/_theme.scss`. The Angular Material theme is the source of truth; the manifest, browser chrome, offline page and floating mini-player mirror only the roles they need. Preserve the logo artwork and proportions; use the actual asset rather than reconstructing it in CSS.
