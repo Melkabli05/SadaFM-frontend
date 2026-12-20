@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   Component,
@@ -52,6 +53,7 @@ import { groupMessagesIntoThreads, resolveReplySelection } from '../../utils/com
 import { buildDiscussionTopicPresentation } from '../../utils/discussion-topic.utils';
 import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { RoomCommentItem } from '../room-comment-item/room-comment-item';
+import type { RoomControls } from '../room-controls/room-controls';
 import { RoomDiscussionTopic } from '../room-discussion-topic/room-discussion-topic';
 import { RoomMentionMenu } from '../room-mention-menu/room-mention-menu';
 
@@ -63,6 +65,7 @@ function normalizedCorrectionText(text: string): string {
   selector: 'app-room-discussion',
   providers: [RoomChatScrollController, RoomMentionHelper],
   imports: [
+    NgTemplateOutlet,
     MatButtonModule,
     MatIconModule,
     MatRippleModule,
@@ -85,6 +88,7 @@ export class RoomDiscussion {
   private readonly composerRef = viewChild(MessageComposer);
   private readonly topicRef = viewChild(RoomDiscussionTopic);
 
+  readonly inlineControls = input<RoomControls | null>(null);
   readonly roomId = input<string>('');
   readonly messages = input.required<readonly DiscussionMessage[]>();
   readonly loading = input(false);
@@ -297,7 +301,7 @@ export class RoomDiscussion {
     if (target) return `Reply to ${target}…`;
     if (this.topicReplyPreview()) return 'Reply to pinned topic…';
     if (this.effectiveStoryComposerMode()) return 'Add the next story line…';
-    return 'Say something…';
+    return this.inlineControls() ? 'Message…' : 'Say something…';
   });
 
   readonly composerAriaLabel = computed(() => {

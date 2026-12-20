@@ -503,3 +503,7 @@ app-room-discussion-topic[hidden],
   position: absolute;
   inset: -10px 0;
 }
+
+.disc-footer.has-room-capsule {
+  padding-block-end: max(var(--sp-xs), env(safe-area-inset-bottom, 0px));
+}

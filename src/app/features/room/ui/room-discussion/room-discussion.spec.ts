@@ -1,8 +1,39 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { Component, provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { DiscussionMessage } from '../../models/live-room.model';
+import { RoomControls } from '../room-controls/room-controls';
 import { RoomDiscussion } from './room-discussion';
+
+@Component({
+  imports: [RoomControls, RoomDiscussion],
+  template: `
+    <app-room-discussion
+      [inlineControls]="compact ? controls : null"
+      [messages]="[]"
+      [chatError]="false"
+      [canToggleComments]="true"
+      [commentsCollapsed]="true"
+      (sendMessage)="send($event)"
+    />
+    <app-room-controls
+      #controls
+      [compact]="compact"
+      [muted]="false"
+      [handRaised]="false"
+      [canUseMic]="true"
+      [canModerate]="true"
+      (toggleMute)="mute()"
+      (openActivities)="games()"
+    />
+  `,
+})
+class RoomDockFixture {
+  compact = true;
+  readonly mute = vi.fn();
+  readonly games = vi.fn();
+  readonly send = vi.fn();
+}
 
 describe('RoomDiscussion', () => {
   const sampleMessages: DiscussionMessage[] = [
@@ -22,9 +53,48 @@ describe('RoomDiscussion', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [RoomDiscussion],
+      imports: [RoomDiscussion, RoomDockFixture],
       providers: [provideZonelessChangeDetection()],
     }).compileComponents();
+  });
+
+  it('renders one room dock with inline GIF and reactions, and swaps Games for Send without moving the input', () => {
+    const fixture = TestBed.createComponent(RoomDockFixture);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const dock = root.querySelector<HTMLFormElement>('#composer.is-docked')!;
+    const field = dock.querySelector<HTMLTextAreaElement>('#composerInput')!;
+    const gif = dock.querySelector('.composer-field [aria-label="Choose a GIF"]');
+    const reactions = dock.querySelector('.composer-field #reactBtn');
+    expect(gif).not.toBeNull();
+    expect(reactions).not.toBeNull();
+    expect(root.querySelectorAll('#reactBtn')).toHaveLength(1);
+    expect(root.querySelector('#disc-h')?.classList.contains('sr-only')).toBe(true);
+    expect(root.querySelector('.disc-head #leaveRoomBtn')).not.toBeNull();
+
+    dock.querySelector<HTMLButtonElement>('#muteBtn')!.click();
+    dock.querySelector<HTMLButtonElement>('#roomActivitiesBtn')!.click();
+    expect(fixture.componentInstance.mute).toHaveBeenCalledOnce();
+    expect(fixture.componentInstance.games).toHaveBeenCalledOnce();
+
+    field.focus();
+    field.value = 'Hello room';
+    field.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(field);
+    expect(dock.querySelector('#roomActivitiesBtn')).toBeNull();
+    expect(dock.querySelector('[aria-label="Choose a GIF"]')).toBe(gif);
+    expect(dock.querySelector('#reactBtn')).toBe(reactions);
+    dock.querySelector<HTMLButtonElement>('[aria-label="Send message"]')!.click();
+    expect(fixture.componentInstance.send).toHaveBeenCalledWith('Hello room');
+
+    fixture.componentInstance.compact = false;
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    expect(root.querySelector('#composerInput')).toBe(field);
+    expect(root.querySelector('#composer.is-docked')).toBeNull();
+    expect(root.querySelector('.room-controls #reactBtn')).not.toBeNull();
+    expect(root.querySelectorAll('#reactBtn')).toHaveLength(1);
   });
 
   it('hides starter chat while the host is alone without hiding the composer', () => {

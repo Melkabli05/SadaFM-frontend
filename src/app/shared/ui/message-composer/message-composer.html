@@ -92,10 +92,12 @@
     animate.enter="composer-mode-enter"
     class="composer"
     [class.is-tonal]="appearance() === 'tonal'"
+    [class.is-docked]="docked()"
     [attr.id]="formId()"
     [attr.aria-label]="formAriaLabel()"
     (submit)="onSubmit($event)"
   >
+    <ng-content select="[composerLeading]" />
     <div class="composer-field">
       <ng-content select="[composerTools]" />
       <textarea
@@ -140,24 +142,37 @@
           (selectGif)="selectGif($event)"
         />
       }
+      <ng-content select="[composerSuffix]" />
     </div>
 
-    <button
-      #primaryAction
-      matMiniFab
-      class="send-btn"
-      [class.is-record]="canStartVoice()"
-      type="button"
-      [disabled]="!canStartVoice() && !canSubmit()"
-      [attr.aria-label]="canStartVoice() ? 'Record voice note' : sendAriaLabel()"
-      [attr.aria-busy]="sending()"
-      (pointerdown)="keepTextFocus($event)"
-      (click)="onPrimaryAction($event)"
-    >
-      <mat-icon aria-hidden="true">{{
-        canStartVoice() ? 'mic' : sending() ? 'progress_activity' : sendIcon()
-      }}</mat-icon>
-    </button>
+    @if (emptyAction(); as action) {
+      @if (!value().trim() && !sending()) {
+        <ng-container [ngTemplateOutlet]="action" />
+      } @else {
+        <ng-container [ngTemplateOutlet]="sendAction" />
+      }
+    } @else {
+      <ng-container [ngTemplateOutlet]="sendAction" />
+    }
+
+    <ng-template #sendAction>
+      <button
+        #primaryAction
+        matMiniFab
+        class="send-btn"
+        [class.is-record]="canStartVoice()"
+        type="button"
+        [disabled]="!canStartVoice() && !canSubmit()"
+        [attr.aria-label]="canStartVoice() ? 'Record voice note' : sendAriaLabel()"
+        [attr.aria-busy]="sending()"
+        (pointerdown)="keepTextFocus($event)"
+        (click)="onPrimaryAction($event)"
+      >
+        <mat-icon aria-hidden="true">{{
+          canStartVoice() ? 'mic' : sending() ? 'progress_activity' : sendIcon()
+        }}</mat-icon>
+      </button>
+    </ng-template>
   </form>
 }
 

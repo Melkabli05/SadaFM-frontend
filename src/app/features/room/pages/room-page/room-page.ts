@@ -106,7 +106,7 @@ export class RoomPage {
   private lastFocusTick = this.facade.focusStageTick();
   readonly isCompactMobile = toSignal(
     this.breakpoints.observe('(max-width: 47.99rem)').pipe(map((state) => state.matches)),
-    { initialValue: false },
+    { initialValue: this.breakpoints.isMatched('(max-width: 47.99rem)') },
   );
   readonly activeActivityMode = computed(() => this.facade.engagement()?.activity?.type ?? null);
   readonly compactMobileStage = computed(
@@ -148,7 +148,10 @@ export class RoomPage {
   );
   readonly gameCommentsCollapsed = linkedSignal(() => this.canToggleGameComments());
   readonly keepWordBoardDuringTyping = computed(
-    () => this.canToggleGameComments() && this.keyboardOpen() && this.activeActivityMode() === 'WORD_CHALLENGE',
+    () =>
+      this.canToggleGameComments() &&
+      this.keyboardOpen() &&
+      this.activeActivityMode() === 'WORD_CHALLENGE',
   );
   readonly effectiveGameCommentsCollapsed = computed(
     () => this.gameCommentsCollapsed() || this.keepWordBoardDuringTyping(),

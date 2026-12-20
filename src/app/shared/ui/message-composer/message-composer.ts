@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { CdkTextareaAutosize } from '@angular/cdk/text-field';
 import {
   afterNextRender,
@@ -10,6 +11,7 @@ import {
   model,
   output,
   signal,
+  TemplateRef,
   viewChild,
 } from '@angular/core';
 import { form, FormField, maxLength, readonly } from '@angular/forms/signals';
@@ -42,6 +44,7 @@ export interface MessageComposerInputEvent {
     GifPickerMenu,
     MatButtonModule,
     MatIconModule,
+    NgTemplateOutlet,
     VoiceRecorder,
   ],
   templateUrl: './message-composer.html',
@@ -53,6 +56,8 @@ export class MessageComposer {
   readonly value = model('');
   readonly placeholder = input('Write a message…');
   readonly appearance = input<'outlined' | 'tonal'>('outlined');
+  readonly docked = input(false);
+  readonly emptyAction = input<TemplateRef<unknown> | null>(null);
   readonly ariaLabel = input('Write a message');
   readonly formAriaLabel = input('Message composer');
   readonly sendAriaLabel = input('Send message');

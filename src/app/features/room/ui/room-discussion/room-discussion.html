@@ -1,11 +1,14 @@
 @let isLoading = loading();
 @let hasError = chatError();
 @let hasMessages = messages().length > 0;
+@let controls = inlineControls();
 
 <section class="discussion-panel" role="complementary" aria-labelledby="disc-h">
   <div class="disc-head" [class.is-collapsed]="commentsCollapsed()">
     <div class="disc-head-main">
-      <h2 id="disc-h">Chat</h2>
+      <h2 id="disc-h" [class.sr-only]="controls && commentsCollapsed() && canToggleComments()">
+        Chat
+      </h2>
     </div>
 
     <div class="disc-head-actions">
@@ -36,6 +39,9 @@
         >
           <mat-icon aria-hidden="true">edit_note</mat-icon>
         </button>
+      }
+      @if (controls) {
+        <ng-container [ngTemplateOutlet]="controls.exitAction() ?? null" />
       }
     </div>
   </div>
@@ -223,7 +229,7 @@
     </div>
   </div>
 
-  <div class="disc-footer">
+  <div class="disc-footer" [class.has-room-capsule]="controls">
     <div
       class="new-msgs-wrap"
       [hidden]="commentsCollapsed() || !hasMessages || !showNewMessagesPill()"
@@ -259,6 +265,12 @@
       [placeholder]="composerPlaceholder()"
       [ariaLabel]="composerAriaLabel()"
       appearance="tonal"
+      [docked]="!!controls"
+      [emptyAction]="
+        controls && (controls.canModerate() || controls.hasLiveActivity())
+          ? (controls.games() ?? null)
+          : null
+      "
       [disabled]="!canSend()"
       [sending]="sending()"
       [submitDisabled]="correctionIsUnchanged()"
@@ -282,6 +294,16 @@
       (gifSearch)="searchGifs.emit($event)"
       (gifSelect)="onSelectGif($event)"
     >
+      <ng-container ngProjectAs="[composerLeading]">
+        @if (controls) {
+          <ng-container [ngTemplateOutlet]="controls.participation() ?? null" />
+        }
+      </ng-container>
+      <ng-container ngProjectAs="[composerSuffix]">
+        @if (controls) {
+          <ng-container [ngTemplateOutlet]="controls.reactions() ?? null" />
+        }
+      </ng-container>
       @if (correcting()) {
         <ng-container ngProjectAs="[composerExtra]">
           @if (correctionIsUnchanged()) {

@@ -1,4 +1,5 @@
-import { Component, computed, input, output, viewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, computed, input, output, TemplateRef, viewChild } from '@angular/core';
 import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -13,12 +14,27 @@ import { RoomReactionPicker } from '../room-reaction-picker/room-reaction-picker
 
 @Component({
   selector: 'app-room-controls',
-  imports: [AppButton, MatButtonModule, MatIconModule, MatMenuModule, MatTooltipModule, RoomReactionPicker],
+  imports: [
+    NgTemplateOutlet,
+    AppButton,
+    MatButtonModule,
+    MatIconModule,
+    MatMenuModule,
+    MatTooltipModule,
+    RoomReactionPicker,
+  ],
   templateUrl: './room-controls.html',
   styleUrl: './room-controls.scss',
 })
 export class RoomControls {
   private readonly reactionPicker = viewChild(RoomReactionPicker);
+
+  readonly compact = input(false);
+  readonly participation = viewChild<TemplateRef<unknown>>('participation');
+  readonly games = viewChild<TemplateRef<unknown>>('games');
+  readonly retryAudio = viewChild<TemplateRef<unknown>>('retryAudio');
+  readonly reactions = viewChild<TemplateRef<unknown>>('reactions');
+  readonly exitAction = viewChild<TemplateRef<unknown>>('exitAction');
 
   readonly muted = input.required<boolean>();
   readonly handRaised = input.required<boolean>();

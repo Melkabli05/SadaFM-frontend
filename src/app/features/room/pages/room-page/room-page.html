@@ -247,6 +247,7 @@
         "
       >
         <app-room-discussion
+          [inlineControls]="isCompactMobile() ? roomControls : null"
           [roomId]="id()"
           [canToggleComments]="canToggleGameComments() && !keepWordBoardDuringTyping()"
           [commentsCollapsed]="effectiveGameCommentsCollapsed()"
@@ -295,8 +296,10 @@
         />
       </div>
 
-      <div class="room-dock-col">
+      <div class="room-dock-col" [hidden]="isCompactMobile()">
         <app-room-controls
+          #roomControls
+          [compact]="isCompactMobile()"
           [muted]="facade.muted()"
           [handRaised]="facade.handRaised()"
           [isHost]="facade.isHost()"
