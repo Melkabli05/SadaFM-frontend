@@ -1,7 +1,9 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { vi } from 'vitest';
@@ -28,6 +30,7 @@ describe('RoomsPage', () => {
         provideNoopAuthForTests(),
         provideRouter([{ path: 'rooms', component: RoomsPage }]),
         RoomsFacade,
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: ToastNotifier, useValue: toastSpy },
       ],
     }).compileComponents();
@@ -102,6 +105,41 @@ describe('RoomsPage', () => {
     await vi.waitFor(() => expect(router.url).toBe('/rooms'));
     expect(store.targetLanguage()).toBe('all');
   });
+
+  it.each([true, false])(
+    'opens language browsing on the correct surface (mobile: %s) and applies a selection',
+    async (mobile) => {
+      vi.spyOn(TestBed.inject(BreakpointObserver), 'isMatched').mockReturnValue(mobile);
+      const harness = await RouterTestingHarness.create();
+      const page = await harness.navigateByUrl('/rooms?lang=ja', RoomsPage);
+      harness.detectChanges();
+
+      const trigger = harness.routeNativeElement?.querySelector<HTMLButtonElement>(
+        'button[aria-label="Browse languages"]',
+      );
+      expect(trigger).toBeTruthy();
+      trigger?.focus();
+      trigger?.click();
+      TestBed.tick();
+
+      expect(document.querySelector(
+        mobile ? '.sada-picker-dialog' : '.sada-searchable-picker-sheet',
+      )).toBeNull();
+      const surface = document.querySelector(
+        mobile ? '.sada-searchable-picker-sheet' : '.sada-picker-dialog',
+      );
+      expect(surface?.querySelector('#pickerDialogTitle')?.textContent).toContain('Browse languages');
+      expect(surface?.querySelector('[data-picker-value="ja"]')?.getAttribute('aria-selected'))
+        .toBe('true');
+      const french = surface?.querySelector<HTMLButtonElement>('[data-picker-value="fr"]');
+      expect(french).toBeTruthy();
+      french?.click();
+
+      await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/rooms?lang=fr'));
+      expect(page.facade.targetLanguage()).toBe('fr');
+      expect(document.activeElement).toBe(trigger);
+    },
+  );
 
   it('surfaces factual room recommendations from learning languages and followed hosts', async () => {
     const identity = TestBed.inject(IdentityStore);

@@ -12,7 +12,8 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
@@ -98,6 +99,7 @@ export class RoomsPage {
   private readonly relationships = inject(SocialRelationshipStore);
   private readonly preferences = inject(PreferencesStore);
   private readonly dialog = inject(MatDialog);
+  private readonly bottomSheet = inject(MatBottomSheet);
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly pwa = inject(PwaService, { optional: true });
   private readonly analytics = inject(GoogleAnalyticsService);
@@ -630,17 +632,24 @@ export class RoomsPage {
   }
 
   browseLanguages(): void {
-    openSearchablePicker(this.dialog, this.breakpoints, {
-      title: 'Browse languages',
-      searchLabel: 'Filter rooms by language',
-      searchPlaceholder: 'Search languages…',
-      allGroupLabel: 'All languages',
-      emptyNoun: 'languages',
-      options: this.languageOptions,
-      selectedValue: this.selectedFilter() === 'all' ? null : this.selectedFilter(),
-    }).subscribe((language) => {
-      if (language) this.onFilterChange(language, 'browse_picker');
-    });
+    openSearchablePicker(
+      this.dialog,
+      this.breakpoints,
+      {
+        title: 'Browse languages',
+        searchLabel: 'Filter rooms by language',
+        searchPlaceholder: 'Search languages…',
+        allGroupLabel: 'All languages',
+        emptyNoun: 'languages',
+        options: this.languageOptions,
+        selectedValue: this.selectedFilter() === 'all' ? null : this.selectedFilter(),
+      },
+      this.bottomSheet,
+    )
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((language) => {
+        if (language) this.onFilterChange(language, 'browse_picker');
+      });
   }
 
   onBannerRefresh(): void {
