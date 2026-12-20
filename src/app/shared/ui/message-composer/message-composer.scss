@@ -330,7 +330,7 @@
 .composer.is-docked {
   --message-composer-send-shape: var(--r-m);
   gap: var(--sp-xxs);
-  align-items: flex-end;
+  align-items: center;
   padding: var(--sp-xxs);
   border-radius: var(--r-full);
   background: var(--mat-sys-primary-container);
@@ -339,6 +339,7 @@
 
 /* One quiet inset, not a third button. Keep the same editable area on focus. */
 .composer.is-docked .composer-field {
+  align-items: center;
   border-radius: var(--r-l-max);
   background: var(--mat-sys-surface-container-lowest);
 }
