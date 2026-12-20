@@ -8,7 +8,10 @@ import { UserAvatar } from '../../../shared/ui/user-avatar/user-avatar';
 
 @Component({
   selector: 'app-mobile-tabbar',
-  host: { '[class.with-chats]': 'chatsAvailable()' },
+  host: {
+    '[class.with-chats]': 'chatsAvailable()',
+    '[class.navigation-tucked]': 'navigationTucked()',
+  },
   imports: [
     RouterLink,
     RouterLinkActive,
@@ -24,6 +27,7 @@ import { UserAvatar } from '../../../shared/ui/user-avatar/user-avatar';
 export class MobileTabbar {
   readonly profileName = input('Jilali');
   readonly avatarUrl = input<string | null>(null);
+  readonly navigationTucked = input(false);
   readonly inRoom = input(false);
   readonly showRoomAction = input(true);
   readonly startRoomOpening = input(false);

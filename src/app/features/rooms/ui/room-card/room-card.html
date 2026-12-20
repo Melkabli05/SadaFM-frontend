@@ -65,7 +65,7 @@
     }
   </div>
 
-  <div class="room-people">
+  <div class="room-people" [class.has-participant-preview]="participants.length > 0">
     @if (hostAvatar(); as host) {
       <div class="room-host">
         <button
@@ -100,6 +100,29 @@
     } @else {
       <p class="room-count">{{ unknown ? 'Last known: ' : '' }}{{ participantsLabel() }}</p>
     }
+    @if (participants.length) {
+      <div class="room-participants" role="group" aria-label="Participant preview">
+        @for (avatar of participants; track avatar.userId) {
+          <button
+            type="button"
+            class="room-avatar"
+            [attr.aria-label]="'View profile: ' + avatar.displayName"
+            [matTooltip]="avatar.displayName"
+            (click)="openProfile.emit(avatar.userId)"
+          >
+            <app-user-avatar
+              class="avatar-visual"
+              [avatarUrl]="avatar.avatarUrl"
+              [name]="avatar.displayName"
+              [fallbackText]="avatar.initial"
+              [chipClass]="avatar.chipClass"
+              loading="lazy"
+              aria-hidden="true"
+            />
+          </button>
+        }
+      </div>
+    }
     <app-button
       class="join-btn"
       [variant]="actionVariant()"
@@ -113,37 +136,4 @@
       {{ actionLabel() }}
     </app-button>
   </div>
-
-  @if (participants.length) {
-    <div class="room-participants" role="group" aria-label="Participant preview">
-      @for (avatar of participants; track avatar.userId) {
-        <button
-          type="button"
-          class="room-avatar"
-          [attr.aria-label]="'View profile: ' + avatar.displayName"
-          [matTooltip]="avatar.displayName"
-          (click)="openProfile.emit(avatar.userId)"
-        >
-          <app-user-avatar
-            class="avatar-visual"
-            [avatarUrl]="avatar.avatarUrl"
-            [name]="avatar.displayName"
-            [fallbackText]="avatar.initial"
-            [chipClass]="avatar.chipClass"
-            loading="lazy"
-            aria-hidden="true"
-          />
-        </button>
-      }
-      @if (moreCount(); as more) {
-        <app-count-badge
-          class="room-avatar-more"
-          [count]="more"
-          prefix="+"
-          size="lg"
-          [ariaLabel]="more + ' more people'"
-        />
-      }
-    </div>
-  }
 </mat-card>

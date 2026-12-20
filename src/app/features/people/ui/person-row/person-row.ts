@@ -15,6 +15,7 @@ import { languageNameFor } from '../../../../core/utils/language-codes';
 import { avatarChipClassFor } from '../../../../shared/utils/avatar-chip.utils';
 import { FollowButton } from '../../../../shared/ui/follow-button/follow-button';
 import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
+import { INTEREST_OPTIONS } from '../../../profile/constants/profile-details.constants';
 import { UserListItem } from '../../../../shared/ui/user-list-item/user-list-item';
 
 @Component({
@@ -31,6 +32,14 @@ export class PersonRow {
   readonly person = input.required<DiscoveredUserResponse>();
   readonly layout = input<'card' | 'row'>('card');
   readonly busy = input(false);
+  readonly showSharedInterest = input(false);
+  readonly sharedInterest = computed(() => {
+    if (!this.showSharedInterest()) return null;
+    const codes = this.person().matchExplanation?.reasons.find(
+      (reason) => reason.code === 'SHARED_INTERESTS',
+    )?.values;
+    return INTEREST_OPTIONS.find(({ code }) => codes?.includes(code))?.label.toLowerCase() ?? null;
+  });
   readonly showMessage = input(false);
   readonly chatInfo = computed(() => {
     const { id, displayName, avatarUrl, nativeLanguage } = this.person();

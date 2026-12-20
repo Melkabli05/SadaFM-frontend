@@ -66,6 +66,7 @@ export class MainLayout {
 
   private readonly navigationBars = viewChildren(MobileTabbar, { read: ElementRef<HTMLElement> });
   readonly mobileNavHeight = signal<string | null>(null);
+  readonly roomsNavTucked = signal(false);
   readonly chatViewportHeight = signal<string | null>(null);
 
   readonly isPhoneViewport = toSignal(
@@ -113,6 +114,105 @@ export class MainLayout {
   });
 
   constructor() {
+    effect((onCleanup) => {
+      const win = this.document.defaultView;
+      if (
+        !win ||
+        !this.isPhoneViewport() ||
+        this.routePath() !== '/rooms' ||
+        this.app.inRoom() ||
+        this.app.needsOnboarding() ||
+        this.app.startRoomOpening()
+      )
+        return;
+
+      const listeners = new AbortController();
+      const signal = listeners.signal;
+      const passive = { passive: true, signal };
+      let frame = 0;
+      let gestureUntil = 0;
+      let previous = win.scrollY;
+      let travel = 0;
+      const reveal = () => {
+        gestureUntil = 0;
+        travel = 0;
+        this.roomsNavTucked.set(false);
+      };
+      const markGesture = () => {
+        if (win.performance.now() >= gestureUntil) travel = 0;
+        gestureUntil = win.performance.now() + 650;
+      };
+      win.addEventListener(
+        'wheel',
+        (event) => {
+          if (!event.ctrlKey) markGesture();
+        },
+        passive,
+      );
+      win.addEventListener(
+        'touchmove',
+        (event) => {
+          if (event.touches.length === 1) markGesture();
+        },
+        passive,
+      );
+      win.addEventListener(
+        'keydown',
+        (event) => {
+          if (
+            ['Tab', 'Home', 'End', 'PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', ' '].includes(
+              event.key,
+            )
+          )
+            reveal();
+        },
+        { signal },
+      );
+      this.document.addEventListener(
+        'focusin',
+        (event) => {
+          if ((event.target as Element | null)?.closest('.mobile-tab-nav')) reveal();
+        },
+        { signal },
+      );
+      win.addEventListener(
+        'scroll',
+        () => {
+          if (frame) return;
+          frame = win.requestAnimationFrame(() => {
+            frame = 0;
+            const max = Math.max(
+              0,
+              (this.document.scrollingElement?.scrollHeight ?? 0) - win.innerHeight,
+            );
+            const y = Math.max(0, Math.min(max, win.scrollY));
+            const delta = y - Math.min(previous, max);
+            previous = y;
+            if (y <= 16 || max < (this.roomsNavTucked() ? 72 : 160)) {
+              travel = 0;
+              this.roomsNavTucked.set(false);
+              return;
+            }
+            if (
+              !delta ||
+              win.performance.now() >= gestureUntil ||
+              this.document.activeElement?.closest('.mobile-tab-nav') ||
+              this.document.querySelector('mat-dialog-container, mat-bottom-sheet-container')
+            )
+              return;
+            travel = Math.sign(delta) === Math.sign(travel) ? travel + delta : delta;
+            if (travel >= 56) this.roomsNavTucked.set(true);
+            else if (travel <= -20) this.roomsNavTucked.set(false);
+          });
+        },
+        passive,
+      );
+      onCleanup(() => {
+        listeners.abort();
+        win.cancelAnimationFrame(frame);
+        this.roomsNavTucked.set(false);
+      });
+    });
     effect((onCleanup) => {
       const nav = this.navigationBars()[0]?.nativeElement;
       if (!nav) {
@@ -203,7 +303,13 @@ export class MainLayout {
       const conversationId = view === 'chats' && thread ? thread : undefined;
       const roomRoute = !!thread && (view === 'room' || view === 'rooms');
       this.attention.updateContext({
-        surface: roomRoute ? 'ROOM' : view !== 'chats' ? 'OTHER' : this.focusedChat() ? 'CHAT' : 'INBOX',
+        surface: roomRoute
+          ? 'ROOM'
+          : view !== 'chats'
+            ? 'OTHER'
+            : this.focusedChat()
+              ? 'CHAT'
+              : 'INBOX',
         ...(conversationId ? { conversationId } : {}),
         voice: this.app.activeRoomMicOn() ? 'SPEAKING' : this.app.inRoom() ? 'LISTENING' : 'NONE',
       });

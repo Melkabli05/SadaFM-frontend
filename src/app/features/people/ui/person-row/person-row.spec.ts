@@ -23,6 +23,29 @@ describe('PersonRow', () => {
     }).compileComponents();
   });
 
+  it('shows at most one recognized, server-confirmed interest only when enabled', () => {
+    const fixture = TestBed.createComponent(PersonRow);
+    fixture.componentRef.setInput('person', {
+      ...samplePerson,
+      matchExplanation: {
+        score: 80,
+        reasons: [{ code: 'SHARED_INTERESTS', values: ['UNKNOWN', 'PHOTOGRAPHY', 'TRAVEL'] }],
+      },
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.person-shared-interest')).toBeNull();
+
+    fixture.componentRef.setInput('showSharedInterest', true);
+    fixture.detectChanges();
+    const line = fixture.nativeElement.querySelectorAll('.person-shared-interest');
+    expect(line).toHaveLength(1);
+    expect(line[0].textContent).toBe('You both like travel');
+
+    fixture.componentRef.setInput('person', samplePerson);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.person-shared-interest')).toBeNull();
+  });
+
   it('renders the name, one known spoken language and emits follow', () => {
     const fixture = TestBed.createComponent(PersonRow);
     fixture.componentRef.setInput('person', samplePerson);

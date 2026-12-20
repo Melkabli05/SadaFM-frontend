@@ -16,6 +16,7 @@
   [class.chats-active]="activeView() === 'chats'"
   [class.chat-focused]="focusedChat()"
   [class.mobile-chat-inbox]="mobileChatInbox"
+  [class.rooms-nav-tucked]="roomsNavTucked()"
   [class.onboarding-active]="onboardingActive"
 >
   <a class="skip-link" href="#main-content" (click)="skipToMain($event)">Skip to main content</a>
@@ -125,6 +126,7 @@
 
 <ng-template #mobileNavigation>
   <app-mobile-tabbar
+    [navigationTucked]="roomsNavTucked()"
     [profileName]="profileName"
     [avatarUrl]="profileAvatarUrl"
     [inRoom]="inRoom"

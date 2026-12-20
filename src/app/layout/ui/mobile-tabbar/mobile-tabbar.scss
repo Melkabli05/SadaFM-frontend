@@ -125,6 +125,7 @@
 }
 
 .mobile-golive {
+  align-self: end;
   --create-shape: var(--r-l-inc);
   position: relative;
   isolation: isolate;
@@ -165,7 +166,7 @@
 .mobile-golive-ink::after {
   --flow-origin-x: -12%;
   --flow-origin-y: -11%;
-  --flow-origin-scale: .92;
+  --flow-origin-scale: 0.92;
   content: '';
   position: absolute;
   inset: -24%;
@@ -176,9 +177,10 @@
   background: radial-gradient(
     ellipse 52% 46% at 48% 52% in srgb,
     light-dark(
-      var(--rooms-daily-blue),
-      color-mix(in srgb, var(--mat-sys-primary) 74%, var(--mat-sys-inverse-primary))
-    ) 18%,
+        var(--rooms-daily-blue),
+        color-mix(in srgb, var(--mat-sys-primary) 74%, var(--mat-sys-inverse-primary))
+      )
+      18%,
     transparent 100%
   );
   transform: translate(calc(23% * var(--create-flow-direction)), 10%);
@@ -188,9 +190,10 @@
   background: radial-gradient(
     ellipse 51% 47% at 52% 47% in srgb,
     light-dark(
-      color-mix(in srgb, var(--rooms-daily-blue) 65%, var(--rooms-daily-blue-shift)),
-      color-mix(in srgb, var(--mat-sys-primary) 60%, var(--mat-sys-inverse-primary))
-    ) 19%,
+        color-mix(in srgb, var(--rooms-daily-blue) 65%, var(--rooms-daily-blue-shift)),
+        color-mix(in srgb, var(--mat-sys-primary) 60%, var(--mat-sys-inverse-primary))
+      )
+      19%,
     transparent 100%
   );
   transform: translate(calc(-12% * var(--create-flow-direction)), -11%);
@@ -221,8 +224,10 @@
     animation: create-room-color-flow 4800ms ease-in-out 1;
   }
 
-  .mobile-golive:has(.mobile-golive-fab:is(:focus-visible, :active, [aria-busy='true'])) .mobile-golive-ink::before,
-  .mobile-golive:has(.mobile-golive-fab:is(:focus-visible, :active, [aria-busy='true'])) .mobile-golive-ink::after {
+  .mobile-golive:has(.mobile-golive-fab:is(:focus-visible, :active, [aria-busy='true']))
+    .mobile-golive-ink::before,
+  .mobile-golive:has(.mobile-golive-fab:is(:focus-visible, :active, [aria-busy='true']))
+    .mobile-golive-ink::after {
     animation-play-state: paused;
   }
 }
@@ -319,6 +324,30 @@
 
   :host(.with-chats) .mobile-golive {
     grid-column: 1 / -1;
+    grid-row: 1;
+    justify-self: end;
+  }
+}
+
+.mobile-tab-nav {
+  transition: opacity var(--motion-fast-effects);
+  &:focus-within {
+    transition: none;
+  }
+}
+
+// Remove the capsule from grid layout without removing destinations from focus order.
+:host(.navigation-tucked) {
+  .mobile-tab-nav:not(:focus-within) {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .mobile-golive {
+    grid-column: -2 / -1;
     grid-row: 1;
     justify-self: end;
   }

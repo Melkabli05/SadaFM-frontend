@@ -46,6 +46,11 @@
               </span>
             }
           </span>
+          @if (sharedInterest(); as interest) {
+            <span class="person-shared-interest"
+              >You both like <bdi>{{ interest }}</bdi></span
+            >
+          }
         </span>
         <span class="sr-only">Open quick profile</span>
       </button>

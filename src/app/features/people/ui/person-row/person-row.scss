@@ -159,3 +159,10 @@
   font: var(--mat-sys-label-medium);
   text-align: center;
 }
+
+.person-shared-interest {
+  margin: 0;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+  overflow-wrap: anywhere;
+}

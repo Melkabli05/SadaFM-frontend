@@ -78,9 +78,18 @@
   }
 }
 
+.has-participant-preview :is(.room-host, .room-count) {
+  flex-basis: 100%;
+}
+
 .room-participants {
+  flex: 0 1 auto;
   flex-wrap: wrap;
-  gap: var(--sp-xxs);
+
+  .avatar-visual {
+    inline-size: 36px;
+    block-size: 36px;
+  }
 }
 
 .room-avatar {
@@ -120,10 +129,6 @@
   block-size: 36px;
   font: var(--mat-sys-title-small);
   font-weight: var(--type-title-emphasized);
-}
-
-.room-avatar-more {
-  --count-badge-bg: var(--mat-sys-surface-container-high);
 }
 
 .room-count {

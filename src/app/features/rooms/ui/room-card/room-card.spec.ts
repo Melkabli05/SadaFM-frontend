@@ -53,6 +53,30 @@ describe('RoomCard', () => {
     expect(spy).toHaveBeenCalledWith(sampleRoom);
   });
 
+  it('caps known participant profiles at three, without inventing or repeating people', () => {
+    const fixture = TestBed.createComponent(RoomCard);
+    fixture.componentRef.setInput('room', {
+      ...sampleRoom,
+      speakers: ['host', 'missing-profile', 'speaker', 'speaker'],
+      participantProfiles: ['host', 'speaker', 'x', 'y', 'z'].map((id) => ({
+        id,
+        displayName: id,
+        username: id,
+        avatarUrl: null,
+      })),
+    });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.avatars().map(({ userId }) => userId)).toEqual([
+      'speaker',
+      'x',
+      'y',
+    ]);
+    expect(fixture.nativeElement.querySelectorAll('.room-participants button')).toHaveLength(3);
+    fixture.componentRef.setInput('availabilityUnknown', true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.room-participants')).toBeNull();
+  });
+
   it('should emit openProfile when clicking speaker or host avatars without triggering join', () => {
     const fixture = TestBed.createComponent(RoomCard);
     fixture.componentRef.setInput('room', sampleRoom);

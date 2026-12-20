@@ -52,6 +52,13 @@
   min-height: 100dvh;
 }
 
+.app.rooms-nav-tucked {
+  --mobile-dock-clearance: calc(
+    var(--mobile-nav-height, var(--mobile-tabbar-height)) + var(--mobile-tabbar-offset) +
+      var(--sp-xs) + env(safe-area-inset-bottom, 0px)
+  );
+}
+
 .app-drawer-container,
 .app-drawer-content {
   flex-direction: column;
@@ -235,8 +242,7 @@
   }
 
   .app.chats-active.chat-focused .main {
-    padding-block: env(safe-area-inset-top, 0px)
-      max(var(--sp-s), env(safe-area-inset-bottom, 0px));
+    padding-block: env(safe-area-inset-top, 0px) max(var(--sp-s), env(safe-area-inset-bottom, 0px));
     // Notch insets are physical even when the conversation is RTL.
     padding-left: max(var(--sp-s), env(safe-area-inset-left, 0px));
     padding-right: max(var(--sp-s), env(safe-area-inset-right, 0px));
@@ -259,8 +265,8 @@
 @media (max-width: 64rem) {
   .app {
     --messaging-notice-nav-floor: calc(
-      var(--mobile-nav-block-size) +
-        var(--mobile-tabbar-offset) + env(safe-area-inset-bottom, 0px) + var(--sp-s)
+      var(--mobile-nav-block-size) + var(--mobile-tabbar-offset) +
+        env(safe-area-inset-bottom, 0px) + var(--sp-s)
     );
     --messaging-notice-offset: var(--messaging-notice-nav-floor);
   }
