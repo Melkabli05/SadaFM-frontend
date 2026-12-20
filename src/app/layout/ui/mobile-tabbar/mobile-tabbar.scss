@@ -314,41 +314,63 @@
   }
 }
 
-// The compact layout must fit five full hit targets even with safe-area
-// gutters. If the FAB no longer fits beside it, give it its own grid row.
-@container mobile-navigation (width <= 19rem) {
-  :host(.with-chats:has(.mobile-golive-fab)) .mobile-tab-nav {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
-
-  :host(.with-chats) .mobile-golive {
-    grid-column: 1 / -1;
-    grid-row: 1;
-    justify-self: end;
-  }
+// Keep the Create room button alongside the capsule when they fit, and
+// below it otherwise. In either layout, its bottom anchor never moves.
+:host(.navigation-tucked) .mobile-golive {
+  grid-column: 2;
+  justify-self: end;
 }
 
 .mobile-tab-nav {
-  transition: opacity var(--motion-fast-effects);
+  transform-origin: center bottom;
+  transition:
+    transform var(--motion-fast-spatial),
+    opacity var(--motion-fast-effects);
+
   &:focus-within {
     transition: none;
   }
 }
 
-// Remove the capsule from grid layout without removing destinations from focus order.
-:host(.navigation-tucked) {
-  .mobile-tab-nav:not(:focus-within) {
-    position: absolute;
-    inset-inline: 0;
-    inset-block-end: 0;
-    opacity: 0;
-    pointer-events: none;
+// Preserve the capsule's width as it leaves the grid, so neither its
+// contents nor the FAB jump before the transition. Links stay focusable.
+:host(.navigation-tucked) .mobile-tab-nav:not(:focus-within) {
+  position: absolute;
+  grid-column: 1 / 2;
+  inset-inline: 0;
+  inset-block-end: 0;
+  transform: translateY(var(--sp-m)) scale(0.96);
+  opacity: 0;
+  pointer-events: none;
+  transition-timing-function: var(--motion-standard-easing), var(--motion-standard-easing);
+}
+
+@container mobile-navigation (width <= 19rem) {
+  :host(.with-chats:has(.mobile-golive-fab)) .mobile-tab-nav {
+    grid-column: 1 / -1;
+    grid-row: 1;
   }
 
-  .mobile-golive {
-    grid-column: -2 / -1;
-    grid-row: 1;
+  :host(.with-chats) .mobile-golive {
+    grid-column: 1 / -1;
+    grid-row: 2;
     justify-self: end;
+  }
+
+  :host(.with-chats.navigation-tucked) {
+    .mobile-tab-nav:not(:focus-within) {
+      grid-row: auto;
+      inset-block-end: calc(var(--touch-min) + var(--sp-xs));
+    }
+
+    .mobile-golive {
+      grid-row: 1;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host(.navigation-tucked) .mobile-tab-nav:not(:focus-within) {
+    transform: none;
   }
 }
