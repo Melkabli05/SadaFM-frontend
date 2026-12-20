@@ -93,7 +93,7 @@
       } @else if (listLoading()) {
         @if (!showingSuggestions() || !cachedSuggestions()) {
           <div class="room-invite-loading" role="status">
-            <mat-spinner diameter="24" aria-hidden="true" />
+            <app-loading-indicator label="" [size]="24" />
             <span>{{ showingSuggestions() ? 'Loading suggestions…' : 'Searching people…' }}</span>
           </div>
         }

@@ -1,12 +1,6 @@
 <ng-template #content>
   @if (isBusy()) {
-    <mat-progress-spinner
-      class="app-button-spinner"
-      mode="indeterminate"
-      diameter="16"
-      strokeWidth="2"
-      aria-hidden="true"
-    />
+    <app-loading-indicator class="app-button-spinner" label="" [size]="16" />
   } @else if (icon(); as iconName) {
     <mat-icon
       class="app-button-icon"

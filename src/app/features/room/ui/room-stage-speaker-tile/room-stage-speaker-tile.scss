@@ -53,14 +53,21 @@
   opacity: 0;
   transform: scale(0.92);
   transition:
-    opacity 0.2s ease,
-    transform 0.2s ease;
+    opacity var(--motion-fast-effects),
+    transform var(--motion-fast-spatial);
   pointer-events: none;
 }
 
 .speaker-tile.is-speaking .speaker-avatar-shell::before {
   opacity: 1;
   transform: scale(1);
+}
+
+/* Speaking name takes title-small emphasized weight: emphasis follows
+   the active voice, then recedes with the ring when they stop. */
+.speaker-tile.is-speaking .speaker-name {
+  font-weight: var(--type-weight-bold);
+  color: var(--mat-sys-on-surface);
 }
 
 .speaker-avatar {

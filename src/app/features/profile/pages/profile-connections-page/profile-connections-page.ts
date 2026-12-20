@@ -23,7 +23,7 @@ import {
   type SegmentedOption,
 } from '../../../../shared/ui/segmented-control/segmented-control';
 import { PageHeader } from '../../../../shared/ui/page-header/page-header';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { LoadingIndicator } from '../../../../shared/ui/loading-indicator/loading-indicator';
 import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
 import { UserListItem } from '../../../../shared/ui/user-list-item/user-list-item';
 import {
@@ -48,7 +48,7 @@ function connectionListFromQuery(value: string | null): ProfileConnectionList {
     MatIconModule,
     EmptyState,
     SearchField,
-    MatProgressSpinnerModule,
+    LoadingIndicator,
     UserAvatar,
     UserListItem,
     PageHeader,

@@ -1,7 +1,7 @@
 @switch (loadState()) {
   @case ('loading') {
     <section class="public-profile-state" role="status" aria-live="polite" aria-busy="true">
-      <mat-progress-spinner mode="indeterminate" diameter="28" aria-hidden="true" />
+      <app-loading-indicator label="" [size]="28" />
       <span>Loading profile…</span>
     </section>
   }

@@ -139,14 +139,14 @@ describe('AppButton', () => {
     expect(button).toBeTruthy();
   });
 
-  it('disables, announces busy and swaps the icon for a spinner while loading', () => {
+  it('disables, announces busy and swaps the icon for the loading indicator while loading', () => {
     const { fixture, host } = create();
     host.icon.set('check');
     host.loading.set(true);
     const button = refresh(fixture);
     expect(button.disabled).toBe(true);
     expect(button.getAttribute('aria-busy')).toBe('true');
-    expect(button.querySelector('mat-progress-spinner')).toBeTruthy();
+    expect(button.querySelector('app-loading-indicator')).toBeTruthy();
     expect(button.querySelector('mat-icon')).toBeNull();
     expect(button.textContent).toContain('Save changes');
     button.click();

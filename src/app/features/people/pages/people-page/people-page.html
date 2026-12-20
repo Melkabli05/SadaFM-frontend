@@ -98,7 +98,7 @@
       @case ('reloading') {
         @if (people.length === 0) {
           <div class="people-loading" role="status">
-            <mat-progress-spinner mode="indeterminate" [diameter]="32" aria-hidden="true" />
+            <app-loading-indicator label="" [size]="32" />
             <span class="sr-only">Loading people…</span>
           </div>
         } @else {

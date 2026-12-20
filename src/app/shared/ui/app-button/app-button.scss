@@ -117,6 +117,8 @@
       filled-label-text-color: var(--mat-sys-on-primary),
       filled-state-layer-color: var(--mat-sys-on-primary),
       filled-container-shape: var(--app-button-shape, var(--r-full)),
+      // Label-large emphasized (700) for the one primary action.
+      filled-label-text-weight: var(--type-weight-bold),
     )
   );
 }

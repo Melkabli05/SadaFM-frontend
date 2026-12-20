@@ -3,8 +3,8 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { MatButtonModule, type MatButtonAppearance } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenu, MatMenuModule } from '@angular/material/menu';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule, type TooltipPosition } from '@angular/material/tooltip';
+import { LoadingIndicator } from '../loading-indicator/loading-indicator';
 import { RouterLink, type Params } from '@angular/router';
 
 export type AppButtonVariant = 'primary' | 'tonal' | 'outlined' | 'text' | 'destructive';
@@ -29,7 +29,7 @@ export type AppButtonLinkTarget = '_self' | '_blank' | '_parent' | '_top';
  *
  * `loading` and `busy` are the same state under both names the codebase
  * uses: the button disables, announces `aria-busy`, and swaps its icon
- * for a spinner while the projected label stays, so consumers keep
+ * for the shape-morphing loading indicator while the projected label stays, so consumers keep
  * control of busy copy ("Saving…", "Joining…").
  *
  * Compact is the 36px row height from DESIGN.md section 7.8 and drops
@@ -46,7 +46,7 @@ export type AppButtonLinkTarget = '_self' | '_blank' | '_parent' | '_top';
  */
 @Component({
   selector: 'app-button',
-  imports: [NgClass, NgTemplateOutlet, MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatMenuModule, MatTooltipModule, RouterLink],
+  imports: [NgClass, NgTemplateOutlet, MatButtonModule, MatIconModule, LoadingIndicator, MatMenuModule, MatTooltipModule, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[class.is-compact]': "size() === 'compact'",
