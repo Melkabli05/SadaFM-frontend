@@ -145,7 +145,7 @@
     padding: .75rem 1rem;
     max-inline-size: 100%;
     font-size: clamp(1rem, 2vw, 1.5rem);
-    font-weight: 600;
+    font-weight: var(--type-weight-semibold);
     line-height: 1.4;
     pointer-events: none;
 }
@@ -266,7 +266,7 @@
     margin: 0;
     max-inline-size: 100%;
     font-size: clamp(2.25rem, 8vw, 3rem); /* capped at 48px */
-    font-weight: 450;
+    font-weight: 500;
     line-height: 1.06;
     letter-spacing: -.045em;
     text-wrap: balance;
@@ -279,7 +279,7 @@
 
     strong {
         color: var(--mat-sys-primary);
-        font-weight: 740;
+        font-weight: 700;
     }
 }
 
@@ -350,7 +350,7 @@
 }
 
 .home-live-title {
-    font-weight: 600;
+    font-weight: var(--type-weight-semibold);
     font-size: .875rem;
     overflow-wrap: anywhere;
 }

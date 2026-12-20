@@ -87,7 +87,7 @@
   z-index: 1;
   color: var(--mat-sys-on-surface-variant);
   font-size: 0.78125rem;
-  font-weight: 640;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -120,14 +120,14 @@
 .poll-privacy-line {
   margin: 0 0 var(--sp-xs);
   color: var(--mat-sys-on-surface-variant);
-  font-size: 0.8125rem;
+  font-size: var(--type-size-metadata);
   line-height: 1.4;
 }
 
 .poll-voters {
   margin-top: var(--sp-xs);
   color: var(--mat-sys-on-surface-variant);
-  font-size: 0.8125rem;
+  font-size: var(--type-size-metadata);
   line-height: 1.4;
   overflow-wrap: anywhere;
 }

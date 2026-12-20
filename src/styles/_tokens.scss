@@ -172,7 +172,7 @@
   --r-m: var(--shape-m);
   --r-l: var(--shape-l);
   --r-l-inc: var(--shape-l-increased);
-  --r-l-max: 24px;
+  --r-l-max: var(--shape-xl); /* aligned to M3 extra-large 28px; was a non-M3 24px step */
   --r-xl: var(--shape-xl);
   --r-xl-inc: var(--shape-xl-increased);
   --r-full: var(--shape-full);
@@ -209,13 +209,15 @@
   --type-size-body: 1rem; /* 16px */
   --type-size-supporting: 0.875rem; /* 14px */
   --type-size-label: 0.75rem; /* 12px */
+  --type-size-metadata: 0.8125rem; /* 13px dense metadata, DESIGN.md range */
+  --type-size-conversation: 0.9375rem; /* 15px conversation text, DESIGN.md range */
   --type-line-display: 1.15;
   --type-line-headline: 1.2;
   --type-line-title: 1.3;
   --type-line-body: 1.5;
   --type-line-supporting: 1.4;
   --type-line-label: 1.4;
-  --type-title-emphasized: 650;
+  --type-title-emphasized: 600;
   --type-headline-emphasized: 700;
   --icon-s: 1rem;
   --icon-m: 1.25rem;

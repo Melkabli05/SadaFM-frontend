@@ -38,7 +38,7 @@
   color: var(--mat-sys-on-surface-variant);
   border-radius: var(--r-full);
   padding: 2px 8px;
-  font-size: 0.8125rem;
+  font-size: var(--type-size-metadata);
   font-weight: 400;
 }
 
@@ -50,7 +50,7 @@
 .mod-menu-section-label {
   padding: 6px 14px 4px;
   font-size: 0.6875rem;
-  font-weight: 600;
+  font-weight: var(--type-weight-semibold);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--muted);

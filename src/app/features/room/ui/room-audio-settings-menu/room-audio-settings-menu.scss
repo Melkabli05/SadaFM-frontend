@@ -17,7 +17,7 @@
 .audio-settings-status {
   margin: 0 0 var(--sp-s);
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: var(--type-size-metadata);
 }
 
 .audio-settings-section {
@@ -70,7 +70,7 @@
 
 .audio-settings-row-sub {
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: var(--type-size-metadata);
 }
 
 .audio-settings-switch {

@@ -74,7 +74,7 @@
 
 .pp-inline-active {
   color: var(--primary);
-  font-weight: 560;
+  font-weight: 500;
 }
 
 .pp-quiet-editor {
@@ -141,8 +141,8 @@
   display: inline-flex;
   align-items: center;
   gap: var(--sp-xs);
-  font-size: 0.8125rem;
-  font-weight: 560;
+  font-size: var(--type-size-metadata);
+  font-weight: 500;
   line-height: 1.25;
 }
 

@@ -55,12 +55,12 @@
   }
 
   .public-title-light {
-    font-weight: 420;
+    font-weight: 400;
   }
 
   .public-title-heavy {
     color: var(--mat-sys-primary);
-    font-weight: 740;
+    font-weight: 700;
   }
 
   .public-lead {
@@ -110,7 +110,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px 16px;
-    font-size: 0.8125rem;
+    font-size: var(--type-size-metadata);
     line-height: 1.25rem;
     color: var(--muted);
   }
@@ -141,7 +141,7 @@
 
       &.is-current {
         color: var(--mat-sys-on-surface);
-        font-weight: 520;
+        font-weight: 500;
       }
     }
   }
@@ -151,7 +151,7 @@
       width: 100%;
     }
   }
-  @media (min-width: 48rem) {
+  @media (min-width: 48rem) and (pointer: fine) {
     .public-footer-nav a {
       min-height: 36px;
     }

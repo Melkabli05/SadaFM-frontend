@@ -141,7 +141,7 @@
   --user-identity-gap: 3px;
   --user-identity-avatar-size: 36px;
   --user-identity-avatar-shell-padding: 1px;
-  --user-identity-avatar-font-weight: 540;
+  --user-identity-avatar-font-weight: 500;
   --user-identity-name-size: 0.6875rem;
   --user-identity-name-weight: 450;
   --user-identity-name-line-height: 0.875rem;
@@ -216,13 +216,13 @@
 
   .audience-label,
   .audience-count {
-    font-size: 0.8125rem;
+    font-size: var(--type-size-metadata);
     line-height: 1.125rem;
   }
 
   .audience-empty {
     padding: 10px 12px;
-    font-size: 0.8125rem;
+    font-size: var(--type-size-metadata);
   }
 
   .audience-rail {
@@ -241,7 +241,7 @@
   .listener-identity {
     --user-identity-gap: var(--sp-xs);
     --user-identity-avatar-size: 42px;
-    --user-identity-avatar-font-size: 0.9375rem;
+    --user-identity-avatar-font-size: var(--type-size-conversation);
     --user-identity-name-size: 0.75rem;
     --user-identity-name-line-height: 1rem;
   }

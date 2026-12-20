@@ -4,7 +4,7 @@
 
 .msg-reactions {
   display: inline-flex;
-  gap: 4px;
+  gap: 18px 4px;
   flex-wrap: wrap;
   align-items: center;
 }
@@ -20,6 +20,7 @@
 }
 
 .reaction-chip {
+  position: relative;
   cursor: pointer;
   color: var(--mat-sys-on-surface-variant);
   display: inline-flex;
@@ -40,6 +41,12 @@
     border-color 0.18s ease,
     box-shadow 0.2s ease,
     transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reaction-chip::after {
+  content: '';
+  position: absolute;
+  inset: -9px 0;
 }
 
 .reaction-chip .reaction-chip-emoji {
@@ -78,7 +85,7 @@
   background: var(--mat-sys-primary-container);
   color: var(--mat-sys-on-primary-container);
   border-color: transparent;
-  font-weight: 540;
+  font-weight: 500;
 }
 
 .reaction-chip-floater {

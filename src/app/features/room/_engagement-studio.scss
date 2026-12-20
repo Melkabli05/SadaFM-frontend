@@ -35,8 +35,8 @@
   min-inline-size: 0;
   max-inline-size: 100%;
   color: var(--mat-sys-on-surface-variant);
-  font-size: 0.8125rem;
-  font-weight: 600;
+  font-size: var(--type-size-metadata);
+  font-weight: var(--type-weight-semibold);
   letter-spacing: 0.01em;
   overflow-wrap: anywhere;
 }
@@ -301,7 +301,7 @@
   flex: 0 0 auto;
   color: var(--mat-sys-primary);
   font-size: var(--mat-sys-label-large-size);
-  font-weight: 600;
+  font-weight: var(--type-weight-semibold);
 }
 
 .studio-mode-card .studio-quiz-pack-meta {
@@ -348,7 +348,7 @@
 .studio-rec-tag {
   color: var(--mode-accent);
   font-size: 0.71875rem;
-  font-weight: 650;
+  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -390,8 +390,8 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
   padding: 0 11px;
   border: 1px solid var(--mat-sys-outline);
   border-radius: var(--r-full);
@@ -399,7 +399,7 @@
   color: var(--mat-sys-on-surface-variant);
   font: inherit;
   font-size: 0.78125rem;
-  font-weight: 540;
+  font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
   touch-action: manipulation;
@@ -422,7 +422,7 @@
 .studio-error-note {
   margin: 0;
   color: var(--mat-sys-error);
-  font-size: 0.8125rem;
+  font-size: var(--type-size-metadata);
   font-weight: 500;
   line-height: 1.4;
 }
@@ -498,7 +498,7 @@
   align-items: center;
   gap: 7px;
   font-size: 0.75rem;
-  font-weight: 680;
+  font-weight: 600;
   letter-spacing: 0.03em;
   text-transform: uppercase;
   color: var(--mat-sys-on-surface-variant);
@@ -535,7 +535,7 @@
   flex: 1 1 auto;
   min-width: 0;
   font-size: 0.90625rem;
-  font-weight: 640;
+  font-weight: 600;
   line-height: 1.25;
   color: var(--mat-sys-on-surface);
   overflow: hidden;
@@ -587,7 +587,7 @@
 }
 
 .studio-actions button {
-  min-height: 44px;
+  min-height: var(--touch-min);
   touch-action: manipulation;
 }
 
@@ -604,7 +604,7 @@
 }
 
 .studio-preset-chip {
-  min-height: 44px;
+  min-height: var(--touch-min);
   padding: 8px 14px;
   border-radius: var(--r-full);
   border: 1px solid var(--mat-sys-outline);
@@ -640,14 +640,14 @@
 }
 
 .studio-field-label {
-  font-size: 0.8125rem;
-  font-weight: 550;
+  font-size: var(--type-size-metadata);
+  font-weight: 500;
   color: var(--mat-sys-on-surface-variant);
 }
 
 .studio-hint-note {
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: var(--type-size-metadata);
   color: var(--muted);
   line-height: 1.4;
 }
@@ -733,12 +733,12 @@
 
 .studio-quiz-selected-label {
   color: var(--mat-sys-primary);
-  font-weight: 640;
+  font-weight: 600;
 }
 
 .studio-quiz-prompt {
   font-size: 0.875rem;
-  font-weight: 560;
+  font-weight: 500;
   line-height: 1.4;
   color: var(--mat-sys-on-surface);
   overflow-wrap: anywhere;
@@ -788,8 +788,8 @@
 
 @media (max-width: 47.99rem) {
   .studio-quiz-edit-btn {
-    width: 44px;
-    height: 44px;
+    width: var(--touch-min);
+    height: var(--touch-min);
     top: 4px;
     inset-inline-end: 4px;
   }
@@ -891,7 +891,7 @@
   }
 
   .studio-person-actions button {
-    min-height: 44px;
+    min-height: var(--touch-min);
   }
 
   .studio-difficulty-bar {
@@ -1184,7 +1184,7 @@ app-room-engagement-dialog {
   .quiz-ready-heading h3 {
     margin: 0;
     font-size: 1.125rem;
-    font-weight: 600;
+    font-weight: var(--type-weight-semibold);
   }
 
   .quiz-ready-heading p,
@@ -1353,7 +1353,7 @@ app-room-engagement-dialog {
   .studio-feature-prompt {
     margin: 0;
     font-size: var(--mat-sys-title-medium-size);
-    font-weight: 650;
+    font-weight: 600;
     overflow-wrap: anywhere;
   }
 

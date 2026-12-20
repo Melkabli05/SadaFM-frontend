@@ -250,7 +250,7 @@ app-dialog-header,
   background: transparent;
   color: var(--mat-sys-on-surface);
   font: var(--mat-sys-title-large);
-  font-weight: 600;
+  font-weight: var(--type-weight-semibold);
   font-variant-numeric: tabular-nums;
   text-align: center;
   text-align-last: center;

@@ -86,8 +86,8 @@
   background: var(--mat-sys-surface-container-high);
   color: var(--mat-sys-on-surface);
   font: inherit;
-  font-size: 0.8125rem;
-  font-weight: 540;
+  font-size: var(--type-size-metadata);
+  font-weight: 500;
   white-space: nowrap;
   flex-shrink: 0;
   cursor: pointer;

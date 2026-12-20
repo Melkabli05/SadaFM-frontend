@@ -20,7 +20,7 @@
 :host(.avatar-size-md) {
   inline-size: var(--avatar-size-md, 40px);
   block-size: var(--avatar-size-md, 40px);
-  font-size: 0.9375rem;
+  font-size: var(--type-size-conversation);
 }
 :host(.avatar-size-lg) {
   inline-size: var(--avatar-size-lg, 48px);

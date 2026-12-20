@@ -43,7 +43,7 @@
     margin: 0;
     font-size: 0.96875rem;
     line-height: 1.35;
-    font-weight: 540;
+    font-weight: 500;
     color: var(--mat-sys-on-surface);
   }
 
@@ -73,8 +73,8 @@
 
 .public-toc-title {
   margin: 0;
-  font-size: 0.8125rem;
-  font-weight: 540;
+  font-size: var(--type-size-metadata);
+  font-weight: 500;
   letter-spacing: 0.02em;
   color: var(--muted);
 }
@@ -99,7 +99,7 @@
   text-decoration: none;
   font-size: 0.875rem;
   line-height: 1.35;
-  font-weight: 450;
+  font-weight: 500;
   transition:
     background-color 140ms ease,
     color 140ms ease;
@@ -124,7 +124,7 @@
   gap: 2px;
   padding-top: var(--sp-s);
   border-top: 1px solid var(--mat-sys-outline);
-  font-size: 0.8125rem;
+  font-size: var(--type-size-metadata);
   line-height: 1.45;
   color: var(--muted);
 
@@ -186,13 +186,13 @@
 
   strong {
     color: var(--mat-sys-on-surface);
-    font-weight: 540;
+    font-weight: 500;
   }
 }
 
 .public-section-index {
   font-size: 0.875rem;
-  font-weight: 540;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--mat-sys-primary);
   flex: 0 0 auto;
@@ -223,7 +223,7 @@
 
   p {
     margin: 0;
-    font-size: 0.9375rem;
+    font-size: var(--type-size-conversation);
     line-height: 1.5;
   }
 

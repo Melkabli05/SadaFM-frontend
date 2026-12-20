@@ -44,7 +44,7 @@
 }
 
 .segmented-control mat-button-toggle {
-  min-inline-size: 0;
+  min-inline-size: min(var(--touch-min), 100%);
   border: 0;
   border-radius: var(--segmented-radius);
 }

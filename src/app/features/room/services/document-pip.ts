@@ -369,7 +369,7 @@ export class DocumentPipService {
         align-items: center;
         gap: 5px;
         font-size: var(--pip-font-label);
-        font-weight: 650;
+        font-weight: 600;
         color: var(--pip-on-live-soft);
         letter-spacing: 0.02em;
         background: var(--pip-live-soft);
@@ -411,11 +411,11 @@ export class DocumentPipService {
         background: var(--pip-primary);
         color: var(--pip-on-primary);
         border-radius: var(--pip-radius-control);
-        min-height: 40px;
+        min-height: 48px;
         padding: 0 12px;
         font: inherit;
         font-size: var(--pip-font-label);
-        font-weight: 650;
+        font-weight: 600;
         cursor: pointer;
         flex: 0 0 auto;
       }
@@ -609,8 +609,8 @@ export class DocumentPipService {
       .pip-react-choice {
         border: 0;
         background: transparent;
-        width: 34px;
-        height: 34px;
+        width: 48px;
+        height: 48px;
         border-radius: 999px;
         font-size: 18px;
         line-height: 1;
@@ -642,7 +642,7 @@ export class DocumentPipService {
         align-items: center;
         justify-content: center;
         gap: 6px;
-        min-height: 44px;
+        min-height: 48px;
         padding: 0 13px;
         border-radius: var(--pip-radius-control);
         border: 0;
@@ -650,15 +650,15 @@ export class DocumentPipService {
         color: var(--pip-text);
         font: inherit;
         font-size: var(--pip-font-label);
-        font-weight: 650;
+        font-weight: 600;
         cursor: pointer;
         white-space: nowrap;
         transition: transform 120ms ease, background-color 140ms ease, border-color 140ms ease;
       }
       .pip-btn:active { transform: scale(0.96); }
       .pip-btn.is-icon {
-        width: 44px;
-        height: 44px;
+        width: 48px;
+        height: 48px;
         padding: 0;
         border-radius: 50%;
         flex: 0 0 auto;

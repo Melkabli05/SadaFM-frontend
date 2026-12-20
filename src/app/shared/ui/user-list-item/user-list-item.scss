@@ -104,7 +104,7 @@ button.user-identity:hover .user-name {
   min-inline-size: 0;
   color: var(--mat-sys-on-surface-variant);
   /* Spec: username / language metadata 13px. */
-  font-size: 0.8125rem;
+  font-size: var(--type-size-metadata);
   line-height: 1.3;
 }
 

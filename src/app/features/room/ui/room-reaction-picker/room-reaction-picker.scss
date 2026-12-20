@@ -120,12 +120,12 @@
   display: grid;
   align-items: stretch;
   justify-items: stretch;
-  width: 44px !important;
-  min-width: 44px !important;
-  max-width: 44px;
-  height: 44px !important;
-  min-height: 44px !important;
-  max-height: 44px;
+  width: var(--touch-min) !important;
+  min-width: var(--touch-min) !important;
+  max-width: var(--touch-min);
+  height: var(--touch-min) !important;
+  min-height: var(--touch-min) !important;
+  max-height: var(--touch-min);
   padding: 0 !important;
   border: 0;
   border-radius: var(--r-full);

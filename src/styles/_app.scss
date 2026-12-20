@@ -188,12 +188,12 @@ img.brand-mark,
   margin: 0;
   font-size: 1.25rem;
   line-height: 1.5rem;
-  font-weight: 470;
+  font-weight: 500;
 }
 
 .golive-card p {
   margin: 0 0 var(--sp-s);
-  font-size: 0.9375rem;
+  font-size: var(--type-size-conversation);
   line-height: 1.25rem;
   color: var(--muted);
 }
@@ -247,7 +247,7 @@ img.brand-mark,
 
 .inroom-meta {
   margin: 0;
-  font-size: 0.9375rem;
+  font-size: var(--type-size-conversation);
   line-height: 1.25rem;
   color: var(--mat-sys-on-surface-variant);
 }
@@ -296,7 +296,7 @@ button.inroom-host-avatar-btn {
 
 .inroom-host-avatar .inroom-host-initial {
   font-size: 1.0625rem;
-  font-weight: 600;
+  font-weight: var(--type-weight-semibold);
   line-height: 1;
 }
 
@@ -319,7 +319,7 @@ button.inroom-host-avatar-btn {
   background: var(--mat-sys-surface-container);
   color: var(--mat-sys-on-surface-variant);
   font-weight: 500;
-  font-size: 0.9375rem;
+  font-size: var(--type-size-conversation);
   overflow: hidden;
 }
 

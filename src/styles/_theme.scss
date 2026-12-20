@@ -6,7 +6,7 @@ $coral-rose: #f6a5b1;
 $lavender-periwinkle: #b4b9fa;
 
 // Google Sans Flex covers Latin scripts; Arabic falls through to Noto Sans Arabic.
-$font-family: ('Google Sans Flex', system-ui, -apple-system, 'Segoe UI', 'Noto Sans Arabic', sans-serif);
+$font-family: ('Google Sans Flex', 'Noto Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif);
 
 $app-typography-root: "html:has(app-main-layout [data-sada-typography='app'])";
 $typography: (

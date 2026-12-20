@@ -28,7 +28,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.8125rem;
+  font-size: var(--type-size-metadata);
   line-height: 1.125rem;
   font-weight: var(--type-title-emphasized);
   letter-spacing: 0.02em;
@@ -94,7 +94,7 @@
 }
 
 .stage-pinned-author {
-  font-weight: 540;
+  font-weight: 500;
   color: var(--mat-sys-on-surface);
   max-width: 22ch;
   white-space: nowrap;
@@ -151,7 +151,7 @@
 
 .stage-pinned-tip {
   margin: 2px 0 0;
-  font-size: 0.8125rem;
+  font-size: var(--type-size-metadata);
   line-height: 1.35;
   color: var(--muted);
 }
@@ -231,7 +231,7 @@
   }
 
   .stage-pinned-text {
-    font-size: 0.9375rem;
+    font-size: var(--type-size-conversation);
     line-height: 1.45;
     -webkit-line-clamp: 3;
   }
@@ -306,7 +306,7 @@
 
 .stage-pinned-tag {
   font-size: 0.71875rem;
-  font-weight: 580;
+  font-weight: 500;
   color: var(--mat-sys-primary);
   letter-spacing: 0.01em;
 }
@@ -322,7 +322,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-height: 30px;
+  min-height: var(--touch-min);
   padding: 0 10px;
   border-radius: var(--r-full);
   border: 1px solid color-mix(in srgb, var(--mat-sys-primary) 28%, var(--mat-sys-outline));
@@ -330,7 +330,7 @@
   color: var(--mat-sys-primary);
   font: inherit;
   font-size: 0.75rem;
-  font-weight: 560;
+  font-weight: 500;
   cursor: pointer;
   transition: background-color var(--motion-fast-effects);
 }
@@ -415,7 +415,7 @@
 .speaker-tile-open .speaker-name-muted {
   font-size: 0.71875rem;
   line-height: 0.9375rem;
-  font-weight: 450;
+  font-weight: 500;
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
@@ -441,7 +441,7 @@
   }
 
   .speaker-tile-open .speaker-name-muted {
-    font-size: 0.8125rem;
+    font-size: var(--type-size-metadata);
     line-height: 1.125rem;
   }
 }

@@ -49,7 +49,7 @@
 
 .stage-reaction-name {
   font-size: 0.6875rem;
-  font-weight: 600;
+  font-weight: var(--type-weight-semibold);
   line-height: 1.1;
   color: var(--mat-sys-on-surface);
   max-width: 72px;

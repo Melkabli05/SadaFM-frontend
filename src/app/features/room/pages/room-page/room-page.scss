@@ -38,7 +38,7 @@
 
 .room-joining-label {
   margin: 0;
-  font-size: 0.9375rem;
+  font-size: var(--type-size-conversation);
   font-weight: 500;
   color: var(--mat-sys-on-surface-variant);
 }

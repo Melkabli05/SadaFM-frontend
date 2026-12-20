@@ -97,7 +97,7 @@ describe('RoomControls', () => {
     fixture.componentRef.setInput('handRaised', true);
     fixture.detectChanges();
     expect(handButton.nativeElement.getAttribute('aria-label')).toBe('Hand raised. Lower hand');
-    expect(handButton.nativeElement.hasAttribute('aria-pressed')).toBe(false);
+    expect(handButton.nativeElement.getAttribute('aria-pressed')).toBe('true');
     expect(handButton.injector.get(MatTooltip).message).toBe(
       'Your request is sent. You can keep listening until the host invites you.',
     );

@@ -62,14 +62,14 @@
 
 .live-peek-title {
   font-size: 0.75rem;
-  font-weight: 650;
+  font-weight: 600;
   color: var(--mat-sys-on-surface);
   white-space: nowrap;
 }
 
 .live-peek-meta {
   font-size: 0.71875rem;
-  font-weight: 600;
+  font-weight: var(--type-weight-semibold);
   font-variant-numeric: tabular-nums;
   color: var(--mat-sys-on-surface-variant);
   white-space: nowrap;
@@ -118,7 +118,7 @@
 .live-peek-prompt {
   margin: 0;
   font-size: 0.84375rem;
-  font-weight: 550;
+  font-weight: 500;
   line-height: 1.28;
   color: var(--mat-sys-on-surface);
   white-space: nowrap;
@@ -157,8 +157,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
   padding: 0 9px;
   border-radius: var(--r-s);
   border: 1px solid var(--mat-sys-outline);
@@ -166,7 +166,7 @@
   color: var(--mat-sys-on-surface);
   font: inherit;
   font-size: 0.875rem;
-  font-weight: 650;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
   touch-action: manipulation;

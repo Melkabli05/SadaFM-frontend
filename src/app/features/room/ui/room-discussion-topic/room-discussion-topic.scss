@@ -66,7 +66,7 @@
   margin: 0;
   font-size: 0.90625rem;
   line-height: 1.42;
-  font-weight: 450;
+  font-weight: 500;
   color: var(--mat-sys-on-surface);
   white-space: pre-line;
   overflow-wrap: anywhere;
@@ -91,7 +91,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px 12px;
+  gap: 12px;
 }
 
 .disc-pinned-topic-cta {
@@ -107,7 +107,7 @@
   color: var(--mat-sys-on-secondary-container);
   font: inherit;
   font-size: 0.75rem;
-  font-weight: 540;
+  font-weight: 500;
   white-space: nowrap;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
@@ -130,16 +130,16 @@
 
 .disc-pinned-topic-cta::after,
 .disc-pinned-topic-more::after {
-  inset: -8px -4px;
+  inset: -10px -4px;
 }
 
 .disc-pinned-topic-btn::after {
-  inset: -7px;
+  inset: -9px;
 }
 
 .topic-editor-clear::after,
 .topic-editor-cancel::after {
-  inset: -8px;
+  inset: -10px;
 }
 
 .topic-editor-submit::after {
@@ -195,7 +195,7 @@
 .disc-pinned-topic-actions {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 18px;
   flex: 0 0 auto;
   margin-block: -3px;
   margin-inline: 0 -5px;
@@ -361,14 +361,14 @@
 
 .topic-editor-remaining.is-urgent {
   color: var(--mat-sys-error);
-  font-weight: 540;
+  font-weight: 500;
 }
 
 .topic-editor-actions {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 12px;
 }
 
 .topic-editor-clear,

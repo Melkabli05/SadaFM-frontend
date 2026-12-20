@@ -126,7 +126,7 @@
 }
 
 .account-name {
-  font-size: 0.9375rem;
+  font-size: var(--type-size-conversation);
   font-weight: 500;
   line-height: 1.25rem;
 }
@@ -134,7 +134,7 @@
 .account-sub {
   display: block;
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: var(--type-size-metadata);
   line-height: 1.0625rem;
   font-weight: 400;
 }

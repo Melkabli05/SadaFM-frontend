@@ -12,7 +12,7 @@
 .studio-toggle-copy strong {
   display: block;
   font-size: 0.875rem;
-  font-weight: 560;
+  font-weight: 500;
 }
 
 .studio-toggle-copy span {
@@ -73,8 +73,8 @@
   height: 32px;
   overflow: hidden;
   border-radius: var(--r-full);
-  font-size: 0.8125rem;
-  font-weight: 600;
+  font-size: var(--type-size-metadata);
+  font-weight: var(--type-weight-semibold);
 }
 
 .studio-person-avatar img {

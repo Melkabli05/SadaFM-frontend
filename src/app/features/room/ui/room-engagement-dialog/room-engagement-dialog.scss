@@ -23,7 +23,7 @@
 
 .studio-preview-kicker {
   font-size: 0.6875rem;
-  font-weight: 640;
+  font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--mat-sys-primary);
@@ -40,7 +40,7 @@
 .studio-live-prompt-text {
   margin: 0;
   font-size: 0.875rem;
-  font-weight: 520;
+  font-weight: 500;
   line-height: 1.45;
   color: var(--mat-sys-on-surface);
   overflow-wrap: anywhere;
@@ -195,8 +195,8 @@
   background: color-mix(in srgb, var(--primary-btn) 30%, var(--mat-sys-surface));
   border: 1px solid color-mix(in srgb, var(--mat-sys-primary) 24%, transparent);
   color: var(--mat-sys-on-surface);
-  font-size: 0.8125rem;
-  font-weight: 540;
+  font-size: var(--type-size-metadata);
+  font-weight: 500;
   line-height: 1.35;
 }
 
@@ -213,7 +213,7 @@
 
 .studio-quiz-timer-row mat-button-toggle-group:not(.studio-connected-toggle) mat-button-toggle {
   min-width: 48px;
-  min-height: 44px;
+  min-height: var(--touch-min);
 }
 
 .studio-chain-summary mat-icon {
@@ -231,11 +231,11 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 44px;
+  min-height: var(--touch-min);
   padding: 8px 12px;
   color: var(--mat-sys-on-surface);
   font-size: 0.875rem;
-  font-weight: 600;
+  font-weight: var(--type-weight-semibold);
   cursor: pointer;
   touch-action: manipulation;
 }
