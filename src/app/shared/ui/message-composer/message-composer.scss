@@ -328,20 +328,42 @@
 }
 
 .composer.is-docked {
+  --message-composer-send-shape: var(--r-m);
   gap: var(--sp-xxs);
   align-items: flex-end;
   padding: var(--sp-xxs);
-  border-radius: var(--r-l-inc);
+  border-radius: var(--r-full);
   background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
 }
 
+/* One quiet inset, not a third button. Keep the same editable area on focus. */
 .composer.is-docked .composer-field {
-  border-radius: var(--r-l-inc);
+  border-radius: var(--r-l-max);
   background: var(--mat-sys-surface-container-lowest);
 }
 
 .composer.is-docked .composer-field:focus-within {
   background: var(--mat-sys-surface);
+}
+
+.composer.is-docked .send-btn {
+  transition: border-radius var(--motion-fast-spatial);
+}
+
+.composer.is-docked .send-btn:not(:disabled) {
+  animation: dock-send-ready var(--motion-fast-effects) both;
+}
+
+.composer.is-docked .send-btn:active:not(:disabled) {
+  --message-composer-send-shape: var(--r-s);
+}
+
+@keyframes dock-send-ready {
+  from {
+    opacity: 0.6;
+    border-radius: var(--r-full);
+  }
 }
 
 .composer.is-docked textarea:placeholder-shown {
@@ -354,5 +376,11 @@
 @media (forced-colors: active) {
   .composer.is-docked {
     border: 1px solid ButtonText;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .composer.is-docked .send-btn:not(:disabled) {
+    animation: none;
   }
 }

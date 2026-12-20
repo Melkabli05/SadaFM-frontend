@@ -233,8 +233,22 @@
   flex: none;
 }
 
+/* Idle actions are glyphs on the shared Ocean rail. Only a live mic fills. */
+.ctrl-activities-btn.is-inline,
+.ctrl-mic-toggle.is-inline {
+  --app-button-tonal-bg: transparent;
+  --app-button-tonal-ink: var(--mat-sys-on-primary-container);
+  --app-button-shape: var(--r-l);
+}
+
 .ctrl-mic-btn.is-inline {
   min-inline-size: var(--touch-min);
+}
+
+.ctrl-mic-toggle.is-inline {
+  --app-button-transition:
+    background-color var(--motion-fast-effects), color var(--motion-fast-effects),
+    border-radius var(--motion-fast-spatial);
 }
 
 .room-controls-exit.is-inline :is(.ctrl-action-btn, .ctrl-leave-btn) {
