@@ -31,8 +31,7 @@
 }
 
 .speaker-tile:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--focus-ring);
 }
 
 .speaker-avatar-shell {
@@ -76,7 +75,7 @@
   letter-spacing: -0.01em;
   overflow: hidden;
   border: 2px solid var(--mat-sys-surface);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--mat-sys-shadow) calc(0.08 * 100%), transparent);
   transition:
     opacity 0.18s ease,
     border-color 0.18s ease;
@@ -105,7 +104,7 @@
   align-items: center;
   justify-content: center;
   border: 1.5px solid var(--mat-sys-surface-container-low);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--mat-sys-shadow) calc(0.16 * 100%), transparent);
 }
 
 .speaker-badge mat-icon {
@@ -116,14 +115,14 @@
 }
 
 .speaker-badge-reaction {
-  top: -4px;
-  right: -4px;
+  inset-block-start: -4px;
+  inset-inline-end: -4px;
   width: 24px;
   height: 24px;
   background: var(--mat-sys-surface-container-high);
   font-size: 0.75rem;
   line-height: 1;
-  animation: speaker-reaction-pop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: speaker-reaction-pop var(--motion-fast-spatial);
 }
 
 @keyframes speaker-reaction-pop {
@@ -142,8 +141,8 @@
 }
 
 .speaker-badge-mic {
-  bottom: -1px;
-  right: -1px;
+  inset-block-end: -1px;
+  inset-inline-end: -1px;
   background: var(--mat-sys-surface);
   color: var(--mat-sys-on-surface-variant);
 }
@@ -164,8 +163,8 @@
 }
 
 .speaker-badge-wave {
-  bottom: -1px;
-  right: -2px;
+  inset-block-end: -1px;
+  inset-inline-end: -2px;
   width: 20px;
   height: 18px;
   gap: 2px;

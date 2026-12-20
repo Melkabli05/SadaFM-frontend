@@ -209,8 +209,7 @@
 .live-peek-choice-btn:focus-visible,
 .live-peek-expand-btn:focus-visible,
 .live-peek-switch:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
+  box-shadow: inset 0 0 0 2px var(--focus-ring);
 }
 
 @media (prefers-reduced-motion: reduce) {

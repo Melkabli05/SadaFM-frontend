@@ -137,7 +137,7 @@
 .sidebar {
   display: none;
   background: var(--mat-sys-surface-container-lowest);
-  border-right: 1px solid var(--mat-sys-outline);
+  border-inline-end: 1px solid var(--mat-sys-outline);
   padding: var(--sp-xxl) var(--sp-l) var(--sp-l);
   flex-direction: column;
   gap: var(--sp-xxl);
@@ -279,7 +279,7 @@ button.inroom-host-avatar-btn {
   font: inherit;
   cursor: pointer;
   appearance: none;
-  transition: transform 150ms ease;
+  transition: transform var(--motion-fast-spatial);
 
   &:hover {
     transform: scale(1.05);

@@ -327,7 +327,7 @@
   flex: 0 0 auto;
   color: var(--muted);
   transform: rotate(20deg);
-  transition: color 0.16s ease;
+  transition: color var(--motion-fast-effects);
 }
 
 .topic-editor-pill:focus-within .topic-editor-pin {

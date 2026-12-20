@@ -3,7 +3,7 @@
     min-height: 100dvh;
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) auto;
-    background: var(--mat-sys-background);
+    background: var(--mat-sys-surface);
     color: var(--mat-sys-on-surface);
     overflow-x: clip;
   }

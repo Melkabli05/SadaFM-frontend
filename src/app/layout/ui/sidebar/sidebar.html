@@ -38,6 +38,7 @@
     class="nav-pill-item"
     [disableRipple]="true"
     data-view="rooms"
+    aria-label="Rooms"
     routerLink="/rooms"
     routerLinkActive="route-active"
     #roomsRla="routerLinkActive"
@@ -58,6 +59,7 @@
     class="nav-pill-item"
     [disableRipple]="true"
     data-view="people"
+    aria-label="People"
     routerLink="/people"
     routerLinkActive="route-active"
     #peopleRla="routerLinkActive"
@@ -148,7 +150,7 @@
     <h2 id="golive-h">Go live</h2>
     <p>Open a room and start talking.</p>
     <app-button
-      variant="tonal"
+      variant="primary"
       buttonClass="btn-lg-pill golive-cta"
       icon="add"
       ariaLabel="Start a room"

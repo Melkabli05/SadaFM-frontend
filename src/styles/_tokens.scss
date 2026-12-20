@@ -1,7 +1,7 @@
 @use './theme' as theme;
 
 :root {
-  --bg: var(--mat-sys-background);
+  --bg: var(--mat-sys-surface);
   --surface: var(--mat-sys-surface);
   --card: var(--mat-sys-surface-container-low);
   --card-hover: var(--mat-sys-surface-container);
@@ -82,10 +82,10 @@
   --accent-secondary-container: var(--mat-sys-secondary-container);
   --on-accent-secondary-container: var(--mat-sys-on-secondary-container);
 
-  --dialog-surface: var(--mat-sys-surface-container-low);
+  --dialog-surface: var(--mat-sys-surface-container-high);
   --chip-on-card: var(--mat-sys-surface-container-highest);
   --surface-elevated: var(--mat-sys-surface-container-lowest);
-  --menu-bg: var(--mat-sys-surface-container-lowest);
+  --menu-bg: var(--mat-sys-surface-container);
   --menu-ink: var(--mat-sys-on-surface);
   --menu-variant: var(--mat-sys-on-surface-variant);
   --menu-hover: var(--mat-sys-surface-container-high);
@@ -98,7 +98,8 @@
   --notification-unread-bg: var(--mat-sys-surface-container);
 
   --state-hover: color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent);
-  --state-pressed: color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent);
+  --state-pressed: color-mix(in srgb, var(--mat-sys-on-surface) 10%, transparent);
+  --state-focus: color-mix(in srgb, var(--mat-sys-on-surface) 10%, transparent);
 
   --sp-xxs: 2px;
   --sp-xs: 4px;
@@ -257,13 +258,17 @@
   --skeleton-base: var(--mat-sys-surface-container-high);
   --skeleton-sheen: var(--mat-sys-surface-container-lowest);
 
-  // Legacy duration aliases stay valid while feature motion adopts property-specific springs.
-  --motion-fast-spatial: 300ms cubic-bezier(.25, .75, .25, 1);
-  --motion-default-spatial: 430ms cubic-bezier(.2, 0, 0, 1);
-  --motion-slow-spatial: 600ms cubic-bezier(.2, 0, 0, 1);
-  --motion-fast-effects: 140ms ease-out;
-  --motion-default-effects: 220ms ease-out;
-  --motion-slow-effects: 320ms ease-out;
+  // Normative M3 Expressive spring conversion for web
+  // (m3.material.io/styles/motion/overview/specs). Spatial curves may
+  // overshoot for shape/position; effects curves never overshoot, so they
+  // stay safe for opacity and color. The @supports block below swaps in
+  // sampled linear() springs at the same durations where supported.
+  --motion-fast-spatial: 350ms cubic-bezier(.42, 1.67, .21, .90);
+  --motion-default-spatial: 500ms cubic-bezier(.38, 1.21, .22, 1);
+  --motion-slow-spatial: 650ms cubic-bezier(.39, 1.29, .35, .98);
+  --motion-fast-effects: 150ms cubic-bezier(.31, .94, .34, 1);
+  --motion-default-effects: 200ms cubic-bezier(.34, .80, .34, 1);
+  --motion-slow-effects: 300ms cubic-bezier(.34, .88, .34, 1);
 
   --motion-fast: 120ms;
   --motion-standard: 220ms;
@@ -304,10 +309,18 @@
   }
 }
 
+/* High-contrast scheme: Angular mat.theme has no contrast parameter, so
+   strengthen the essential pairs here. Measured against surface
+   (#f6f8fc light / #101820 dark): on-surface-variant 10.4:1 / 14.1:1,
+   outline 9.4:1 / 11.7:1, primary 9.2:1 / 13.0:1, on-primary on primary
+   9.8:1 / 9.5:1 — all above the M3 high-contrast 7:1 essential target.
+   outline-variant stays a non-essential boundary (5.1:1 / 7.2:1). */
 @media (prefers-contrast: more) {
   :root {
-    --mat-sys-outline: light-dark(#465a5c, #e1ebea);
-    --mat-sys-outline-variant: light-dark(#758688, #8b9d9f);
+    --mat-sys-on-surface-variant: light-dark(#2c3e4a, #d7e6f2);
+    --mat-sys-outline: light-dark(#33454f, #c3d3df);
+    --mat-sys-outline-variant: light-dark(#5a6d78, #93a7b4);
+    --mat-sys-primary: light-dark(#004a5f, #a5e6f7);
     --focus-ring: var(--mat-sys-primary);
   }
 }
@@ -420,6 +433,8 @@
     scroll-behavior: auto !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-delay: 0ms !important;
     transition-duration: 0.01ms !important;
   }
 
@@ -491,12 +506,12 @@
 
 @supports (animation-timing-function: linear(0, 1)) {
   :root {
-    --motion-fast-spatial: 300ms linear(0, .1847, .5274, .8269, 1.0111, 1.0863, 1.0906, 1.0632, 1.031, 1.0072, .9947, .991, 1);
-    --motion-default-spatial: 430ms linear(0, .1673, .4571, .7051, .8695, .9601, 1.001, 1.0141, 1.0144, 1.0104, 1.0062, 1.0031, 1);
-    --motion-slow-spatial: 600ms linear(0, .1706, .464, .7127, .8755, .9638, 1.0027, 1.0144, 1.0141, 1.0099, 1.0057, 1.0027, 1);
-    --motion-fast-effects: 140ms linear(0, .1625, .4213, .635, .7817, .8739, .929, .9607, .9786, .9885, .9938, .9967, 1);
-    --motion-default-effects: 220ms linear(0, .1675, .431, .6454, .7907, .8807, .9337, .9638, .9806, .9895, .9946, .9972, 1);
-    --motion-slow-effects: 320ms linear(0, .1749, .445, .6605, .8034, .8901, .9402, .968, .9831, .9912, .9955, .9977, 1);
+    --motion-fast-spatial: 350ms linear(0, .1847, .5274, .8269, 1.0111, 1.0863, 1.0906, 1.0632, 1.031, 1.0072, .9947, .991, 1);
+    --motion-default-spatial: 500ms linear(0, .1673, .4571, .7051, .8695, .9601, 1.001, 1.0141, 1.0144, 1.0104, 1.0062, 1.0031, 1);
+    --motion-slow-spatial: 650ms linear(0, .1706, .464, .7127, .8755, .9638, 1.0027, 1.0144, 1.0141, 1.0099, 1.0057, 1.0027, 1);
+    --motion-fast-effects: 150ms linear(0, .1625, .4213, .635, .7817, .8739, .929, .9607, .9786, .9885, .9938, .9967, 1);
+    --motion-default-effects: 200ms linear(0, .1675, .431, .6454, .7907, .8807, .9337, .9638, .9806, .9895, .9946, .9972, 1);
+    --motion-slow-effects: 300ms linear(0, .1749, .445, .6605, .8034, .8901, .9402, .968, .9831, .9912, .9955, .9977, 1);
   }
 }
 
@@ -526,4 +541,12 @@ $m3-emphasis: (
     font-weight: $weight;
     letter-spacing: var(--mat-sys-#{$role}-tracking);
   }
+}
+
+/* Arabic is a medium language-height script: give body/label text ~7%
+   more line height so glyphs do not clip in fixed-height controls. */
+:lang(ar) {
+  --type-line-body: 1.6;
+  --type-line-supporting: 1.5;
+  --type-line-label: 1.5;
 }

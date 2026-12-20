@@ -8,6 +8,7 @@
         buttonId="muteBtn"
         [icon]="muted() ? 'mic_off' : 'mic'"
         [ariaLabel]="muted() ? 'Muted. Unmute mic' : 'Mic on. Mute mic'"
+        [ariaPressed]="!muted()"
         [tooltip]="micError() || (muted() ? 'Unmute mic' : 'Mute mic')"
         (clicked)="toggleMute.emit()"
       ><span id="muteLabel">{{ muted() ? 'Muted' : 'Mic on' }}</span></app-button>
@@ -25,7 +26,7 @@
 
     @if (canClaimStageSeat()) {
       <button
-        matButton="tonal"
+        matButton="filled"
         type="button"
         class="ctrl-join-stage-btn"
         id="joinStageBtn"
@@ -47,6 +48,7 @@
         [disabled]="togglingHand()"
         [class.is-active]="handRaised()"
         [attr.aria-label]="handRaised() ? 'Hand raised. Lower hand' : 'Raise hand'"
+        [attr.aria-pressed]="handRaised()"
         [matTooltip]="
           handRaised()
             ? 'Your request is sent. You can keep listening until the host invites you.'

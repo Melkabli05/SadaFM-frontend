@@ -118,7 +118,7 @@
   word-break: break-word;
   max-width: 100%;
   cursor: pointer;
-  transition: background-color 0.12s ease;
+  transition: background-color var(--motion-fast-effects);
 }
 
 .msg-mention-token:hover {
@@ -154,7 +154,7 @@
   box-sizing: border-box;
   padding: 6px 8px;
   border-radius: var(--r-m);
-  transition: background-color 0.14s ease;
+  transition: background-color var(--motion-fast-effects);
 }
 
 .msg:hover {

@@ -50,8 +50,7 @@
     border-radius: var(--r-l);
 
     &:focus-within {
-      outline: 2px solid var(--focus-ring);
-      outline-offset: 2px;
+      box-shadow: 0 0 0 2px var(--focus-ring);
     }
   }
 }

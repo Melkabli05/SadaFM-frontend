@@ -80,7 +80,7 @@
   border-radius: var(--r-full);
   background: var(--mat-sys-surface-container-highest);
   position: relative;
-  transition: background-color 0.16s ease;
+  transition: background-color var(--motion-fast-effects);
 }
 
 .audio-settings-switch::after {
@@ -92,7 +92,7 @@
   height: 18px;
   border-radius: var(--r-full);
   background: var(--mat-sys-on-surface-variant);
-  transition: translate 0.16s ease;
+  transition: translate var(--motion-fast-spatial);
 }
 
 .audio-settings-row[aria-checked='true'] .audio-settings-switch {

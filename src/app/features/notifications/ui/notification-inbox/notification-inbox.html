@@ -60,7 +60,7 @@
 
 <ng-template #inboxBody>
   @if (isDrawer && (store.refreshing() || store.clearing())) {
-    <mat-progress-bar class="notifications-sync-bar" mode="indeterminate" aria-hidden="true" />
+    <mat-progress-bar class="notifications-sync-bar" mode="indeterminate" aria-label="Refreshing alerts" />
   }
 
   <app-page-header

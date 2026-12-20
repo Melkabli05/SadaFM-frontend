@@ -95,8 +95,7 @@
 
 .studio-topic-filter:focus-visible,
 .studio-mic-launcher button:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--focus-ring);
 }
 
 .studio-search-field {
@@ -242,8 +241,7 @@
 }
 
 .studio-saved-decks > summary:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--focus-ring);
 }
 
 .studio-saved-deck-count {

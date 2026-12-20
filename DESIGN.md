@@ -36,6 +36,8 @@ If an element doesn't help someone understand what's happening, act with confide
 
 Angular Material 22 supplies the M3 theme, accessible controls and public variant mixins. Use one root Material type scale (400/500/700). Shape aliases resolve to the Material scale plus 20px, 32px and 48px Expressive corners. Use Material elevation levels where a real overlap needs shadow. Use Text or Tonal when a boundary is unnecessary; Outlined always has a visible stroke. The floating one-label navigation, daily-prompt wash and room controls retain SadaFM's layout and semantics, not a claim of native Compose parity.
 
+Expression tier is **Excellent**: emphasis is reserved for joining a room, the speaking state, and the one primary action per surface. Angular Material 22.3.2 has no native shape morphing, split buttons, expressive button groups, loading indicator, spring motion, FAB menu, navigation bar/rail, emphasized type scale, or button size scale. SadaFM covers the narrow emphasis it needs with token-based equivalents (primary press shape morph, segmented/chip family, sampled spring tokens, emphasized type classes, spinner in the button progress slot) and does not add a third-party Expressive layer that styles Material internals. Split buttons and FAB menus stay unbuilt until a product surface needs them. Tailwind utilities resolve to `--mat-sys-*` tokens via `@theme inline` in `src/styles/tailwind.css`; compact visual control heights keep 48px touch targets through block-axis hit-area expansion in the shared controls.
+
 ## 3. Brand and color
 
 Use the **Ocean & Coral** identity in the Angular Material theme at `src/styles/_theme.scss`. The Angular Material theme is the source of truth; the manifest, browser chrome, offline page and floating mini-player mirror only the roles they need. Preserve the logo artwork and proportions; use the actual asset rather than reconstructing it in CSS.
@@ -121,7 +123,7 @@ Keep new activity colors out of generic selection, notification rows, language l
 
 ## 4. Typography, spacing and shape
 
-Use the existing system font stack and Material typography tokens. Keep editorial display type on public and welcome screens. The signed-in app uses 400 (regular), 500 (medium), 600 (semibold), and 700 only for brand or exceptional emphasis. The app scope includes its overlays and leaves onboarding typography unchanged.
+Use self-hosted Google Sans Flex (Latin/Latin-extended variable subsets, OFL license in `public/fonts/`) with system fallbacks; Arabic falls through to Noto Sans Arabic because the family has no Arabic subset. Keep Material typography tokens. Keep editorial display type on public and welcome screens. The signed-in app uses 400 (regular), 500 (medium), 600 (semibold), and 700 only for brand or exceptional emphasis. The app scope includes its overlays and leaves onboarding typography unchanged.
 
 | Signed-in role | Mobile size / line height | Weight |
 | --- | --- | --- |

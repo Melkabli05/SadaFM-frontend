@@ -71,8 +71,7 @@
 }
 
 .engage-collapse-btn:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--focus-ring);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -86,7 +85,7 @@
   flex-direction: column;
   gap: 8px;
   padding: 6px 10px 4px;
-  background: var(--mat-sys-background);
+  background: var(--mat-sys-surface);
   min-width: 0;
 }
 
@@ -163,8 +162,7 @@
 }
 
 .engage-pill-btn:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--focus-ring);
 }
 
 .engage-pill-btn.is-active {
@@ -220,7 +218,7 @@
   cursor: pointer;
   text-align: start;
   touch-action: manipulation;
-  transition: background-color 0.15s ease;
+  transition: background-color var(--motion-fast-effects);
 }
 
 .engagement-collapsed-bar:hover {

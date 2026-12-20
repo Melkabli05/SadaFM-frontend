@@ -115,12 +115,11 @@
   background: var(--tab-container);
   color: var(--tab-on-container);
   font-weight: 640;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--mat-sys-shadow) calc(0.08 * 100%), transparent);
 }
 
 .engagement-mobile-tab:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--focus-ring);
 }
 
 .mobile-tab-cue {

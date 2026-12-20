@@ -43,7 +43,7 @@
 }
 
 .reaction-chip .reaction-chip-emoji {
-  transition: transform 0.18s cubic-bezier(0.2, 0, 0, 1);
+  transition: transform var(--motion-fast-spatial);
   transform: translate3d(0, 0, 0) scale(1);
   transform-origin: center center;
   will-change: transform;
@@ -58,7 +58,7 @@
 .reaction-chip:hover:not(:disabled) .reaction-chip-emoji,
 .reaction-chip.is-hovered:not(:disabled) .reaction-chip-emoji,
 .reaction-chip:focus-visible:not(:disabled) .reaction-chip-emoji {
-  transition: transform 0.24s cubic-bezier(0.34, 1.16, 0.64, 1);
+  transition: transform var(--motion-fast-spatial);
   transform: translate3d(0, 0, 0) scale(1.18);
 }
 

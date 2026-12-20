@@ -42,6 +42,27 @@
   scroll-snap-align: start;
 }
 
+/* Mobile chip height is 32px visually; expand the chip action's hit
+   area to the 48px touch target on the block axis only. The host
+   padding below keeps the expanded area inside the scroll container
+   instead of clipping it with overflow-y: hidden. */
+.filter-chip-listbox ::ng-deep .mdc-evolution-chip__action {
+  position: relative;
+}
+
+.filter-chip-listbox ::ng-deep .mdc-evolution-chip__action::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block: min(0px, calc((100% - var(--touch-min)) / 2));
+}
+
+@media (max-width: 47.99rem) {
+  :host {
+    padding-block: calc((var(--touch-min) - var(--chip-height)) / 2 + 2px);
+  }
+}
+
 .filter-chip-icon {
   flex: 0 0 auto;
   inline-size: 18px;

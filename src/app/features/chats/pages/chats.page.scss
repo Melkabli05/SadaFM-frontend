@@ -79,8 +79,7 @@
   transition: background-color var(--motion-fast-effects);
 }
 .row:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
+  box-shadow: inset 0 0 0 2px var(--focus-ring);
 }
 .avatar {
   display: grid;
@@ -456,8 +455,7 @@ a.row:not([aria-current]):active {
   text-decoration: none;
 }
 .requests-entry:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
+  box-shadow: inset 0 0 0 2px var(--focus-ring);
 }
 .requests-entry .request-entry-icon {
   color: var(--mat-sys-secondary);

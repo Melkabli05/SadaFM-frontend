@@ -166,6 +166,13 @@ describe('RoomStage', () => {
       fixture.nativeElement.querySelector('[data-speaker-id="sp-2"]')?.getAttribute('aria-label'),
     ).toContain('muted by host');
 
+    // Non-color cue: an unmuted speaker who is not you still gets a mic badge.
+    const micOnBadge = fixture.nativeElement.querySelector(
+      '[data-speaker-id="host-1"] .speaker-badge-mic',
+    ) as HTMLElement | null;
+    expect(micOnBadge?.getAttribute('title')).toBe('Mic on');
+    expect(micOnBadge?.textContent).toContain('mic');
+
     // Moderator can moderate regular speaker, cannot moderate host, and cannot transfer host
     expect(fixture.componentInstance.canModerateTarget(speakers[0]!)).toBe(false);
     expect(fixture.componentInstance.canModerateTarget(speakers[2]!)).toBe(true);

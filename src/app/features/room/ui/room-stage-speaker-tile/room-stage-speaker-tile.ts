@@ -68,8 +68,16 @@ import { microMicIntentLabel } from '../../utils/room-engagement-suggestions';
             <span class="wave-bar"></span>
             <span class="wave-bar"></span>
           </span>
-        } @else if (sp.isYou) {
-          <span class="speaker-badge speaker-badge-mic" id="hostMicBadge" aria-hidden="true">
+        } @else {
+          <!-- Non-color state cue for every speaker: mic / mic_off icon or
+               speaking wave bars, never the ring color alone. The tile
+               aria-label already announces the same state. -->
+          <span
+            class="speaker-badge speaker-badge-mic"
+            [attr.id]="sp.isYou ? 'hostMicBadge' : null"
+            title="Mic on"
+            aria-hidden="true"
+          >
             <mat-icon>mic</mat-icon>
           </span>
         }

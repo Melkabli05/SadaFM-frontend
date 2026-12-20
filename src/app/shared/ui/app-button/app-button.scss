@@ -11,10 +11,21 @@
 }
 
 .app-button {
+  position: relative;
   flex: 1 1 auto;
   min-inline-size: 0;
   white-space: nowrap;
   transition: var(--app-button-transition, revert-layer);
+}
+
+/* Compact visual heights (44px desktop, 40/36px mobile) keep a 48px
+   touch target: the hit area grows on the block axis only, so dense
+   rows keep their inline pitch. No-op once the button is 48px tall. */
+.app-button::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block: min(0px, calc((100% - var(--touch-min)) / 2));
 }
 
 :host(.is-icon-only) .app-button {
@@ -93,6 +104,12 @@
 /* One palette + pill shape for every variant, tokens only. Raw
    matButton anchors get the same pairs from _material-overrides.scss;
    keep the two in sync. Main CTA = primary, secondary = tonal. */
+/* Expressive press morph for the primary action only: pill settles to
+   large corners while pressed, spring spatial token, hit area unchanged. */
+.app-button.is-primary:active:not(:disabled) {
+  --app-button-shape: var(--shape-l);
+}
+
 .app-button.is-primary {
   @include mat.button-overrides(
     (

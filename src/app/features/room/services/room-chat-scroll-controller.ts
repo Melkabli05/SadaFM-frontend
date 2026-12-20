@@ -207,7 +207,10 @@ export class RoomChatScrollController {
 
   private scrollToBottomSmooth(el: HTMLDivElement, bottom = el.scrollHeight): void {
     if (typeof el.scrollTo === 'function') {
-      el.scrollTo({ top: bottom, behavior: 'smooth' });
+      const reduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      el.scrollTo({ top: bottom, behavior: reduced ? 'instant' : 'smooth' });
     } else {
       el.scrollTop = bottom;
     }

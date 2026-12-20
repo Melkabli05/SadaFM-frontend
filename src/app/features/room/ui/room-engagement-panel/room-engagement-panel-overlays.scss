@@ -186,8 +186,7 @@
 }
 
 .micro-mic-intent-btn:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--focus-ring);
 }
 
 @media (min-width: 48rem) {

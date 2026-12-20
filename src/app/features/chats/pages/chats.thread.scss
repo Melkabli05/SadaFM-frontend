@@ -142,8 +142,7 @@
 }
 .message:focus-visible,
 .quote-preview:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
+  box-shadow: inset 0 0 0 2px var(--focus-ring);
 }
 
 /* Message actions and reactions */
@@ -234,8 +233,7 @@
   );
 
   &:focus-visible {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: -3px;
+    box-shadow: inset 0 0 0 2px var(--focus-ring);
   }
 
   &[aria-expanded='true'] {

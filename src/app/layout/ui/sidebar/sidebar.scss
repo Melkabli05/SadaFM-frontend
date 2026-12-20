@@ -41,7 +41,7 @@
 }
 
 .sidebar-toggle mat-icon {
-  transition: transform 0.15s ease;
+  transition: transform var(--motion-fast-spatial);
 }
 
 :host(.sidebar-collapsed) .sidebar-toggle mat-icon {
@@ -96,7 +96,7 @@
   text-decoration: none;
   cursor: pointer;
   user-select: none;
-  transition: background-color 0.15s ease;
+  transition: background-color var(--motion-fast-effects);
 }
 
 .account:hover {

@@ -268,7 +268,7 @@
   border-radius: var(--r-s);
   background: transparent;
   font-size: var(--mat-sys-body-medium-size);
-  transition: background-color 160ms ease;
+  transition: background-color var(--motion-fast-effects);
 
   &:hover {
     background: var(--state-hover);

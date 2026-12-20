@@ -10,7 +10,10 @@
   display: inline-flex;
   flex-wrap: wrap;
   max-inline-size: 100%;
-  padding: var(--segmented-padding);
+  /* Block padding keeps the 48px hit area inside the group overflow. */
+  padding-block: max(var(--segmented-padding), calc((var(--touch-min) - var(--segmented-height)) / 2));
+  padding-inline: var(--segmented-padding);
+  row-gap: max(0px, calc(var(--touch-min) - var(--segmented-height)));
   border: 0;
   border-radius: var(--segmented-radius);
   background: var(--segmented-track);
@@ -46,6 +49,19 @@
   border-radius: var(--segmented-radius);
 }
 
+/* Mobile segmented height is 40px visually; expand the toggle button's
+   hit area to the 48px touch target on the block axis only. */
+.segmented-control ::ng-deep .mat-button-toggle-button {
+  position: relative;
+}
+
+.segmented-control ::ng-deep .mat-button-toggle-button::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block: min(0px, calc((100% - var(--touch-min)) / 2));
+}
+
 .segmented-icon {
   inline-size: 18px;
   block-size: 18px;
@@ -75,7 +91,7 @@
     display: var(--segmented-indicator-display, block);
     content: '';
     position: absolute;
-    inset-block: var(--segmented-padding);
+    inset-block: max(var(--segmented-padding), calc((var(--touch-min) - var(--segmented-height)) / 2));
     inset-inline-start: calc(
       var(--segmented-padding) + var(--segment-active) * var(--segment-size)
     );
@@ -135,8 +151,7 @@
       }
 
       &:focus-within:has(:focus-visible) {
-        outline: 2px solid var(--focus-ring);
-        outline-offset: -2px;
+        box-shadow: inset 0 0 0 2px var(--focus-ring);
       }
 
       @media (prefers-reduced-motion: reduce) {
@@ -144,4 +159,9 @@
       }
     }
   }
+}
+
+/* Selected segment is emphasized by weight, not color alone. */
+.segmented-control mat-button-toggle.mat-button-toggle-checked .segmented-label {
+  font-weight: 700;
 }
