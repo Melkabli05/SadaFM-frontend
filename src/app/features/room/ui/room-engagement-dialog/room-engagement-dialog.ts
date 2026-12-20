@@ -227,6 +227,7 @@ export class RoomEngagementDialog implements OnInit {
     readonly label: string;
   }[] = [
     { id: 'all', label: 'For this room' },
+    { id: 'science', label: 'Science' },
     { id: 'geography', label: 'Travel' },
     { id: 'history', label: 'Culture' },
     { id: 'food', label: 'Food' },
@@ -337,10 +338,10 @@ export class RoomEngagementDialog implements OnInit {
   readonly showTopicSearchBar = computed(() => {
     const mode = this.mode();
     const isSuggestionMode =
-      (mode === 'QUIZ_ROUND' && this.quizSource() === 'browse') ||
-      ((mode === 'HOT_SEAT' || mode === 'WORD_CHALLENGE' || mode === 'FINISH_SENTENCE') &&
-        this.gameSource() === 'suggestions' &&
-        !(mode === 'WORD_CHALLENGE' && this.wordCustomMode()));
+      mode === 'QUIZ_ROUND' ||
+      mode === 'HOT_SEAT' ||
+      mode === 'FINISH_SENTENCE' ||
+      (mode === 'WORD_CHALLENGE' && !this.wordCustomMode());
     return (
       this.canModerate() &&
       this.studioView() === 'prompts' &&
@@ -1204,11 +1205,13 @@ export class RoomEngagementDialog implements OnInit {
 
   private fetchSuggestionsForControls(refresh: boolean): void {
     const mode = this.mode();
+    const browsingPrompts = this.studioView() === 'prompts';
     if (
       mode === 'TWO_TRUTHS' ||
-      (mode === 'QUIZ_ROUND' && this.quizSource() === 'packs') ||
-      ((mode === 'HOT_SEAT' || mode === 'WORD_CHALLENGE' || mode === 'FINISH_SENTENCE') &&
-        this.gameSource() === 'packs')
+      (!browsingPrompts &&
+        ((mode === 'QUIZ_ROUND' && this.quizSource() === 'packs') ||
+          ((mode === 'HOT_SEAT' || mode === 'WORD_CHALLENGE' || mode === 'FINISH_SENTENCE') &&
+            this.gameSource() === 'packs')))
     ) {
       return;
     }
@@ -1370,6 +1373,7 @@ export class RoomEngagementDialog implements OnInit {
   }
 
   refreshTopicSuggestions(): void {
+    this.cancelTopicSearch();
     this.fetchSuggestionsForControls(true);
   }
 
