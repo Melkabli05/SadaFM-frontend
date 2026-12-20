@@ -1,4 +1,5 @@
 :host {
+  container: room-discovery-card / inline-size;
   display: block;
   min-inline-size: 0;
 }
@@ -8,7 +9,7 @@
   align-content: start;
   gap: var(--sp-xs);
   min-inline-size: 0;
-  padding: var(--sp-m);
+  padding: var(--sp-s) var(--sp-m);
   border-radius: var(--shape-l-increased);
   background: var(--mat-sys-surface-container);
   color: var(--mat-sys-on-surface);
@@ -28,7 +29,7 @@
 
 .room-top {
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--sp-xs);
 }
 
@@ -46,7 +47,6 @@
 
 .room-title {
   margin: 0;
-  padding-block-start: var(--sp-xs);
   font: var(--mat-sys-title-large);
   font-weight: var(--type-weight-medium);
   overflow-wrap: anywhere;
@@ -59,7 +59,7 @@
 }
 
 .room-host {
-  flex: 1 1 7.5rem;
+  flex: 1 1 6.5rem;
   gap: var(--sp-xs);
 }
 
@@ -74,21 +74,35 @@
     color: var(--mat-sys-on-surface);
     font: var(--mat-sys-title-small);
     font-weight: var(--type-weight-medium);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  span {
     overflow-wrap: anywhere;
   }
 }
 
-.has-participant-preview :is(.room-host, .room-count) {
-  flex-basis: 100%;
+.room-participants {
+  flex: 0 0 auto;
+
+  // Preview only: cap visible faces by the card width, not the viewport.
+  // Never overlap interactive targets just to fit one more face.
+  .room-avatar:nth-child(n + 2) {
+    display: none;
+  }
 }
 
-.room-participants {
-  flex: 0 1 auto;
-  flex-wrap: wrap;
+@container room-discovery-card (width >= 21rem) {
+  .room-participants .room-avatar:nth-child(2) {
+    display: grid;
+  }
+}
 
-  .avatar-visual {
-    inline-size: 36px;
-    block-size: 36px;
+@container room-discovery-card (width >= 24rem) {
+  .room-participants .room-avatar:nth-child(3) {
+    display: grid;
   }
 }
 

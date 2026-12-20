@@ -65,7 +65,7 @@
     }
   </div>
 
-  <div class="room-people" [class.has-participant-preview]="participants.length > 0">
+  <div class="room-people">
     @if (hostAvatar(); as host) {
       <div class="room-host">
         <button
@@ -125,6 +125,7 @@
     }
     <app-button
       class="join-btn"
+      size="compact"
       [variant]="actionVariant()"
       [icon]="actionIcon()"
       [iconPosition]="state === 'current' ? 'end' : 'start'"
