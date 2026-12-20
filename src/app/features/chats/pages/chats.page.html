@@ -219,16 +219,30 @@
           [src]="profile?.avatarUrl"
           [name]="profile?.displayName ?? 'Conversation'"
         />
-        <h2
-          class="thread-title"
-          [title]="
-            profile?.displayName ?? (thread?.incomingRequest ? 'Message request' : 'Conversation')
-          "
-        >
-          {{
-            profile?.displayName ?? (thread?.incomingRequest ? 'Message request' : 'Conversation')
-          }}
-        </h2>
+        <div class="thread-identity">
+          <h2
+            class="thread-title"
+            [title]="
+              profile?.displayName ?? (thread?.incomingRequest ? 'Message request' : 'Conversation')
+            "
+          >
+            {{
+              profile?.displayName ?? (thread?.incomingRequest ? 'Message request' : 'Conversation')
+            }}
+          </h2>
+          @if (thread?.muted) {
+            <span class="thread-subtitle">
+              <mat-icon class="thread-subtitle-icon" aria-hidden="true">notifications_off</mat-icon>
+              Muted
+            </span>
+          } @else if (thread?.incomingRequest) {
+            <span class="thread-subtitle">Message request</span>
+          } @else if (thread?.archived) {
+            <span class="thread-subtitle">Archived</span>
+          } @else if (profile?.username; as handle) {
+            <span class="thread-subtitle" dir="ltr">@{{ handle }}</span>
+          }
+        </div>
         @if (thread) {
           @if (thread.state === 'ACTIVE' && app.activeRoomId(); as roomId) {
             <app-chat-room-invite

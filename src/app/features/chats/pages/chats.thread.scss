@@ -32,17 +32,48 @@
 
 /* Timeline and composer */
 .thread-header {
-  min-block-size: var(--touch-min);
+  min-block-size: 60px;
   flex: none;
-  padding: var(--sp-xxs) var(--sp-xs);
-  border-block-end: 1px solid var(--mat-sys-outline-variant);
-  background: var(--mat-sys-surface-container-low);
+  padding: var(--sp-xs) var(--sp-xs) var(--sp-xs) var(--sp-xxs);
+  border-block-end: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant) 65%, transparent);
+  background: color-mix(in srgb, var(--mat-sys-surface-container-low) 92%, var(--mat-sys-surface));
+}
+
+.thread-identity {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  min-inline-size: 0;
+  gap: 1px;
 }
 
 .thread-header h2 {
   min-inline-size: 0;
   font-size: 1.0625rem;
   font-weight: var(--type-title-emphasized);
+  line-height: 1.22;
+}
+
+.thread-subtitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.78125rem;
+  line-height: 1.25;
+}
+
+.thread-subtitle-icon {
+  flex: none;
+  inline-size: 13px;
+  block-size: 13px;
+  font-size: 13px;
+  line-height: 13px;
 }
 .thread {
   background: var(--mat-sys-surface);
@@ -313,6 +344,9 @@
   --composer-dock-spacing: var(--sp-xs);
   --composer-dock-action-shape: var(--r-full);
   --composer-dock-icon-enter: var(--motion-fast-spatial);
+  padding: var(--sp-xs) var(--sp-s);
+  padding-block-end: max(var(--sp-xs), env(safe-area-inset-bottom));
+  border-block-start: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant) 55%, transparent);
   background: var(--mat-sys-surface);
 }
 
