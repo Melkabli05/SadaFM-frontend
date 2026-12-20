@@ -57,7 +57,7 @@ describe('SadaFM built SEO & SSR contract', () => {
     assert.match(html, new RegExp(`<meta property="og:url" content="${EXPECTED_ORIGIN}/"\\s*/?>`));
     assert.match(
       html,
-      new RegExp(`<meta property="og:image" content="${EXPECTED_ORIGIN}/og-image-v2\\.png"\\s*/?>`),
+      new RegExp(`<meta property="og:image" content="${EXPECTED_ORIGIN}/og-image-v3\\.png"\\s*/?>`),
     );
     assert.match(html, /<meta name="twitter:card" content="summary_large_image"\s*\/?>/);
 
@@ -135,7 +135,7 @@ describe('SadaFM built SEO & SSR contract', () => {
     assert.doesNotMatch(html, /application\/ld\+json/);
   });
 
-  it('serves valid robots.txt, sitemap.xml, og-image-v2.png, and static 404.html', async () => {
+  it('serves valid robots.txt, sitemap.xml, og-image-v3.png, and static 404.html', async () => {
     const robotsRes = await fetch(`${BASE_URL}/robots.txt`);
     assert.equal(robotsRes.status, 200);
     const robotsTxt = await robotsRes.text();
@@ -150,7 +150,7 @@ describe('SadaFM built SEO & SSR contract', () => {
     assert.match(sitemapXml, new RegExp(`<loc>${EXPECTED_ORIGIN}/</loc>`));
     assert.doesNotMatch(sitemapXml, /\/rooms|\/people|\/profile|ais-dev/);
 
-    const ogRes = await fetch(`${BASE_URL}/og-image-v2.png`);
+    const ogRes = await fetch(`${BASE_URL}/og-image-v3.png`);
     assert.equal(ogRes.status, 200);
     assert.match(ogRes.headers.get('content-type') ?? '', /image\/png/);
 

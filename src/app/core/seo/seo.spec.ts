@@ -40,8 +40,8 @@ describe('seo.utils', () => {
     expect(buildCanonicalUrl('https://sadafm.com', '/rooms/?lang=es')).toBe(
       'https://sadafm.com/rooms',
     );
-    expect(buildAbsoluteAssetUrl('https://sadafm.com', '/og-image-v2.png')).toBe(
-      'https://sadafm.com/og-image-v2.png',
+    expect(buildAbsoluteAssetUrl('https://sadafm.com', '/og-image-v3.png')).toBe(
+      'https://sadafm.com/og-image-v3.png',
     );
   });
 
@@ -158,7 +158,7 @@ describe('SeoService', () => {
     expect(meta.getTag('name="robots"')?.content).toBe('index, follow');
     expect(meta.getTag('property="og:url"')?.content).toBe('https://sadafm.com/');
     expect(meta.getTag('property="og:image"')?.content).toBe(
-      'https://sadafm.com/og-image-v2.png',
+      'https://sadafm.com/og-image-v3.png',
     );
     expect(meta.getTag('name="twitter:card"')?.content).toBe('summary_large_image');
 
