@@ -115,6 +115,29 @@
 
 /* The shell owns bottom clearance. Keep these scroll targets clear on focus. */
 @media (max-width: 47.99rem) {
+  // Partner suggestions read as one continuous list on phones.
+  .people-grid:not(.people-results-list) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+
+    > app-person-row {
+      max-inline-size: none;
+      --person-card-radius: var(--r-s);
+    }
+
+    > app-person-row:first-child {
+      --person-card-radius: var(--r-l-inc) var(--r-l-inc) var(--r-s) var(--r-s);
+    }
+
+    > app-person-row:last-child {
+      --person-card-radius: var(--r-s) var(--r-s) var(--r-l-inc) var(--r-l-inc);
+    }
+
+    > app-person-row:only-child {
+      --person-card-radius: var(--r-l-inc);
+    }
+  }
+
   .people-grid > app-person-row,
   app-empty-state,
   .people-load-more {

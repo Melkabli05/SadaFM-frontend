@@ -178,8 +178,8 @@ describe('PersonRow', () => {
         'app-follow-button button',
       );
       expect(follow.getAttribute('aria-label')).toBe('Follow Amira');
-      expect(follow.classList.contains('is-low-emphasis')).toBe(false);
-      expect(follow.classList.contains('is-primary')).toBe(true);
+      expect(follow.classList.contains('is-low-emphasis')).toBe(layout === 'card');
+      expect(follow.classList.contains(layout === 'card' ? 'is-tonal' : 'is-primary')).toBe(true);
       expect(fixture.nativeElement.querySelector('a[href*="/chats"]')).toBeNull();
 
       follow.focus();

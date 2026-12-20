@@ -34,20 +34,20 @@
           >
           <span class="person-exchange">
             @if (exchange.spoken; as spoken) {
-              <span class="person-language-group person-spoken-language">
+              <span class="person-language-group person-spoken-language" dir="auto">
                 <span class="person-language-label">Speaks</span>
                 <bdi class="person-language-names">{{ spoken }}</bdi>
               </span>
             }
             @if (exchange.learning; as learning) {
-              <span class="person-language-group person-learning-language">
+              <span class="person-language-group person-learning-language" dir="auto">
                 <span class="person-language-label">Learning</span>
                 <bdi class="person-language-names">{{ learning }}</bdi>
               </span>
             }
           </span>
           @if (sharedInterest(); as interest) {
-            <span class="person-shared-interest"
+            <span class="person-shared-interest" dir="auto"
               >You both like <bdi>{{ interest }}</bdi></span
             >
           }
@@ -66,7 +66,7 @@
   <span class="person-action-slot">
     @if (!p.followedByMe) {
       <app-follow-button
-        [quiet]="false"
+        [quiet]="layout() === 'card'"
         [busy]="busy()"
         [name]="p.displayName"
         (clicked)="requestFollow($event)"

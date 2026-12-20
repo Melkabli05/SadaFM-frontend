@@ -14,7 +14,7 @@
   gap: var(--sp-xxs) var(--sp-s);
   min-inline-size: 0;
   padding: var(--sp-s) var(--sp-m);
-  border-radius: var(--r-l);
+  border-radius: var(--person-card-radius, var(--r-l));
   background: var(--mat-sys-surface-container-low);
   color: var(--mat-sys-on-surface);
 }
@@ -161,8 +161,35 @@
 }
 
 .person-shared-interest {
+  text-align: match-parent;
   margin: 0;
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-body-small);
   overflow-wrap: anywhere;
+}
+
+@media (max-width: 47.99rem) {
+  .person-card {
+    padding: var(--sp-xs) var(--sp-m);
+    min-block-size: calc(var(--touch-min) + 2 * var(--sp-xs));
+  }
+
+  .person-card .person-identity {
+    flex-basis: min(100%, 9.25rem);
+  }
+
+  .person-card .person-language-group {
+    padding: 0;
+    background: none;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  .person-card .person-language-names {
+    color: var(--mat-sys-on-surface);
+  }
+
+  .person-card .person-exchange {
+    column-gap: var(--sp-s);
+    row-gap: 0;
+  }
 }
