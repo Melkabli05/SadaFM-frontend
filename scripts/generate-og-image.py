@@ -48,13 +48,23 @@ d = ImageDraw.Draw(img)
 d.ellipse([820, -260, 1420, 340], fill=(231, 240, 240))
 d.ellipse([-220, 420, 320, 900], fill=(231, 240, 240))
 
-# Logo mark: three voice bars.
-for i, (h, color) in enumerate([(38, TEAL), (62, (0, 143, 150)), (48, (163, 74, 54))]):
-    x = 72 + i * 30
-    d.rounded_rectangle([x, 72 + (62 - h), x + 19, 72 + 62], radius=9, fill=color)
-d.text((176, 78), "Sada", font=font("Bold", 44), fill=INK)
+# Logo mark: rendered from the canonical brand asset, exact rects/colors.
+import xml.etree.ElementTree as ET
+
+mark = ET.parse("public/brand/SadaFM-mark.svg").getroot()
+vb = [float(v) for v in mark.get("viewBox").split()]
+scale = 62 / vb[3]
+for rect in mark.iter("{http://www.w3.org/2000/svg}rect"):
+    x, y = float(rect.get("x")), float(rect.get("y"))
+    w_r, h_r, rx = float(rect.get("width")), float(rect.get("height")), float(rect.get("rx"))
+    fill = tuple(int(rect.get("fill")[i:i + 2], 16) for i in (1, 3, 5))
+    d.rounded_rectangle(
+        [72 + x * scale, 72 + y * scale, 72 + (x + w_r) * scale, 72 + (y + h_r) * scale],
+        radius=rx * scale, fill=fill)
+word_x = 72 + vb[2] * scale + 22
+d.text((word_x, 78), "Sada", font=font("Bold", 44), fill=INK)
 w = d.textlength("Sada", font=font("Bold", 44))
-d.text((176 + w, 78), "FM", font=font("Bold", 44), fill=TEAL)
+d.text((word_x + w + 1, 78), "FM", font=font("Medium", 44), fill=INK)
 
 # Eyebrow pill.
 eyebrow = "LIVE ROOMS  ·  DROP-IN VOICE ROOMS"
@@ -85,5 +95,5 @@ for i, h in enumerate([22, 44, 62, 36, 18]):
     x = cx - 32 + i * 16
     d.rounded_rectangle([x, cy - h // 2, x + 8, cy + h // 2], radius=4, fill=AQUA)
 
-img.convert("RGB").save("public/og-image-v2.png", optimize=True)
-print("Wrote public/og-image-v2.png 1200x630")
+img.convert("RGB").save("public/og-image-v3.png", optimize=True)
+print("Wrote public/og-image-v3.png 1200x630")
