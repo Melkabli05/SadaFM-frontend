@@ -16,6 +16,12 @@ const INTERNAL_ROUTE = /^\/api\/v1\/notifications\/internal(?:\/|$)/i;
 const LEGACY_CRON = /^\/api\/keep-alive\/?$/i;
 const ORIGIN_CACHE_ROUTE = /^\/api\/v1\/users\/(?:[^/]+\/avatar\/|me\/preferences(?:\/|$))/;
 const WWW_HOST = 'www.sadafm.com';
+// Authenticated app routes are client-rendered. Serve the CSR shell from the
+// Worker itself so deep links work even when a generic preview build skipped
+// scripts/stage-cloudflare.mjs (which normally writes the _redirects file);
+// otherwise /rooms signed-out hits the styled 404 instead of the auth guard.
+const PRIVATE_ROUTE = /^\/(rooms|room|people|chats|notifications|profile)(?:\/|$)/;
+const PRIVATE_SHELL = '/index.csr';
 const APEX_HOST = 'sadafm.com';
 // Short/lowercase aliases for the canonical brand assets. Static asset
 // matching is case-sensitive, so these paths otherwise fall through to the
@@ -48,6 +54,18 @@ export default {
       return env.ASSETS.fetch(new Request(canonical, request));
     }
     if (incoming.pathname !== '/api' && !incoming.pathname.startsWith('/api/')) {
+      if (PRIVATE_ROUTE.test(incoming.pathname) && ['GET', 'HEAD'].includes(request.method)) {
+        const shell = new URL(incoming);
+        shell.pathname = PRIVATE_SHELL;
+        shell.search = '';
+        const response = await env.ASSETS.fetch(new Request(shell, request));
+        if (response.ok) {
+          const headers = new Headers(response.headers);
+          for (const [name, value] of Object.entries(PRIVATE_HEADERS)) headers.set(name, value);
+          headers.set('X-Robots-Tag', 'noindex, nofollow');
+          return new Response(response.body, { status: 200, headers });
+        }
+      }
       return env.ASSETS.fetch(request);
     }
 

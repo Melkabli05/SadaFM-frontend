@@ -193,30 +193,8 @@
     }
 }
 
-.home-art-arabic {
-    --tilt: 8deg;
-    --float-delay: -3s;
-    background: var(--mat-sys-secondary-container);
-    background-image: var(--brand-wash-coral);
-    color: var(--mat-sys-on-secondary-container);
-    border-radius: 1rem 2rem 2rem 2rem;
-    rotate: var(--tilt);
-    font-size: 1.6rem;
-}
-
-.home-art-french,
 .home-art-wave {
     display: none;
-}
-
-.home-art-french {
-    --tilt: 6deg;
-    --float-delay: -4s;
-    background: var(--learning-container);
-    background-image: var(--brand-wash-lavender);
-    color: var(--on-learning-container);
-    border-radius: 1rem 2rem 2rem 2rem;
-    rotate: var(--tilt);
 }
 
 .home-art-wave {
@@ -429,7 +407,6 @@
         padding-block: 1rem;
     }
 
-    .home-art-french,
     .home-art-wave {
         display: grid;
     }

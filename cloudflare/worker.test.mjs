@@ -104,10 +104,23 @@ test('preserves origin cache headers only on existing avatar/preference reads', 
 });
 
 test('defers other paths to the static asset binding', async () => {
-  const request = new Request(APP + '/room/example');
+  const request = new Request(APP + '/about');
   const asset = new Response('asset');
   const env = { ASSETS: { fetch(value) { assert.equal(value, request); return asset; } } };
   assert.equal(await worker.fetch(request, env), asset);
+});
+
+test('serves the CSR shell for private app routes without staged redirects', async () => {
+  for (const path of ['/rooms', '/room/example', '/people', '/chats', '/notifications', '/profile']) {
+    const env = { ASSETS: { fetch(value) {
+      assert.equal(new URL(value.url).pathname, '/index.csr');
+      return new Response('<html>shell</html>', { headers: { 'Content-Type': 'text/html' } });
+    } } };
+    const response = await worker.fetch(new Request(APP + path), env);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
+    assert.equal(response.headers.get('X-Robots-Tag'), 'noindex, nofollow');
+  }
 });
 
 test('messages never inherit cacheable upstream headers', async (t) => {
