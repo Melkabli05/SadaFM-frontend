@@ -678,21 +678,17 @@ export class RoomDiscussion {
   onSubmitMessage(text: string): void {
     if (this.correctionIsUnchanged() || this.draftContextKey() !== this.activeDraftContext) return;
     this.expandActiveReplyThread();
-    this.scroller.markForceScrollBottom();
     if (this.effectiveStoryComposerMode()) {
       this.submitStoryLine.emit(text);
     } else {
       this.sendMessage.emit(text);
     }
-    this.scroller.scrollToLatest();
   }
 
   onSelectGif(item: GifItem): void {
     this.expandActiveReplyThread();
     this.replyingToTopic.set(false);
-    this.scroller.markForceScrollBottom();
     this.sendGif.emit(item);
-    this.scroller.scrollToLatest();
   }
 
   onMediaLoad(): void {

@@ -242,6 +242,38 @@ describe('RoomPage', () => {
     return { fixture, store, http, base, header };
   }
 
+  it('keeps the composer focused and retains a failed draft until the retry is acknowledged', async () => {
+    const { fixture, http, base } = await joinForHeaderAction('HOST');
+    const root = fixture.nativeElement as HTMLElement;
+    const textarea = root.querySelector<HTMLTextAreaElement>('#composerInput')!;
+    textarea.focus();
+    textarea.value = 'Hello room';
+    textarea.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    const send = () => {
+      textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+      fixture.detectChanges();
+      return http.expectOne({ method: 'POST', url: base + '/comments' });
+    };
+    send().flush({ detail: 'Temporary failure' }, { status: 500, statusText: 'Server error' });
+    fixture.detectChanges();
+    expect(textarea.value).toBe('Hello room');
+    expect(document.activeElement).toBe(textarea);
+
+    send().flush({
+      id: 'comment',
+      authorId: 'host',
+      type: 'TEXT',
+      content: 'Hello room',
+      createdAt: '2026-01-01T00:00:00Z',
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(textarea.value).toBe('');
+    expect(document.activeElement).toBe(textarea);
+  });
+
   it('closes the host room only after confirmation and keeps it open on backend failure', async () => {
     const { fixture, store, http, base, header } = await joinForHeaderAction('HOST');
     const more = header.querySelector<HTMLButtonElement>('#roomMoreBtn');

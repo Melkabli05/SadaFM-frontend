@@ -327,7 +327,7 @@ describe('RoomDiscussion', () => {
     ]);
   });
 
-  it('preserves the scroll position when a reader is away from the latest messages', () => {
+  it('preserves the scroll position when a reader sends a comment away from the latest messages', () => {
     const fixture = TestBed.createComponent(RoomDiscussion);
     fixture.componentRef.setInput('messages', sampleMessages);
     fixture.componentRef.setInput('chatError', false);
@@ -340,6 +340,12 @@ describe('RoomDiscussion', () => {
     });
     scroll.scrollTop = 50;
     scroll.scrollTo = vi.fn();
+    scroll.dispatchEvent(new Event('scroll'));
+    const sent = vi.fn();
+    fixture.componentInstance.sendMessage.subscribe(sent);
+    fixture.componentInstance.onSubmitMessage('A reply while reading');
+    expect(sent).toHaveBeenCalledWith('A reply while reading');
+    expect(scroll.scrollTo).not.toHaveBeenCalled();
     fixture.componentRef.setInput('messages', [
       ...sampleMessages,
       { ...sampleMessages[0], id: 'm2' },

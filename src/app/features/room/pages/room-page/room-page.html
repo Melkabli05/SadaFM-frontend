@@ -249,7 +249,7 @@
         <app-room-discussion
           [inlineControls]="isCompactMobile() ? roomControls : null"
           [roomId]="id()"
-          [canToggleComments]="canToggleGameComments() && !keepWordBoardDuringTyping()"
+          [canToggleComments]="canToggleGameComments()"
           [commentsCollapsed]="effectiveGameCommentsCollapsed()"
           (toggleComments)="gameCommentsCollapsed.set(!gameCommentsCollapsed())"
           [messages]="facade.messages()"

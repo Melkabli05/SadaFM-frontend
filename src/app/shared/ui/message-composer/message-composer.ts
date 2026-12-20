@@ -271,6 +271,17 @@ export class MessageComposer {
       if (this.voiceMode() === 'external') this.voiceRequested.emit();
       else this.openVoice();
     } else {
+      // A keyboard-activated Send can disappear when the room clears its draft.
+      // Return focus synchronously, without reopening the keyboard after the ACK.
+      const action = this.primary()?.nativeElement;
+      if (
+        this.docked() &&
+        this.canSubmit() &&
+        action &&
+        action.ownerDocument.activeElement === action
+      ) {
+        this.focus();
+      }
       this.onSubmit(event);
     }
   }

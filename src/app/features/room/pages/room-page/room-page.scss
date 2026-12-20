@@ -185,6 +185,11 @@
       max-block-size: 25%;
     }
 
+    &.has-expanded-activity .room-top-col {
+      // Keep the game reachable in its own scroll area without taking over chat.
+      max-block-size: 40%;
+    }
+
     .room-chat-col {
       flex: 1 1 0%;
       // Reuse the shared composer's short-viewport sizing; longer drafts scroll.
@@ -196,7 +201,7 @@
 // Typing a comment doesn't dismiss the live card. The stage and game take
 // the remaining space and still scroll when the phone keyboard is open.
 @media (max-width: 47.99rem) and (orientation: portrait) {
-  .view-room.is-keyboard-open.are-game-comments-collapsed {
+  .view-room.is-keyboard-open.has-expanded-activity.are-game-comments-collapsed {
     .room-top-col {
       flex: 1 1 auto;
       max-block-size: none;
@@ -326,7 +331,8 @@
     scrollbar-width: thin;
   }
 
-  .view-room.is-keyboard-open .room-top-col {
+  .view-room.is-keyboard-open .room-top-col,
+  .view-room.is-keyboard-open.has-expanded-activity .room-top-col {
     max-block-size: none;
   }
 

@@ -146,15 +146,9 @@ export class RoomPage {
   readonly canToggleGameComments = computed(
     () => this.isMobilePortrait() && this.hasExpandedActivity(),
   );
-  readonly gameCommentsCollapsed = linkedSignal(() => this.canToggleGameComments());
-  readonly keepWordBoardDuringTyping = computed(
-    () =>
-      this.canToggleGameComments() &&
-      this.keyboardOpen() &&
-      this.activeActivityMode() === 'WORD_CHALLENGE',
-  );
+  readonly gameCommentsCollapsed = linkedSignal(() => this.liveDockActivity() !== null);
   readonly effectiveGameCommentsCollapsed = computed(
-    () => this.gameCommentsCollapsed() || this.keepWordBoardDuringTyping(),
+    () => this.canToggleGameComments() && this.gameCommentsCollapsed(),
   );
   readonly isCurrentRoom = computed(() => this.facade.roomId() === this.id());
   readonly stageSpeakerIds = computed<ReadonlySet<string>>(
