@@ -51,9 +51,27 @@ function loadDotEnv(path) {
 const dotenv = loadDotEnv(envFile);
 const cloudflareBuild = process.env.SADAFM_CLOUDFLARE_BUILD === '1';
 const cloudflarePreview = cloudflareBuild && process.env.SADAFM_CLOUDFLARE_PREVIEW === '1';
+// Any hosted/CI build (Cloudflare Workers Builds, Vercel, generic CI) must
+// never ship placeholder config, even when the dashboard build command is a
+// generic `npm run build` that skips the Cloudflare staging script.
+const hostedBuild = Boolean(
+  process.env.VERCEL || process.env.CI || process.env.WORKERS_CI || process.env.CF_PAGES || cloudflareBuild,
+);
+// Public production Auth0 SPA config: already visible in the production
+// bundle and README, not a secret. Used only when build variables are absent
+// (e.g. a branch preview project without dashboard build variables) so
+// sign-in reaches the real tenant instead of a placeholder domain. The
+// preview origin still needs to be allowed in Auth0 for login to complete.
+const PUBLIC_AUTH0 = {
+  domain: 'dev-fffl5f080xabhazz.us.auth0.com',
+  clientId: 'LBZ64XuaiCQWOksIehjOSF7S8xWoq498',
+  audience: 'https://api.jtalk.app',
+};
 
 function get(name) {
-  return process.env[name] ?? dotenv[name] ?? '';
+  const value = process.env[name] ?? dotenv[name] ?? '';
+  // Treat copied placeholder values as missing so they can never ship.
+  return /^YOUR_[A-Z0-9_]+$/.test(value.trim()) ? '' : value;
 }
 
 function serviceOrigin(name, fallback) {
@@ -76,9 +94,9 @@ const voiceServiceOrigin = serviceOrigin(
 );
 
 const values = {
-  auth0Domain: get('NG_APP_AUTH0_DOMAIN'),
-  auth0ClientId: get('NG_APP_AUTH0_CLIENT_ID'),
-  auth0Audience: get('NG_APP_AUTH0_AUDIENCE'),
+  auth0Domain: get('NG_APP_AUTH0_DOMAIN') || PUBLIC_AUTH0.domain,
+  auth0ClientId: get('NG_APP_AUTH0_CLIENT_ID') || PUBLIC_AUTH0.clientId,
+  auth0Audience: get('NG_APP_AUTH0_AUDIENCE') || PUBLIC_AUTH0.audience,
   apiBaseUrl: get('NG_APP_API_BASE_URL') || '/api',
   messagingEnabled: get('NG_APP_MESSAGING_ENABLED') === 'true',
   notificationsStreamUrl: get('NG_APP_NOTIFICATIONS_STREAM_URL'),
@@ -97,9 +115,6 @@ const values = {
 };
 
 const required = [
-  ['NG_APP_AUTH0_DOMAIN', 'auth0Domain'],
-  ['NG_APP_AUTH0_CLIENT_ID', 'auth0ClientId'],
-  ['NG_APP_AUTH0_AUDIENCE', 'auth0Audience'],
   ['NG_APP_KLIPY_API_KEY', 'klipyApiKey'],
   // Firebase Cloud Messaging (project "SadaFM Push"): the web app config is
   // client-side by design, but push breaks silently without it, so fail loudly.
@@ -123,13 +138,12 @@ if (missing.length > 0) {
   if (process.env.VERCEL || cloudflareBuild) {
     throw new Error(message);
   }
+  // Generic hosted preview / local: degrade gracefully with empty optional
+  // config (GIF search, push, GA off) and the public Auth0 defaults above.
+  // Never emit placeholder values.
   console.warn(
-    `[generate-environment] WARNING: ${message} Using placeholder values — Auth0 login and GIF search will not work until they are set. Push notifications stay disabled until the Firebase vars are set. Google Analytics stays disabled until NG_APP_GA_MEASUREMENT_ID is set.`,
+    `[generate-environment] WARNING: ${message} ${hostedBuild ? 'Hosted build' : 'Local build'} continuing with public Auth0 defaults; GIF search, push notifications and Google Analytics stay disabled until their vars are set.`,
   );
-  values.auth0Domain ||= 'YOUR_AUTH0_DOMAIN';
-  values.auth0ClientId ||= 'YOUR_AUTH0_CLIENT_ID';
-  values.auth0Audience ||= 'YOUR_AUTH0_AUDIENCE';
-  values.klipyApiKey ||= 'YOUR_KLIPY_API_KEY';
   // No placeholders for the Firebase vars: an empty config makes the app
   // report push as unsupported instead of showing a soft-ask that can never
   // subscribe.
