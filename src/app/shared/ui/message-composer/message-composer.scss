@@ -144,7 +144,10 @@
 .send-btn {
   @include mat.fab-overrides(
     (
-      small-container-shape: var(--message-composer-send-shape, var(--r-m)),
+      small-container-shape: var(
+        --composer-dock-action-shape,
+        var(--message-composer-send-shape, var(--r-m))
+      ),
       small-state-layer-color: var(--on-primary-btn),
       small-disabled-state-container-color: var(
           --message-composer-disabled-send-bg,

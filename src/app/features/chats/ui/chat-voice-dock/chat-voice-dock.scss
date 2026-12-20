@@ -56,11 +56,11 @@
 }
 
 .primary:active:not([aria-disabled='true']) {
-  border-radius: var(--r-s);
+  border-radius: var(--composer-dock-action-shape, var(--r-s));
 }
 
 .primary.is-stop {
-  border-radius: var(--r-m);
+  border-radius: var(--composer-dock-action-shape, var(--r-m));
 }
 
 .dock button:focus-visible {
