@@ -126,7 +126,11 @@ function createSvgIcon(doc: Document, paths: readonly string[], size = 18): SVGS
 }
 
 const ICONS = {
-  mic: ['M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z', 'M19 10v2a7 7 0 0 1-14 0v-2', 'M12 19v3'],
+  mic: [
+    'M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z',
+    'M19 10v2a7 7 0 0 1-14 0v-2',
+    'M12 19v3',
+  ],
   micOff: [
     'm2 2 20 20',
     'M18.89 13.23A7.12 7.12 0 0 0 19 12v-2',
@@ -144,11 +148,7 @@ const ICONS = {
   headphones: [
     'M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3',
   ],
-  volumeOff: [
-    'M11 5 6 9H2v6h4l5 4V5Z',
-    'm22 9-6 6',
-    'm16 9 6 6',
-  ],
+  volumeOff: ['M11 5 6 9H2v6h4l5 4V5Z', 'm22 9-6 6', 'm16 9 6 6'],
   smile: [
     'M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Z',
     'M8 14s1.5 2 4 2 4-2 4-2',
@@ -157,7 +157,11 @@ const ICONS = {
   ],
   power: ['M12 2v10', 'M18.4 6.6a9 9 0 1 1-12.77.04'],
   logout: ['M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4', 'm16 17 5-5-5-5', 'M21 12H9'],
-  openRoom: ['M15 3h6v6', 'M10 14 21 3', 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'],
+  openRoom: [
+    'M15 3h6v6',
+    'M10 14 21 3',
+    'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6',
+  ],
 } as const;
 
 interface SpeakerNodeRefs {
@@ -165,6 +169,7 @@ interface SpeakerNodeRefs {
   readonly avatar: HTMLDivElement;
   readonly badge: HTMLSpanElement;
   readonly eq: HTMLSpanElement;
+  readonly srState: HTMLSpanElement;
   readonly avatarUrl: string;
 }
 
@@ -197,14 +202,11 @@ export class DocumentPipService {
     const win = this.document.defaultView;
     return Boolean(
       win?.documentPictureInPicture &&
-        typeof win.documentPictureInPicture.requestWindow === 'function',
+      typeof win.documentPictureInPicture.requestWindow === 'function',
     );
   }
 
-  async open(
-    state: Signal<MiniPlayerViewState>,
-    actions: MiniPlayerActions,
-  ): Promise<boolean> {
+  async open(state: Signal<MiniPlayerViewState>, actions: MiniPlayerActions): Promise<boolean> {
     if (!this.supported) return false;
     const hostWin = this.document.defaultView;
     const pipApi = hostWin?.documentPictureInPicture;
@@ -263,13 +265,11 @@ export class DocumentPipService {
     this.isOpenState.set(false);
   }
 
-  private buildMiniPlayerDom(
-    pipWin: Window,
-    hostWin: Window,
-    actions: MiniPlayerActions,
-  ) {
+  private buildMiniPlayerDom(pipWin: Window, hostWin: Window, actions: MiniPlayerActions) {
     const doc = pipWin.document;
     doc.title = 'SadaFM Mini Controls';
+    doc.documentElement.lang = hostWin.document.documentElement.lang || 'en';
+    doc.documentElement.dir = hostWin.document.documentElement.dir || 'ltr';
 
     const style = doc.createElement('style');
     style.textContent = `
@@ -295,10 +295,10 @@ export class DocumentPipService {
         --pip-on-live-soft: var(--on-positive-container, #124a31);
         --pip-secondary: var(--mat-sys-secondary-container, #ffdbe4);
         --pip-on-secondary: var(--mat-sys-on-secondary-container, #5E2338);
-        --pip-hand-bg: var(--pip-secondary);
-        --pip-hand-ink: var(--pip-on-secondary);
-        --pip-warn: var(--pip-secondary);
-        --pip-on-warn: var(--pip-on-secondary);
+        --pip-hand-bg: var(--pip-primary);
+        --pip-hand-ink: var(--pip-on-primary);
+        --pip-warn: var(--pip-surface-high);
+        --pip-on-warn: var(--pip-text);
         --pip-danger-outline: var(--pip-error);
         --avatar-tone-aqua-bg: var(--mat-sys-primary-container, #b8ecfc);
         --avatar-tone-aqua-ink: var(--mat-sys-on-primary-container, #003547);
@@ -313,7 +313,7 @@ export class DocumentPipService {
         --avatar-tone-neutral-strong-bg: var(--mat-sys-surface-container-highest, #d3e1eb);
         --avatar-tone-neutral-strong-ink: var(--mat-sys-on-surface, #18242E);
         --pip-font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Arabic", sans-serif;
-        --pip-font-label: var(--mat-sys-label-large-size, 12px);
+        --pip-font-label: var(--mat-sys-label-large-size, 14px);
         --pip-font-body: var(--mat-sys-body-medium-size, 14px);
         --pip-font-title: var(--mat-sys-title-medium-size, 20px);
         --pip-radius-card: 26px;
@@ -385,7 +385,7 @@ export class DocumentPipService {
         border-radius: 999px;
         background: currentColor;
         flex: 0 0 auto;
-        animation: pip-pulse 2s ease-in-out infinite;
+        /* Static live dot: no looping pulse. */
       }
       .pip-hands-pill {
         display: inline-flex;
@@ -394,13 +394,16 @@ export class DocumentPipService {
         border: 0;
         border-radius: 999px;
         padding: 2px 8px;
-        background: var(--pip-secondary);
-        color: var(--pip-on-secondary);
+        background: var(--pip-hand-bg);
+        color: var(--pip-hand-ink);
         font: inherit;
-        font-size: 11px;
+        font-size: 13px;
         font-weight: 600;
         cursor: pointer;
         flex: 0 0 auto;
+        min-height: 48px;
+        min-width: 48px;
+        justify-content: center;
       }
       .pip-hands-pill[hidden] { display: none; }
       .pip-focus-btn {
@@ -482,8 +485,8 @@ export class DocumentPipService {
       }
       .pip-eq {
         position: absolute;
-        right: -2px;
-        bottom: -2px;
+        inset-inline-end: -2px;
+        inset-block-end: -2px;
         display: none;
         align-items: flex-end;
         justify-content: center;
@@ -502,14 +505,14 @@ export class DocumentPipService {
         height: 6px;
         border-radius: 1px;
         background: var(--pip-on-live);
-        animation: pip-eq 0.75s ease-in-out infinite;
       }
-      .pip-eq i:nth-child(2) { animation-delay: 0.18s; }
-      .pip-eq i:nth-child(3) { animation-delay: 0.36s; }
+      .pip-eq i:nth-child(1) { height: 4px; }
+      .pip-eq i:nth-child(2) { height: 8px; }
+      .pip-eq i:nth-child(3) { height: 5px; }
       .pip-mute-badge {
         position: absolute;
-        right: -2px;
-        bottom: -2px;
+        inset-inline-end: -2px;
+        inset-block-end: -2px;
         display: none;
         align-items: center;
         justify-content: center;
@@ -529,7 +532,7 @@ export class DocumentPipService {
         background: var(--pip-surface-high);
         border: 0;
         color: var(--pip-muted);
-        font-size: 11px;
+        font-size: 13px;
         font-weight: 600;
         display: inline-flex;
         align-items: center;
@@ -545,7 +548,7 @@ export class DocumentPipService {
       }
       .pip-sub {
         margin: 0;
-        font-size: 12px;
+        font-size: 13px;
         font-weight: 500;
         color: var(--pip-text);
         white-space: nowrap;
@@ -558,7 +561,7 @@ export class DocumentPipService {
       }
       .pip-chat-peek {
         margin: 0;
-        font-size: 11px;
+        font-size: 13px;
         color: var(--pip-muted);
         white-space: nowrap;
         overflow: hidden;
@@ -572,18 +575,20 @@ export class DocumentPipService {
         gap: 8px;
         padding: 5px 9px;
         border-radius: 10px;
-        background: var(--pip-secondary);
-        color: var(--pip-on-secondary);
-        font-size: 11.5px;
+        background: var(--pip-warn);
+        color: var(--pip-on-warn);
+        font-size: 13px;
         font-weight: 500;
       }
       .pip-status.is-visible { display: flex; }
       .pip-status-btn {
         border: 0;
         border-radius: 999px;
-        padding: 3px 9px;
+        min-height: 48px;
+        min-width: 48px;
+        padding: 3px 12px;
         font: inherit;
-        font-size: 11px;
+        font-size: 13px;
         font-weight: 600;
         background: color-mix(in srgb, var(--pip-bg) 80%, transparent);
         color: var(--pip-text);
@@ -591,9 +596,8 @@ export class DocumentPipService {
       }
       .pip-reaction-tray {
         position: absolute;
-        left: 12px;
-        right: 12px;
-        bottom: 58px;
+        inset-inline: 12px;
+        inset-block-end: 58px;
         display: none;
         align-items: center;
         justify-content: space-around;
@@ -684,17 +688,37 @@ export class DocumentPipService {
         font-size: 16px;
         line-height: 1;
       }
-      @keyframes pip-pulse {
-        0%, 100% { opacity: 1; transform: scale(1); }
-        50% { opacity: 0.5; transform: scale(0.85); }
+      .pip-sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
       }
-      @keyframes pip-eq {
-        0%, 100% { height: 3px; }
-        50% { height: 9px; }
+      button:focus-visible {
+        outline: 2px solid var(--pip-text);
+        outline-offset: 2px;
       }
       @media (prefers-reduced-motion: reduce) {
-        .pip-dot, .pip-eq i { animation: none !important; }
         .pip-btn, .pip-avatar, .pip-react-choice { transition: none !important; }
+        .pip-btn:active, .pip-react-choice:hover { transform: none !important; }
+      }
+      @media (forced-colors: active) {
+        .pip-card, .pip-reaction-tray { border: 1px solid CanvasText; }
+        .pip-btn, .pip-focus-btn, .pip-hands-pill, .pip-status-btn, .pip-react-choice {
+          border: 1px solid ButtonText;
+          forced-color-adjust: none;
+          background: ButtonFace;
+          color: ButtonText;
+        }
+        .pip-btn[aria-pressed='true'] {
+          background: Highlight;
+          color: HighlightText;
+        }
+        button:focus-visible { outline: 2px solid Highlight; }
+        .pip-speaker.is-speaking .pip-avatar { border-color: Highlight; box-shadow: none; }
+        .pip-dot, .pip-eq { background: Highlight; }
       }
     `;
     doc.head.append(style);
@@ -774,6 +798,7 @@ export class DocumentPipService {
     const statusBar = doc.createElement('div');
     statusBar.className = 'pip-status';
     const statusText = doc.createElement('span');
+    statusText.setAttribute('role', 'status');
     const resumeBtn = doc.createElement('button');
     resumeBtn.type = 'button';
     resumeBtn.className = 'pip-status-btn';
@@ -785,6 +810,7 @@ export class DocumentPipService {
 
     const reactionTray = doc.createElement('div');
     reactionTray.className = 'pip-reaction-tray';
+    reactionTray.id = 'pipReactionTray';
     reactionTray.setAttribute('role', 'group');
     reactionTray.setAttribute('aria-label', 'Quick reactions');
 
@@ -821,6 +847,8 @@ export class DocumentPipService {
     reactBtn.setAttribute('aria-label', 'Send reaction');
     reactBtn.title = 'Quick reactions';
     reactBtn.setAttribute('aria-expanded', 'false');
+    reactBtn.setAttribute('aria-controls', 'pipReactionTray');
+    reactBtn.setAttribute('aria-haspopup', 'true');
     const setReactButtonDefault = () => {
       reactBtn.replaceChildren(createSvgIcon(doc, ICONS.smile, 17));
     };
@@ -837,6 +865,9 @@ export class DocumentPipService {
         actions.onSendReaction(option.code);
         reactionTray.classList.remove('is-open');
         reactBtn.setAttribute('aria-expanded', 'false');
+        reactBtn.focus();
+        reactBtn.setAttribute('aria-controls', 'pipReactionTray');
+        reactBtn.setAttribute('aria-haspopup', 'true');
         const burst = doc.createElement('span');
         burst.className = 'pip-react-burst';
         burst.textContent = option.emoji;
@@ -850,9 +881,23 @@ export class DocumentPipService {
       reactionTray.append(choice);
     }
 
+    const closeReactionTray = (returnFocus: boolean) => {
+      reactionTray.classList.remove('is-open');
+      reactBtn.setAttribute('aria-expanded', 'false');
+      if (returnFocus) reactBtn.focus();
+    };
     reactBtn.addEventListener('click', () => {
       const isOpen = reactionTray.classList.toggle('is-open');
       reactBtn.setAttribute('aria-expanded', String(isOpen));
+      if (isOpen) {
+        reactionTray.querySelector<HTMLButtonElement>('.pip-react-choice')?.focus();
+      }
+    });
+    doc.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && reactionTray.classList.contains('is-open')) {
+        event.preventDefault();
+        closeReactionTray(true);
+      }
     });
 
     actionsLeft.append(micBtn, handBtn, deafenBtn, reactBtn);
@@ -951,10 +996,11 @@ export class DocumentPipService {
         const avatar = doc.createElement('div');
         avatar.className = `pip-avatar ${sp.chipClass}${sp.role === 'host' ? ' is-host' : ''}`;
 
+        avatar.setAttribute('aria-hidden', 'true');
         if (url) {
           const img = doc.createElement('img');
           img.src = url;
-          img.alt = sp.name;
+          img.alt = '';
           img.referrerPolicy = 'no-referrer';
           img.addEventListener('error', () => {
             avatar.textContent = sp.initial;
@@ -974,14 +1020,17 @@ export class DocumentPipService {
         badge.setAttribute('aria-hidden', 'true');
         badge.append(createSvgIcon(doc, ICONS.micOff, 9));
 
-        root.append(avatar, eq, badge);
-        refs = { root, avatar, badge, eq, avatarUrl: url };
+        const srState = doc.createElement('span');
+        srState.className = 'pip-sr-only';
+        root.append(avatar, eq, badge, srState);
+        refs = { root, avatar, badge, eq, srState, avatarUrl: url };
         cache.set(sp.id, refs);
       }
 
       const roleLabel = sp.role === 'host' ? 'Host' : 'Speaker';
       const stateLabel = sp.muted ? 'Muted' : sp.speaking ? 'Speaking' : 'On stage';
       refs.root.title = `${sp.name} · ${roleLabel} · ${stateLabel}`;
+      refs.srState.textContent = `${sp.name}, ${roleLabel}, ${stateLabel.toLowerCase()}`;
       refs.root.classList.toggle('is-speaking', sp.speaking && !sp.muted);
       refs.root.classList.toggle('is-muted', sp.muted);
       fragment.append(refs.root);
@@ -1039,9 +1088,7 @@ export class DocumentPipService {
               : `Speaking: ${view.activeSpeakers.join(', ')}`;
         } else {
           refs.speakerLine.textContent =
-            view.speakers.length > 0
-              ? `${view.speakers.length} on stage`
-              : 'Listening in room';
+            view.speakers.length > 0 ? `${view.speakers.length} on stage` : 'Listening in room';
         }
 
         if (view.latestMessage) {
@@ -1086,11 +1133,24 @@ export class DocumentPipService {
         refs.micLabel.textContent = view.mutedByHost
           ? 'Host muted'
           : view.muted
-            ? 'Unmute'
+            ? 'Muted'
             : 'Mic on';
+        refs.micBtn.setAttribute(
+          'aria-label',
+          view.mutedByHost
+            ? 'Muted by host'
+            : view.muted
+              ? 'Muted. Unmute mic'
+              : 'Mic on. Mute mic',
+        );
+        refs.micBtn.title = view.mutedByHost
+          ? 'Muted by the host'
+          : view.muted
+            ? 'Unmute mic'
+            : 'Mute mic';
         refs.micBtn.setAttribute('aria-pressed', String(!micIsMutedVisual));
         refs.micBtn.classList.toggle('is-primary', view.canUseMic && !view.muted);
-        refs.micBtn.classList.toggle('is-danger', view.canUseMic && view.muted);
+        refs.micBtn.classList.remove('is-danger');
 
         refs.handBtn.hidden = !view.canRaiseHand;
         refs.handLabel.textContent = view.handRaised ? 'Lower hand' : 'Raise hand';
@@ -1109,7 +1169,8 @@ export class DocumentPipService {
           view.deafened ? 'Unmute room audio' : 'Mute room audio',
         );
         refs.deafenBtn.title = view.deafened ? 'Unmute room audio' : 'Mute room audio';
-        refs.deafenBtn.classList.toggle('is-danger', view.deafened);
+        refs.deafenBtn.classList.toggle('is-primary', view.deafened);
+        refs.deafenBtn.classList.remove('is-danger');
 
         refs.setHostMode(view.isHost);
         const hostEndMode = view.isHost;
@@ -1122,7 +1183,7 @@ export class DocumentPipService {
         refs.exitLabel.textContent = hostEndMode ? 'End room' : 'Leave';
         refs.exitBtn.setAttribute('aria-label', hostEndMode ? 'End room' : 'Leave room');
         refs.exitBtn.classList.toggle('is-danger-outline', hostEndMode);
-        refs.exitBtn.classList.toggle('is-danger', !hostEndMode);
+        refs.exitBtn.classList.remove('is-danger');
       },
       { injector: this.injector },
     );

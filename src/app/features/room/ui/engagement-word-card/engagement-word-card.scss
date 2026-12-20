@@ -90,7 +90,7 @@
   background: var(--mat-sys-surface);
   color: var(--mat-sys-on-surface);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: max(1rem, 16px);
 }
 
 .engage-word-guess-input:focus-visible {
@@ -198,4 +198,13 @@ app-button.engage-word-guess-send {
   .engage-word-tile.is-revealed {
     transform: none;
   }
+}
+
+.sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

@@ -81,27 +81,10 @@
   color: var(--mat-sys-on-surface-variant);
 }
 
-.settings-icon:is(.category-appearance, .category-activities) {
-  background: var(--mat-sys-tertiary-container);
-  background-image: var(--brand-wash-lavender);
-  color: var(--mat-sys-on-tertiary-container);
-}
-
-.settings-icon:is(.category-notifications, .category-account) {
-  background: var(--mat-sys-secondary-container);
-  background-image: var(--brand-wash-coral);
-  color: var(--mat-sys-on-secondary-container);
-}
-
-.settings-icon:is(.category-voice, .category-privacy) {
-  background: var(--mat-sys-primary-container);
-  background-image: var(--brand-wash-ocean);
-  color: var(--mat-sys-on-primary-container);
-}
-
+/* Settings category icons stay neutral; selection is the aqua row. */
 .settings-nav a[aria-current='page'] .settings-icon {
-  background: var(--mat-sys-primary);
-  color: var(--mat-sys-on-primary);
+  background: var(--mat-sys-surface);
+  color: var(--mat-sys-on-primary-container);
 }
 
 .settings-copy {
@@ -128,10 +111,6 @@
 
 .settings-nav a:focus-visible {
   box-shadow: inset 0 0 0 2px var(--focus-ring);
-}
-
-:host-context([dir='rtl']) .settings-nav a > mat-icon {
-  transform: scaleX(-1);
 }
 
 .settings-content {

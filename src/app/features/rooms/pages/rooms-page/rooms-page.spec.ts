@@ -115,7 +115,7 @@ describe('RoomsPage', () => {
       harness.detectChanges();
 
       const trigger = harness.routeNativeElement?.querySelector<HTMLButtonElement>(
-        'button[aria-label="Browse languages"]',
+        'button[aria-label="Languages: browse languages"]',
       );
       expect(trigger).toBeTruthy();
       trigger?.focus();
@@ -351,7 +351,7 @@ describe('RoomsPage', () => {
 
     const topic = page.shownBanner()?.state.topic;
     const refresh = Array.from(harness.routeNativeElement!.querySelectorAll('button'))
-      .find((button) => button.getAttribute('aria-label') === 'Show another room idea')!;
+      .find((button) => button.getAttribute('aria-label') === 'Another idea: show another room idea')!;
     refresh.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
     refresh.click();
     harness.detectChanges();

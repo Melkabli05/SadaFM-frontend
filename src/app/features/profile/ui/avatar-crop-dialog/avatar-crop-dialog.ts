@@ -86,6 +86,36 @@ export class AvatarCropDialog {
     this.onZoomChange(Number((this.zoom() + delta).toFixed(2)));
   }
 
+  /** Arrow keys nudge the crop; Shift nudges further, Home recenters. */
+  onStageKeydown(event: KeyboardEvent): void {
+    if (!this.sourceImage) return;
+    const step = event.shiftKey ? 24 : 6;
+    const rtl = (event.currentTarget as HTMLElement).closest('[dir="rtl"]') !== null;
+    switch (event.key) {
+      case 'ArrowLeft':
+        this.offsetX += rtl ? step : -step;
+        break;
+      case 'ArrowRight':
+        this.offsetX += rtl ? -step : step;
+        break;
+      case 'ArrowUp':
+        this.offsetY -= step;
+        break;
+      case 'ArrowDown':
+        this.offsetY += step;
+        break;
+      case 'Home':
+        this.offsetX = 0;
+        this.offsetY = 0;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    this.clampOffsets();
+    this.redraw();
+  }
+
   onPointerDown(event: PointerEvent): void {
     if (!this.sourceImage) return;
     this.dragPointerId = event.pointerId;

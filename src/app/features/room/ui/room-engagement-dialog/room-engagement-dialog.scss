@@ -77,7 +77,8 @@
 
 .studio-topic-filter {
   flex: 0 0 auto;
-  min-block-size: 48px;
+  min-block-size: var(--touch-min);
+  min-inline-size: var(--touch-min);
   padding-inline: 14px;
   border: 0;
   border-radius: var(--r-full);
@@ -330,7 +331,6 @@
   .studio-saved-deck-row {
     align-items: flex-start;
   }
-
 }
 
 .studio-icebreaker-chips {

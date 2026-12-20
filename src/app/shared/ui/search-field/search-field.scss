@@ -54,3 +54,21 @@
     }
   }
 }
+
+@media (forced-colors: active) {
+  /* The tonal fill and its box-shadow ring vanish in forced colors:
+     give the field a CanvasText boundary and a Highlight outline. */
+  :host(.search-field--tonal) .search-field-control {
+    border: 1px solid CanvasText;
+  }
+
+  .search-field-control input:focus-visible {
+    outline: none;
+  }
+
+  .search-field-control:focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+    box-shadow: none;
+  }
+}

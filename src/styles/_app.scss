@@ -49,11 +49,11 @@
   /* The host is app-count-badge; its inner span is the pill. Keep the
      host itself transparent/unpadded or it paints a rectangular backing
      behind the pill. */
-  .mainnav-list .nav-pill-item[data-view='notifications'] .tab-count {
+  .mainnav-list .nav-pill-item:is([data-view='notifications'], [data-view='chats']) .tab-count {
     display: inline-flex;
     position: absolute;
     top: 4px;
-    right: 4px;
+    inset-inline-end: 4px;
     margin: 0 !important;
     padding: 0;
     background: transparent;
@@ -62,7 +62,7 @@
     z-index: 1;
   }
 
-  .mainnav-list .nav-pill-item[data-view='notifications'].active .tab-count {
+  .mainnav-list .nav-pill-item:is([data-view='notifications'], [data-view='chats']).active .tab-count {
     --count-badge-shadow: 0 0 0 2px var(--selected-bg);
   }
 
@@ -333,8 +333,8 @@ button.inroom-host-avatar-btn {
 }
 
 .avatar.grad {
-  background: var(--ai-gradient);
-  color: var(--nb-white);
+  background: var(--avatar-tone-aqua-bg);
+  color: var(--avatar-tone-aqua-ink);
 }
 
 // ---- Main Column (Mobile-First) ----
@@ -437,6 +437,12 @@ router-outlet {
   border: 2px solid var(--card);
 }
 
+/* Snackbar action keeps a full 48px target inside the shaped surface. */
+.mat-mdc-snack-bar-container .mat-mdc-snack-bar-action {
+  min-inline-size: var(--touch-min);
+  min-block-size: var(--touch-min);
+}
+
 // Mobile-first snackbar clearance above floating tabbar & live room composer
 .SadaFM-snackbar {
   margin-bottom: calc(
@@ -503,8 +509,8 @@ body:has(.app.room-active) .SadaFM-snackbar {
 
   /* Same as the rail: transparent host, inner count-badge pill carries
      the error fill in both states (matching the mobile tabbar). */
-  .mainnav-list .nav-pill-item[data-view='notifications'] .tab-count,
-  .mainnav-list .nav-pill-item[data-view='notifications'].active .tab-count {
+  .mainnav-list .nav-pill-item:is([data-view='notifications'], [data-view='chats']) .tab-count,
+  .mainnav-list .nav-pill-item:is([data-view='notifications'], [data-view='chats']).active .tab-count {
     position: static;
     margin: 0 var(--sp-l) 0 28px !important;
     padding: 0;

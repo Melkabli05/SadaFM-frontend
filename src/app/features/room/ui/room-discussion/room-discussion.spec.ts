@@ -43,6 +43,25 @@ describe('RoomDiscussion', () => {
     expect(fixture.nativeElement.querySelector('.chat-starter-btn')).not.toBeNull();
   });
 
+  it('scopes the live log to messages, excluding empty-state starters', () => {
+    const fixture = TestBed.createComponent(RoomDiscussion);
+    fixture.componentRef.setInput('messages', []);
+    fixture.componentRef.setInput('chatError', false);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.chat-starter-btn')).not.toBeNull();
+    expect(root.querySelector('[role="log"] .chat-starter-btn')).toBeNull();
+    expect(root.querySelector('[role="log"] #chatEmpty')).toBeNull();
+
+    fixture.componentRef.setInput('messages', sampleMessages);
+    fixture.detectChanges();
+    const log = root.querySelector('[role="log"]');
+    expect(log?.getAttribute('aria-live')).toBe('polite');
+    expect(log?.textContent).toContain('Welcome everyone!');
+    expect(log?.querySelector('.chat-starter-btn')).toBeNull();
+    expect(root.querySelector('#discMessages')?.hasAttribute('aria-live')).toBe(false);
+  });
+
   it('reveals the first message without interrupting a draft when the empty history was hidden', () => {
     const fixture = TestBed.createComponent(RoomDiscussion);
     fixture.componentRef.setInput('hideEmptyChat', true);
@@ -882,8 +901,9 @@ describe('RoomDiscussion', () => {
 
     // Native textarea with list suggestions and a polite screen-reader announcement.
     const textarea = fixture.nativeElement.querySelector('#composerInput') as HTMLTextAreaElement;
-    expect(textarea.hasAttribute('role')).toBe(false);
-    expect(textarea.getAttribute('aria-controls')).toBeNull();
+    expect(textarea.getAttribute('role')).toBe('combobox');
+    expect(textarea.getAttribute('aria-expanded')).toBe('false');
+    expect(textarea.getAttribute('aria-controls')).toBe('mentionAutocompleteList');
 
     textarea.value = 'Hey @';
     textarea.selectionStart = 5;
@@ -892,7 +912,7 @@ describe('RoomDiscussion', () => {
     textarea.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
-    expect(textarea.hasAttribute('aria-expanded')).toBe(false);
+    expect(textarea.getAttribute('aria-expanded')).toBe('true');
     expect(textarea.getAttribute('aria-controls')).toBe('mentionAutocompleteList');
     expect(textarea.getAttribute('aria-activedescendant')).toBe('mention-opt-u-sofia');
     expect(fixture.componentInstance.mentionAnnouncement()).toContain('2 people available.');
@@ -905,7 +925,7 @@ describe('RoomDiscussion', () => {
 
     textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
     fixture.detectChanges();
-    expect(textarea.hasAttribute('aria-controls')).toBe(false);
+    expect(textarea.getAttribute('aria-expanded')).toBe('false');
     expect(textarea.getAttribute('aria-activedescendant')).toBeNull();
   });
 

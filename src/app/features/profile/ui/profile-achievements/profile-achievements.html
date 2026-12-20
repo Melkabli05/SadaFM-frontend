@@ -94,25 +94,38 @@
           [attr.data-badge-id]="item.id"
         >
           @if (gallery()) {
-            <button
-              type="button"
-              class="pach-item-button"
-              [attr.aria-expanded]="selected?.id === item.id"
-              [attr.aria-controls]="selected?.id === item.id ? 'selectedAchievementDetails' : null"
-              (click)="selectBadge(item)"
-            >
-              <span class="pach-icon" aria-hidden="true">
-                <mat-icon>{{ item.icon }}</mat-icon>
-              </span>
-              <span class="pach-item-title">{{ item.title }}</span>
-              <span class="pach-item-description">{{ item.description }}</span>
-              @if (item.unlocked) {
-                <span class="pach-item-status is-earned">
-                  <mat-icon aria-hidden="true">check_circle</mat-icon>
-                  Earned
+            <div class="pach-tile">
+              <button
+                type="button"
+                class="pach-item-button"
+                [attr.aria-expanded]="selected?.id === item.id"
+                [attr.aria-controls]="
+                  selected?.id === item.id ? 'selectedAchievementDetails' : null
+                "
+                (click)="selectBadge(item)"
+              >
+                @if (selected?.id === item.id) {
+                  <span class="pach-selected-cue">
+                    <mat-icon aria-hidden="true">check</mat-icon>
+                    Selected
+                  </span>
+                }
+                <span class="pach-icon" aria-hidden="true">
+                  <mat-icon>{{ item.icon }}</mat-icon>
                 </span>
-              } @else {
-                <span
+                <span class="pach-item-title">{{ item.title }}</span>
+                <span class="pach-item-description">{{ item.description }}</span>
+                @if (item.unlocked) {
+                  <span class="pach-item-status is-earned">
+                    <mat-icon aria-hidden="true">check_circle</mat-icon>
+                    Earned
+                  </span>
+                } @else {
+                  <span class="pach-item-status">{{ item.progressLabel }}</span>
+                }
+              </button>
+              @if (!item.unlocked) {
+                <div
                   class="pach-progress"
                   role="progressbar"
                   [attr.aria-label]="item.title + ' progress'"
@@ -122,10 +135,9 @@
                   [attr.aria-valuetext]="item.progressLabel"
                 >
                   <span [style.width.%]="item.progressPercent"></span>
-                </span>
-                <span class="pach-item-status">{{ item.progressLabel }}</span>
+                </div>
               }
-            </button>
+            </div>
           } @else {
             <div class="pach-item-preview">
               <span class="pach-icon" aria-hidden="true">

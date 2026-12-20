@@ -159,9 +159,10 @@
   color: var(--mat-sys-on-surface-variant);
 }
 
+/* Host mute is a moderation state, not an error. */
 .speaker-badge-mic.is-host-muted {
-  background: var(--mat-sys-error);
-  color: var(--mat-sys-on-error);
+  background: var(--mat-sys-surface-container-highest);
+  color: var(--mat-sys-on-surface);
 }
 
 .speaker-badge-mic.is-reconnecting {
@@ -184,32 +185,15 @@
   height: 8px;
   border-radius: 2px;
   background: currentColor;
-  transform-origin: center;
-  animation: audio-wave 0.9s ease-in-out infinite;
 }
 
+/* Static wave: speaking is shown by ring + badge + label, no looping motion. */
 .wave-bar:nth-child(1) {
-  animation-delay: 0s;
-}
-
-.wave-bar:nth-child(2) {
-  animation-delay: 0.18s;
+  transform: scaleY(0.55);
 }
 
 .wave-bar:nth-child(3) {
-  animation-delay: 0.36s;
-}
-
-@keyframes audio-wave {
-  0%,
-  100% {
-    transform: scaleY(0.35);
-    opacity: 0.75;
-  }
-  50% {
-    transform: scaleY(1);
-    opacity: 1;
-  }
+  transform: scaleY(0.75);
 }
 
 .speaker-name-row {
@@ -222,8 +206,8 @@
 }
 
 .speaker-name {
-  font-size: 0.71875rem;
-  line-height: 0.9375rem;
+  font-size: var(--type-size-metadata);
+  line-height: 1.125rem;
   font-weight: 500;
   color: var(--mat-sys-on-surface);
   white-space: nowrap;
@@ -238,8 +222,8 @@
 
 .speaker-role-tag {
   display: none;
-  font-size: 0.6875rem;
-  line-height: 1rem;
+  font-size: var(--type-size-metadata);
+  line-height: 1.125rem;
   font-weight: 500;
   color: var(--muted);
   flex: 0 0 auto;
@@ -258,7 +242,7 @@
   border-radius: var(--r-full);
   background: var(--mat-sys-primary-container);
   color: var(--mat-sys-on-primary-container);
-  font-size: 0.625rem;
+  font-size: var(--type-size-metadata);
   font-weight: var(--type-weight-semibold);
 }
 
@@ -416,8 +400,8 @@
 }
 
 .speaker-tile.is-compact .speaker-name {
-  font-size: 0.625rem;
-  line-height: 0.8125rem;
+  font-size: var(--type-size-metadata);
+  line-height: 1.125rem;
 }
 
 .speaker-tile.is-compact .speaker-role-tag,
@@ -427,8 +411,8 @@
 
 .speaker-turn-cue {
   display: block;
-  font-size: 0.65625rem;
-  line-height: 0.9rem;
+  font-size: var(--type-size-metadata);
+  line-height: 1.125rem;
   font-weight: var(--type-weight-semibold);
   letter-spacing: 0.01em;
 }

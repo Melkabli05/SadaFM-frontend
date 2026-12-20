@@ -173,7 +173,7 @@ describe('NotificationRow', () => {
     }
   });
 
-  it('disables clicking when a room notification has ended while keeping mark-read available', () => {
+  it('renders ended room notifications as static content, not a disabled button, keeping mark-read available', () => {
     for (const type of [
       'HOST_WENT_LIVE',
       'ROOM_DIRECT_INVITE',
@@ -194,13 +194,16 @@ describe('NotificationRow', () => {
       expect(row?.classList.contains('is-live')).toBe(false);
       expect(row?.classList.contains('is-ended')).toBe(true);
 
-      const trigger: HTMLButtonElement | null =
-        fixture.nativeElement.querySelector('.notif-row-trigger');
+      const trigger: HTMLElement | null = fixture.nativeElement.querySelector('.notif-row-trigger');
       if (type === 'ROOM_DIRECT_INVITE') {
         expect(trigger).toBeNull();
         expect(fixture.nativeElement.querySelector('.notif-invite-action button')).toBeNull();
       } else {
-        expect(trigger?.disabled).toBe(true);
+        // Non-clickable rows are plain content: no button, nothing disabled.
+        expect(trigger?.tagName).toBe('DIV');
+        expect(fixture.nativeElement.querySelector('button.notif-row-trigger')).toBeNull();
+        expect(trigger?.hasAttribute('disabled')).toBe(false);
+        expect(trigger?.getAttribute('aria-disabled')).toBeNull();
       }
       trigger?.click();
       expect(openSpy).not.toHaveBeenCalled();

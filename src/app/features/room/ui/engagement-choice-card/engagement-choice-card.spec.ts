@@ -33,6 +33,22 @@ describe('EngagementChoiceCard focus', () => {
     expect(document.activeElement).toBe(list);
   });
 
+  it('numbers two-truths statements in text and accessible names', () => {
+    TestBed.configureTestingModule({ imports: [EngagementChoiceCard] });
+    const fixture = TestBed.createComponent(EngagementChoiceCard);
+    fixture.componentRef.setInput('activity', activities[1]);
+    fixture.detectChanges();
+    const options = fixture.nativeElement.querySelectorAll('button.truth-option');
+    expect(options).toHaveLength(3);
+    expect(options[1]?.getAttribute('aria-label')).toBe('Statement 2: Two');
+    expect(options[1]?.querySelector('.truth-index')?.textContent?.trim()).toBe('2');
+    fixture.componentRef.setInput('revealed', true);
+    fixture.detectChanges();
+    const revealed = fixture.nativeElement.querySelectorAll('.truth-option.is-revealed');
+    expect(revealed[2]?.querySelector('.truth-index')?.textContent?.trim()).toBe('3');
+    expect(revealed[2]?.textContent).toContain('Statement 3:');
+  });
+
   it.each([false, null])(
     'marks the answer without a redundant banner when outcome is %s',
     (isCorrect) => {
@@ -63,12 +79,14 @@ describe('EngagementChoiceCard focus', () => {
       const root = fixture.nativeElement as HTMLElement;
       expect(root.textContent).not.toContain('Not this time');
       expect(root.textContent).not.toContain('The answer was');
-      expect(root.querySelector('.quiz-feedback:not(.sr-only)')).toBeNull();
-      expect(root.querySelector('.quiz-feedback.sr-only[role="status"]')?.textContent).toContain(
+      expect(root.querySelector('.quiz-feedback.sr-only')).toBeNull();
+      expect(root.querySelector('.quiz-feedback[role="status"]')?.textContent).toContain(
         'Correct answer: Rabat',
       );
       expect(root.querySelector('.quiz-is-correct')?.textContent).toContain('Rabat');
-      expect(root.querySelector('.quiz-is-incorrect')?.textContent).toContain('Your answer, incorrect');
+      expect(root.querySelector('.quiz-is-incorrect')?.textContent).toContain(
+        'Your answer, incorrect',
+      );
       expect(root.querySelector('.quiz-is-correct mat-icon')?.textContent?.trim()).toBe('check');
       expect(root.querySelector('.quiz-is-incorrect mat-icon')?.textContent?.trim()).toBe('close');
       expect(root.textContent).not.toMatch(/\b(?:0|100)%/);

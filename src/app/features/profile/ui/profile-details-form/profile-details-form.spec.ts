@@ -165,7 +165,7 @@ describe('ProfileDetailsForm', () => {
       browserTimezone === 'Pacific/Auckland' ? 'America/New_York' : 'Pacific/Auckland';
 
     const changeTimezone = fixture.nativeElement.querySelector(
-      'button[aria-label="Change time zone"]',
+      'button[aria-label="Change: change time zone"]',
     ) as HTMLButtonElement;
     expect(changeTimezone.hasAttribute('aria-controls')).toBe(false);
     changeTimezone.click();

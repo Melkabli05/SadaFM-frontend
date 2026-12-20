@@ -17,10 +17,19 @@ import { avatarChipClassFor } from '../../../../shared/utils/avatar-chip.utils';
 import { FollowButton } from '../../../../shared/ui/follow-button/follow-button';
 import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
 import { UserListItem } from '../../../../shared/ui/user-list-item/user-list-item';
+import { MatIconModule } from '@angular/material/icon';
 
 @Component({
   selector: 'app-person-row',
-  imports: [AppButton, NgTemplateOutlet, MatchReasons, UserAvatar, FollowButton, UserListItem],
+  imports: [
+    AppButton,
+    NgTemplateOutlet,
+    MatchReasons,
+    UserAvatar,
+    FollowButton,
+    UserListItem,
+    MatIconModule,
+  ],
   host: {
     role: 'listitem',
     '[attr.data-layout]': 'layout()',
@@ -85,6 +94,23 @@ export class PersonRow {
     return countryCode ? countryNameFor(countryCode) : null;
   });
   readonly languages = this.partnerLanguages;
+  /** Visible identity first (label-in-name), then the action. */
+  readonly identityLabel = computed(() => {
+    const p = this.person();
+    return `${p.displayName} (@${p.username}): open quick profile`;
+  });
+  /** Spoken/learning/country context for the identity action's description. */
+  readonly identityDescription = computed(() => {
+    const parts: string[] = [];
+    const country = this.country();
+    if (country) parts.push(`From ${country}`);
+    const spoken = [...this.languages().spoken.visible, ...this.languages().spoken.more];
+    if (spoken.length) parts.push(`Speaks ${spoken.join(', ')}`);
+    const learning = [...this.languages().learning.visible, ...this.languages().learning.more];
+    if (learning.length) parts.push(`Learning ${learning.join(', ')}`);
+    if (this.person().followedByMe) parts.push('You follow them');
+    return parts.join('. ');
+  });
   /** Compact spoken-language summary for the segmented search row. */
   readonly languageSummary = computed(() => {
     const spoken = this.partnerLanguages().spoken;

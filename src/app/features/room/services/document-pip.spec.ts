@@ -87,7 +87,8 @@ describe('DocumentPipService', () => {
         document,
         getComputedStyle: () => ({
           fontFamily: 'system-ui',
-          getPropertyValue: (name: string) => name === '--mat-sys-primary-container' ? container : '',
+          getPropertyValue: (name: string) =>
+            name === '--mat-sys-primary-container' ? container : '',
         }),
         focus: hostFocus,
         documentPictureInPicture: { requestWindow },
@@ -122,7 +123,9 @@ describe('DocumentPipService', () => {
     TestBed.flushEffects();
 
     const doc = fakePipWin.document;
-    expect(doc.documentElement.style.getPropertyValue('--mat-sys-primary-container')).toBe(container);
+    expect(doc.documentElement.style.getPropertyValue('--mat-sys-primary-container')).toBe(
+      container,
+    );
     expect(doc.documentElement.style.colorScheme).toBe('light');
     expect(doc.querySelector('.pip-live')?.textContent).toContain('Live · English · 6 in room');
     expect(doc.querySelector('.pip-title')?.textContent).toBe('English practice');
@@ -155,18 +158,45 @@ describe('DocumentPipService', () => {
     }));
     TestBed.flushEffects();
     expect(doc.documentElement.style.colorScheme).toBe('dark');
-    expect(doc.documentElement.style.getPropertyValue('--mat-sys-primary-container')).toBe(container);
+    expect(doc.documentElement.style.getPropertyValue('--mat-sys-primary-container')).toBe(
+      container,
+    );
     expect(doc.querySelectorAll('.pip-speaker img')[0]).toBe(firstImg);
+
+    // Speaker state is text for AT, not only title/colour; mic semantics match room.
+    const speakerStates = [...doc.querySelectorAll('.pip-sr-only')].map((el) => el.textContent);
+    expect(speakerStates).toContain('Maya, Speaker, speaking');
+    expect(speakerStates).toContain('Jilali, Host, muted');
+    const micBtn = doc.querySelector('button[aria-label="Mic on. Mute mic"]') as HTMLButtonElement;
+    expect(micBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(doc.documentElement.lang).toBe(document.documentElement.lang || 'en');
+    expect(doc.querySelector('.pip-status [role="status"]')).toBeTruthy();
 
     // Quick reaction tray sends reaction
     const reactBtn = doc.querySelector('button[aria-label="Send reaction"]') as HTMLButtonElement;
+    expect(reactBtn.getAttribute('aria-controls')).toBe('pipReactionTray');
+    // Detached test document does not track activeElement; spy on focus calls.
+    const reactFocus = vi.spyOn(reactBtn, 'focus');
+    const clapFocus = vi.spyOn(
+      doc.querySelector('button[aria-label="Applause"]') as HTMLButtonElement,
+      'focus',
+    );
     reactBtn.click();
     const tray = doc.querySelector('.pip-reaction-tray') as HTMLElement;
+    expect(tray.id).toBe('pipReactionTray');
+    expect(tray.classList.contains('is-open')).toBe(true);
+    expect(clapFocus).toHaveBeenCalled();
+    doc.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(tray.classList.contains('is-open')).toBe(false);
+    expect(reactBtn.getAttribute('aria-expanded')).toBe('false');
+    expect(reactFocus).toHaveBeenCalledTimes(1);
+    reactBtn.click();
     expect(tray.classList.contains('is-open')).toBe(true);
     const clapBtn = doc.querySelector('button[aria-label="Applause"]') as HTMLButtonElement;
     clapBtn.click();
     expect(actions.onSendReaction).toHaveBeenCalledWith('CLAP');
     expect(tray.classList.contains('is-open')).toBe(false);
+    expect(reactFocus).toHaveBeenCalledTimes(2);
 
     // Host sees End room button directly
     const exitBtn = doc.querySelector('button[aria-label="End room"]') as HTMLButtonElement;

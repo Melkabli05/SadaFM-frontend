@@ -157,6 +157,10 @@
   flex: 1 1 auto;
 }
 
+.pof-gender-check {
+  margin-inline-start: auto;
+}
+
 .pof-gender-option--female {
   @include mat.button-toggle-overrides(
     (

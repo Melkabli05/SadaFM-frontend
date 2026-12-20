@@ -102,9 +102,6 @@
 .pa-forward {
   color: var(--mat-sys-on-surface-variant);
 }
-:host-context([dir='rtl']) .pa-forward {
-  transform: scaleX(-1);
-}
 
 .pa-theme-preview {
   display: grid;

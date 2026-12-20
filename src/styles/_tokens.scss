@@ -186,6 +186,12 @@
   --shape-xl-increased: 32px;
   --shape-xxl: 48px;
   --shape-full: var(--mat-sys-corner-full);
+  /* Sheets round the leading (top) corners only when docked; floating
+     sheets round every corner. Snackbar uses the large corner family. */
+  --sheet-corner: var(--shape-xl);
+  --sheet-corner-floating: var(--shape-xl-increased);
+  --sheet-shape: var(--sheet-corner) var(--sheet-corner) 0 0;
+  --snackbar-shape: var(--shape-l);
 
   --font: #{theme.$font-family};
   --font-brand: var(--font);
@@ -202,6 +208,8 @@
   --type-page-title: clamp(1.5rem, 1.25rem + 1.25vw, 2rem);
   --type-profile-name: clamp(1.75rem, 3vw, 2.5rem);
   --type-dialog-title: clamp(1.375rem, 2.6vw, 1.75rem);
+  --type-dialog-title-weight: var(--type-weight-medium);
+  --type-dialog-title-line-height: 1.3;
   /* Exact type scale: 36 / 28 / 22 / 16 / 14 / 12. */
   --type-size-display: 2.25rem; /* 36px */
   --type-size-headline: 1.75rem; /* 28px */
@@ -289,10 +297,12 @@
 
 @media (max-width: 47.99rem) {
   :root {
-    --button-height: 40px;
-    --button-height-compact: 36px;
-    --segmented-height: 40px;
-    --chip-height: 32px;
+    /* Mobile controls are a full 48px tall: no hit-area expansion, so
+       neighbouring targets can never overlap. */
+    --button-height: var(--touch-min);
+    --button-height-compact: var(--touch-min);
+    --segmented-height: var(--touch-min);
+    --chip-height: var(--touch-min);
     --segmented-gap: var(--sp-xs);
     --card-pad: 12px;
     --section-gap: 16px;
@@ -440,7 +450,7 @@
     transition-duration: 0.01ms !important;
   }
 
-  :is(button, a, [role='button']):active {
+  .expressive-press:active {
     transform: none;
   }
 }

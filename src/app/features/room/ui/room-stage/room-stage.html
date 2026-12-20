@@ -42,9 +42,11 @@
         @if (pinMeta?.hasCorrection) {
           <p class="stage-pinned-text stage-pinned-correction" dir="auto">
             @if (pinMeta?.originalText) {
+              <span class="sr-only">Original wording: </span>
               <span class="stage-pinned-orig">{{ pinMeta?.originalText }}</span>
               <span class="stage-pinned-corr-arrow" aria-hidden="true">→</span>
             }
+            <span class="sr-only">Corrected wording: </span>
             <span class="stage-pinned-revised">{{ pinMeta?.correctedText }}</span>
           </p>
           @if (pinMeta?.tipText; as tip) {

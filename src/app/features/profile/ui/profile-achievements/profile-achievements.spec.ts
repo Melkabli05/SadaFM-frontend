@@ -31,7 +31,10 @@ function buildBadges(unlockedIds: readonly string[]): readonly EngagementProgres
   return BADGE_FIXTURES.map(([id, title, category, target]) => {
     const isUnlocked = unlocked.has(id);
     return {
-      id, title, category, target,
+      id,
+      title,
+      category,
+      target,
       categoryLabel: category === 'word_clues' ? 'Word clues' : 'Consistency',
       icon: 'military_tech',
       description: id === 'first_word_solve' ? 'Solve 1 word clue.' : title,
@@ -254,6 +257,10 @@ describe('ProfileAchievements', () => {
     expect(root.querySelector('#selectedAchievementDetails')?.textContent).toContain(
       'Solve 1 word clue.',
     );
+    expect(firstBadge?.querySelector('.pach-selected-cue')?.textContent).toContain('Selected');
+    // Progressbars are siblings of the tile button, never nested inside it.
+    expect(root.querySelector('.pach-item-button [role="progressbar"]')).toBeNull();
+    expect(root.querySelector('.pach-tile > [role="progressbar"]')).toBeTruthy();
 
     root.querySelector<HTMLButtonElement>('#achievementFilter-word_clues button')!.click();
     fixture.detectChanges();

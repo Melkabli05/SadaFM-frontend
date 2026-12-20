@@ -43,7 +43,13 @@ import { textDirection } from '../../data-access/quiz-packs/quiz-pack-locale';
             @let isPicked = myGuess() === $index;
             @let answer = active.answerIndex;
             @let isAnswer = answer === $index;
-            @let isMiss = isPicked && answer !== null && answer !== undefined && answer >= 0 && answer < options.length && !isAnswer;
+            @let isMiss =
+              isPicked &&
+              answer !== null &&
+              answer !== undefined &&
+              answer >= 0 &&
+              answer < options.length &&
+              !isAnswer;
             @if (!revealed()) {
               <button
                 type="button"
@@ -77,7 +83,9 @@ import { textDirection } from '../../data-access/quiz-packs/quiz-pack-locale';
                 </span>
                 <span class="truth-text" dir="auto">{{ option }}</span>
                 @if (isAnswer) {
-                  <span class="sr-only">{{ isPicked ? 'Your answer, correct' : 'Correct answer' }}</span>
+                  <span class="sr-only">{{
+                    isPicked ? 'Your answer, correct' : 'Correct answer'
+                  }}</span>
                 } @else if (isMiss) {
                   <span class="sr-only">Your answer, incorrect</span>
                 }
@@ -87,7 +95,7 @@ import { textDirection } from '../../data-access/quiz-packs/quiz-pack-locale';
         </div>
         @if (revealed() && quizOutcome(); as outcome) {
           @let elapsed = formatElapsed(outcome.elapsedSec);
-          <p class="quiz-feedback" [class.sr-only]="outcome.isCorrect !== true" role="status">
+          <p class="quiz-feedback" role="status">
             @if (outcome.isCorrect) {
               Correct — nice work!
               @if (outcome.points > 0) {
@@ -147,9 +155,10 @@ import { textDirection } from '../../data-access/quiz-packs/quiz-pack-locale';
                 class="truth-option is-interactive"
                 [class.is-selected]="isPicked"
                 [attr.aria-pressed]="isPicked"
-                [attr.aria-label]="statement"
+                [attr.aria-label]="'Statement ' + ($index + 1) + ': ' + statement"
                 (click)="selectOption.emit($index)"
               >
+                <span class="truth-index" aria-hidden="true">{{ $index + 1 }}</span>
                 <span class="truth-text" dir="auto">{{ statement }}</span>
                 @if (isPicked) {
                   <mat-icon class="truth-picked-mark" aria-hidden="true">check</mat-icon>
@@ -163,6 +172,8 @@ import { textDirection } from '../../data-access/quiz-packs/quiz-pack-locale';
                 [class.is-selected]="isPicked"
               >
                 <span class="truth-fill-bar" [style.width.%]="pct" aria-hidden="true"></span>
+                <span class="truth-index" aria-hidden="true">{{ $index + 1 }}</span>
+                <span class="sr-only">Statement {{ $index + 1 }}: </span>
                 <span class="truth-text" dir="auto">{{ statement }}</span>
                 @if (isOdd || isPicked || count > 0) {
                   <span class="truth-outcome">

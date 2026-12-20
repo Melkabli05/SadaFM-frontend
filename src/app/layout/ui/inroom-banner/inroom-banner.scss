@@ -137,8 +137,11 @@
   }
 
   @media (forced-colors: active) {
+    /* Box-shadow is not painted in forced colors; outline the hit area. */
     &:focus-visible::after {
-      outline-color: Highlight;
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+      box-shadow: none;
     }
   }
 }
@@ -152,8 +155,9 @@
   overflow: hidden;
   border: 1px solid var(--mat-sys-outline-variant);
   border-radius: var(--r-full);
-  background: var(--mat-sys-secondary-container);
-  color: var(--mat-sys-on-secondary-container);
+  /* Host identity is neutral in the mini-player; coral is social-only. */
+  background: var(--avatar-tone-neutral-strong-bg);
+  color: var(--avatar-tone-neutral-strong-ink);
   font: inherit;
   font-size: var(--mat-sys-label-medium-size);
   font-weight: var(--mat-sys-label-medium-weight);

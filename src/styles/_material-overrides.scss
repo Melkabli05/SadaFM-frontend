@@ -150,8 +150,8 @@
       supporting-text-color: var(--muted),
       subhead-font: var(--font),
       subhead-size: var(--type-dialog-title),
-      subhead-line-height: 1.3,
-      subhead-weight: var(--type-dialog-title-weight, 650),
+      subhead-line-height: var(--type-dialog-title-line-height),
+      subhead-weight: var(--type-dialog-title-weight),
       subhead-tracking: 0,
       supporting-text-font: var(--font),
       supporting-text-size: 0.9375rem,
@@ -236,7 +236,7 @@
   @include mat.bottom-sheet-overrides(
     (
       container-background-color: var(--mat-sys-surface-container-low),
-      container-shape: var(--shape-xl),
+      container-shape: var(--sheet-shape),
       container-text-color: var(--mat-sys-on-surface),
     )
   );
@@ -244,7 +244,8 @@
   // Feedback stays readable without adding another pill surface.
   @include mat.snack-bar-overrides(
     (
-      container-shape: var(--shape-s),
+      container-shape: var(--snackbar-shape),
+      button-color: var(--mat-sys-inverse-primary),
       container-color: var(--mat-sys-inverse-surface),
       supporting-text-color: var(--mat-sys-inverse-on-surface),
       supporting-text-font: var(--font),

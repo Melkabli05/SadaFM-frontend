@@ -1,4 +1,13 @@
-import { Component, computed, effect, inject, signal, type Signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  signal,
+  type Signal,
+} from '@angular/core';
 import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -395,7 +404,15 @@ export class RoomLeaderboardDialog {
   private choosingNextGame = false;
   readonly showAllRows = signal(false);
 
+  private readonly hostElement = inject(ElementRef<HTMLElement>);
+
   constructor() {
+    afterNextRender(() => {
+      const heading = this.hostElement.nativeElement.querySelector(
+        '#roomLeaderboardHeading',
+      ) as HTMLElement | null;
+      heading?.focus({ preventScroll: true });
+    });
     if (this.data.presentation !== 'LIVE') {
       const playerCount = this.data.snapshot()?.gamification?.players.length ?? 0;
       this.soundEffects.playGamificationResults(playerCount);

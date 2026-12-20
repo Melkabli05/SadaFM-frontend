@@ -82,7 +82,8 @@
   background: transparent;
   color: var(--mat-sys-on-surface);
   font: inherit;
-  font-size: 1rem;
+  /* 16px floor stops iOS Safari zooming on focus. */
+  font-size: max(1rem, 16px);
   line-height: 1.375;
 }
 

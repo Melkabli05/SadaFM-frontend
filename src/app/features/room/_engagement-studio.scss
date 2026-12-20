@@ -376,8 +376,8 @@
 }
 
 .studio-quiz-language-control mat-button-toggle {
-  min-width: 42px;
-  min-height: var(--segmented-height);
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
 }
 
 .studio-quick-tools {

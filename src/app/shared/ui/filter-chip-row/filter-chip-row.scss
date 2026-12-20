@@ -12,7 +12,8 @@
   overscroll-behavior-inline: contain;
   /* Room for the chip focus ring, plus end room so the last chip can
      scroll fully clear instead of sitting clipped at the edge. */
-  padding: 2px var(--sp-s) 2px 2px;
+  padding-block: 2px;
+  padding-inline: 2px var(--sp-s);
   scroll-padding-inline: var(--sp-s);
   scroll-snap-type: inline proximity;
 }
@@ -42,10 +43,10 @@
   scroll-snap-align: start;
 }
 
-/* Mobile chip height is 32px visually; expand the chip action's hit
-   area to the 48px touch target on the block axis only. The host
-   padding below keeps the expanded area inside the scroll container
-   instead of clipping it with overflow-y: hidden. */
+/* Chip height is the 48px touch target on mobile (see _tokens.scss);
+   the expansion below is a no-op there and only covers a consumer
+   shrinking --chip-height on desktop. Host padding keeps any expanded
+   area inside the scroll container instead of clipping it. */
 .filter-chip-listbox ::ng-deep .mdc-evolution-chip__action {
   position: relative;
 }

@@ -93,11 +93,13 @@ describe('AppButton', () => {
     host.info.set(info);
     host.iconOnly.set(true);
     host.ariaLabel.set('Message Amina');
+    host.ariaPressed.set(true);
     fixture.detectChanges();
 
     const link = fixture.nativeElement.querySelector('a') as HTMLAnchorElement;
     expect(link.getAttribute('href')).toBe('/chats?recipientId=person-1');
     expect(link.getAttribute('aria-label')).toBe('Message Amina');
+    expect(link.getAttribute('aria-pressed')).toBe('true');
     link.click();
     expect(navigate).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ info }));
   });

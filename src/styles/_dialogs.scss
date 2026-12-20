@@ -19,8 +19,8 @@
   flex: 1 1 auto;
   min-width: 0;
   font-size: var(--type-dialog-title);
-  line-height: 1.3;
-  font-weight: 400;
+  line-height: var(--type-dialog-title-line-height);
+  font-weight: var(--type-dialog-title-weight);
 }
 
 .dialog-header-row [mat-dialog-title]::before {
@@ -45,15 +45,15 @@
   max-height: min(88dvh, 52rem);
   padding: 0;
   overflow: hidden;
-  border-start-start-radius: var(--r-xl-inc);
-  border-start-end-radius: var(--r-xl-inc);
+  border-start-start-radius: var(--sheet-corner-floating);
+  border-start-end-radius: var(--sheet-corner-floating);
 }
 
 @media (min-width: 40rem) {
   .mat-mdc-bottom-sheet-container.host-profile-bottom-sheet {
     margin-inline: auto;
-    border-end-start-radius: var(--r-xl-inc);
-    border-end-end-radius: var(--r-xl-inc);
+    border-end-start-radius: var(--sheet-corner-floating);
+    border-end-end-radius: var(--sheet-corner-floating);
   }
 }
 
@@ -88,14 +88,14 @@
     min-width: 0;
     max-height: calc(100dvh - var(--mobile-tabbar-clearance) - var(--sp-m));
     margin-inline: var(--sp-s);
-    border-end-start-radius: var(--r-xl-inc);
-    border-end-end-radius: var(--r-xl-inc);
+    border-end-start-radius: var(--sheet-corner-floating);
+    border-end-end-radius: var(--sheet-corner-floating);
   }
 
   .mat-mdc-bottom-sheet-container.host-profile-bottom-sheet {
     width: min(40rem, calc(100vw - 2 * var(--sp-s)));
     max-height: min(calc(100dvh - var(--mobile-tabbar-clearance) - var(--sp-m)), 52rem);
-    border-radius: var(--r-xl-inc);
+    border-radius: var(--sheet-corner-floating);
   }
 
   .mat-mdc-dialog-content {
@@ -162,8 +162,8 @@
   max-block-size: none;
   padding: 0;
   overflow: hidden;
-  border-start-start-radius: var(--r-xl);
-  border-start-end-radius: var(--r-xl);
+  border-start-start-radius: var(--sheet-corner);
+  border-start-end-radius: var(--sheet-corner);
 }
 
 @media (max-width: 47.99rem) {
@@ -204,8 +204,8 @@
   max-block-size: none;
   padding: 0;
   overflow: hidden;
-  border-start-start-radius: var(--r-xl);
-  border-start-end-radius: var(--r-xl);
+  border-start-start-radius: var(--sheet-corner);
+  border-start-end-radius: var(--sheet-corner);
 }
 
 .engagement-studio-panel {
@@ -247,7 +247,7 @@
 .sada-people-picker-sheet,
 .sada-people-filters-sheet {
   @include mat.bottom-sheet-overrides((
-    container-shape: var(--shape-xl) var(--shape-xl) 0 0,
+    container-shape: var(--sheet-shape),
     container-background-color: var(--mat-sys-surface-container-low),
   ));
 }

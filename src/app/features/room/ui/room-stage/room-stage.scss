@@ -15,12 +15,14 @@
   background: var(--mat-sys-surface-container);
 }
 
-
+/* Mobile: heading stays available to AT (aria-labelledby) without taking space. */
 .stage-bar {
-  display: none;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-s);
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .stage-label {
@@ -61,8 +63,8 @@
   height: 28px;
   margin-top: 1px;
   border-radius: 10px 16px 10px 16px;
-  background: var(--mat-sys-secondary-container);
-  color: var(--mat-sys-on-secondary-container);
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -89,7 +91,7 @@
   align-items: baseline;
   flex-wrap: wrap;
   gap: 0 6px;
-  font-size: 0.75rem;
+  font-size: var(--type-size-metadata);
   line-height: 1.125rem;
 }
 
@@ -104,7 +106,7 @@
 
 .stage-pinned-role {
   font-weight: 500;
-  color: var(--positive-ink);
+  color: var(--mat-sys-primary);
 }
 
 .stage-pinned-text {
@@ -144,8 +146,15 @@
   color: var(--muted);
 }
 
+:host-context([dir='rtl']) .stage-pinned-corr-arrow {
+  transform: scaleX(-1);
+}
+
 .stage-pinned-revised {
-  color: var(--positive-ink);
+  padding-inline: var(--sp-xs);
+  border-radius: var(--r-xs);
+  background: var(--positive-container);
+  color: var(--on-positive-container);
   font-weight: 500;
 }
 
@@ -163,16 +172,16 @@
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 0.75rem;
+  font-size: var(--type-size-metadata);
   font-weight: 500;
   cursor: pointer;
   border-radius: var(--r-xs);
+  min-block-size: var(--touch-min);
 }
 
 .stage-pinned-more:hover {
   color: var(--mat-sys-on-surface);
 }
-
 
 .stage-pinned-close {
   margin: -4px -6px -4px 0;
@@ -216,7 +225,16 @@
   }
 
   .stage-bar {
+    position: static;
+    inline-size: auto;
+    block-size: auto;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
     display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-s);
   }
 
   .stage-pinned-banner {
@@ -305,7 +323,7 @@
 }
 
 .stage-pinned-tag {
-  font-size: 0.71875rem;
+  font-size: var(--type-size-metadata);
   font-weight: 500;
   color: var(--mat-sys-primary);
   letter-spacing: 0.01em;
@@ -329,7 +347,7 @@
   background: color-mix(in srgb, var(--primary-btn) 22%, var(--mat-sys-surface));
   color: var(--mat-sys-primary);
   font: inherit;
-  font-size: 0.75rem;
+  font-size: var(--type-size-metadata);
   font-weight: 500;
   cursor: pointer;
   transition: background-color var(--motion-fast-effects);
@@ -373,7 +391,6 @@
   transform: scale(0.96);
 }
 
-
 .speaker-tile-open .speaker-avatar-shell {
   position: relative;
   width: 50px;
@@ -413,8 +430,8 @@
 }
 
 .speaker-tile-open .speaker-name-muted {
-  font-size: 0.71875rem;
-  line-height: 0.9375rem;
+  font-size: var(--type-size-metadata);
+  line-height: 1.125rem;
   font-weight: 500;
   color: var(--muted);
   white-space: nowrap;
@@ -456,4 +473,13 @@
     width: 64px;
     height: 64px;
   }
+}
+
+.sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

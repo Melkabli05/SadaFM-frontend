@@ -206,6 +206,7 @@
 
 .person-action-slot {
   display: grid;
+  gap: var(--sp-xxs);
   inline-size: min(7.5rem, calc(100cqi - var(--sp-l)));
   max-inline-size: 100%;
 }
@@ -216,6 +217,18 @@
   justify-content: center;
   gap: var(--sp-xxs);
   min-block-size: var(--touch-min);
-  color: var(--mat-sys-on-surface-variant);
+  color: var(--positive-ink);
   font: var(--mat-sys-label-medium);
+
+  mat-icon {
+    inline-size: var(--icon-s);
+    block-size: var(--icon-s);
+    font-size: var(--icon-s);
+  }
+}
+
+/* Cue above Message: status text, not a target, so no 48px block. */
+.person-follow-cue {
+  min-block-size: 0;
+  font-size: var(--type-size-metadata);
 }

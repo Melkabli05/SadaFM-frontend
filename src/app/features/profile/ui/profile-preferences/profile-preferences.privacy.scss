@@ -45,14 +45,11 @@
   --policy-ink: var(--mat-sys-on-surface-variant);
 }
 
-.pp-policy-icon[data-policy='MUTUALS'] {
-  --policy-bg: var(--spoken-container);
-  --policy-ink: var(--on-spoken-container);
-}
-
+/* Policy icons stay neutral; the check mark carries selection. */
+.pp-policy-icon[data-policy='MUTUALS'],
 .pp-policy-icon[data-policy='ALLOW_REQUESTS'] {
-  --policy-bg: var(--social-container);
-  --policy-ink: var(--on-social-container);
+  --policy-bg: var(--mat-sys-surface-container-high);
+  --policy-ink: var(--mat-sys-on-surface-variant);
 }
 
 .pp-message-card {
@@ -96,20 +93,11 @@
   }
 }
 
-.pp-icon-invites {
-  background-color: var(--social-container);
-  background-image: var(--brand-wash-coral);
-  color: var(--on-social-container);
-}
-
-.pp-icon-social {
-  background: var(--mat-sys-secondary-container);
-  color: var(--mat-sys-on-secondary-container);
-}
-
+.pp-icon-invites,
+.pp-icon-social,
 .pp-icon-visibility {
-  background: var(--mat-sys-tertiary-container);
-  color: var(--mat-sys-on-tertiary-container);
+  background: var(--mat-sys-surface-container-high);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .pp-privacy-copy {
@@ -198,11 +186,6 @@
   color: var(--mat-sys-primary);
 }
 
-.pp-message-choice:has(input:checked) .pp-policy-icon[data-policy='MUTUALS'] {
-  background: var(--mat-sys-primary);
-  color: var(--mat-sys-on-primary);
-}
-
 .pp-message-options:disabled .pp-message-choice {
   cursor: default;
   opacity: 0.72;
@@ -221,10 +204,6 @@
   inline-size: 100%;
   text-align: start;
   color: var(--mat-sys-on-surface);
-}
-
-:host-context([dir='rtl']) .pp-privacy-chevron {
-  transform: scaleX(-1);
 }
 
 .pp-privacy-actions {

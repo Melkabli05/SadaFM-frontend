@@ -7,16 +7,19 @@
       subtitle="Choose how SadaFM looks on this device."
     />
 
-    <div class="pa-theme-grid" role="group" aria-label="Theme preference">
+    <div class="pa-theme-grid" role="radiogroup" aria-label="Theme preference">
       @for (option of themeOptions; track option.value) {
         <button
           matButton="tonal"
           class="pa-theme-card"
           type="button"
+          role="radio"
           [class.is-selected]="themePreference() === option.value"
-          [attr.aria-pressed]="themePreference() === option.value"
+          [attr.aria-checked]="themePreference() === option.value"
+          [tabindex]="themePreference() === option.value ? 0 : -1"
           [attr.aria-label]="option.label + ' theme'"
           (click)="themePreferenceChange.emit(option.value)"
+          (keydown)="onThemeKeydown($event, option.value)"
         >
           <span class="pa-theme-preview" [attr.data-theme]="option.value" aria-hidden="true">
             <i></i><i></i><i></i>
@@ -93,7 +96,7 @@
             >logout</mat-icon
           >
           <span class="pa-setting-title">Sign out</span>
-          <mat-icon class="pa-forward" aria-hidden="true">chevron_right</mat-icon>
+          <mat-icon class="pa-forward rtl-flip-icon" aria-hidden="true">chevron_right</mat-icon>
         </button>
       </div>
     </section>
@@ -115,7 +118,7 @@
                 >download</mat-icon
               >
               <span class="pa-setting-title">Install SadaFM app</span>
-              <mat-icon class="pa-forward" aria-hidden="true">chevron_right</mat-icon>
+              <mat-icon class="pa-forward rtl-flip-icon" aria-hidden="true">chevron_right</mat-icon>
             </button>
           }
           @if (showIosInstallHint()) {

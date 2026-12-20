@@ -136,7 +136,7 @@
 }
 
 .phead-edit-btn {
-  min-block-size: 3.5rem;
+  min-block-size: var(--touch-min);
   flex: 1 1 auto;
 }
 
@@ -173,7 +173,7 @@
 .phead-name {
   margin: 0;
   color: inherit;
-  font-size: var(--phead-name-size, var(--type-page-title));
+  font-size: var(--phead-name-size, var(--type-profile-name));
   line-height: var(--phead-name-line-height, 1.25);
   font-weight: var(--type-headline-emphasized);
   overflow-wrap: anywhere;
@@ -255,7 +255,11 @@
 }
 
 .phead-preview-btn {
-  @include mat.button-overrides((text-label-text-color: var(--mat-sys-on-surface-variant)));
+  @include mat.button-overrides(
+    (
+      text-label-text-color: var(--mat-sys-on-surface-variant),
+    )
+  );
   flex: 0 0 auto;
   min-inline-size: var(--touch-min);
   min-block-size: var(--touch-min);
@@ -349,6 +353,22 @@
   }
 }
 
+.phead-live-cue {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-xxs);
+  color: var(--positive-ink);
+  font-size: var(--type-size-metadata);
+  font-weight: 600;
+}
+
+.phead-live-cue-dot {
+  inline-size: var(--sp-xs);
+  block-size: var(--sp-xs);
+  border-radius: var(--r-full);
+  background: var(--positive);
+}
+
 .phead-new-tag {
   display: inline-flex;
   align-items: center;
@@ -358,7 +378,7 @@
   background: var(--social-container);
   color: var(--on-social-container);
   border: 1px solid color-mix(in srgb, var(--mat-sys-secondary) 28%, transparent);
-  font-size: 0.75rem;
+  font-size: var(--type-size-metadata);
   font-weight: var(--mat-sys-title-small-weight);
   line-height: 1.25;
   font-variant-numeric: tabular-nums;
@@ -367,8 +387,8 @@
 .phead-new-icon {
   width: 13px;
   height: 13px;
-  font-size: 13px;
-  color: var(--positive);
+  font-size: var(--type-size-metadata);
+  color: inherit;
 }
 
 .phead-new-text {

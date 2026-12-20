@@ -29,7 +29,7 @@
         [ariaLabel]="
           isBlocks()
             ? 'Search blocked people by name, username, or language'
-            : 'Search connections by name, username, or language'
+            : 'Search people by name, username, or language'
         "
         (valueChange)="setSearch($event)"
       />
@@ -73,7 +73,11 @@
     </section>
 
     <ng-template #rows>
-      <ul class="connection-list" aria-live="polite">
+      <p class="sr-only" role="status">
+        {{ filteredConnections().length }}
+        {{ filteredConnections().length === 1 ? 'person' : 'people' }} shown
+      </p>
+      <ul class="connection-list">
         @for (account of filteredConnections(); track account.id) {
           @let following = isFollowing(account); @let followsMe = isFollowedBy(account);
           <li class="connection-row">
@@ -106,9 +110,7 @@
                   : relationships.busyIds().has(account.id) || store.blockingIds().has(account.id)
               "
               [selected]="selectedProfileId() === account.id"
-              [openLabel]="
-                isBlocks() ? account.displayName : 'View ' + account.displayName + ' profile'
-              "
+              [openLabel]="account.displayName + ' (@' + account.username + '): view profile'"
               [showMenu]="false"
               (openProfile)="openAccount(account)"
               (actionSelected)="isBlocks() ? unblock(account) : toggleFollowFor(account)"
@@ -249,7 +251,7 @@
               }
             </p>
             @if (profileRelationship()) {
-              <p class="member-detail-relationship" aria-live="polite">
+              <p class="member-detail-relationship">
                 <mat-icon aria-hidden="true">{{
                   profileFollowing() ? 'sync_alt' : 'person'
                 }}</mat-icon>
@@ -288,6 +290,7 @@
               chats.available() && !profileData()?.isYou && !relationships.isBlocked(member.id)
             ) {
               <app-button
+                variant="tonal"
                 routerLink="/chats"
                 [queryParams]="{ recipientId: member.id }"
                 [ariaLabel]="'Message ' + member.displayName"
@@ -303,8 +306,10 @@
                 [disabled]="profileFollowBusy()"
                 [attr.aria-label]="
                   profileFollowing()
-                    ? 'Unfollow ' + member.displayName
-                    : 'Follow ' + member.displayName
+                    ? 'Following ' + member.displayName + ': unfollow'
+                    : profileData()?.stats?.followsMe
+                      ? 'Follow back ' + member.displayName
+                      : 'Follow ' + member.displayName
                 "
                 (click)="toggleFollow()"
               >

@@ -334,6 +334,14 @@ For each changed feature, verify actual browser rendering and behavior, not just
 - [ ] Backend-derived states and permissions remain accurate; no fake data in production.
 - [ ] Relevant tests/builds executed; screenshots captured for meaningful visual changes when possible.
 - [ ] No regressions in unrelated features; unresolved issues and unexecuted tests recorded honestly.
+- [ ] Mobile button, segmented-control and filter-chip heights are the full 48px `--touch-min` (no overlapping hit-area expansion); snackbar actions are 48px ([m3.material.io, Buttons](https://m3.material.io/components/buttons), [Chips](https://m3.material.io/components/chips), [Segmented buttons](https://m3.material.io/components/segmented-buttons), [Snackbar](https://m3.material.io/components/snackbar)).
+- [ ] Forced-colors focus is a `Highlight` outline (not box-shadow) on global controls, search fields, user rows and the mini-player; selected rows/tabs keep a non-color outline cue ([m3.material.io, Accessibility](https://m3.material.io/foundations/accessibility)).
+- [ ] Press scale applies only to expressive opt-in controls (primary action, follow, create-room); ordinary links and rows do not shrink ([design.google, Expressive design research](https://design.google/library/expressive-material-design-google-research), [m3.material.io, Motion](https://m3.material.io/styles/motion/overview/how-it-works)).
+- [ ] Toggle buttons use a stable accessible label plus `aria-pressed` (follow, theme); the theme action never renders as a selected destination, and rail badges (chats and alerts) stay visible in the collapsed sidebar.
+- [ ] Composer text is at least 16px on touch layouts and mention lists expose combobox semantics (`role`, `aria-expanded`, `aria-controls`, `aria-activedescendant`) only while a list is attached.
+- [ ] Dialog titles use the root `--type-dialog-title*` tokens and sheets use `--sheet-shape` (docked) / `--sheet-corner-floating` (floating); snackbar shape is `--snackbar-shape` ([m3.material.io, Dialogs](https://m3.material.io/components/dialogs), [Bottom sheets](https://m3.material.io/components/bottom-sheets)).
+- [ ] Mobile tab bar geometry is stable across selection with always-visible 14px labels; brand links are 48px targets and chevrons/tooltips mirror in RTL ([m3.material.io, Navigation bar](https://m3.material.io/components/navigation-bar), [design.google, Designing Google for the AI Era](https://design.google/library/google-ai-era-visual-identity)).
+- [ ] No `--ai-gradient` or generic AI gradient on avatars/identity; avatar tones use the paired `--avatar-tone-*` roles and the mini-player host stays neutral.
 
 Suggested interaction targets: one tap to open an eligible room or restore an active session, mute or raise a hand; one or two steps to start a supported default activity; no needless re-entry of known information. These are design targets, not measured outcomes. Validate with actual user behavior and existing analytics without collecting conversation content.
 
@@ -347,6 +355,15 @@ Read this file and repository instructions before any UI task. Read `UX_WRITING.
 - [Google Design — Expressive design research](https://design.google/library/expressive-material-design-google-research)
 - [Google Design — Google in the AI Era](https://design.google/library/google-ai-era-visual-identity)
 - [Material Design 3 — Motion](https://m3.material.io/styles/motion/overview/how-it-works)
+- [Material Design 3 — Buttons](https://m3.material.io/components/buttons)
+- [Material Design 3 — Chips](https://m3.material.io/components/chips)
+- [Material Design 3 — Segmented buttons](https://m3.material.io/components/segmented-buttons)
+- [Material Design 3 — Snackbar](https://m3.material.io/components/snackbar)
+- [Material Design 3 — Dialogs](https://m3.material.io/components/dialogs)
+- [Material Design 3 — Bottom sheets](https://m3.material.io/components/bottom-sheets)
+- [Material Design 3 — Navigation bar](https://m3.material.io/components/navigation-bar)
+- [Material Design 3 — Accessibility](https://m3.material.io/foundations/accessibility)
+- [Google Design — Material 3 Expressive](https://design.google/library/expressive-material-design-google-research)
 - [Angular Material — Theming](https://material.angular.dev/guide/theming)
 - [Angular Material — Theming your components](https://material.angular.dev/guide/theming-your-components)
 - [Angular Material component documentation](https://material.angular.dev/components/categories)

@@ -62,19 +62,10 @@
   inline-size: var(--avatar-size-md);
   block-size: var(--avatar-size-md);
   border-radius: var(--r-m);
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
+  /* Neutral setting icons; only the destructive tone keeps its color. */
+  background: var(--mat-sys-surface-container-high);
+  color: var(--mat-sys-on-surface-variant);
   font-size: var(--icon-m);
-
-  &[data-tone='coral'] {
-    background: var(--mat-sys-secondary-container);
-    color: var(--mat-sys-on-secondary-container);
-  }
-
-  &[data-tone='lavender'] {
-    background: var(--mat-sys-tertiary-container);
-    color: var(--mat-sys-on-tertiary-container);
-  }
 
   &[data-tone='error'] {
     background: var(--mat-sys-error-container);

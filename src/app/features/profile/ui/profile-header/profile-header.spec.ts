@@ -53,7 +53,7 @@ describe('ProfileHeader', () => {
     expect(host.querySelector('#profileSettingsLink')).toBeNull();
     expect(host.querySelector('#editProfileLink')?.getAttribute('href')).toBe('/profile/edit');
     expect(host.querySelector('#previewProfileBtn')?.getAttribute('aria-label')).toBe(
-      'Preview public profile',
+      'Preview profile: public profile',
     );
     expect(host.querySelector('#headerEditProfileBtn')).toBeNull();
     expect(host.querySelector('#profileHeaderAvatar')?.tagName).toBe('BUTTON');
@@ -102,8 +102,9 @@ describe('ProfileHeader', () => {
 
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('.phead-avatar-live')).toBeTruthy();
-    expect(host.querySelector('.phead-live-dot')?.getAttribute('aria-label')).toContain(
-      'live room',
+    expect(host.querySelector('.phead-live-cue')?.textContent).toContain('Live now');
+    expect(host.querySelector('#profileHeaderAvatar')?.getAttribute('aria-label')).toContain(
+      'in a live room',
     );
     expect(host.querySelector('#profileSettingsLink')).toBeNull();
     expect(host.querySelector('#previewProfileBtn')).toBeNull();

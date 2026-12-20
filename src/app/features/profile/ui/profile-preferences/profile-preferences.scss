@@ -43,7 +43,7 @@
 
 .pp-head-action {
   margin-inline-end: calc(var(--sp-s) * -1);
-  min-height: 40px;
+  min-block-size: var(--touch-min);
 }
 
 .pp-row-muted .pa-setting-title {
@@ -98,7 +98,7 @@
   align-items: flex-start;
   justify-content: center;
   gap: 2px;
-  min-height: 48px;
+  min-block-size: var(--touch-min);
   min-width: 0;
   padding: var(--sp-xs) var(--sp-m);
   border: 1px solid var(--mat-sys-outline);
@@ -153,7 +153,7 @@
 }
 
 .pp-preset-range {
-  font-size: 0.75rem;
+  font-size: var(--type-size-metadata);
   line-height: 1.25;
   color: var(--muted);
 }

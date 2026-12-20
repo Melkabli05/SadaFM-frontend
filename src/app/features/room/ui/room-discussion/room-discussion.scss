@@ -211,7 +211,7 @@ app-room-discussion-topic[hidden],
 }
 
 .chat-starter-btn {
-  min-height: 44px;
+  min-height: var(--touch-min);
   max-width: 100%;
   border-radius: var(--r-l);
   color: var(--mat-sys-on-surface-variant);
@@ -238,7 +238,8 @@ app-room-discussion-topic[hidden],
   scrollbar-width: thin;
 }
 
-.disc-messages-list {
+.disc-messages-list,
+.disc-messages-log {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -357,6 +358,7 @@ app-room-discussion-topic[hidden],
   display: flex;
   align-items: center;
   gap: 0;
+  min-block-size: var(--touch-min);
   padding: 6px 12px;
   border-radius: var(--r-m);
   background: var(--mat-sys-surface-container-low);
@@ -399,6 +401,7 @@ app-room-discussion-topic[hidden],
 .composer-tip-input {
   flex: 1 1 auto;
   min-width: 0;
+  min-block-size: var(--touch-min);
   border: 0;
   background: transparent;
   color: var(--mat-sys-on-surface);

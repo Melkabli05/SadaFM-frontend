@@ -61,14 +61,14 @@
 }
 
 .live-peek-title {
-  font-size: 0.75rem;
+  font-size: var(--type-size-metadata);
   font-weight: 600;
   color: var(--mat-sys-on-surface);
   white-space: nowrap;
 }
 
 .live-peek-meta {
-  font-size: 0.71875rem;
+  font-size: var(--type-size-metadata);
   font-weight: var(--type-weight-semibold);
   font-variant-numeric: tabular-nums;
   color: var(--mat-sys-on-surface-variant);
@@ -107,7 +107,7 @@
 .live-peek-switch {
   @include mat.button-overrides(
     (
-      text-container-height: 36px,
+      text-container-height: var(--touch-min),
       text-container-shape: var(--r-s),
       text-label-text-color: var(--peek-accent),
       text-label-text-size: var(--mat-sys-label-small-size),
@@ -128,7 +128,7 @@
 
 .live-peek-hint {
   margin: 0;
-  font-size: 0.75rem;
+  font-size: var(--type-size-metadata);
   font-weight: 500;
   line-height: 1.25;
   color: var(--mat-sys-on-surface-variant);
@@ -182,11 +182,17 @@
 }
 
 .live-peek-choice-btn.is-picked {
-  border-color: var(--peek-accent);
+  border-color: var(--mat-sys-primary);
   border-radius: var(--r-m);
-  background: var(--peek-container);
-  color: var(--peek-on-container);
-  box-shadow: inset 0 0 0 1px var(--peek-accent);
+  background: var(--selected-bg);
+  color: var(--selected-ink);
+  box-shadow: inset 0 0 0 1px var(--mat-sys-primary);
+}
+
+.live-peek-choice-check {
+  inline-size: var(--icon-s);
+  block-size: var(--icon-s);
+  font-size: var(--icon-s);
 }
 
 .live-peek-expand-btn {
@@ -195,7 +201,7 @@
       container-shape: var(--r-m),
       icon-color: var(--mat-sys-on-surface-variant),
       icon-size: 20px,
-      state-layer-size: 44px,
+      state-layer-size: var(--touch-min),
     )
   );
 }

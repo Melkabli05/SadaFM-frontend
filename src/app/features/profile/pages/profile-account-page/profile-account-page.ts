@@ -109,7 +109,7 @@ function parseSettingsCategory(value: string | null): SettingsCategory | null {
                           <strong>{{ item.title }}</strong>
                           <span>{{ item.summary }}</span>
                         </span>
-                        <mat-icon aria-hidden="true">chevron_right</mat-icon>
+                        <mat-icon class="rtl-flip-icon" aria-hidden="true">chevron_right</mat-icon>
                       </a>
                     }
                   </div>

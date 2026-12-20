@@ -24,11 +24,12 @@ import type { MessageCorrection } from '../../models/live-room.model';
       }
     </div>
     <p class="msg-correction-original" dir="auto">
+      <span class="sr-only">Original wording: </span>
       @for (part of corr.originalParts; track $index) {
         @if (part.changed) {
-          <del class="msg-diff-removed" [attr.aria-label]="'Removed wording: ' + part.text">{{
-            part.text
-          }}</del>
+          <del class="msg-diff-removed"
+            ><span class="sr-only">Removed wording: </span>{{ part.text }}</del
+          >
         } @else {
           <span>{{ part.text }}</span>
         }
@@ -37,11 +38,12 @@ import type { MessageCorrection } from '../../models/live-room.model';
     <div class="msg-correction-revised-row">
       <mat-icon class="msg-correction-arrow" aria-hidden="true">subdirectory_arrow_right</mat-icon>
       <p class="msg-correction-revised" dir="auto">
+        <span class="sr-only">Corrected wording: </span>
         @for (part of corr.correctedParts; track $index) {
           @if (part.changed) {
-            <ins class="msg-diff-added" [attr.aria-label]="'Added wording: ' + part.text">{{
-              part.text
-            }}</ins>
+            <ins class="msg-diff-added"
+              ><span class="sr-only">Added wording: </span>{{ part.text }}</ins
+            >
           } @else {
             <span>{{ part.text }}</span>
           }
@@ -59,7 +61,9 @@ import type { MessageCorrection } from '../../models/live-room.model';
         >
           Accept
         </app-button>
-        <app-button variant="text" type="button" (clicked)="resolve.emit('DISMISSED')">Dismiss</app-button>
+        <app-button variant="text" type="button" (clicked)="resolve.emit('DISMISSED')"
+          >Dismiss</app-button
+        >
       </div>
     }
     @if (corr.tip) {

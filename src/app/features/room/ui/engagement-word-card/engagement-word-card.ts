@@ -1,4 +1,4 @@
-import { Component, effect, inject, input, model, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, model, output, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import type { WordChainProgress } from '../../../../shared/models/voice-room.model';
 import type { WordTileGroup } from '../../utils/word-clue-game.utils';
@@ -27,15 +27,15 @@ import { WordNotebookStorage } from '../../../../shared/data-access/word-noteboo
                 : 'Word puzzle'
           "
         >
+          <span class="sr-only">{{ patternLabel() }}</span>
           @for (group of tileGroups(); track group.wordIndex) {
-            <span class="engage-word-group">
+            <span class="engage-word-group" aria-hidden="true">
               @for (tile of group.tiles; track $index) {
                 <span
                   class="engage-word-tile"
                   [class.is-revealed]="tile.revealed"
                   [class.is-punct]="tile.isPunctuation"
                   [class.is-solved]="revealed() || hasSolved()"
-                  [attr.aria-label]="tile.revealed ? tile.display : 'Blank letter'"
                 >
                   {{ tile.revealed ? tile.display : '' }}
                 </span>
@@ -135,6 +135,14 @@ export class EngagementWordCard {
   readonly languageCode = input('');
 
   readonly submitGuess = output<string>();
+
+  /** Spoken letter pattern, e.g. "Pattern: B, blank, blank, K". */
+  readonly patternLabel = computed(() => {
+    const words = this.tileGroups().map((group) =>
+      group.tiles.map((tile) => (tile.revealed ? tile.display : 'blank')).join(', '),
+    );
+    return words.length ? `Pattern: ${words.join('; ')}` : '';
+  });
 
   readonly draft = model('');
   readonly savedToNotebook = signal(false);

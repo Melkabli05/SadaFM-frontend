@@ -92,7 +92,8 @@
   display: flex;
   align-items: center;
   gap: var(--sp-s);
-  min-height: var(--touch-min);
+  box-sizing: border-box;
+  min-block-size: var(--touch-min);
   padding: var(--sp-xs) var(--sp-s);
   border-radius: var(--r-s);
   color: var(--mat-sys-on-surface-variant);
@@ -108,11 +109,10 @@
     background: var(--state-hover);
     color: var(--mat-sys-on-surface);
   }
-
 }
 
 .public-toc-num {
-  font-size: 0.75rem;
+  font-size: var(--type-size-metadata);
   font-variant-numeric: tabular-nums;
   color: var(--muted);
   flex: 0 0 auto;
@@ -129,6 +129,9 @@
   color: var(--muted);
 
   a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--touch-min);
     color: var(--mat-sys-primary);
     text-decoration: none;
     font-weight: 500;
@@ -228,9 +231,13 @@
   }
 
   a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--touch-min);
     color: var(--mat-sys-primary);
     text-decoration: none;
     font-weight: 500;
+    overflow-wrap: anywhere;
 
     &:hover {
       text-decoration: underline;

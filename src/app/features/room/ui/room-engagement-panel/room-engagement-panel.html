@@ -278,8 +278,15 @@
               </div>
 
               <div class="engage-round-meta">
-                @if (active.type === 'WORD_CHALLENGE' && showActivityTimer() && isActivityEndingSoon()) {
-                  <span class="engage-word-countdown" aria-hidden="true">{{ activitySeconds() }}s</span>
+                @if (showActivityTimer()) {
+                  <span
+                    class="engage-timer-text"
+                    [class.engage-word-countdown]="
+                      active.type === 'WORD_CHALLENGE' && isActivityEndingSoon()
+                    "
+                    aria-hidden="true"
+                    >{{ formatTimer(activitySeconds()) }}</span
+                  >
                 }
                 @if (
                   active.type === 'QUIZ_ROUND' &&
@@ -554,7 +561,9 @@
                   >
                     Reveal answer
                   </button>
-                } @else if (canModerate() && active.type !== 'QUIZ_ROUND' && isUnrevealedGuessGame()) {
+                } @else if (
+                  canModerate() && active.type !== 'QUIZ_ROUND' && isUnrevealedGuessGame()
+                ) {
                   <button
                     matButton="filled"
                     type="button"

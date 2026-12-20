@@ -858,6 +858,29 @@ export class ChatsPage {
     void this.announcer.announce('Reply selected', 'polite', 1800);
   }
 
+  /** One chip per emoji: count + whether I reacted, for label and pressed state. */
+  protected aggregatedReactions(message: DmMessage): readonly {
+    readonly emoji: DmEmoji;
+    readonly count: number;
+    readonly mine: boolean;
+    readonly label: string;
+  }[] {
+    const byEmoji = new Map<DmEmoji, { count: number; mine: boolean }>();
+    for (const reaction of message.reactions) {
+      const entry = byEmoji.get(reaction.emoji) ?? { count: 0, mine: false };
+      entry.count += 1;
+      entry.mine ||= reaction.userId === this.dm.currentUserId();
+      byEmoji.set(reaction.emoji, entry);
+    }
+    return [...byEmoji].map(([emoji, entry]) => ({
+      emoji,
+      ...entry,
+      label:
+        `${this.emojiLabels[emoji]}, ${entry.count} reaction${entry.count === 1 ? '' : 's'}` +
+        (entry.mine ? ', including you' : ''),
+    }));
+  }
+
   protected connectsMessages(first: DmMessage | undefined, second: DmMessage | undefined): boolean {
     return (
       !!first &&
@@ -1083,6 +1106,8 @@ export class ChatsPage {
       account === this.dm.currentUserId() &&
       roomId === this.app.activeRoomId()
     )
-      this.inviteState.set(result.ok ? ('alreadyInvited' in result ? 'already' : 'sent') : 'failed');
+      this.inviteState.set(
+        result.ok ? ('alreadyInvited' in result ? 'already' : 'sent') : 'failed',
+      );
   }
 }

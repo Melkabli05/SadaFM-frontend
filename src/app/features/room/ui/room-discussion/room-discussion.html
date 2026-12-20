@@ -78,16 +78,7 @@
     [attr.aria-busy]="isLoading"
     (scroll)="onScrollMessages()"
   >
-    <div
-      #discMessages
-      id="discMessages"
-      tabindex="-1"
-      class="disc-messages-list"
-      role="log"
-      aria-live="polite"
-      aria-relevant="additions"
-      aria-label="Chat messages"
-    >
+    <div #discMessages id="discMessages" tabindex="-1" class="disc-messages-list">
       @if (isLoading) {
         <span class="sr-only" role="status">Loading messages…</span>
       }
@@ -107,92 +98,104 @@
           </div>
         }
       } @else {
-        @for (group of threadGroups(); track group.root.id) {
-          <div class="msg-thread-group" [class.has-replies]="group.replyCount > 0">
-            <app-room-comment-item
-              [message]="group.root"
-              [segments]="commentSegments(group.root)"
-              [isReply]="group.root.isThreadReply ?? false"
-              [currentUserId]="currentUserId()"
-              [canSend]="canSend()"
-              [isHost]="isHost()"
-              [canModerate]="canModerate()"
-              [moderatorIds]="moderatorIds()"
-              [stageSpeakerIds]="stageSpeakerIds()"
-              [mutedUsers]="mutedUsers()"
-              [pinnedMessageId]="pinnedMessageId()"
-              [isCorrecting]="group.root.id === correctingCommentId()"
-              [savedInNotebook]="savedNotebookIds().has(group.root.id)"
-              [translation]="translations().get(group.root.id) ?? null"
-              (openProfile)="openProfile.emit($event)"
-              (openMentionProfile)="openMentionProfile.emit($event)"
-              (toggleReaction)="toggleReaction.emit($event)"
-              (commentAction)="onCommentAction($event)"
-              (mediaLoad)="onMediaLoad()"
-            />
+        <!-- Live log covers message additions only, not loading/empty/starters. -->
+        <div
+          class="disc-messages-log"
+          role="log"
+          aria-live="polite"
+          aria-relevant="additions"
+          aria-atomic="false"
+          aria-label="Chat messages"
+        >
+          @for (group of threadGroups(); track group.root.id) {
+            <div class="msg-thread-group" [class.has-replies]="group.replyCount > 0">
+              <app-room-comment-item
+                [message]="group.root"
+                [segments]="commentSegments(group.root)"
+                [isReply]="group.root.isThreadReply ?? false"
+                [currentUserId]="currentUserId()"
+                [canSend]="canSend()"
+                [isHost]="isHost()"
+                [canModerate]="canModerate()"
+                [moderatorIds]="moderatorIds()"
+                [stageSpeakerIds]="stageSpeakerIds()"
+                [mutedUsers]="mutedUsers()"
+                [pinnedMessageId]="pinnedMessageId()"
+                [isCorrecting]="group.root.id === correctingCommentId()"
+                [savedInNotebook]="savedNotebookIds().has(group.root.id)"
+                [translation]="translations().get(group.root.id) ?? null"
+                (openProfile)="openProfile.emit($event)"
+                (openMentionProfile)="openMentionProfile.emit($event)"
+                (toggleReaction)="toggleReaction.emit($event)"
+                (commentAction)="onCommentAction($event)"
+                (mediaLoad)="onMediaLoad()"
+              />
 
-            @if (group.replyCount > 0) {
-              <div class="msg-thread-bar">
-                <button
-                  type="button"
-                  class="msg-thread-toggle"
-                  [class.is-expanded]="group.isExpanded"
-                  [class.has-reply-to-you]="group.hasUnreadReplyToYou"
-                  [attr.aria-expanded]="group.isExpanded"
-                  [attr.aria-controls]="group.isExpanded ? 'thread-replies-' + group.root.id : null"
-                  (click)="toggleThread(group.root.id, $event)"
-                >
-                  <mat-icon aria-hidden="true">{{
-                    group.isExpanded ? 'expand_less' : 'subdirectory_arrow_right'
-                  }}</mat-icon>
-                  <span>{{ threadToggleLabel(group) }}</span>
-                  @if (group.hasUnreadReplyToYou) {
-                    <span class="msg-thread-unread-badge">
-                      {{
-                        group.unreadReplyToYouCount === 1
-                          ? 'Reply to you'
-                          : group.unreadReplyToYouCount + ' replies to you'
-                      }}
-                    </span>
-                  }
-                </button>
-              </div>
-
-              @if (group.isExpanded) {
-                <div
-                  class="msg-thread-replies"
-                  [id]="'thread-replies-' + group.root.id"
-                  role="group"
-                  [attr.aria-label]="'Replies to ' + group.root.author"
-                >
-                  @for (replyMsg of group.replies; track replyMsg.id) {
-                    <app-room-comment-item
-                      [message]="replyMsg"
-                      [segments]="commentSegments(replyMsg)"
-                      [isReply]="true"
-                      [currentUserId]="currentUserId()"
-                      [canSend]="canSend()"
-                      [isHost]="isHost()"
-                      [canModerate]="canModerate()"
-                      [moderatorIds]="moderatorIds()"
-                      [stageSpeakerIds]="stageSpeakerIds()"
-                      [mutedUsers]="mutedUsers()"
-                      [pinnedMessageId]="pinnedMessageId()"
-                      [isCorrecting]="replyMsg.id === correctingCommentId()"
-                      [savedInNotebook]="savedNotebookIds().has(replyMsg.id)"
-                      [translation]="translations().get(replyMsg.id) ?? null"
-                      (openProfile)="openProfile.emit($event)"
-                      (openMentionProfile)="openMentionProfile.emit($event)"
-                      (toggleReaction)="toggleReaction.emit($event)"
-                      (commentAction)="onCommentAction($event)"
-                      (mediaLoad)="onMediaLoad()"
-                    />
-                  }
+              @if (group.replyCount > 0) {
+                <div class="msg-thread-bar">
+                  <button
+                    type="button"
+                    class="msg-thread-toggle"
+                    [class.is-expanded]="group.isExpanded"
+                    [class.has-reply-to-you]="group.hasUnreadReplyToYou"
+                    [attr.aria-expanded]="group.isExpanded"
+                    [attr.aria-controls]="
+                      group.isExpanded ? 'thread-replies-' + group.root.id : null
+                    "
+                    (click)="toggleThread(group.root.id, $event)"
+                  >
+                    <mat-icon aria-hidden="true">{{
+                      group.isExpanded ? 'expand_less' : 'subdirectory_arrow_right'
+                    }}</mat-icon>
+                    <span>{{ threadToggleLabel(group) }}</span>
+                    @if (group.hasUnreadReplyToYou) {
+                      <span class="msg-thread-unread-badge">
+                        {{
+                          group.unreadReplyToYouCount === 1
+                            ? 'Reply to you'
+                            : group.unreadReplyToYouCount + ' replies to you'
+                        }}
+                      </span>
+                    }
+                  </button>
                 </div>
+
+                @if (group.isExpanded) {
+                  <div
+                    class="msg-thread-replies"
+                    [id]="'thread-replies-' + group.root.id"
+                    role="group"
+                    [attr.aria-label]="'Replies to ' + group.root.author"
+                  >
+                    @for (replyMsg of group.replies; track replyMsg.id) {
+                      <app-room-comment-item
+                        [message]="replyMsg"
+                        [segments]="commentSegments(replyMsg)"
+                        [isReply]="true"
+                        [currentUserId]="currentUserId()"
+                        [canSend]="canSend()"
+                        [isHost]="isHost()"
+                        [canModerate]="canModerate()"
+                        [moderatorIds]="moderatorIds()"
+                        [stageSpeakerIds]="stageSpeakerIds()"
+                        [mutedUsers]="mutedUsers()"
+                        [pinnedMessageId]="pinnedMessageId()"
+                        [isCorrecting]="replyMsg.id === correctingCommentId()"
+                        [savedInNotebook]="savedNotebookIds().has(replyMsg.id)"
+                        [translation]="translations().get(replyMsg.id) ?? null"
+                        (openProfile)="openProfile.emit($event)"
+                        (openMentionProfile)="openMentionProfile.emit($event)"
+                        (toggleReaction)="toggleReaction.emit($event)"
+                        (commentAction)="onCommentAction($event)"
+                        (mediaLoad)="onMediaLoad()"
+                      />
+                    }
+                  </div>
+                }
               }
-            }
-          </div>
-        }
+            </div>
+          }
+        </div>
       }
 
       @if (!isLoading && !hasMessages && !hideEmptyChat()) {

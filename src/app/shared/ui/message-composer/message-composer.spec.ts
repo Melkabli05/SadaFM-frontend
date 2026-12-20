@@ -501,8 +501,9 @@ describe('MessageComposer', () => {
     fixture.detectChanges();
 
     const textarea = fixture.nativeElement.querySelector('textarea') as HTMLTextAreaElement;
-    expect(textarea.getAttribute('role')).toBeNull();
-    expect(textarea.getAttribute('aria-expanded')).toBeNull();
+    expect(textarea.getAttribute('role')).toBe('combobox');
+    expect(textarea.getAttribute('aria-expanded')).toBe('true');
+    expect(textarea.getAttribute('aria-haspopup')).toBe('listbox');
     expect(textarea.getAttribute('aria-controls')).toBe('mentionList');
     expect(textarea.getAttribute('aria-activedescendant')).toBe('opt-1');
 

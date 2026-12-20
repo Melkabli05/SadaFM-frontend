@@ -255,7 +255,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .message-menu-trigger:not([aria-expanded='true']) {
-    opacity: 0;
+    opacity: 0.55;
   }
 
   .message:is(:hover, :focus-within) .message-menu-trigger {
@@ -283,6 +283,11 @@
 
 .reaction-chip {
   align-items: start;
+}
+
+.reaction-chip-count {
+  margin-inline-start: var(--sp-xxs);
+  font-variant-numeric: tabular-nums;
 }
 
 .reaction-chip[aria-pressed='true'] > span {

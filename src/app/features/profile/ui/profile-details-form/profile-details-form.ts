@@ -231,7 +231,7 @@ function supportedTimezones(): readonly string[] {
                 type="button"
                 class="availability-column"
                 [attr.aria-pressed]="isSlotFullyAvailable(slot.code)"
-                [attr.aria-label]="'Toggle all days for ' + slot.label"
+                [attr.aria-label]="slot.label + ' ' + slot.hours + ': toggle all days'"
                 (click)="toggleAvailabilityColumn(slot.code)"
               >
                 <span>{{ slot.label }}</span>
@@ -245,7 +245,7 @@ function supportedTimezones(): readonly string[] {
                 type="button"
                 class="availability-day"
                 [attr.aria-pressed]="isDayFullyAvailable(day.dayOfWeek)"
-                [attr.aria-label]="'Toggle all times for ' + day.long"
+                [attr.aria-label]="day.short + ': toggle all times for ' + day.long"
                 (click)="toggleAvailabilityDay(day.dayOfWeek)"
               >
                 {{ day.short }}
@@ -280,7 +280,9 @@ function supportedTimezones(): readonly string[] {
           matButton="text"
           type="button"
           #timezoneToggle
-          [attr.aria-label]="timezonePickerOpen() ? 'Done changing time zone' : 'Change time zone'"
+          [attr.aria-label]="
+            timezonePickerOpen() ? 'Done: finish changing time zone' : 'Change: change time zone'
+          "
           [attr.aria-expanded]="timezonePickerOpen()"
           [attr.aria-controls]="timezonePickerOpen() ? 'availabilityTimezoneField' : null"
           (click)="toggleTimezonePicker()"
@@ -439,8 +441,8 @@ function supportedTimezones(): readonly string[] {
       block-size: var(--icon-m);
     }
     .interest-choice[aria-pressed='true'] {
-      color: var(--mat-sys-on-secondary-container);
-      background: var(--mat-sys-secondary-container);
+      color: var(--selected-ink);
+      background: var(--selected-bg);
     }
     .interest-choice:disabled {
       opacity: 0.55;

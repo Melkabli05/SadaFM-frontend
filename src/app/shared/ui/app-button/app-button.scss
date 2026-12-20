@@ -15,12 +15,16 @@
   flex: 1 1 auto;
   min-inline-size: 0;
   white-space: nowrap;
-  transition: var(--app-button-transition, revert-layer);
+  transition: var(
+    --app-button-transition,
+    transform var(--motion-fast) var(--motion-spring-easing),
+    border-radius var(--motion-fast-spatial)
+  );
 }
 
-/* Compact visual heights (44px desktop, 40/36px mobile) keep a 48px
-   touch target: the hit area grows on the block axis only, so dense
-   rows keep their inline pitch. No-op once the button is 48px tall. */
+/* Compact is 44px on desktop and the full 48px touch target on mobile
+   (see _tokens.scss); the hit-area expansion below only covers the
+   desktop compact height and is a no-op at 48px. */
 .app-button::after {
   content: '';
   position: absolute;

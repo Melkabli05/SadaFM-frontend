@@ -5,7 +5,7 @@
   <a class="home-skip-link" href="#main-content">Skip to main content</a>
 
   <header class="home-header">
-    <a class="home-brand" routerLink="/" aria-label="SadaFM home">
+    <a class="home-brand" dir="ltr" routerLink="/" aria-label="SadaFM home">
       <img class="brand-mark" [src]="theme.isDark() ? 'brand/SadaFM-mark-dark.svg' : 'brand/SadaFM-mark.svg'" alt=""
         width="24" height="20" />
       <span class="home-brand-name"><span class="brand-sada">Sada</span><span class="brand-fm">FM</span></span>
@@ -13,10 +13,9 @@
     <div class="home-header-actions">
       @if (showInstallCta()) {
       <app-button
-        variant="primary"
+        variant="tonal"
         type="button"
         class="home-install-btn"
-        ariaLabel="Install SadaFM app"
         icon="download"
         (clicked)="onInstallApp()"
       >
@@ -24,10 +23,21 @@
       </app-button>
       }
       <app-button
-        variant="primary"
+        variant="tonal"
+        type="button"
+        class="home-motion-btn"
+        [iconOnly]="true"
+        ariaLabel="Pause motion"
+        [ariaPressed]="motionPaused()"
+        [tooltip]="motionPaused() ? 'Resume motion' : 'Pause motion'"
+        [icon]="motionPaused() ? 'play_arrow' : 'pause'"
+        (clicked)="toggleMotion()"
+      />
+      <app-button
+        variant="tonal"
         type="button"
         [iconOnly]="true"
-        [ariaLabel]="themeToggleLabel()"
+        ariaLabel="Dark mode"
         [ariaPressed]="theme.isDark()"
         [tooltip]="themeToggleLabel()"
         [icon]="theme.isDark() ? 'light_mode' : 'dark_mode'"
@@ -99,7 +109,7 @@
             }
           </span>
           <span class="sr-only">Next greeting</span>
-          <mat-icon iconPositionEnd aria-hidden="true">arrow_forward</mat-icon>
+          <mat-icon class="rtl-flip-icon" iconPositionEnd aria-hidden="true">arrow_forward</mat-icon>
         </button>
         <span class="home-art-shape home-art-french home-float" aria-hidden="true" lang="fr">Bonjour.</span>
       </div>
@@ -130,7 +140,7 @@
           <button matButton="filled" type="button" class="home-primary-btn" [disabled]="authBusy() || !pwa.isOnline()"
             (click)="enterRooms()">
             {{ authBusy() ? 'Signing in…' : 'Browse rooms' }}
-            <mat-icon iconPositionEnd aria-hidden="true">arrow_forward</mat-icon>
+            <mat-icon class="rtl-flip-icon" iconPositionEnd aria-hidden="true">arrow_forward</mat-icon>
           </button>
           @if (activeRoomId(); as roomId) {
           <app-button
@@ -193,7 +203,7 @@
   </main>
 
   <footer class="home-footer">
-    <span>© SadaFM</span>
+    <span dir="ltr">© SadaFM</span>
     <nav class="home-footer-links" aria-label="About SadaFM">
       <a routerLink="/about">About</a>
       <a routerLink="/privacy">Privacy Policy</a>

@@ -1,6 +1,6 @@
 <section class="pof-card" aria-labelledby="onboardingFormTitle">
   <header class="pof-header" id="profileOnboardingBanner">
-    <span class="pof-brand">SadaFM</span>
+    <span class="pof-brand" dir="ltr">SadaFM</span>
     <app-button
       variant="text"
       class="pof-signout-btn"
@@ -143,6 +143,9 @@
           <mat-button-toggle id="onboardingGenderMale" class="pof-gender-option" value="MALE">
             <mat-icon aria-hidden="true">male</mat-icon>
             <span>Male</span>
+            @if (selectedGender() === 'MALE') {
+              <mat-icon class="pof-gender-check" aria-hidden="true">check</mat-icon>
+            }
           </mat-button-toggle>
           <mat-button-toggle
             id="onboardingGenderFemale"
@@ -151,6 +154,9 @@
           >
             <mat-icon aria-hidden="true">female</mat-icon>
             <span>Female</span>
+            @if (selectedGender() === 'FEMALE') {
+              <mat-icon class="pof-gender-check" aria-hidden="true">check</mat-icon>
+            }
           </mat-button-toggle>
         </mat-button-toggle-group>
         @if (submitAttempted() && !selectedGender()) {

@@ -32,6 +32,10 @@
   box-shadow: var(--control-focus-shadow, 0 0 0 2px var(--focus-ring));
 }
 
+[dir='rtl'] .rtl-flip-icon {
+  transform: scaleX(-1);
+}
+
 // Angular Material already shows focus on the field wrapper.
 mat-form-field .mat-mdc-input-element {
   --control-focus-shadow: none;
@@ -288,23 +292,43 @@ mat-icon.icon-20 {
     background-color var(--motion-effects) var(--motion-standard-easing),
     border-color var(--motion-effects) var(--motion-standard-easing),
     box-shadow var(--motion-effects) var(--motion-standard-easing),
-    border-radius var(--motion-fast-spatial),
-    transform var(--motion-fast) var(--motion-spring-easing);
+    border-radius var(--motion-fast-spatial);
 }
 
-:is(button, a, [role='button']):active {
+/* Press scale is an expressive cue, not a global one: only controls that
+   opt in (primary app-button, follow button, create-room FAB) shrink.
+   Ordinary links, rows and icon buttons keep their geometry. */
+.expressive-press {
+  transition: transform var(--motion-fast) var(--motion-spring-easing);
+}
+
+.expressive-press:active:not(:disabled, [aria-disabled='true']) {
   transform: scale(0.975);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :is(button, a, [role='button']):active {
+  .expressive-press:active {
     transform: none;
   }
 }
 
 @media (forced-colors: active) {
-  :focus-visible {
+  /* Box-shadow focus rings are not painted in forced colors; an outline
+     in Highlight is. Match the base selector list so component
+     `outline: none` rules of equal specificity cannot suppress it. */
+  :is(
+      a,
+      button,
+      summary,
+      input,
+      textarea,
+      select,
+      [contenteditable]:not([contenteditable='false']),
+      [role='button'],
+      [tabindex]:not([tabindex='-1'])
+    ):focus-visible {
     outline: 2px solid Highlight;
-    outline-offset: 3px;
+    outline-offset: 2px;
+    box-shadow: none;
   }
 }

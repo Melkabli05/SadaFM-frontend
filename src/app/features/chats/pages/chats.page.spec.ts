@@ -509,6 +509,29 @@ describe('existing Chats components on the F-09 route', () => {
     expect(announcer.announce).toHaveBeenCalledExactlyOnceWith('Fire reaction added');
   });
 
+  it('aggregates reactions per emoji with count, pressed state and sender text', async () => {
+    const { fixture, dm, host } = setup();
+    dm.messages.set([
+      {
+        ...original,
+        reactions: [
+          { userId: 'me', emoji: '❤️' },
+          { userId: 'peer', emoji: '❤️' },
+          { userId: 'peer', emoji: '👍' },
+        ],
+      },
+    ]);
+    await fixture.whenStable();
+    const chips = host.querySelectorAll<HTMLButtonElement>('.reaction-chip');
+    expect(chips).toHaveLength(2);
+    expect(chips[0]?.getAttribute('aria-label')).toBe('Heart, 2 reactions, including you');
+    expect(chips[0]?.getAttribute('aria-pressed')).toBe('true');
+    expect(chips[0]?.textContent).toContain('2');
+    expect(chips[1]?.getAttribute('aria-label')).toBe('Thumbs up, 1 reaction');
+    expect(chips[1]?.getAttribute('aria-pressed')).toBe('false');
+    expect(host.querySelector('.bubble .sr-only')?.textContent).toContain('Sam said:');
+  });
+
   it('removes the selected reaction with one activation and closes the tray', async () => {
     const { fixture, dm, announcer, host } = setup();
     dm.messages.set([{ ...original, reactions: [{ userId: 'me', emoji: '👍' }] }]);

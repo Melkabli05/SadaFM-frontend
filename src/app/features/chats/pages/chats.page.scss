@@ -88,8 +88,8 @@
   block-size: var(--inbox-avatar-size);
   border-radius: 50%;
   overflow: hidden;
-  background: var(--mat-sys-secondary-container);
-  color: var(--mat-sys-on-secondary-container);
+  background: var(--avatar-tone-neutral-strong-bg);
+  color: var(--avatar-tone-neutral-strong-ink);
   font-size: 1rem;
   font-weight: 600;
 }
@@ -223,7 +223,7 @@
   background: var(--bubble-surface);
   color: var(--mat-sys-on-surface);
   padding: var(--sp-s) var(--sp-m);
-  font: var(--mat-sys-body-medium);
+  font-size: var(--type-size-conversation);
   line-height: 1.5;
 }
 .mine .bubble {
@@ -263,11 +263,21 @@
   flex-wrap: wrap;
 }
 .notice {
-  margin: 0;
-  padding: 10px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-xs) var(--sp-s);
+  margin: var(--sp-s) var(--sp-m);
+  padding: var(--sp-s) var(--sp-m);
+  border-radius: var(--r-l);
   background: var(--mat-sys-surface-container-low);
   color: var(--mat-sys-on-surface-variant);
   overflow-wrap: anywhere;
+}
+
+.notice .request-hint {
+  flex: 1 1 12rem;
+  margin: 0;
 }
 .jump {
   align-self: center;
@@ -403,8 +413,8 @@ a.row:not([aria-current]):active {
   inline-size: 38px;
   block-size: 38px;
   font-size: 1rem;
-  background: var(--mat-sys-secondary-container);
-  color: var(--mat-sys-on-secondary-container);
+  background: var(--avatar-tone-neutral-strong-bg);
+  color: var(--avatar-tone-neutral-strong-ink);
 }
 .request .request-hint {
   color: var(--mat-sys-on-surface-variant);

@@ -72,9 +72,7 @@ describe('HomePage', () => {
     expect(el.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
       'Learn a language by talking.',
     );
-    expect(el.textContent).toContain(
-      "Listen in first, and talk when you're ready.",
-    );
+    expect(el.textContent).toContain("Listen in first, and talk when you're ready.");
     expect(el.querySelectorAll('.home-greeting-word').length).toBe(6);
 
     (el.querySelector('.home-primary-btn') as HTMLButtonElement).click();
@@ -83,7 +81,18 @@ describe('HomePage', () => {
     (el.querySelector('.home-secondary-btn button') as HTMLButtonElement).click();
     expect(loginSpy).toHaveBeenCalledWith({ appState: { target: '/rooms?action=start' } });
 
-    const themeBtn = el.querySelector('button[aria-label="Switch to dark mode"]') as HTMLButtonElement | null;
+    const themeBtn = el.querySelector('button[aria-label="Dark mode"]') as HTMLButtonElement | null;
+    expect(themeBtn?.getAttribute('aria-pressed')).toBe('false');
+    expect(themeBtn?.classList.contains('is-tonal')).toBe(true);
+    const motionBtn = el.querySelector(
+      'button[aria-label="Pause motion"]',
+    ) as HTMLButtonElement | null;
+    expect(motionBtn?.getAttribute('aria-pressed')).toBe('false');
+    motionBtn?.click();
+    fixture.detectChanges();
+    expect(motionBtn?.getAttribute('aria-pressed')).toBe('true');
+    expect(el.querySelector('.home-shell')?.classList.contains('motion-paused')).toBe(true);
+    expect(el.querySelector('.home-brand')?.getAttribute('dir')).toBe('ltr');
     const brandImg = el.querySelector('.home-brand img.brand-mark') as HTMLImageElement | null;
     expect(themeBtn).toBeTruthy();
     expect(brandImg?.getAttribute('src')).toBe('brand/SadaFM-mark.svg');
@@ -162,7 +171,9 @@ describe('HomePage', () => {
     window.dispatchEvent(installEvent);
     fixture.detectChanges();
 
-    const headerInstallBtn = el.querySelector('.home-install-btn button') as HTMLButtonElement | null;
+    const headerInstallBtn = el.querySelector(
+      '.home-install-btn button',
+    ) as HTMLButtonElement | null;
     expect(headerInstallBtn).toBeTruthy();
     headerInstallBtn?.click();
     expect(prompt).toHaveBeenCalledTimes(1);

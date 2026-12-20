@@ -9,7 +9,11 @@ import type { StageReaction } from '../../models/live-room.model';
     @if (reactions().length > 0) {
       <div class="stage-reactions-layer" aria-hidden="true">
         @for (reaction of reactions(); track reaction.id) {
-          <div class="stage-reaction" id="stageReaction" [style.--reaction-lane]="reaction.lane">
+          <div
+            class="stage-reaction"
+            [attr.id]="'stageReaction-' + reaction.id"
+            [style.--reaction-lane]="reaction.lane"
+          >
             <span class="stage-reaction-emoji-row">
               <span class="stage-reaction-emoji">
                 <app-animated-emoji [emoji]="reaction.emoji" [active]="true" [size]="34" />

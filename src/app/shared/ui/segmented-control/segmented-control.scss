@@ -49,8 +49,8 @@
   border-radius: var(--segmented-radius);
 }
 
-/* Mobile segmented height is 40px visually; expand the toggle button's
-   hit area to the 48px touch target on the block axis only. */
+/* Segmented height is the 48px touch target on mobile; the expansion
+   below is a no-op there and only covers a shrunken desktop token. */
 .segmented-control ::ng-deep .mat-button-toggle-button {
   position: relative;
 }

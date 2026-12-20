@@ -1,7 +1,6 @@
 :host {
   display: block;
   height: 100%;
-  --notification-unread-bg: var(--mat-sys-surface-container-low);
 }
 
 .notifications-page-panel {
@@ -52,15 +51,13 @@
   }
 
   .notifications-push-title {
-    font-size: 0.84375rem;
+    font-size: var(--type-size-conversation);
     font-weight: 500;
   }
 
   .notifications-push-cta {
-    --mat-button-tonal-container-height: 32px;
-    --mat-button-tonal-horizontal-padding: 12px;
-    --mat-button-tonal-label-text-size: 0.8125rem;
-    min-height: 32px;
+    --button-height-compact: var(--touch-min);
+    min-block-size: var(--touch-min);
   }
 
   .notifications-push-close {
@@ -74,7 +71,7 @@
 
   .notifications-group-label {
     padding: var(--sp-xs) var(--sp-s) var(--sp-xxs);
-    font-size: 0.75rem;
+    font-size: var(--type-size-metadata);
     letter-spacing: 0.015em;
   }
 
@@ -118,9 +115,8 @@
   block-size: var(--touch-min);
 }
 
+/* Selected filter uses the shared aqua selected tokens; no lavender override. */
 .notifications-filter-bar {
-  --segmented-selected-bg: var(--mat-sys-tertiary-container);
-  --segmented-selected-ink: var(--mat-sys-on-tertiary-container);
   margin-block-end: var(--sp-m);
 }
 
@@ -187,6 +183,8 @@
 }
 
 .notifications-push-cta {
+  --button-height-compact: var(--touch-min);
+  min-block-size: var(--touch-min);
   white-space: nowrap;
 }
 
@@ -295,7 +293,7 @@
 
   .notifications-group-label {
     padding: var(--sp-xxs) var(--sp-s);
-    font-size: 0.75rem;
+    font-size: var(--type-size-metadata);
   }
 }
 
@@ -416,7 +414,7 @@ button.notifications-group-item-main:focus-visible {
   mat-icon {
     inline-size: 12px;
     block-size: 12px;
-    font-size: 12px;
+    font-size: var(--type-size-metadata);
   }
 }
 
@@ -471,7 +469,7 @@ button.notifications-group-item-main:focus-visible {
   background: var(--mat-sys-surface);
 
   &.unread {
-    background: var(--mat-sys-surface-container-lowest);
+    background: var(--notification-unread-bg);
   }
 }
 

@@ -39,7 +39,7 @@ describe('UserListItem', () => {
     ) as HTMLButtonElement;
     expect(button.textContent).toContain('Following');
     expect(button.classList.contains('is-following')).toBe(true);
-    expect(button.getAttribute('aria-label')).toBe('Unfollow Marisel V');
+    expect(button.getAttribute('aria-label')).toBe('Follow Marisel V');
     expect(button.getAttribute('aria-pressed')).toBe('true');
   });
 

@@ -164,21 +164,52 @@
   gap: var(--sp-s);
 }
 
+.pach-tile {
+  display: grid;
+  align-content: start;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--mat-sys-surface-container-low);
+}
+
+.pach-tile .pach-progress {
+  margin: 0 var(--sp-m) var(--sp-m);
+}
+
+.pach-selected-cue {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-xxs);
+  align-self: center;
+  padding: var(--sp-xxs) var(--sp-s);
+  border-radius: var(--r-full);
+  background: var(--selected-bg);
+  color: var(--selected-ink);
+  font-size: var(--type-size-metadata);
+  font-weight: 600;
+
+  mat-icon {
+    inline-size: var(--icon-s);
+    block-size: var(--icon-s);
+    font-size: var(--icon-s);
+  }
+}
+
 .pach-item-button {
   inline-size: 100%;
   min-inline-size: 0;
-  min-block-size: 12.5rem;
+  min-block-size: 10.5rem;
   padding: var(--sp-m);
   border: 0;
   border-radius: inherit;
-  background: var(--mat-sys-surface-container-low);
+  background: transparent;
   color: var(--mat-sys-on-surface);
   font: inherit;
   cursor: pointer;
-  transition: background-color var(--motion-short) var(--motion-standard-easing);
+  transition: background-color var(--motion-fast-effects);
 }
 
-.pach-item-button:hover {
+.pach-item:hover .pach-tile {
   background: var(--mat-sys-surface-container);
 }
 
@@ -186,7 +217,7 @@
   box-shadow: 0 0 0 2px var(--focus-ring);
 }
 
-.pach-item.is-selected .pach-item-button {
+.pach-item.is-selected .pach-tile {
   box-shadow: inset 0 0 0 2px var(--mat-sys-primary);
 }
 
@@ -194,8 +225,8 @@
   display: grid;
   flex: 0 0 auto;
   place-items: center;
-  inline-size: 4.5rem;
-  block-size: 4.5rem;
+  inline-size: 4rem;
+  block-size: 4rem;
   border-radius: 38% 46% 32% 48% / 48% 36% 54% 42%;
   background: var(--mat-sys-surface-container-high);
   color: var(--mat-sys-on-surface-variant);
@@ -208,41 +239,13 @@
 }
 
 .pach-item.is-earned .pach-icon {
-  background: var(--activity-quiz-container);
-  color: var(--activity-quiz-on-container);
+  background: var(--positive-container);
+  color: var(--on-positive-container);
 }
 
 .pach-item.is-earned[data-badge-id='word_streak_3'] .pach-icon,
 .pach-item.is-earned[data-badge-id='story_builder'] .pach-icon {
   border-radius: 50% 38% 50% 38%;
-}
-
-.pach-item.is-earned[data-badge-id='first_word_solve'] .pach-icon,
-.pach-item.is-earned[data-badge-id='consistent_days_3'] .pach-icon,
-.pach-item.is-earned[data-badge-id='lexicon_regular'] .pach-icon {
-  background: var(--activity-word-container);
-  color: var(--activity-word-on-container);
-}
-
-.pach-item.is-earned[data-badge-id='word_streak_3'] .pach-icon,
-.pach-item.is-earned[data-badge-id='truth_spotter_3'] .pach-icon {
-  background: var(--activity-truths-container);
-  color: var(--activity-truths-on-container);
-}
-
-.pach-item.is-earned[data-badge-id='poll_contributor'] .pach-icon {
-  background: var(--activity-poll-container);
-  color: var(--activity-poll-on-container);
-}
-
-.pach-item.is-earned[data-badge-id='story_builder'] .pach-icon {
-  background: var(--activity-story-container);
-  color: var(--activity-story-on-container);
-}
-
-.pach-item.is-earned[data-badge-id='quiz_streak_3'] .pach-icon {
-  background: var(--activity-hot-seat-container);
-  color: var(--activity-hot-seat-on-container);
 }
 
 .pach-item-title {
@@ -378,13 +381,17 @@
   }
 
   .pach-item-button {
-    min-block-size: 11rem;
+    min-block-size: 9.5rem;
     padding: var(--sp-s);
   }
 
+  .pach-tile .pach-progress {
+    margin: 0 var(--sp-s) var(--sp-s);
+  }
+
   .pach-icon {
-    inline-size: 3.75rem;
-    block-size: 3.75rem;
+    inline-size: 3.5rem;
+    block-size: 3.5rem;
   }
 }
 
@@ -415,7 +422,7 @@
   }
 
   .pach-item-button:focus-visible,
-  .pach-item.is-selected .pach-item-button {
+  .pach-item.is-selected .pach-tile {
     outline: 2px solid Highlight;
     box-shadow: none;
   }

@@ -11,7 +11,7 @@
         <h2 id="profile-welcome-title">Ready to practise</h2>
         <p>Your profile is set up. Pick a room and listen in.</p>
       </div>
-      <app-button variant="primary" size="compact" (clicked)="focusRoomsAfterSetup()">
+      <app-button variant="tonal" size="compact" (clicked)="focusRoomsAfterSetup()">
         Find a room
       </app-button>
     </section>
@@ -40,7 +40,7 @@
       @if (!bannerStartsRoom && visibleRooms.length > 0) {
         <app-button
           headerActions
-          variant="primary"
+          variant="tonal"
           class="rooms-start-btn"
           icon="add"
           (clicked)="startRoom()"

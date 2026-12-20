@@ -10,7 +10,7 @@
     [language]="languageSummary()"
     class="people-person-row"
     [showMenu]="false"
-    [openLabel]="'Open quick profile for ' + p.displayName"
+    [openLabel]="identityLabel()"
     (openProfile)="openProfile.emit(p)"
   >
     <ng-container userSecondaryAction>
@@ -23,7 +23,7 @@
       <button
         type="button"
         class="person-identity-button"
-        [attr.aria-label]="'Open quick profile for ' + p.displayName"
+        [attr.aria-describedby]="'personIdentityDescription-' + p.id"
         (click)="openProfile.emit(p)"
       >
         <app-user-avatar
@@ -43,7 +43,11 @@
             }
           </span>
         </span>
+        <span class="sr-only">Open quick profile</span>
       </button>
+      <span class="sr-only" [id]="'personIdentityDescription-' + p.id">
+        {{ identityDescription() }}
+      </span>
     </div>
 
     <section class="person-exchange" aria-label="Language exchange">
@@ -97,12 +101,15 @@
   <span class="person-action-slot">
     @if (!p.followedByMe) {
       <app-follow-button
-        [quiet]="true"
+        [quiet]="false"
         [busy]="busy()"
         [name]="p.displayName"
         (clicked)="requestFollow($event)"
       />
     } @else if (showMessage()) {
+      <span class="person-follow-status person-follow-cue">
+        <mat-icon aria-hidden="true">check</mat-icon> Following
+      </span>
       <app-button
         #messageLink
         routerLink="/chats"
@@ -117,7 +124,9 @@
         >Message</app-button
       >
     } @else {
-      <span class="person-follow-status"><span aria-hidden="true">✓</span> Following</span>
+      <span class="person-follow-status">
+        <mat-icon aria-hidden="true">check</mat-icon> Following
+      </span>
     }
   </span>
 </ng-template>

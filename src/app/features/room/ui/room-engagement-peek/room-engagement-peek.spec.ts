@@ -60,7 +60,7 @@ describe('RoomEngagementPeek', () => {
     const choiceBtns = Array.from(
       fixture.nativeElement.querySelectorAll('.live-peek-choice-btn'),
     ) as HTMLButtonElement[];
-    expect(choiceBtns.map((b) => b.textContent?.trim())).toEqual(['A', 'B']);
+    expect(choiceBtns.map((b) => b.textContent?.trim())).toEqual(['check A', 'B']);
     expect(choiceBtns[0]?.classList.contains('is-picked')).toBe(true);
 
     const mousedown = new MouseEvent('mousedown', { cancelable: true });
@@ -113,7 +113,7 @@ describe('RoomEngagementPeek', () => {
     const choiceBtns = Array.from(
       fixture.nativeElement.querySelectorAll('.live-peek-choice-btn'),
     ) as HTMLButtonElement[];
-    expect(choiceBtns.map((b) => b.textContent?.trim())).toEqual(['1', '2', '3']);
+    expect(choiceBtns.map((b) => b.textContent?.trim())).toEqual(['1', '2', 'check 3']);
     expect(choiceBtns[2]?.getAttribute('aria-pressed')).toBe('true');
     expect(fixture.nativeElement.querySelector('.live-peek-hint')?.textContent?.trim()).toBe(
       'Your guess #3: S3',

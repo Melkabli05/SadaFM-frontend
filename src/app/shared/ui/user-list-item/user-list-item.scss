@@ -111,7 +111,6 @@ button.user-identity:hover .user-name {
 :host(.is-selected) .user-meta,
 :host(.is-selected) .user-relationship {
   color: inherit;
-  opacity: 0.82;
 }
 
 /* Shrink priority: relationship first, then country/language, handle last,
@@ -278,5 +277,20 @@ button.user-identity:hover .user-name {
 @media (prefers-reduced-motion: reduce) {
   .user-row {
     transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  /* Selected fill collapses to Canvas; outline the row in Highlight so
+     selection survives without color. */
+  :host(.is-selected) .user-row {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .user-identity:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+    box-shadow: none;
   }
 }

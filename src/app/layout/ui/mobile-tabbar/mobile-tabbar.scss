@@ -30,29 +30,35 @@
   pointer-events: auto;
 }
 
+/* Stable geometry: every destination keeps the same width and shows its
+   14px label whether selected or not, so switching tabs never moves the
+   neighbouring targets. Selection is the aqua pill + weight. */
 .mobile-tab {
+  position: relative;
   display: flex;
-  flex: 1 0 var(--touch-min);
+  flex: 1 1 0;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-inline-size: var(--touch-min);
+  gap: 2px;
+  min-inline-size: 0;
   min-block-size: var(--touch-min);
-  border-radius: var(--r-full);
+  padding-inline: 2px;
+  border-radius: var(--r-l-inc);
   color: var(--mat-sys-on-surface-variant);
   font-size: 0.875rem;
   font-weight: var(--type-weight-medium);
-  line-height: var(--type-line-label);
+  line-height: 1.15;
   text-decoration: none;
   transition:
-    flex-grow var(--motion-spatial) var(--motion-standard-easing),
     background-color var(--motion-fast-effects),
     color var(--motion-fast-effects);
 }
 
 .mobile-tab.active {
-  flex-grow: 4;
   color: var(--selected-ink);
   background: var(--selected-bg);
+  font-weight: var(--type-weight-bold);
 }
 
 @media (hover: hover) {
@@ -93,21 +99,11 @@
 }
 
 .mobile-tab-label {
-  max-inline-size: 0;
-  margin-inline-start: 0;
+  max-inline-size: 100%;
   overflow: hidden;
-  opacity: 0;
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
   white-space: nowrap;
-  transition:
-    max-inline-size var(--motion-spatial) var(--motion-standard-easing),
-    margin-inline-start var(--motion-spatial) var(--motion-standard-easing),
-    opacity var(--motion-fast-effects);
-}
-
-.mobile-tab.active .mobile-tab-label {
-  max-inline-size: 6em;
-  margin-inline-start: var(--sp-xs);
-  opacity: 1;
 }
 
 .mobile-tab-avatar {
@@ -254,23 +250,11 @@
 @mixin stacked-tab-labels {
   .mobile-tab,
   .mobile-tab.active {
-    flex: 1 0 var(--touch-min);
-    flex-direction: column;
-    gap: 2px;
-    border-radius: var(--r-l-inc);
+    flex: 1 1 0;
   }
 
-  .mobile-tab:not(.active) .mobile-tab-label {
-    position: absolute;
-  }
-
-  .mobile-tab.active .mobile-tab-label {
-    max-inline-size: 100%;
-    margin-inline-start: 0;
-    overflow-wrap: anywhere;
-    opacity: 1;
-    white-space: normal;
-    font-size: 0.75rem;
+  .mobile-tab-label {
+    font-size: 0.875rem;
     text-align: center;
   }
 }
@@ -284,9 +268,15 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mobile-tab,
-  .mobile-tab-label {
+  .mobile-tab {
     transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .mobile-tab.active {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
 }
 

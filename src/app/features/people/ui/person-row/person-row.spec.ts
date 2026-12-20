@@ -104,6 +104,11 @@ describe('PersonRow', () => {
     expect(fixture.nativeElement.querySelector('.person-follow-status')?.textContent).toContain(
       'Following',
     );
+    expect(profileButton.hasAttribute('aria-label')).toBe(false);
+    expect(profileButton.textContent).toContain('Amira');
+    const descriptionId = profileButton.getAttribute('aria-describedby');
+    expect(descriptionId).toBeTruthy();
+    expect(document.getElementById(descriptionId!)?.textContent).toContain('Speaks Arabic');
     expect(fixture.nativeElement.querySelector('app-follow-button')).toBeNull();
   });
 
@@ -142,7 +147,8 @@ describe('PersonRow', () => {
         'app-follow-button button',
       );
       expect(follow.getAttribute('aria-label')).toBe('Follow Amira');
-      expect(follow.classList.contains('is-low-emphasis')).toBe(true);
+      expect(follow.classList.contains('is-low-emphasis')).toBe(false);
+      expect(follow.classList.contains('is-primary')).toBe(true);
       expect(fixture.nativeElement.querySelector('a[href*="/chats"]')).toBeNull();
 
       follow.focus();
@@ -155,6 +161,9 @@ describe('PersonRow', () => {
       expect(link.getAttribute('aria-label')).toBe('Message Amira');
       expect(link.textContent).toContain('Message');
       expect(link.classList.contains('is-tonal')).toBe(true);
+      expect(fixture.nativeElement.querySelector('.person-follow-cue')?.textContent).toContain(
+        'Following',
+      );
       expect(link.classList.contains('is-low-emphasis')).toBe(layout === 'row');
       expect(fixture.nativeElement.querySelector('app-follow-button')).toBeNull();
       expect(document.activeElement).toBe(link);

@@ -46,4 +46,26 @@ export class ProfileAccount {
   readonly installClicked = output<void>();
   readonly signOutClicked = output<void>();
   readonly deleteClicked = output<void>();
+
+  /** Radiogroup pattern: arrows move selection and focus together. */
+  onThemeKeydown(event: KeyboardEvent, current: ThemePreference): void {
+    const keys = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End'];
+    if (!keys.includes(event.key)) return;
+    event.preventDefault();
+    const index = THEME_OPTIONS.findIndex((option) => option.value === current);
+    const rtl = (event.currentTarget as HTMLElement).closest('[dir="rtl"]') !== null;
+    const forward = event.key === 'ArrowDown' || (event.key === 'ArrowRight') !== rtl;
+    const nextIndex =
+      event.key === 'Home'
+        ? 0
+        : event.key === 'End'
+          ? THEME_OPTIONS.length - 1
+          : (index + (forward ? 1 : -1) + THEME_OPTIONS.length) % THEME_OPTIONS.length;
+    const next = THEME_OPTIONS[nextIndex];
+    if (!next) return;
+    this.themePreferenceChange.emit(next.value);
+    const group = (event.currentTarget as HTMLElement).closest('[role="radiogroup"]');
+    const radios = group?.querySelectorAll<HTMLButtonElement>('[role="radio"]');
+    radios?.[nextIndex]?.focus({ preventScroll: true });
+  }
 }

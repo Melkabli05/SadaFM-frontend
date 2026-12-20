@@ -332,3 +332,11 @@ app-engagement-poll-card {
   font-size: var(--type-size-metadata);
   cursor: pointer;
 }
+
+.engage-timer-text {
+  font-size: var(--type-size-metadata);
+  font-weight: var(--type-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  color: var(--mat-sys-on-surface-variant);
+  white-space: nowrap;
+}
