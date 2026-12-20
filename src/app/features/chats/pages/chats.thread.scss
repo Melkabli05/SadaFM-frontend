@@ -306,7 +306,28 @@
 }
 
 .dm-composer {
+  --composer-dock-surface: var(--spoken-container);
+  --composer-dock-ink: var(--on-spoken-container);
+  --composer-dock-wash: var(--brand-wash-ocean);
+  --composer-dock-inset: var(--sp-xs);
+  --composer-dock-spacing: var(--sp-xs);
+  --composer-dock-icon-enter: var(--motion-fast-spatial);
   background: var(--mat-sys-surface);
+}
+
+// Lavender is a coaching cue, not another action or an error.
+.dm-composer.is-coaching {
+  --composer-dock-surface: var(--learning-container);
+  --composer-dock-ink: var(--on-learning-container);
+  --composer-dock-wash: var(--brand-wash-lavender);
+  --composer-dock-action-surface: var(--mat-sys-tertiary);
+  --composer-dock-action-ink: var(--mat-sys-on-tertiary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dm-composer {
+    --composer-dock-icon-enter: 0ms linear;
+  }
 }
 
 .dm-menu-learning mat-icon {

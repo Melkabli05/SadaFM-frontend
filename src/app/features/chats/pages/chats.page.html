@@ -549,7 +549,7 @@
         <p class="notice" role="alert">{{ reason }}</p>
       }
       @if (canSend()) {
-        <div class="composer dm-composer">
+        <div class="composer dm-composer" [class.is-coaching]="teaching()">
           @if (dm.recordingState() !== 'idle' || dm.pendingVoiceNote()) {
             <app-chat-voice-dock
               [conversationId]="conversationId"

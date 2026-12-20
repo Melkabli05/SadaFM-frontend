@@ -7,11 +7,25 @@
   display: grid;
   grid-template-columns: var(--touch-min) minmax(0, 1fr) var(--touch-min);
   align-items: center;
-  gap: var(--sp-xxs);
+  gap: var(--composer-dock-spacing, var(--sp-xxs));
   border-radius: var(--r-full);
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
-  padding: var(--sp-xxs);
+  background: var(--composer-dock-surface, var(--spoken-container));
+  background-image: var(--composer-dock-wash, none);
+  color: var(--composer-dock-ink, var(--on-spoken-container));
+  padding: var(--composer-dock-inset, var(--sp-xxs));
+}
+
+.dock.is-recording {
+  --composer-dock-surface: var(--social-container);
+  --composer-dock-wash: var(--brand-wash-coral);
+  --composer-dock-ink: var(--on-social-container);
+}
+
+.dock > app-chat-voice-note {
+  min-inline-size: 0;
+  padding-inline: var(--sp-xxs);
+  border-radius: var(--r-l-max);
+  background: var(--mat-sys-surface-container-lowest);
 }
 
 .secondary,
@@ -23,13 +37,26 @@
 }
 
 .secondary {
-  color: var(--mat-sys-on-primary-container);
+  color: inherit;
 }
 
 .primary {
   border-radius: var(--r-full);
   background: var(--mat-sys-primary);
   color: var(--mat-sys-on-primary);
+  transition:
+    border-radius var(--motion-fast-spatial),
+    background-color var(--motion-fast-effects),
+    color var(--motion-fast-effects);
+}
+
+.is-recording .primary {
+  background: var(--mat-sys-secondary);
+  color: var(--mat-sys-on-secondary);
+}
+
+.primary:active:not([aria-disabled='true']) {
+  border-radius: var(--r-s);
 }
 
 .primary.is-stop {
@@ -48,7 +75,7 @@
 .capture {
   display: flex;
   align-items: center;
-  gap: var(--sp-s);
+  gap: var(--sp-xxs);
   min-inline-size: 0;
   min-block-size: var(--touch-min);
   padding-inline: var(--sp-s);
@@ -85,9 +112,17 @@
 }
 
 .elapsed,
-.label {
+.label,
+.recording-label {
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-label-medium);
+}
+
+.recording-label {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .elapsed {
@@ -111,6 +146,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .primary {
+    transition: none;
+  }
+
   .wave span {
     // Preserve a visible recording indicator and timer without continuously moving bars.
     block-size: 2px;

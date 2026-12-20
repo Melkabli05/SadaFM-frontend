@@ -316,10 +316,11 @@
 }
 
 .gif-preview.is-docked-preview {
-  padding: var(--sp-xxs);
+  padding: var(--composer-dock-inset, var(--sp-xxs));
   border-radius: var(--r-xl);
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
+  background: var(--composer-dock-surface, var(--mat-sys-primary-container));
+  background-image: var(--composer-dock-wash, none);
+  color: var(--composer-dock-ink, var(--mat-sys-on-primary-container));
 }
 
 .composer-voice--tonal {
@@ -340,12 +341,13 @@
 
 .composer.is-docked {
   --message-composer-send-shape: var(--r-m);
-  gap: var(--sp-xxs);
+  gap: var(--composer-dock-spacing, var(--sp-xxs));
   align-items: center;
-  padding: var(--sp-xxs);
+  padding: var(--composer-dock-inset, var(--sp-xxs));
   border-radius: var(--r-full);
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
+  background: var(--composer-dock-surface, var(--mat-sys-primary-container));
+  background-image: var(--composer-dock-wash, none);
+  color: var(--composer-dock-ink, var(--mat-sys-on-primary-container));
 }
 
 /* One quiet inset, not a third button. Keep the same editable area on focus. */
@@ -382,15 +384,30 @@
 }
 
 .composer.is-docked .send-btn {
-  transition: border-radius var(--motion-fast-spatial);
+  transition:
+    border-radius var(--motion-fast-spatial),
+    background-color var(--motion-fast-effects),
+    color var(--motion-fast-effects);
+}
+
+.composer.is-docked .send-btn:not(:disabled, [aria-busy='true'], .is-record) mat-icon {
+  animation: dock-send-icon var(--composer-dock-icon-enter, 0ms linear) both;
 }
 
 .composer.is-docked .send-btn:not(:disabled) {
+  background: var(--composer-dock-action-surface, var(--mat-sys-primary));
+  color: var(--composer-dock-action-ink, var(--mat-sys-on-primary));
   animation: dock-send-ready var(--motion-fast-effects) both;
 }
 
 .composer.is-docked .send-btn:active:not(:disabled) {
   --message-composer-send-shape: var(--r-s);
+}
+
+@keyframes dock-send-icon {
+  from {
+    scale: 0.84;
+  }
 }
 
 @keyframes dock-send-ready {
