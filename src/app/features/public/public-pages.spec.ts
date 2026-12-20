@@ -21,7 +21,7 @@ describe('Public pages (About & Privacy)', () => {
     expect(host.querySelector('.home-eq')).toBeTruthy();
     expect(host.querySelectorAll('.public-step-card')).toHaveLength(3);
     expect(host.querySelectorAll('.public-faq-item')).toHaveLength(4);
-    expect(host.querySelector('.public-primary-cta')?.getAttribute('href')).toBe('/rooms');
+    expect(host.querySelector('.public-primary-cta a')?.getAttribute('href')).toBe('/rooms');
   });
 
   it('renders PrivacyPage with highlights strip, 8 indexed sections, table of contents, and privacy@sadafm.com', () => {

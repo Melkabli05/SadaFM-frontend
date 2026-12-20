@@ -491,7 +491,7 @@ describe('RoomFacade', () => {
     });
     TestBed.tick();
     expect(facade.listeners().find((l) => l.id === 'u-2')?.stageRequest.kind).toBe('none');
-    expect(toastSpy.show).toHaveBeenCalledWith('Kenji declined the stage invite.');
+    expect(toastSpy.show).toHaveBeenCalledWith('Kenji declined the stage invitation.');
 
     // Another invite expires via realtime event
     liveKitListener?.onRoomEvent({
@@ -510,7 +510,7 @@ describe('RoomFacade', () => {
     });
     TestBed.tick();
     expect(facade.listeners().find((l) => l.id === 'u-2')?.stageRequest.kind).toBe('none');
-    expect(toastSpy.show).toHaveBeenCalledWith('Stage invite to Kenji expired.');
+    expect(toastSpy.show).toHaveBeenCalledWith('The stage invitation to Kenji expired.');
     for (const req of http.match('/api/v1/engagement-gamification/me')) {
       req.flush(null);
     }
@@ -589,7 +589,7 @@ describe('RoomFacade', () => {
       { status: 409, statusText: 'Conflict' },
     );
     await vi.waitFor(() => expect(facade.hasPendingStageInvite()).toBe(false));
-    expect(toastSpy.show).toHaveBeenCalledWith("Couldn't accept stage invite.");
+    expect(toastSpy.show).toHaveBeenCalledWith("Couldn't accept the stage invitation.");
     toastSpy.show.mockClear();
 
     // Invited again and accepted -> joins stage with mic muted by default

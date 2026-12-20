@@ -339,7 +339,7 @@ describe('VoiceRoomApi HTTP contract', () => {
       {
         method: 'POST',
         path: 'stage/micro-mic/join',
-        body: null,
+        body: { requestedMode: 'MICRO_MIC', shareIntent: false },
         invoke: (client) => client.joinMicroMic(ROOM_ID),
       },
       {

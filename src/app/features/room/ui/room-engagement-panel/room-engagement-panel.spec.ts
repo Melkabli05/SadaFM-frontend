@@ -883,7 +883,7 @@ describe('RoomEngagementPanel', () => {
 
     const microBanner = fixture.nativeElement.querySelector('.micro-mic-banner');
     expect(microBanner?.classList.contains('is-expired')).toBe(true);
-    expect(microBanner?.textContent).toContain('Your turn is up');
+    expect(microBanner?.textContent).toContain("Time's up");
     (microBanner?.querySelectorAll('button')[1] as HTMLButtonElement | undefined)?.click();
     expect(extensions).toEqual(['micro-you']);
   });

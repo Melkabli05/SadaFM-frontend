@@ -18,7 +18,7 @@ describe('EngagementHotSeatView', () => {
 
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('h2')?.textContent).toContain('What small moment');
-    expect(element.querySelector('#hotSeatQueueStat')?.textContent).toContain('Turn 1 of 4');
+    expect(element.querySelector('#hotSeatQueueStat')?.textContent).toContain('1 of 4');
     expect(element.querySelector('details')).toBeNull();
     expect(element.querySelector('[aria-label="Prompt details"]')).toBeNull();
     expect(element.textContent).not.toContain('On mic');

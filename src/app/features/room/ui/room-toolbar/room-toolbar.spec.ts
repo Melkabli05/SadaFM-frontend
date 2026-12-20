@@ -42,7 +42,6 @@ describe('RoomToolbar', () => {
     const fixture = TestBed.createComponent(RoomToolbar);
     fixture.componentRef.setInput('roomTitle', 'Evening English Café');
     fixture.componentRef.setInput('practiseLang', 'English');
-    fixture.componentRef.setInput('hostName', 'Jilali');
     fixture.componentRef.setInput('peopleCount', 11);
     const spy = vi.fn();
     fixture.componentInstance.backToRooms.subscribe(spy);
@@ -72,7 +71,6 @@ describe('RoomToolbar', () => {
     const fixture = TestBed.createComponent(RoomToolbar);
     fixture.componentRef.setInput('roomTitle', 'Evening English Café');
     fixture.componentRef.setInput('practiseLang', 'English');
-    fixture.componentRef.setInput('hostName', 'Jilali');
     fixture.componentRef.setInput('peopleCount', 11);
     fixture.componentRef.setInput('canModerate', true);
     fixture.componentRef.setInput('pendingRequests', [
@@ -133,7 +131,6 @@ describe('RoomToolbar', () => {
     const fixture = TestBed.createComponent(RoomToolbar);
     fixture.componentRef.setInput('roomTitle', 'Evening English Café');
     fixture.componentRef.setInput('practiseLang', 'English');
-    fixture.componentRef.setInput('hostName', 'Jilali');
     fixture.componentRef.setInput('peopleCount', 11);
     fixture.componentRef.setInput('canModerate', true);
     fixture.componentRef.setInput('isStageFull', true);
@@ -167,7 +164,6 @@ describe('RoomToolbar', () => {
     const fixture = TestBed.createComponent(RoomToolbar);
     fixture.componentRef.setInput('roomTitle', 'Evening English Café');
     fixture.componentRef.setInput('practiseLang', 'English');
-    fixture.componentRef.setInput('hostName', 'Jilali');
     fixture.componentRef.setInput('peopleCount', 11);
     fixture.componentRef.setInput('canModerate', true);
     fixture.componentRef.setInput('pendingRequests', [
@@ -228,9 +224,13 @@ describe('RoomToolbar', () => {
     pill.click();
     expect(deafenSpy).toHaveBeenCalledTimes(1);
 
-    const miniBtn = fixture.nativeElement.querySelector('#roomMiniPlayerBtn') as HTMLButtonElement;
+    const miniBtn = fixture.nativeElement.querySelector('#roomMoreBtn') as HTMLButtonElement;
     expect(miniBtn).not.toBeNull();
     miniBtn.click();
+    fixture.detectChanges();
+    const menuItem = document.querySelector<HTMLButtonElement>('#miniPlayerMenuItem');
+    expect(menuItem?.textContent).toContain('Pop out mini controls');
+    menuItem?.click();
     expect(miniPlayerSpy).toHaveBeenCalledTimes(1);
   });
 
@@ -239,7 +239,7 @@ describe('RoomToolbar', () => {
     fixture.componentRef.setInput('audioOutputDevices', [
       { deviceId: 'spk-1', label: 'AirPods Pro' },
     ]);
-    fixture.componentRef.setInput('selectedAudioOutputId', 'spk-1');
+    fixture.componentRef.setInput('selectedAudioOutputId', 'system-default');
     const outputSpy = vi.fn();
     fixture.componentInstance.selectAudioOutputDevice.subscribe(outputSpy);
     fixture.detectChanges();
@@ -248,11 +248,14 @@ describe('RoomToolbar', () => {
     audioBtn.click();
     fixture.detectChanges();
 
-    const speakerItem = Array.from(document.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('AirPods Pro'),
+    const dialog = document.querySelector('[role="dialog"][aria-labelledby="audioSettingsTitle"]');
+    const speakerItem = dialog?.querySelector<HTMLInputElement>(
+      'input[type="radio"][name="roomAudioOutputDevice"][value="spk-1"]',
     );
-    expect(speakerItem).toBeDefined();
+    expect(speakerItem?.labels?.[0]?.textContent).toContain('AirPods Pro');
+    expect(speakerItem?.checked).toBe(false);
     speakerItem?.click();
+    expect(speakerItem?.checked).toBe(true);
     expect(outputSpy).toHaveBeenCalledWith('spk-1');
   });
 
@@ -269,32 +272,28 @@ describe('RoomToolbar', () => {
     expect(invite).toHaveBeenCalledTimes(1);
   });
 
-  it('should show Edit room button and mobile menu action when isHost is true and emit openEditRoom', () => {
+  it('exposes Room settings once, in the host overflow menu', () => {
     const fixture = TestBed.createComponent(RoomToolbar);
     fixture.componentRef.setInput('isHost', true);
     const editSpy = vi.fn();
     fixture.componentInstance.openEditRoom.subscribe(editSpy);
     fixture.detectChanges();
 
-    const editBtn = fixture.nativeElement.querySelector('#editRoomBtn') as HTMLButtonElement | null;
-    expect(editBtn).not.toBeNull();
-    editBtn?.click();
-    expect(editSpy).toHaveBeenCalledTimes(1);
+    expect(fixture.nativeElement.querySelector('#editRoomBtn')).toBeNull();
 
     const moreBtn = fixture.nativeElement.querySelector('#roomMoreBtn') as HTMLButtonElement;
     moreBtn.click();
     fixture.detectChanges();
 
-    const editMenuItem = Array.from(
-      document.querySelectorAll<HTMLButtonElement>('.cdk-overlay-pane button[mat-menu-item]'),
-    ).find((b) => b.textContent?.includes('Edit room'));
-    expect(editMenuItem).toBeDefined();
+    const editMenuItem = document.querySelector<HTMLButtonElement>('#editRoomMenuItem');
+    expect(editMenuItem?.textContent).toContain('Room settings');
     editMenuItem?.click();
-    expect(editSpy).toHaveBeenCalledTimes(2);
+    expect(editSpy).toHaveBeenCalledTimes(1);
   });
 
   it('keeps standings out of the room header overflow menu', () => {
     const fixture = TestBed.createComponent(RoomToolbar);
+    fixture.componentRef.setInput('isHost', true);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('#openRoomLeaderboardBtn')).toBeNull();
@@ -303,6 +302,7 @@ describe('RoomToolbar', () => {
     moreBtn.click();
     fixture.detectChanges();
 
+    expect(document.querySelector('#editRoomMenuItem')).not.toBeNull();
     expect(document.querySelector('#mobileStandingsMenuItem')).toBeNull();
   });
 });

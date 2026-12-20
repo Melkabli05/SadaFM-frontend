@@ -314,7 +314,7 @@ export class RoomAudioSettingsMenu {
   openAudioSettings(): void {
     this.refreshAudioDevices.emit();
     const compact =
-      typeof window !== 'undefined' && window.matchMedia('(max-width: 47.99rem)').matches;
+      typeof window !== 'undefined' && window.matchMedia?.('(max-width: 47.99rem)').matches;
     const data: RoomAudioSettingsData = {
       audioStatus: () => this.audioStatus(),
       deafened: () => this.deafened(),

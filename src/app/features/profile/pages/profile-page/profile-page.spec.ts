@@ -100,10 +100,10 @@ describe('ProfilePage (profile summary, unified editing & settings routes)', () 
       'availability',
     );
     expect(harness.routeNativeElement?.textContent).not.toContain('Add a bio');
-    expect(harness.routeNativeElement?.querySelector('#profileSpeakChip')?.textContent).toContain(
+    expect(harness.routeNativeElement?.querySelector('.phead-pair .tone-spoken')?.textContent).toContain(
       'Japanese',
     );
-    expect(harness.routeNativeElement?.querySelector('#profileLearnChip')?.textContent).toContain(
+    expect(harness.routeNativeElement?.querySelector('.phead-pair .tone-learning')?.textContent).toContain(
       'English',
     );
 
@@ -166,8 +166,8 @@ describe('ProfilePage (profile summary, unified editing & settings routes)', () 
     harness.detectChanges();
     const host = harness.routeNativeElement as HTMLElement;
     expect(host.querySelector('.settings-page')?.classList.contains('is-mobile-index')).toBe(true);
-    expect(host.querySelectorAll('.settings-mobile-index a')).toHaveLength(6);
-    expect(host.querySelector('.settings-mobile-index .category-appearance')).toBeTruthy();
+    expect(host.querySelectorAll('.settings-nav a')).toHaveLength(6);
+    expect(host.querySelector('.settings-nav .category-appearance')).toBeTruthy();
     expect((host.querySelector('.settings-content') as HTMLElement).hidden).toBe(true);
 
     await harness.navigateByUrl('/profile/account/appearance');
@@ -178,7 +178,7 @@ describe('ProfilePage (profile summary, unified editing & settings routes)', () 
     );
     expect((detailHost.querySelector('.settings-content') as HTMLElement).hidden).toBe(false);
     expect(detailHost.querySelector('#settingsCategoryTitle')?.textContent).toContain('Appearance');
-    expect(detailHost.querySelector('[aria-label="Back to settings categories"]')).toBeTruthy();
+    expect(detailHost.querySelector('[aria-label="Back to Settings"]')).toBeTruthy();
   });
 
   it('lets the conversation summary use the full row when there is no bio beside it', async () => {
@@ -423,7 +423,7 @@ describe('ProfilePage (profile summary, unified editing & settings routes)', () 
       expect(harness.routeNativeElement?.textContent).toContain('Amira');
     });
 
-    (harness.routeNativeElement?.querySelector('.connection-person') as HTMLButtonElement).click();
+    (harness.routeNativeElement?.querySelector('.connection-row button.user-identity') as HTMLButtonElement).click();
     await vi.waitFor(() =>
       expect(router.url).toBe('/profile/connections?list=followers&profile=u-2'),
     );
@@ -456,10 +456,10 @@ describe('ProfilePage (profile summary, unified editing & settings routes)', () 
     expect(
       harness.routeNativeElement?.querySelector('.connections-page-header h1')?.textContent,
     ).toContain('Profile');
-    (harness.routeNativeElement?.querySelector('.connections-back') as HTMLButtonElement).click();
+    (harness.routeNativeElement?.querySelector('.connections-page-header .page-header-back button') as HTMLButtonElement).click();
     await vi.waitFor(() => expect(router.url).toBe('/profile/connections?list=followers'));
 
-    (harness.routeNativeElement?.querySelector('.connections-back') as HTMLButtonElement).click();
+    (harness.routeNativeElement?.querySelector('.connections-page-header .page-header-back button') as HTMLButtonElement).click();
     await vi.waitFor(() => {
       harness.detectChanges();
       expect(router.url).toBe('/profile');
@@ -483,7 +483,7 @@ describe('ProfilePage (profile summary, unified editing & settings routes)', () 
       expect(harness.routeNativeElement?.textContent).toContain('Blocked member');
     });
 
-    (harness.routeNativeElement?.querySelector('.connection-person') as HTMLButtonElement).click();
+    (harness.routeNativeElement?.querySelector('.connection-row button.user-identity') as HTMLButtonElement).click();
     await vi.waitFor(() =>
       expect(router.url).toBe('/profile/connections?list=blocks&profile=blocked-1'),
     );
@@ -780,7 +780,7 @@ describe('ProfilePage (profile summary, unified editing & settings routes)', () 
 
     await vi.waitFor(() => {
       harness.detectChanges();
-      expect(harness.routeNativeElement?.querySelector('.connection-new-badge')?.textContent).toBe(
+      expect(harness.routeNativeElement?.querySelector('.connection-row .user-badge')?.textContent).toBe(
         'New',
       );
     });

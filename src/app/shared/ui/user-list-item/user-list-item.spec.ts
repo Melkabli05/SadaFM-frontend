@@ -91,7 +91,7 @@ describe('UserListItem', () => {
     expect(identity.getAttribute('aria-label')).toBe(
       'View Marisel V profile, @mariselv_ml28n3, speaks Spanish, French, United States',
     );
-    const capsule = fixture.nativeElement.querySelector('.user-language-capsule') as HTMLElement;
+    const capsule = fixture.nativeElement.querySelector('.user-language-capsule [title]') as HTMLElement;
     expect(capsule.title).toBe('Spanish, French');
   });
 
