@@ -186,63 +186,14 @@ describe('RoomControls', () => {
     expect(burst?.querySelector('source')?.getAttribute('srcset')).toContain('/1f525/512.webp');
   });
 
-  it('keeps End room out of the voice dock when the host is alone', () => {
+  it('keeps room exit actions out of the voice dock', () => {
     const fixture = TestBed.createComponent(RoomControls);
     fixture.componentRef.setInput('muted', false);
     fixture.componentRef.setInput('handRaised', false);
-    fixture.componentRef.setInput('isHost', true);
-    fixture.componentRef.setInput('canLeaveQuietly', false);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('#endRoomControlBtn')).toBeNull();
-    expect(fixture.nativeElement.querySelector('#leaveMenuBtn')).toBeNull();
-    expect(fixture.nativeElement.querySelector('#leaveRoomBtn')).toBeNull();
-  });
-
-  it('keeps only the leave action in the host voice dock when others are present', () => {
-    const fixture = TestBed.createComponent(RoomControls);
-    fixture.componentRef.setInput('muted', false);
-    fixture.componentRef.setInput('handRaised', false);
-    fixture.componentRef.setInput('isHost', true);
-    fixture.componentRef.setInput('canLeaveQuietly', true);
-
-    const leaveSpy = vi.fn();
-    fixture.componentInstance.leaveQuietly.subscribe(leaveSpy);
-    fixture.detectChanges();
-
-    const leaveBtn = fixture.nativeElement.querySelector(
-      '#leaveRoomBtn',
-    ) as HTMLButtonElement | null;
-    expect(fixture.nativeElement.querySelector('#endRoomControlBtn')).toBeNull();
-    expect(leaveBtn).toBeTruthy();
-    expect(fixture.nativeElement.querySelector('#leaveMenuBtn')).toBeNull();
-
-    leaveBtn?.click();
-    expect(leaveSpy).toHaveBeenCalledTimes(1);
-  });
-
-  it('shows Leave menu for non-host speakers on stage and direct Leave button for listeners', () => {
-    const fixture = TestBed.createComponent(RoomControls);
-    fixture.componentRef.setInput('muted', true);
-    fixture.componentRef.setInput('handRaised', false);
-    fixture.componentRef.setInput('canLeaveStage', true);
-    fixture.componentRef.setInput('canLeaveQuietly', true);
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.querySelector('#endRoomControlBtn')).toBeNull();
-    expect(fixture.nativeElement.querySelector('#leaveMenuBtn')).toBeTruthy();
-
-    fixture.componentRef.setInput('canLeaveStage', false);
-    const leaveSpy = vi.fn();
-    fixture.componentInstance.leaveQuietly.subscribe(leaveSpy);
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.querySelector('#leaveMenuBtn')).toBeNull();
-    const leaveBtn = fixture.nativeElement.querySelector(
-      '#leaveRoomBtn',
-    ) as HTMLButtonElement | null;
-    expect(leaveBtn?.getAttribute('aria-label')).toBe('Leave room');
-    leaveBtn?.click();
-    expect(leaveSpy).toHaveBeenCalledTimes(1);
+    expect(
+      fixture.nativeElement.querySelector('#endRoomControlBtn, #leaveMenuBtn, #leaveRoomBtn'),
+    ).toBeNull();
   });
 });

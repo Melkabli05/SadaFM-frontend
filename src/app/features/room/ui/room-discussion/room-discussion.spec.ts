@@ -71,7 +71,7 @@ describe('RoomDiscussion', () => {
     expect(reactions).not.toBeNull();
     expect(root.querySelectorAll('#reactBtn')).toHaveLength(1);
     expect(root.querySelector('#disc-h')?.classList.contains('sr-only')).toBe(true);
-    expect(root.querySelector('.disc-head #leaveRoomBtn')).not.toBeNull();
+    expect(root.querySelector('.disc-head #leaveRoomBtn, .disc-head #leaveMenuBtn')).toBeNull();
 
     const mic = dock.querySelector<HTMLButtonElement>('#muteBtn')!;
     expect(mic.classList.contains('is-icon-only')).toBe(true);

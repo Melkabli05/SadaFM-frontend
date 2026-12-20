@@ -2,14 +2,6 @@
   display: contents;
 }
 
-.room-controls-exit {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  flex-shrink: 0;
-}
-
 // ---- D. Voice Action Dock (Mobile-First >= 44px Touch Targets) ----
 .room-controls {
   display: flex;
@@ -74,58 +66,6 @@
   flex: 0 0 auto;
 }
 
-.ctrl-leave-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  min-height: 48px;
-  padding: 0 clamp(10px, 3vw, 16px);
-  border: 0;
-  border-radius: var(--r-l);
-  background: var(--mat-sys-surface-container-high);
-  color: var(--mat-sys-on-surface);
-  font: inherit;
-  font-size: var(--type-size-metadata);
-  font-weight: 500;
-  white-space: nowrap;
-  flex-shrink: 0;
-  cursor: pointer;
-  transition:
-    transform 0.14s ease,
-    filter 0.14s ease;
-}
-
-.ctrl-leave-btn mat-icon {
-  width: 18px !important;
-  height: 18px !important;
-  font-size: 18px !important;
-  line-height: 18px !important;
-}
-
-.ctrl-leave-btn:active {
-  transform: scale(0.96);
-}
-
-.room-controls .ctrl-action-btn {
-  width: 48px !important;
-  height: 48px !important;
-  flex: 0 0 auto;
-  background: var(--mat-sys-surface-container-high) !important;
-  border: 0;
-  color: var(--mat-sys-on-surface) !important;
-  transition:
-    background-color 0.16s ease,
-    color 0.16s ease,
-    border-color 0.16s ease;
-}
-
-.room-controls .ctrl-action-btn:is(.is-active, [aria-pressed='true']) {
-  background: var(--primary-btn) !important;
-  color: var(--on-primary-btn) !important;
-  border-color: transparent;
-}
-
 .ctrl-hand-btn {
   min-height: 48px;
 }
@@ -145,7 +85,6 @@
 }
 
 @media (min-width: 30rem) {
-  .ctrl-leave-btn,
   .ctrl-hand-btn,
   .ctrl-retry-audio-btn,
   .ctrl-join-stage-btn {
@@ -249,19 +188,6 @@
   --app-button-transition:
     background-color var(--motion-fast-effects), color var(--motion-fast-effects),
     border-radius var(--motion-fast-spatial);
-}
-
-.room-controls-exit.is-inline :is(.ctrl-action-btn, .ctrl-leave-btn) {
-  inline-size: var(--touch-min);
-  min-inline-size: var(--touch-min);
-  block-size: var(--touch-min);
-  padding: 0;
-  background: transparent;
-  color: var(--mat-sys-on-surface-variant);
-}
-
-.room-controls-exit.is-inline mat-icon {
-  margin: 0;
 }
 
 @media (max-width: 24rem) {

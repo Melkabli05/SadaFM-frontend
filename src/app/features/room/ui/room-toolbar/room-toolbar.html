@@ -72,7 +72,38 @@
       >Invite</app-button
     >
 
-    @if (compactHeader() || isHost() || canUseMiniPlayer()) {
+    @if (!exitInMore() && showExit()) {
+      @if (offerLeaveStage()) {
+        <button
+          matIconButton
+          class="room-header-icon-btn"
+          id="leaveMenuBtn"
+          type="button"
+          aria-label="Leave options"
+          matTooltip="Leave options"
+          [matMenuTriggerFor]="roomExitMenu"
+        >
+          <mat-icon aria-hidden="true">logout</mat-icon>
+        </button>
+        <mat-menu #roomExitMenu="matMenu" class="SadaFM-menu" xPosition="before">
+          <ng-container [ngTemplateOutlet]="roomExitItems" />
+        </mat-menu>
+      } @else {
+        <button
+          matIconButton
+          class="room-header-icon-btn"
+          id="leaveRoomBtn"
+          type="button"
+          aria-label="Leave room"
+          matTooltip="Leave room"
+          (click)="leaveQuietly.emit()"
+        >
+          <mat-icon aria-hidden="true">logout</mat-icon>
+        </button>
+      }
+    }
+
+    @if (compactHeader() || isHost() || canUseMiniPlayer() || (exitInMore() && showExit())) {
       <button
         matIconButton
         class="room-header-icon-btn room-header-more"
@@ -110,14 +141,22 @@
             }}</mat-icon>
             <span>{{ miniPlayerOpen() ? 'Close mini controls' : 'Pop out mini controls' }}</span>
           </button>
-          <mat-divider />
         }
         @if (isHost()) {
           <button mat-menu-item type="button" id="editRoomMenuItem" (click)="openEditRoom.emit()">
             <mat-icon>tune</mat-icon>
             <span>Room settings</span>
           </button>
-          <mat-divider />
+        }
+        @if ((exitInMore() && showExit()) || isHost()) {
+          @if (compactHeader() || canUseMiniPlayer() || isHost()) {
+            <mat-divider />
+          }
+          @if (exitInMore() && showExit()) {
+            <ng-container [ngTemplateOutlet]="roomExitItems" />
+          }
+        }
+        @if (isHost()) {
           <button
             mat-menu-item
             class="menu-item-danger"
@@ -133,6 +172,21 @@
     }
   </div>
 </app-section-header>
+
+<ng-template #roomExitItems>
+  @if (offerLeaveStage()) {
+    <button mat-menu-item type="button" id="leaveStageMenuItem" (click)="leaveStage.emit()">
+      <mat-icon aria-hidden="true">arrow_downward</mat-icon>
+      <span>Leave stage</span>
+    </button>
+  }
+  @if (canLeaveQuietly()) {
+    <button mat-menu-item type="button" id="leaveQuietlyMenuItem" (click)="leaveQuietly.emit()">
+      <mat-icon aria-hidden="true">logout</mat-icon>
+      <span>Leave room</span>
+    </button>
+  }
+</ng-template>
 
 <ng-template #handsQueue>
   <app-room-hands-queue-menu

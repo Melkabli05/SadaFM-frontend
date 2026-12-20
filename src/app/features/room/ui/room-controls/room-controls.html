@@ -6,7 +6,6 @@
       <ng-container [ngTemplateOutlet]="retryAudio" />
       <ng-container [ngTemplateOutlet]="reactions" />
     </div>
-    <ng-container [ngTemplateOutlet]="exitAction" />
   </div>
 }
 
@@ -139,56 +138,4 @@
 
 <ng-template #reactions>
   <app-room-reaction-picker variant="control" (reactionPicked)="reactionPicked.emit($event.code)" />
-</ng-template>
-
-<ng-template #exitAction>
-  @if (isHost() ? canLeaveQuietly() : canLeaveStage() || canLeaveQuietly()) {
-    <div class="room-controls-exit" [class.is-inline]="compact()">
-      @if (isHost() || !canLeaveStage()) {
-        <button
-          matIconButton
-          type="button"
-          class="ctrl-action-btn"
-          id="leaveRoomBtn"
-          aria-label="Leave room"
-          matTooltip="Leave room"
-          (click)="leaveQuietly.emit()"
-        >
-          <mat-icon aria-hidden="true">logout</mat-icon>
-        </button>
-      } @else {
-        <button
-          matButton="outlined"
-          type="button"
-          class="ctrl-leave-btn"
-          id="leaveMenuBtn"
-          aria-label="Leave"
-          [matMenuTriggerFor]="leaveMenu"
-        >
-          <mat-icon aria-hidden="true">logout</mat-icon>
-          @if (!compact()) {
-            <span>Leave</span>
-          }
-        </button>
-
-        <mat-menu #leaveMenu="matMenu" class="SadaFM-menu" yPosition="above">
-          <button mat-menu-item type="button" id="leaveStageMenuItem" (click)="leaveStage.emit()">
-            <mat-icon>arrow_downward</mat-icon>
-            <span>Leave stage</span>
-          </button>
-          @if (canLeaveQuietly()) {
-            <button
-              mat-menu-item
-              type="button"
-              id="leaveQuietlyMenuItem"
-              (click)="leaveQuietly.emit()"
-            >
-              <mat-icon>logout</mat-icon>
-              <span>Leave room</span>
-            </button>
-          }
-        </mat-menu>
-      }
-    </div>
-  }
 </ng-template>

@@ -53,6 +53,8 @@
           [handCount]="facade.handCount()"
           [isHost]="facade.isHost()"
           [canModerate]="facade.canModerate()"
+          [canLeaveQuietly]="!facade.isHost() || facade.hasOtherParticipants()"
+          [canLeaveStage]="facade.canLeaveStage()"
           [isStageFull]="facade.isStageFull()"
           [pendingRequests]="facade.pendingRequests()"
           [audioStatus]="facade.audioStatus()"
@@ -81,6 +83,8 @@
           (invitePeople)="openRoomInviteDialog()"
           (openEditRoom)="openEditRoomDialog()"
           (openEndRoom)="openEndRoomDialog()"
+          (leaveQuietly)="facade.leaveQuietly(id())"
+          (leaveStage)="facade.leaveStage(id())"
           (approveRequest)="facade.approveRequest(id(), $event)"
           (dismissRequest)="facade.dismissHandRaise(id(), $event)"
           (viewRequestProfile)="openProfilePreview($event, { kind: 'listener' })"
@@ -313,10 +317,7 @@
           [compact]="isCompactMobile()"
           [muted]="facade.muted()"
           [handRaised]="facade.handRaised()"
-          [isHost]="facade.isHost()"
           [canModerate]="facade.canModerate()"
-          [canLeaveQuietly]="!facade.isHost() || facade.hasOtherParticipants()"
-          [canLeaveStage]="facade.canLeaveStage()"
           [canUseMic]="facade.canUseMic()"
           [mutedByHost]="facade.mutedByHost()"
           [micLockedByTurn]="facade.micLockedByTurn()"
@@ -334,8 +335,6 @@
           (claimStageSeat)="facade.claimStageSeat(id())"
           (toggleMute)="facade.toggleMute(id())"
           (reconnectAudio)="facade.reconnectAudio(id())"
-          (leaveQuietly)="facade.leaveQuietly(id())"
-          (leaveStage)="facade.leaveStage(id())"
         />
       </div>
     </div>

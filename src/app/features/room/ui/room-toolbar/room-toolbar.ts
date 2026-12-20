@@ -56,6 +56,12 @@ export class RoomToolbar {
     this.breakpoints.observe(COMPACT_ROOM_CONTROLS).pipe(map((state) => state.matches)),
     { initialValue: this.breakpoints.isMatched(COMPACT_ROOM_CONTROLS) },
   );
+  protected readonly exitInMore = toSignal(
+    this.breakpoints.observe('(width < 24rem)').pipe(map((state) => state.matches)),
+    { initialValue: this.breakpoints.isMatched('(width < 24rem)') },
+  );
+  protected readonly offerLeaveStage = computed(() => !this.isHost() && this.canLeaveStage());
+  protected readonly showExit = computed(() => this.offerLeaveStage() || this.canLeaveQuietly());
   protected readonly showHandsQueue = computed(
     () => this.canModerate() && this.pendingRequests().length > 0,
   );
@@ -67,6 +73,8 @@ export class RoomToolbar {
 
   readonly isHost = input(false);
   readonly canModerate = input(false);
+  readonly canLeaveStage = input(false);
+  readonly canLeaveQuietly = input(false);
   readonly isStageFull = input(false);
   readonly pendingRequests = input<readonly ToolbarPendingRequest[]>([]);
 
@@ -89,6 +97,8 @@ export class RoomToolbar {
   readonly invitePeople = output<void>();
   readonly openEditRoom = output<void>();
   readonly openEndRoom = output<void>();
+  readonly leaveStage = output<void>();
+  readonly leaveQuietly = output<void>();
   readonly approveRequest = output<string>();
   readonly dismissRequest = output<string>();
   readonly viewRequestProfile = output<string>();

@@ -17,6 +17,55 @@ describe('RoomToolbar', () => {
     }).compileComponents();
   });
 
+  it('leaves directly from the header when the listener is not on stage', () => {
+    const fixture = TestBed.createComponent(RoomToolbar);
+    fixture.componentRef.setInput('canLeaveQuietly', true);
+    const leave = vi.fn();
+    fixture.componentInstance.leaveQuietly.subscribe(leave);
+    fixture.detectChanges();
+
+    const button = fixture.nativeElement.querySelector('#leaveRoomBtn') as HTMLButtonElement;
+    expect(button?.getAttribute('aria-label')).toBe('Leave room');
+    button.click();
+    expect(leave).toHaveBeenCalledOnce();
+  });
+
+  it('offers both exit actions in the header menu on a narrow phone', () => {
+    TestBed.overrideProvider(BreakpointObserver, {
+      useValue: { observe: () => of({ matches: true }), isMatched: () => true },
+    });
+    const fixture = TestBed.createComponent(RoomToolbar);
+    fixture.componentRef.setInput('canLeaveStage', true);
+    fixture.componentRef.setInput('canLeaveQuietly', true);
+    const leaveStage = vi.fn();
+    fixture.componentInstance.leaveStage.subscribe(leaveStage);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('#leaveRoomBtn, #leaveMenuBtn')).toBeNull();
+    fixture.nativeElement.querySelector('#roomMoreBtn').click();
+    fixture.detectChanges();
+    expect(document.querySelector('#leaveQuietlyMenuItem')?.textContent).toContain('Leave room');
+    expect(document.querySelector('#roomEndMenuItem')).toBeNull();
+    (document.querySelector('#leaveStageMenuItem') as HTMLButtonElement).click();
+    expect(leaveStage).toHaveBeenCalledOnce();
+  });
+
+  it('keeps ending the room separate from a host leaving quietly', () => {
+    const fixture = TestBed.createComponent(RoomToolbar);
+    fixture.componentRef.setInput('isHost', true);
+    fixture.componentRef.setInput('canLeaveQuietly', false);
+    const end = vi.fn();
+    fixture.componentInstance.openEndRoom.subscribe(end);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('#leaveRoomBtn')).toBeNull();
+    fixture.nativeElement.querySelector('#roomMoreBtn').click();
+    fixture.detectChanges();
+    expect(document.querySelector('#leaveQuietlyMenuItem,#leaveStageMenuItem')).toBeNull();
+    (document.querySelector('#roomEndMenuItem') as HTMLButtonElement).click();
+    expect(end).toHaveBeenCalledOnce();
+  });
+
   it('keeps audio status announcements available across connection changes', () => {
     const fixture = TestBed.createComponent(RoomToolbar);
     fixture.componentRef.setInput('roomTitle', 'English practice');
