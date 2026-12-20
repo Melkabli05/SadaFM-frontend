@@ -108,6 +108,11 @@ button.user-identity:hover .user-name {
   line-height: 1.3;
 }
 
+.user-identity-detail {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
 :host(.is-selected) .user-meta,
 :host(.is-selected) .user-relationship {
   color: inherit;

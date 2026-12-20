@@ -4,7 +4,11 @@
 @let controls = inlineControls();
 
 <section class="discussion-panel" role="complementary" aria-labelledby="disc-h">
-  <div class="disc-head" [class.is-collapsed]="commentsCollapsed()">
+  <div
+    class="disc-head"
+    [class.is-collapsed]="commentsCollapsed()"
+    [class.is-dock-header]="controls && commentsCollapsed()"
+  >
     <div class="disc-head-main">
       <h2 id="disc-h" [class.sr-only]="controls && commentsCollapsed() && canToggleComments()">
         Chat

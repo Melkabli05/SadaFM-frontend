@@ -44,6 +44,8 @@ export class UserListItem {
   readonly country = input<string | null>(null);
   /** Compact spoken-language summary, e.g. "Spanish" or "Spanish, French". */
   readonly language = input<string | null>(null);
+  /** Replaces visible handle and metadata where a single detail is more useful. */
+  readonly identityDetail = input<string | null>(null);
   /** Optional small badge next to the name, e.g. "New". */
   readonly badge = input<string | null>(null);
   /** Optional relationship line, e.g. "You follow each other". */
@@ -123,6 +125,8 @@ export class UserListItem {
   /** Spoken-language/country context announced with the identity action. */
   readonly identityDescription = computed(() => {
     const parts: string[] = [`@${this.username()}`];
+    const detail = this.identityDetail();
+    if (detail !== null) return [...parts, detail].filter(Boolean).join(', ');
     if (this.language()) parts.push(`speaks ${this.language()}`);
     if (this.country()) parts.push(this.country() as string);
     if (this.relationship()) parts.push(this.relationship() as string);

@@ -21,6 +21,8 @@ export interface DiscoveryBannerState {
   readonly topic?: string;
   readonly refreshable?: boolean;
   readonly liveParticipantCount?: number;
+  readonly hostName?: string;
+  readonly languageLabel?: string;
 }
 
 @Component({

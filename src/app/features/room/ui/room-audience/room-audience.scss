@@ -206,6 +206,58 @@
   background: var(--positive);
 }
 
+.audience-section.is-compact-strip {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--sp-xs);
+  padding: var(--sp-xxs) var(--sp-s);
+  background: var(--mat-sys-surface-container-low);
+  border-bottom: 0;
+}
+
+.is-compact-strip .audience-bar {
+  flex: none;
+  gap: 0;
+  padding: 0;
+}
+
+.is-compact-strip .audience-toggle-btn {
+  padding-inline: var(--sp-xs);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.is-compact-strip .audience-rail {
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 0 var(--sp-xxs);
+  padding: 0;
+  overflow: visible;
+}
+
+.is-compact-strip .audience-list-item {
+  flex: 0 1 auto;
+  min-inline-size: var(--touch-min);
+  max-inline-size: min(100%, 6.25rem);
+}
+
+.is-compact-strip .audience-list-item:only-child {
+  max-inline-size: 100%;
+}
+
+.is-compact-strip .listener-tile {
+  inline-size: 100%;
+  min-inline-size: var(--touch-min);
+  min-block-size: var(--touch-min);
+  flex-direction: row;
+  padding-inline: var(--sp-xs);
+  content-visibility: visible;
+}
+
+.is-compact-strip .listener-identity {
+  --user-identity-gap: var(--sp-xxs);
+  --user-identity-avatar-size: var(--avatar-size-xs);
+}
+
 @media (min-width: 48rem) {
   .audience-section {
     gap: var(--sp-s);

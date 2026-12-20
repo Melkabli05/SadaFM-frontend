@@ -507,3 +507,13 @@ app-room-discussion-topic[hidden],
 .disc-footer.has-room-capsule {
   padding-block-end: max(var(--sp-xs), env(safe-area-inset-bottom, 0px));
 }
+
+.disc-head.is-dock-header {
+  background: var(--room-bottom-surface, var(--mat-sys-surface));
+}
+
+.disc-head.is-dock-header ~ .disc-footer.has-room-capsule {
+  margin-block-start: 0;
+  padding-block-start: var(--sp-xxs);
+  border-block-start: 0;
+}

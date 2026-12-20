@@ -140,6 +140,10 @@
           (tryPinnedMicroMic)="onTryPinnedMicroMic()"
         />
 
+        @if (isCompactMobile()) {
+          <ng-container [ngTemplateOutlet]="audience" />
+        }
+
         <app-room-engagement-panel
           [showActivityLauncher]="false"
           [contentSuggestions]="facade.engagementContentSuggestions()"
@@ -217,23 +221,30 @@
           (activeTurnChange)="onTurnSpotlightChange($event)"
         />
 
-        <app-room-audience
-          [listeners]="facade.listeners()"
-          [listenerLabel]="
-            facade.audienceCount() === 1 ? '1 listener' : facade.audienceCount() + ' listeners'
-          "
-          [hasMore]="facade.hasMoreAudience()"
-          [loading]="facade.audienceLoading()"
-          [isHost]="facade.isHost()"
-          [canModerate]="facade.canModerate()"
-          [isStageFull]="facade.isStageFull()"
-          [currentUserId]="facade.currentUserId()"
-          [hostId]="facade.hostId()"
-          [moderatorIds]="facade.moderatorIds()"
-          [chatMutedUsers]="facade.chatMutedUsers()"
-          (loadMore)="facade.loadMoreAudience(id())"
-          (listenerAction)="onListenerAction($event)"
-        />
+        @if (!isCompactMobile()) {
+          <ng-container [ngTemplateOutlet]="audience" />
+        }
+
+        <ng-template #audience>
+          <app-room-audience
+            [compact]="isCompactMobile() && facade.audienceCount() === facade.listeners().length"
+            [listeners]="facade.listeners()"
+            [listenerLabel]="
+              facade.audienceCount() === 1 ? '1 listener' : facade.audienceCount() + ' listeners'
+            "
+            [hasMore]="facade.hasMoreAudience()"
+            [loading]="facade.audienceLoading()"
+            [isHost]="facade.isHost()"
+            [canModerate]="facade.canModerate()"
+            [isStageFull]="facade.isStageFull()"
+            [currentUserId]="facade.currentUserId()"
+            [hostId]="facade.hostId()"
+            [moderatorIds]="facade.moderatorIds()"
+            [chatMutedUsers]="facade.chatMutedUsers()"
+            (loadMore)="facade.loadMoreAudience(id())"
+            (listenerAction)="onListenerAction($event)"
+          />
+        </ng-template>
       </div>
 
       <div

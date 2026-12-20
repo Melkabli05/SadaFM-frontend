@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import {
   afterNextRender,
@@ -59,6 +60,7 @@ import {
     MatButtonModule,
     MatCardModule,
     MatIconModule,
+    NgTemplateOutlet,
     AudioRecoveryBanner,
     RoomToolbar,
     RoomStage,

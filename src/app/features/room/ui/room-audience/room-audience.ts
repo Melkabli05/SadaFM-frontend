@@ -35,6 +35,7 @@ import {
   styleUrl: './room-audience.scss',
 })
 export class RoomAudience {
+  readonly compact = input(false);
   readonly listeners = input.required<readonly RoomListener[]>();
   readonly listenerLabel = input.required<string>();
   readonly hasMore = input(false);
@@ -53,6 +54,9 @@ export class RoomAudience {
   readonly audienceVisible = signal(true);
   readonly listenerListMode = signal(false);
   readonly hasAudience = computed(() => this.listeners().length > 0);
+  readonly compactStrip = computed(
+    () => this.compact() && this.listeners().length <= 3 && !this.hasMore() && !this.loading(),
+  );
   readonly effectiveCanModerate = computed(() => this.isHost() || this.canModerate());
 
   isHostListener(listener: RoomListener): boolean {

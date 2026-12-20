@@ -1,9 +1,15 @@
 @if (hasAudience()) {
-  <section class="audience-section" aria-labelledby="audience-h">
+  <section
+    class="audience-section"
+    [class.is-compact-strip]="compactStrip()"
+    aria-labelledby="audience-h"
+  >
     <div class="audience-bar">
       <div class="audience-title-group">
-        <h2 id="audience-h" class="audience-label">Listeners</h2>
-        <span class="audience-count" id="audienceCount">{{ listenerLabel() }}</span>
+        <h2 id="audience-h" class="audience-label" [class.sr-only]="compactStrip()">Listeners</h2>
+        @if (!compactStrip()) {
+          <span class="audience-count" id="audienceCount">{{ listenerLabel() }}</span>
+        }
       </div>
 
       <div class="audience-bar-actions">
@@ -26,10 +32,22 @@
           id="audienceToggle"
           [attr.aria-controls]="audienceVisible() ? 'audienceList' : null"
           [attr.aria-expanded]="audienceVisible()"
+          [attr.aria-label]="
+            compactStrip() ? (audienceVisible() ? 'Hide ' : 'Show ') + listenerLabel() : null
+          "
           [matTooltip]="audienceVisible() ? 'Hide listeners' : 'Show listeners'"
           (click)="audienceVisible.set(!audienceVisible())"
         >
-          {{ audienceVisible() ? 'Hide listeners' : 'Show listeners' }}
+          @if (compactStrip()) {
+            <mat-icon aria-hidden="true">{{
+              audienceVisible() ? 'expand_less' : 'expand_more'
+            }}</mat-icon>
+          }
+          @if (compactStrip()) {
+            <span id="audienceCount">{{ listenerLabel() }}</span>
+          } @else {
+            {{ audienceVisible() ? 'Hide listeners' : 'Show listeners' }}
+          }
         </button>
       </div>
     </div>
@@ -38,7 +56,7 @@
       <ng-template #listenerTileBody let-listener>
         <app-user-identity
           class="listener-identity"
-          layout="stacked"
+          [layout]="compactStrip() ? 'row' : 'stacked'"
           [name]="listener.name"
           [avatarSrc]="listener.avatarUrl"
           [avatarFallbackText]="listener.initial"
@@ -98,7 +116,7 @@
 
       <div
         class="audience-rail"
-        [class.is-list-view]="listenerListMode()"
+        [class.is-list-view]="!compactStrip() && listenerListMode()"
         id="audienceList"
         role="list"
         aria-label="Listeners in the room"

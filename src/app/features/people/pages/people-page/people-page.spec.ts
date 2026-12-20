@@ -154,6 +154,12 @@ describe('PeoplePage', () => {
       expect(page.facade.status()).toBe('resolved');
       expect(page.facade.people().map(({ id }) => id)).toEqual(['explore-1']);
     });
+    harness.detectChanges();
+    const row = harness.routeNativeElement!.querySelector('app-person-row')!;
+    expect(row.querySelector('.user-name')?.textContent).toBe('Amira');
+    expect(row.querySelector('.user-identity-detail')?.textContent).toBe('Speaks Arabic');
+    expect(row.querySelectorAll('.user-actions button, .user-actions a')).toHaveLength(1);
+    expect(row.querySelector('.user-actions button')?.getAttribute('aria-label')).toBe('Follow Amira');
     http.verify();
   });
 

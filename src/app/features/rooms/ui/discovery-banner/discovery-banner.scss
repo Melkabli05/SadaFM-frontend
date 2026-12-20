@@ -14,17 +14,9 @@
   --banner-flow-direction: -1;
 }
 
+:host([data-variant='starter']),
 :host([data-variant='language']),
-:host([data-variant='activity']),
-:host([data-color-context='language-filter']) {
-  --banner-accent: var(--learning-container);
-  --banner-on-accent: var(--on-learning-container);
-  --banner-tone: var(--mat-sys-tertiary);
-  --banner-shift: var(--brand-shift-lavender);
-  --banner-mark-fill: var(--brand-wash-lavender);
-}
-
-:host([data-variant='starter']) {
+:host([data-variant='activity']) {
   --banner-accent: var(--rooms-daily-blue-container);
   --banner-on-accent: var(--rooms-on-daily-blue-container);
   --banner-tone: var(--rooms-daily-blue);

@@ -20,7 +20,7 @@
 }
 
 .person-identity {
-  flex: 0 0 100%;
+  flex: 1 1 min(100%, 10rem);
   min-inline-size: 0;
 }
 
@@ -71,37 +71,6 @@
   font-weight: var(--type-title-emphasized);
 }
 
-.person-meta {
-  display: flex;
-  flex-wrap: wrap;
-  /* Consistent " · " spacing, matching user-list-item. */
-  gap: 0 var(--sp-xs);
-  min-inline-size: 0;
-  color: var(--mat-sys-on-surface-variant);
-  font-size: var(--type-size-metadata);
-  line-height: 1.3;
-}
-
-.person-handle {
-  flex: 0 1 auto;
-  min-inline-size: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.person-meta-separator {
-  flex: 0 0 auto;
-}
-
-.person-country {
-  flex: 0 2 auto;
-  min-inline-size: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .people-person-row,
 .person-card {
   --app-button-compact-padding-inline: var(--sp-s);
@@ -117,8 +86,6 @@
 }
 
 .person-exchange {
-  /* Wrap the action below the exchange instead of squeezing enlarged text. */
-  flex: 1 1 min(100%, 10em);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -165,30 +132,6 @@
   font-weight: var(--type-weight-medium);
 }
 
-.person-language-more {
-  min-inline-size: 0;
-  font: var(--mat-sys-body-small);
-}
-
-.person-language-more summary {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: var(--touch-min);
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 0.14em;
-}
-
-.person-language-more > span {
-  display: block;
-  padding-block: var(--sp-xs);
-  overflow-wrap: anywhere;
-}
-
-.person-language-more summary:focus-visible {
-  box-shadow: 0 0 0 2px var(--focus-ring);
-}
-
 :host([data-layout='row']) {
   max-inline-size: none;
   justify-self: stretch;
@@ -212,23 +155,7 @@
 }
 
 .person-follow-status {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--sp-xxs);
-  min-block-size: var(--touch-min);
-  color: var(--positive-ink);
+  color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-label-medium);
-
-  mat-icon {
-    inline-size: var(--icon-s);
-    block-size: var(--icon-s);
-    font-size: var(--icon-s);
-  }
-}
-
-/* Cue above Message: status text, not a target, so no 48px block. */
-.person-follow-cue {
-  min-block-size: 0;
-  font-size: var(--type-size-metadata);
+  text-align: center;
 }

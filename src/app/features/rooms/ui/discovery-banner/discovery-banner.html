@@ -10,7 +10,7 @@
       >
       <span>{{ banner.eyebrow }}</span>
     </p>
-    @if (banner.variant === 'social') {
+    @if (banner.hostName) {
       <div class="banner-live">
         <span class="banner-live-dot" aria-hidden="true"></span>
         <span class="sada-type-label-large-emphasized">Live now</span>
@@ -26,6 +26,9 @@
       </div>
     }
     <h2 [attr.lang]="banner.headlineLanguage ?? null" dir="auto">{{ banner.headline }}</h2>
+    @if (banner.hostName) {
+      <p class="banner-meta"><bdi>{{ banner.hostName }}</bdi> · {{ banner.languageLabel }}</p>
+    }
     @if (banner.meta) {
       <p class="banner-meta" [attr.lang]="banner.metaLanguage ?? null" dir="auto">
         {{ banner.meta }}
@@ -37,6 +40,7 @@
       variant="primary"
       buttonClass="banner-cta"
       [busy]="joining()"
+      [ariaLabel]="joining() ? 'Joining…' : banner.hostName ? 'Join room: ' + banner.headline : null"
       (clicked)="action.emit()"
     >
       {{ joining() ? 'Joining…' : banner.ctaLabel }}
@@ -52,5 +56,6 @@
         Another idea
       </app-button>
     }
+    <ng-content select="[bannerActions]" />
   </div>
 </mat-card>

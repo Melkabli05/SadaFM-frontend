@@ -29,7 +29,34 @@
       (pointerup)="bannerPressed.set(false)"
       (pointercancel)="bannerPressed.set(false)"
       (pointerleave)="bannerPressed.set(false)"
-    />
+    >
+      @if (currentBanner.room; as room) {
+        <ng-container ngProjectAs="[bannerActions]">
+          <button
+            matIconButton
+            type="button"
+            [attr.aria-label]="'Room options: ' + room.title"
+            [matMenuTriggerFor]="featuredRoomMenu"
+          >
+            <mat-icon aria-hidden="true">more_horiz</mat-icon>
+          </button>
+          <mat-menu #featuredRoomMenu="matMenu" class="SadaFM-menu" xPosition="before">
+            <button mat-menu-item type="button" (click)="facade.pinRoom(room.id)">
+              <mat-icon aria-hidden="true">push_pin</mat-icon>
+              <span>{{ facade.pinnedIdsSet().has(room.id) ? 'Unpin room' : 'Pin room' }}</span>
+            </button>
+            <button mat-menu-item type="button" (click)="facade.openUserProfile(room.hostId)">
+              <mat-icon aria-hidden="true">person</mat-icon>
+              <span>View host</span>
+            </button>
+            <button mat-menu-item type="button" (click)="hideFeaturedRoom(room)">
+              <mat-icon aria-hidden="true">visibility_off</mat-icon>
+              <span>Not interested</span>
+            </button>
+          </mat-menu>
+        </ng-container>
+      }
+    </app-discovery-banner>
   }
 
   <section #directory tabindex="-1" class="rooms-directory" aria-labelledby="live-h">
@@ -86,7 +113,7 @@
             </app-button>
           </div>
         }
-        @for (room of displayedRooms(); track room.id) {
+        @for (room of directoryCards(); track room.id) {
           <app-room-card
             [room]="room"
             [currentRoomId]="facade.activeRoomId()"
