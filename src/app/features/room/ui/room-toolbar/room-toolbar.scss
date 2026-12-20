@@ -5,15 +5,15 @@
 .room-header {
   --page-header-gap: 4px;
   --page-header-copy-gap: 1px;
-  --page-header-title-size: 0.96875rem;
+  --page-header-title-size: var(--mat-sys-title-medium-size);
   --page-header-title-display: -webkit-box;
   --page-header-title-overflow: hidden;
-  --page-header-title-lines: 1;
+  --page-header-title-lines: 2;
   --page-header-title-line-height: 1.25rem;
   --page-header-title-letter-spacing: -0.015em;
   --page-header-title-meta-margin-inline-start: auto;
   --page-header-back-color: var(--mat-sys-on-surface-variant);
-  --page-header-back-radius: 14px;
+  --page-header-back-radius: var(--shape-m);
   padding: var(--sp-xs) var(--sp-s);
   border-bottom: 1px solid var(--mat-sys-outline-variant);
   background: var(--mat-sys-surface-container-lowest);
@@ -60,31 +60,31 @@
   color: var(--mat-sys-on-surface-variant);
 }
 
+.room-context-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-s);
+  padding: var(--sp-xs) var(--sp-s);
+  background: var(--mat-sys-surface-container-lowest);
+  border-block-end: 1px solid var(--mat-sys-outline-variant);
+}
+
 .room-audio-pill.is-interactive {
-  position: relative;
-  cursor: pointer;
+  min-block-size: var(--touch-min);
+  min-inline-size: var(--touch-min);
+  max-inline-size: 100%;
+  padding-inline: var(--sp-m);
   border: 1px solid currentColor;
-  transition:
-    filter 0.14s ease,
-    transform 0.14s ease;
-}
-
-/* 44px hit area without growing the visual pill / header height. */
-.room-audio-pill.is-interactive::after {
-  content: '';
-  position: absolute;
-  inset: 50% 0 auto;
-  translate: 0 -50%;
-  min-height: 44px;
-  min-width: 44px;
-}
-
-.room-audio-pill.is-interactive:hover {
-  filter: brightness(0.96);
+  font: var(--mat-sys-label-large);
+  white-space: normal;
+  text-align: start;
+  cursor: pointer;
+  transition: box-shadow var(--motion-fast-effects);
 }
 
 .room-audio-pill.is-interactive:active {
-  transform: scale(0.97);
+  box-shadow: inset 0 0 0 100vmax color-mix(in srgb, currentColor 12%, transparent);
 }
 
 .room-header-meta {
@@ -165,7 +165,7 @@
   justify-content: center;
   color: var(--mat-sys-on-surface-variant) !important;
   background: transparent !important;
-  border-radius: 14px !important;
+  border-radius: var(--shape-m) !important;
   transition:
     background-color 0.16s ease,
     color 0.16s ease;

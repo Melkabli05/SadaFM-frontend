@@ -157,7 +157,8 @@
 .sada-room-creation-sheet .mat-bottom-sheet-container,
 .sada-people-picker-sheet .mat-bottom-sheet-container,
 .sada-searchable-picker-sheet .mat-bottom-sheet-container,
-.sada-room-leaderboard-sheet .mat-bottom-sheet-container {
+.sada-room-leaderboard-sheet .mat-bottom-sheet-container,
+.sada-room-audio-settings-sheet .mat-bottom-sheet-container {
   max-block-size: none;
   padding: 0;
   overflow: hidden;
@@ -166,11 +167,11 @@
 }
 
 @media (max-width: 47.99rem) {
-  .cdk-global-overlay-wrapper:has(> :is(.sada-room-creation-sheet, .sada-people-picker-sheet, .sada-searchable-picker-sheet, .sada-room-leaderboard-sheet)) {
+  .cdk-global-overlay-wrapper:has(> :is(.sada-room-creation-sheet, .sada-people-picker-sheet, .sada-searchable-picker-sheet, .sada-room-leaderboard-sheet, .sada-room-audio-settings-sheet)) {
     padding-block-end: 0;
   }
 
-  :is(.sada-room-creation-sheet, .sada-people-picker-sheet, .sada-searchable-picker-sheet, .sada-room-leaderboard-sheet) {
+  :is(.sada-room-creation-sheet, .sada-people-picker-sheet, .sada-searchable-picker-sheet, .sada-room-leaderboard-sheet, .sada-room-audio-settings-sheet) {
     // Docked sheets cover the tab bar. Only the keyboard moves them up.
     margin-block-end: var(--sheet-keyboard-inset, 0px) !important;
   }
@@ -187,7 +188,7 @@
     );
   }
 
-  :is(.sada-room-creation-sheet, .sada-people-picker-sheet, .sada-searchable-picker-sheet, .sada-room-leaderboard-sheet) .mat-bottom-sheet-container {
+  :is(.sada-room-creation-sheet, .sada-people-picker-sheet, .sada-searchable-picker-sheet, .sada-room-leaderboard-sheet, .sada-room-audio-settings-sheet) .mat-bottom-sheet-container {
     width: 100dvw;
     margin-inline: 0;
     border-end-start-radius: 0;
@@ -241,6 +242,7 @@
 
 .sada-searchable-picker-sheet,
 .sada-room-leaderboard-sheet,
+.sada-room-audio-settings-sheet,
 .sada-room-creation-sheet,
 .sada-people-picker-sheet,
 .sada-people-filters-sheet {

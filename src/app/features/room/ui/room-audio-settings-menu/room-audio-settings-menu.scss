@@ -156,3 +156,30 @@
   color: var(--mat-sys-on-secondary-container);
   font-size: 0.875rem;
 }
+
+#audioSettingsBtn,
+.audio-settings-head button {
+  inline-size: var(--touch-min);
+  block-size: var(--touch-min);
+}
+
+:host(.is-audio-sheet) {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+  max-block-size: min(88dvh, calc(var(--sheet-visible-height, 100dvh) - var(--sp-l)));
+  overflow: hidden;
+}
+
+:host(.is-audio-sheet) .audio-settings-head {
+  flex: 0 0 auto;
+}
+
+:host(.is-audio-sheet) mat-dialog-content {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  max-block-size: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-block-end: calc(var(--sp-l) + env(safe-area-inset-bottom, 0px));
+}

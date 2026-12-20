@@ -1,3 +1,6 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { MATERIAL_ANIMATIONS } from '@angular/material/core';
+import { of } from 'rxjs';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
@@ -7,7 +10,10 @@ describe('RoomToolbar', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [RoomToolbar],
-      providers: [provideZonelessChangeDetection()],
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+      ],
     }).compileComponents();
   });
 
@@ -257,6 +263,55 @@ describe('RoomToolbar', () => {
     speakerItem?.click();
     expect(speakerItem?.checked).toBe(true);
     expect(outputSpy).toHaveBeenCalledWith('spk-1');
+  });
+
+  it('keeps the room title and audio recovery separate and moves settings into compact overflow', async () => {
+    const breakpoints = TestBed.inject(BreakpointObserver);
+    vi.spyOn(breakpoints, 'isMatched').mockReturnValue(true);
+    vi.spyOn(breakpoints, 'observe').mockReturnValue(of({ matches: true, breakpoints: {} }));
+    const fixture = TestBed.createComponent(RoomToolbar);
+    fixture.componentRef.setInput('roomTitle', 'English practice');
+    fixture.componentRef.setInput('audioStatus', 'connected');
+    fixture.componentRef.setInput('audioSessionState', { status: 'blocked', reason: 'autoplay' });
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const recovery = root.querySelector<HTMLButtonElement>('.room-context-actions button');
+    expect(recovery?.textContent).toContain('Tap to hear');
+    expect(root.querySelector('header #roomAudioStatusPill')).toBeNull();
+    expect(root.querySelector('header #roomTitle')?.textContent?.trim()).toBe('English practice');
+    expect(root.querySelector('header #audioSettingsBtn')).toBeNull();
+    expect(root.querySelectorAll('.room-header-actions button')).toHaveLength(2);
+
+    const more = root.querySelector<HTMLButtonElement>('#roomMoreBtn')!;
+    more.focus();
+    more.click();
+    fixture.detectChanges();
+    const audio = document.querySelector<HTMLButtonElement>('#audioSettingsMenuItem');
+    expect(audio?.textContent).toContain('Audio settings');
+    audio?.click();
+    TestBed.tick();
+
+    const sheet = document.querySelector<HTMLElement>(
+      'mat-bottom-sheet-container[role="dialog"][aria-label="Audio settings"]',
+    );
+    expect(sheet?.textContent).toContain('Audio settings');
+    expect(document.querySelector('mat-dialog-container')).toBeNull();
+
+    const next = vi.fn(() =>
+      expect(document.querySelector('mat-bottom-sheet-container')).toBeNull(),
+    );
+    fixture.componentInstance.openMicroMicSettings.subscribe(next);
+    const micSettings = sheet?.querySelector<HTMLButtonElement>('#openMicroMicSettingsMenuItem');
+    expect(micSettings?.textContent).toContain('30-second mic');
+    micSettings?.click();
+    TestBed.tick();
+    await vi.waitFor(() => {
+      TestBed.tick();
+      expect(next).toHaveBeenCalledOnce();
+    });
+    expect(document.activeElement).toBe(more);
   });
 
   it('exposes a directly operable Invite people button', () => {

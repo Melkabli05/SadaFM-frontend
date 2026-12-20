@@ -9,38 +9,6 @@
   backTooltip="Back to rooms"
   (back)="backToRooms.emit()"
 >
-  @if (audioPill(); as pill) {
-    @if (pill.action === 'none') {
-      <span
-        headerTitleMeta
-        id="roomAudioStatusPill"
-        class="room-audio-pill"
-        [class.tone-warn]="pill.tone === 'warn'"
-        [class.tone-error]="pill.tone === 'error'"
-        [class.tone-info]="pill.tone === 'info'"
-        [matTooltip]="pill.tooltip"
-      >
-        <mat-icon [class.spinning]="pill.spinning" aria-hidden="true">{{ pill.icon }}</mat-icon>
-        <span>{{ pill.label }}</span>
-      </span>
-    } @else {
-      <button
-        headerTitleMeta
-        type="button"
-        id="roomAudioStatusPill"
-        class="room-audio-pill is-interactive"
-        [class.tone-warn]="pill.tone === 'warn'"
-        [class.tone-error]="pill.tone === 'error'"
-        [class.tone-info]="pill.tone === 'info'"
-        [matTooltip]="pill.tooltip"
-        [attr.aria-label]="pillAriaLabel(pill)"
-        (click)="onAudioPillClick(pill.action)"
-      >
-        <mat-icon [class.spinning]="pill.spinning" aria-hidden="true">{{ pill.icon }}</mat-icon>
-        <span>{{ pill.label }}</span>
-      </button>
-    }
-  }
   <div headerSubtitle class="room-header-meta" role="group" aria-label="Room summary">
     <span class="meta-lang"><span class="sr-only">Language: </span>{{ practiseLang() }}</span>
     <span class="meta-count">
@@ -67,6 +35,8 @@
 
   <div headerActions class="room-header-actions">
     <app-room-audio-settings-menu
+      #audioSettings
+      [showTrigger]="!compactHeader()"
       [audioStatus]="audioStatus()"
       [deafened]="deafened()"
       [noiseIsolationEnabled]="noiseIsolationEnabled()"
@@ -86,14 +56,8 @@
       (openMicroMicSettings)="openMicroMicSettings.emit()"
     />
 
-    @if (canModerate() && pendingRequests().length > 0) {
-      <app-room-hands-queue-menu
-        [pendingRequests]="pendingRequests()"
-        [isStageFull]="isStageFull()"
-        (approveRequest)="approveRequest.emit($event)"
-        (dismissRequest)="dismissRequest.emit($event)"
-        (viewRequestProfile)="viewRequestProfile.emit($event)"
-      />
+    @if (!compactHeader() && showHandsQueue()) {
+      <ng-container [ngTemplateOutlet]="handsQueue" />
     }
 
     <app-button
@@ -108,7 +72,7 @@
       >Invite</app-button
     >
 
-    @if (isHost() || canUseMiniPlayer()) {
+    @if (compactHeader() || isHost() || canUseMiniPlayer()) {
       <button
         matIconButton
         class="room-header-icon-btn room-header-more"
@@ -121,6 +85,19 @@
         <mat-icon>more_vert</mat-icon>
       </button>
       <mat-menu #roomMoreMenu="matMenu" class="SadaFM-menu" xPosition="before">
+        @if (compactHeader()) {
+          <button
+            mat-menu-item
+            type="button"
+            id="audioSettingsMenuItem"
+            aria-haspopup="dialog"
+            (click)="audioSettings.openAudioSettings('#roomMoreBtn')"
+          >
+            <mat-icon aria-hidden="true">graphic_eq</mat-icon>
+            <span>Audio settings</span>
+          </button>
+        }
+
         @if (canUseMiniPlayer()) {
           <button
             mat-menu-item
@@ -156,5 +133,53 @@
     }
   </div>
 </app-section-header>
+
+<ng-template #handsQueue>
+  <app-room-hands-queue-menu
+    [pendingRequests]="pendingRequests()"
+    [isStageFull]="isStageFull()"
+    (approveRequest)="approveRequest.emit($event)"
+    (dismissRequest)="dismissRequest.emit($event)"
+    (viewRequestProfile)="viewRequestProfile.emit($event)"
+  />
+</ng-template>
+
+@if (audioPill() || (compactHeader() && showHandsQueue())) {
+  <div class="room-context-actions">
+    @if (audioPill(); as pill) {
+      @if (pill.action === 'none') {
+        <span
+          id="roomAudioStatusPill"
+          class="room-audio-pill"
+          [class.tone-warn]="pill.tone === 'warn'"
+          [class.tone-error]="pill.tone === 'error'"
+          [class.tone-info]="pill.tone === 'info'"
+          [matTooltip]="pill.tooltip"
+        >
+          <mat-icon [class.spinning]="pill.spinning" aria-hidden="true">{{ pill.icon }}</mat-icon>
+          <span>{{ pill.label }}</span>
+        </span>
+      } @else {
+        <button
+          type="button"
+          id="roomAudioStatusPill"
+          class="room-audio-pill is-interactive"
+          [class.tone-warn]="pill.tone === 'warn'"
+          [class.tone-error]="pill.tone === 'error'"
+          [class.tone-info]="pill.tone === 'info'"
+          [matTooltip]="pill.tooltip"
+          [attr.aria-label]="pillAriaLabel(pill)"
+          (click)="onAudioPillClick(pill.action)"
+        >
+          <mat-icon [class.spinning]="pill.spinning" aria-hidden="true">{{ pill.icon }}</mat-icon>
+          <span>{{ pill.label }}</span>
+        </button>
+      }
+    }
+    @if (compactHeader() && showHandsQueue()) {
+      <ng-container [ngTemplateOutlet]="handsQueue" />
+    }
+  </div>
+}
 
 <span class="sr-only" id="roomAudioAnnouncement" role="status">{{ audioAnnouncement() }}</span>

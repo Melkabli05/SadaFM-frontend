@@ -5,6 +5,7 @@ import {
   computed,
   type ElementRef,
   inject,
+  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
@@ -144,6 +145,16 @@ export class SearchablePickerDialog {
     }),
   );
 
+  readonly tabStopValue = linkedSignal(() => {
+    const part = this.partition();
+    if (part.mode === 'search') return part.results[0]?.value ?? null;
+
+    const selected = part.popular.find((option) => this.isSelected(option.value)) ??
+      part.rest.find((option) => this.isSelected(option.value));
+    return selected?.value ??
+      (this.data.allowClear ? '' : (part.popular[0]?.value ?? part.rest[0]?.value ?? null));
+  });
+
   readonly announcement = computed(() => {
     const q = this.query().trim();
     const part = this.partition();
@@ -207,13 +218,13 @@ export class SearchablePickerDialog {
   }
 
   onSearchArrowDown(event: Event): void {
-    const first =
+    const tabStop =
       this.listboxRef()?.nativeElement.querySelector<HTMLButtonElement>(
-        'button[role="option"]',
+        'button[role="option"][tabindex="0"]',
       );
-    if (first) {
+    if (tabStop) {
       event.preventDefault();
-      first.focus();
+      tabStop.focus();
     }
   }
 

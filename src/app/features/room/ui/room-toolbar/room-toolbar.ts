@@ -1,4 +1,8 @@
-import { Component, computed, input, output } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { map } from 'rxjs';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
@@ -14,7 +18,10 @@ import type {
   NoiseIsolationMode,
 } from '../../models/livekit.model';
 import { SectionHeader } from '../../../../shared/ui/section-header/section-header';
-import { RoomAudioSettingsMenu } from '../room-audio-settings-menu/room-audio-settings-menu';
+import {
+  COMPACT_ROOM_CONTROLS,
+  RoomAudioSettingsMenu,
+} from '../room-audio-settings-menu/room-audio-settings-menu';
 import { RoomHandsQueueMenu } from '../room-hands-queue-menu/room-hands-queue-menu';
 
 export interface RoomAudioPillConfig {
@@ -30,6 +37,7 @@ export interface RoomAudioPillConfig {
   selector: 'app-room-toolbar',
   imports: [
     AppButton,
+    NgTemplateOutlet,
     MatButtonModule,
     MatDividerModule,
     MatIconModule,
@@ -43,6 +51,15 @@ export interface RoomAudioPillConfig {
   styleUrl: './room-toolbar.scss',
 })
 export class RoomToolbar {
+  private readonly breakpoints = inject(BreakpointObserver);
+  protected readonly compactHeader = toSignal(
+    this.breakpoints.observe(COMPACT_ROOM_CONTROLS).pipe(map((state) => state.matches)),
+    { initialValue: this.breakpoints.isMatched(COMPACT_ROOM_CONTROLS) },
+  );
+  protected readonly showHandsQueue = computed(
+    () => this.canModerate() && this.pendingRequests().length > 0,
+  );
+
   readonly roomTitle = input('Live room');
   readonly practiseLang = input('English');
   readonly peopleCount = input(1);
