@@ -1,5 +1,4 @@
 import { Component, computed, inject } from '@angular/core';
-import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { ThemeService } from '../../core/services/theme';
 import { AppButton } from '../../shared/ui/app-button/app-button';

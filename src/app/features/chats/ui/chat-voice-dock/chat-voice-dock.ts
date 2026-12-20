@@ -22,9 +22,9 @@ export class ChatVoiceDock {
     input.required<
       (conversationId: string, messageId: string, signal: AbortSignal) => Promise<Blob>
     >();
-  readonly cancel = output<void>();
+  readonly cancelRecording = output<void>();
   readonly discard = output<void>();
-  readonly stop = output<void>();
+  readonly stopRecording = output<void>();
   readonly send = output<void>();
 
   protected readonly timer = computed(() => voiceTime(this.elapsedMs() / 1000));
@@ -48,12 +48,12 @@ export class ChatVoiceDock {
   protected activatePrimary(): void {
     if (this.primaryDisabled()) return;
     if (this.draft()) this.send.emit();
-    else this.stop.emit();
+    else this.stopRecording.emit();
   }
 
   protected activateSecondary(): void {
     if (this.uploading()) return;
     if (this.draft()) this.discard.emit();
-    else this.cancel.emit();
+    else this.cancelRecording.emit();
   }
 }

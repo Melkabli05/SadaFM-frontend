@@ -84,6 +84,9 @@
 }
 
 .banner-room-copy {
+  position: relative;
+  min-block-size: var(--touch-min);
+  align-self: stretch;
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -114,6 +117,31 @@
   overflow: hidden;
   text-overflow: ellipsis;
   cursor: pointer;
+
+  // The whole title/status column returns to the room. The status stays a
+  // separate live region, and the host, mic and leave keep their own targets.
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: var(--r-m);
+  }
+
+  &:focus-visible {
+    box-shadow: none;
+    outline: none;
+  }
+
+  &:focus-visible::after {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
+  }
+
+  @media (forced-colors: active) {
+    &:focus-visible::after {
+      outline-color: Highlight;
+    }
+  }
 }
 
 .banner-host-btn {
@@ -162,19 +190,7 @@
   }
 
   .banner-room-name {
-    display: flex;
     color: var(--mat-sys-on-primary-container);
-    flex: 1;
-    flex-direction: column;
-    justify-content: center;
-    min-block-size: var(--touch-min);
-  }
-
-  .banner-room-name span {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    width: 100%;
   }
 
   .banner-actions button {

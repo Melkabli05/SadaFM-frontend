@@ -744,7 +744,7 @@ describe('RoomEngagementPanel', () => {
     expect(fixture.nativeElement.textContent).toContain('Pass to Tariq');
   });
 
-  it('keeps the quiz answer hidden until reveal and shows the vote breakdown afterward', () => {
+  it('keeps the quiz answer hidden until reveal and marks the correct choice without percentages', () => {
     const fixture = createPanelFixture();
     fixture.componentRef.setInput('canModerate', true);
     fixture.componentRef.setInput('currentUserId', 'host-1');
@@ -795,9 +795,12 @@ describe('RoomEngagementPanel', () => {
 
     expect(fixture.nativeElement.querySelectorAll('.truth-option.is-interactive')).toHaveLength(0);
     expect(fixture.nativeElement.querySelectorAll('.truth-option.is-revealed')).toHaveLength(4);
-    expect(fixture.nativeElement.querySelector('.truth-option.is-odd')?.textContent).toContain(
-      'Correct answer',
-    );
+    const correct = fixture.nativeElement.querySelector('.truth-option.quiz-is-correct');
+    expect(correct?.querySelector('.truth-text')?.textContent).toBe('C');
+    expect(correct?.querySelector('.quiz-result-icon')?.textContent.trim()).toBe('check');
+    expect(correct?.querySelector('.sr-only')?.textContent).toBe('Your answer, correct');
+    expect(fixture.nativeElement.querySelector('.truth-option.quiz-is-incorrect')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toMatch(/\d+%/);
     expect(fixture.nativeElement.querySelector('.truth-feedback')).toBeNull();
     expect(
       fixture.nativeElement.querySelector('.sr-only[aria-live="polite"]')?.textContent,
@@ -2326,7 +2329,7 @@ describe('RoomEngagementPanel', () => {
     const summary = fixture.nativeElement.querySelector('#quizRoundSummary')?.textContent ?? '';
     expect(hud).toContain('Score 95');
     expect(hud).toContain('1 streak');
-    expect(summary).toContain('3 of 4 right (75%)');
+    expect(summary.trim()).toBe('3 of 4 right');
     expect(fixture.nativeElement.querySelector('.truth-feedback')).toBeNull();
     expect(/\p{Extended_Pictographic}/u.test(fixture.nativeElement.textContent ?? '')).toBe(false);
 
@@ -2943,11 +2946,14 @@ describe('RoomEngagementPanel', () => {
     expect(fixture.nativeElement.querySelector('#quizRoundSummary')).toBeNull();
     expect(fixture.nativeElement.querySelector('.truth-feedback')).toBeNull();
 
-    const outcomes = Array.from(
-      fixture.nativeElement.querySelectorAll('.truth-outcome'),
-    ) as HTMLElement[];
-    expect(outcomes.length).toBe(1);
-    expect(outcomes[0]?.textContent?.replace(/\s+/g, ' ').trim()).toContain('100%');
+    const correct = fixture.nativeElement.querySelectorAll('.quiz-is-correct');
+    expect(correct).toHaveLength(1);
+    expect(correct[0].querySelector('.truth-text')?.textContent).toBe(
+      '“Sorry, could you say it once more?”',
+    );
+    expect(correct[0].querySelector('.quiz-result-icon')?.textContent.trim()).toBe('check');
+    expect(text).not.toMatch(/\d+%/);
+    expect(fixture.nativeElement.querySelector('.quiz-feedback')?.textContent).toContain('+96 pts');
   });
 
   it('uses only a top timer rail and shows the revealed word once in tiles', () => {

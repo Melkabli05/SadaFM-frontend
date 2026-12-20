@@ -546,9 +546,9 @@
               [draft]="dm.pendingVoiceNote()"
               [uploading]="dm.uploadingVoice()"
               [loadRecording]="dm.loadVoiceRecording"
-              (cancel)="dm.cancelVoiceRecording()"
+              (cancelRecording)="dm.cancelVoiceRecording()"
               (discard)="dm.discardPendingVoice()"
-              (stop)="dm.stopVoiceRecording()"
+              (stopRecording)="dm.stopVoiceRecording()"
               (send)="showResult(dm.sendPendingVoice())"
             />
           } @else {
