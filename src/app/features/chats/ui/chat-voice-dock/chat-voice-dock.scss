@@ -8,9 +8,9 @@
   grid-template-columns: var(--touch-min) minmax(0, 1fr) var(--touch-min);
   align-items: center;
   gap: var(--sp-xxs);
-  border-radius: var(--r-xl);
-  background: var(--mat-sys-surface-container-low);
-  color: var(--mat-sys-on-surface);
+  border-radius: var(--r-full);
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
   padding: var(--sp-xxs);
 }
 
@@ -23,7 +23,7 @@
 }
 
 .secondary {
-  color: var(--mat-sys-on-surface-variant);
+  color: var(--mat-sys-on-primary-container);
 }
 
 .primary {
@@ -34,8 +34,6 @@
 
 .primary.is-stop {
   border-radius: var(--r-m);
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
 }
 
 .dock button:focus-visible {
@@ -52,6 +50,10 @@
   align-items: center;
   gap: var(--sp-s);
   min-inline-size: 0;
+  min-block-size: var(--touch-min);
+  padding-inline: var(--sp-s);
+  border-radius: var(--r-l-max);
+  background: var(--mat-sys-surface-container-lowest);
 }
 
 .capture-indicator {
@@ -100,6 +102,12 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+@media (forced-colors: active) {
+  .dock {
+    border: 1px solid ButtonText;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

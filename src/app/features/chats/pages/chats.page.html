@@ -572,6 +572,7 @@
             <app-message-composer
               #messageComposer
               appearance="tonal"
+              [docked]="true"
               voiceMode="external"
               [voiceEnabled]="!dm.voiceNoteLocked() && !edit && !correction"
               (voiceRequested)="dm.startVoiceRecording()"

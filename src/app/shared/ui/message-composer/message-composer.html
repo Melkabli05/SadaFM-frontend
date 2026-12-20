@@ -30,7 +30,11 @@
 }
 
 @if (contextTone() !== 'learning' && selectedGif(); as selection) {
-  <div class="reply-banner gif-preview" [class.gif-preview--tonal]="appearance() === 'tonal'">
+  <div
+    class="reply-banner gif-preview"
+    [class.gif-preview--tonal]="appearance() === 'tonal'"
+    [class.is-docked-preview]="docked()"
+  >
     <ng-content select="[gifPreviewMedia]">
       @if (selection.stillUrl; as still) {
         <img [src]="still" alt="" referrerpolicy="no-referrer" />
@@ -106,10 +110,10 @@
         dir="auto"
         [rows]="dockToolsBelow() ? 3 : 1"
         cdkTextareaAutosize
-        [cdkTextareaAutosize]="autosize()"
+        [cdkTextareaAutosize]="useAutosize()"
         [cdkAutosizeMinRows]="1"
-        [cdkAutosizeMaxRows]="5"
-        [class.is-autosized]="autosize()"
+        [cdkAutosizeMaxRows]="docked() ? 3 : 5"
+        [class.is-autosized]="useAutosize()"
         (input)="onInput($event)"
         (click)="onSyncCaret()"
         (keyup)="onSyncCaret()"

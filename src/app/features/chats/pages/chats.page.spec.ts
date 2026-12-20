@@ -272,6 +272,7 @@ describe('existing Chats components on the F-09 route', () => {
       const { fixture, dm, host } = setup();
       dm.voiceNoteLocked.set(false);
       await fixture.whenStable();
+      expect(host.querySelector('app-message-composer form.is-docked')).not.toBeNull();
       const primary = host.querySelector<HTMLButtonElement>('.send-btn');
       expect(primary?.getAttribute('aria-label')).toBe('Record voice note');
       expect(host.querySelectorAll('[aria-label="Record voice note"]')).toHaveLength(1);

@@ -1,4 +1,4 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { CdkTextareaAutosize } from '@angular/cdk/text-field';
 import {
   afterNextRender,
@@ -78,6 +78,11 @@ export class MessageComposer {
   readonly charCountThreshold = input(400);
   readonly blockImages = input(true);
   readonly autosize = input(false);
+  private readonly nativeFieldSizing =
+    inject(DOCUMENT).defaultView?.CSS?.supports('field-sizing', 'content') !== false;
+  protected readonly useAutosize = computed(
+    () => this.autosize() || (this.docked() && !this.nativeFieldSizing),
+  );
   readonly enterToSend = input(true);
   readonly sendIcon = input('arrow_upward');
   readonly voiceEnabled = input(false);
