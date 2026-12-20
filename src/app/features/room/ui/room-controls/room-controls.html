@@ -18,6 +18,7 @@
       class="ctrl-mic-btn ctrl-mic-toggle"
       [class.is-inline]="compact()"
       buttonId="muteBtn"
+      [iconOnly]="compact()"
       [icon]="muted() ? 'mic_off' : 'mic'"
       [ariaLabel]="
         muted() ? (compact() ? 'Mic off. Unmute mic' : 'Muted. Unmute mic') : 'Mic on. Mute mic'
@@ -25,10 +26,11 @@
       [ariaPressed]="!muted()"
       [tooltip]="micError() || (muted() ? 'Unmute mic' : 'Mute mic')"
       (clicked)="toggleMute.emit()"
-      ><span id="muteLabel">{{
-        muted() ? (compact() ? 'Mic off' : 'Muted') : 'Mic on'
-      }}</span></app-button
     >
+      @if (!compact()) {
+        <span id="muteLabel">{{ muted() ? 'Muted' : 'Mic on' }}</span>
+      }
+    </app-button>
   } @else if (mutedByHost()) {
     <app-button
       variant="tonal"

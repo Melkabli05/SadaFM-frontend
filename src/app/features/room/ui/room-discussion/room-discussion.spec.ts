@@ -1,4 +1,4 @@
-import { Component, provideZonelessChangeDetection } from '@angular/core';
+import { Component, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { DiscussionMessage } from '../../models/live-room.model';
@@ -19,7 +19,7 @@ import { RoomDiscussion } from './room-discussion';
     <app-room-controls
       #controls
       [compact]="compact"
-      [muted]="false"
+      [muted]="muted()"
       [handRaised]="false"
       [canUseMic]="true"
       [canModerate]="true"
@@ -30,6 +30,7 @@ import { RoomDiscussion } from './room-discussion';
 })
 class RoomDockFixture {
   compact = true;
+  readonly muted = signal(false);
   readonly mute = vi.fn();
   readonly games = vi.fn();
   readonly send = vi.fn();
@@ -58,7 +59,7 @@ describe('RoomDiscussion', () => {
     }).compileComponents();
   });
 
-  it('renders one room dock with inline GIF and reactions, and swaps Games for Send without moving the input', () => {
+  it('renders one room dock with inline GIF and reactions, and swaps Games for Send without moving the input', async () => {
     const fixture = TestBed.createComponent(RoomDockFixture);
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
@@ -72,7 +73,18 @@ describe('RoomDiscussion', () => {
     expect(root.querySelector('#disc-h')?.classList.contains('sr-only')).toBe(true);
     expect(root.querySelector('.disc-head #leaveRoomBtn')).not.toBeNull();
 
-    dock.querySelector<HTMLButtonElement>('#muteBtn')!.click();
+    const mic = dock.querySelector<HTMLButtonElement>('#muteBtn')!;
+    expect(mic.classList.contains('is-icon-only')).toBe(true);
+    expect(mic.querySelector('#muteLabel')).toBeNull();
+    expect(mic.querySelector('mat-icon')?.textContent?.trim()).toBe('mic');
+    expect(mic.getAttribute('aria-label')).toBe('Mic on. Mute mic');
+    fixture.componentInstance.muted.set(true);
+    await fixture.whenStable();
+    const mutedMic = dock.querySelector<HTMLButtonElement>('#muteBtn')!;
+    expect(mutedMic.querySelector('mat-icon')?.textContent?.trim()).toBe('mic_off');
+    expect(mutedMic.getAttribute('aria-label')).toBe('Mic off. Unmute mic');
+    expect(mutedMic.getAttribute('aria-pressed')).toBe('false');
+    mutedMic.click();
     dock.querySelector<HTMLButtonElement>('#roomActivitiesBtn')!.click();
     expect(fixture.componentInstance.mute).toHaveBeenCalledOnce();
     expect(fixture.componentInstance.games).toHaveBeenCalledOnce();
@@ -93,6 +105,7 @@ describe('RoomDiscussion', () => {
     fixture.detectChanges();
     expect(root.querySelector('#composerInput')).toBe(field);
     expect(root.querySelector('#composer.is-docked')).toBeNull();
+    expect(root.querySelector('.room-controls #muteLabel')?.textContent?.trim()).toBe('Muted');
     expect(root.querySelector('.room-controls #reactBtn')).not.toBeNull();
     expect(root.querySelectorAll('#reactBtn')).toHaveLength(1);
   });

@@ -256,7 +256,7 @@
     inline-size: var(--touch-min);
   }
 
-  .ctrl-mic-btn.is-inline :is(#muteLabel, .ctrl-mic-text),
+  .ctrl-mic-btn.is-inline .ctrl-mic-text,
   :is(.ctrl-hand-btn, .ctrl-join-stage-btn).is-inline span {
     display: none;
   }
