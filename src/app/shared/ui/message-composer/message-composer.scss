@@ -7,6 +7,10 @@
   min-width: 0;
 }
 
+.composer-accessories {
+  display: contents;
+}
+
 .composer-mode-enter {
   animation: composer-mode-enter var(--motion-effects) var(--motion-standard-easing) both;
 }
@@ -348,6 +352,28 @@
   background: var(--mat-sys-surface);
 }
 
+@media (max-width: 30rem) {
+  .composer.is-docked.has-dock-tools-below {
+    align-items: flex-end;
+    border-radius: var(--r-xl);
+  }
+
+  .composer.is-docked.has-dock-tools-below .composer-field {
+    flex-direction: column;
+    align-items: stretch;
+    border-radius: var(--r-l-inc);
+  }
+
+  .composer.is-docked.has-dock-tools-below textarea {
+    flex: none;
+  }
+
+  .composer.is-docked.has-dock-tools-below .composer-accessories {
+    display: flex;
+    justify-content: flex-end;
+  }
+}
+
 .composer.is-docked .send-btn {
   transition: border-radius var(--motion-fast-spatial);
 }
@@ -365,6 +391,10 @@
     opacity: 0.6;
     border-radius: var(--r-full);
   }
+}
+
+.composer.is-docked textarea {
+  max-block-size: calc(3lh + 1.5rem);
 }
 
 .composer.is-docked textarea:placeholder-shown {

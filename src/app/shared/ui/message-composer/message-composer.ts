@@ -4,10 +4,12 @@ import {
   afterNextRender,
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
   Injector,
   input,
+  linkedSignal,
   model,
   output,
   signal,
@@ -57,6 +59,12 @@ export class MessageComposer {
   readonly placeholder = input('Write a message…');
   readonly appearance = input<'outlined' | 'tonal'>('outlined');
   readonly docked = input(false);
+  protected readonly dockToolsBelow = linkedSignal({
+    source: () => this.docked() && !!this.value().trim(),
+    // Once wrapped, keep the extra width until this draft is cleared. Width
+    // gained by moving the tools must not immediately put them back inline.
+    computation: (hasDraft, previous) => hasDraft && (previous?.value ?? false),
+  });
   readonly emptyAction = input<TemplateRef<unknown> | null>(null);
   readonly ariaLabel = input('Write a message');
   readonly formAriaLabel = input('Message composer');
@@ -192,6 +200,34 @@ export class MessageComposer {
       !this.messageField().invalid(),
   );
 
+  constructor() {
+    effect((onCleanup) => {
+      const field = this.textareaRef()?.nativeElement;
+      if (!this.docked() || !field || typeof ResizeObserver === 'undefined') return;
+      const resize = new ResizeObserver(() => this.moveDockToolsIfWrapped(field));
+      resize.observe(field);
+      onCleanup(() => resize.disconnect());
+    });
+  }
+
+  private moveDockToolsIfWrapped(field: HTMLTextAreaElement): void {
+    const viewport = field.ownerDocument.defaultView;
+    if (
+      !this.docked() ||
+      this.dockToolsBelow() ||
+      !field.value.trim() ||
+      !viewport?.matchMedia?.('(max-width: 30rem)').matches
+    )
+      return;
+    const style = viewport.getComputedStyle(field);
+    const px = (value: string) => parseFloat(value) || 0;
+    const oneLineHeight =
+      px(style.lineHeight) + px(style.paddingBlockStart) + px(style.paddingBlockEnd);
+    if (field.scrollHeight > Math.max(48, oneLineHeight) + 1) {
+      this.dockToolsBelow.set(true);
+    }
+  }
+
   focus(caretPosition?: number): void {
     const textarea = this.textareaRef()?.nativeElement;
     if (!textarea) return;
@@ -213,6 +249,7 @@ export class MessageComposer {
     const text = textarea.value;
     const caretIndex = textarea.selectionStart ?? text.length;
     this.typing.emit({ value: text, caretIndex });
+    this.moveDockToolsIfWrapped(textarea);
   }
 
   onSyncCaret(): void {

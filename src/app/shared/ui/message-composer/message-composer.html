@@ -93,6 +93,7 @@
     class="composer"
     [class.is-tonal]="appearance() === 'tonal'"
     [class.is-docked]="docked()"
+    [class.has-dock-tools-below]="dockToolsBelow()"
     [attr.id]="formId()"
     [attr.aria-label]="formAriaLabel()"
     (submit)="onSubmit($event)"
@@ -103,7 +104,7 @@
       <textarea
         #composerInput
         dir="auto"
-        rows="1"
+        [rows]="dockToolsBelow() ? 3 : 1"
         cdkTextareaAutosize
         [cdkTextareaAutosize]="autosize()"
         [cdkAutosizeMinRows]="1"
@@ -132,17 +133,19 @@
         [attr.enterkeyhint]="enterToSend() ? 'send' : 'enter'"
       ></textarea>
 
-      @if (!disabled() && gifEnabled()) {
-        <app-gif-picker-menu
-          [results]="gifResults()"
-          [recent]="gifRecent()"
-          [loading]="gifLoading()"
-          [error]="gifError()"
-          (queryChange)="gifSearch.emit($event)"
-          (selectGif)="selectGif($event)"
-        />
-      }
-      <ng-content select="[composerSuffix]" />
+      <div class="composer-accessories">
+        @if (!disabled() && gifEnabled()) {
+          <app-gif-picker-menu
+            [results]="gifResults()"
+            [recent]="gifRecent()"
+            [loading]="gifLoading()"
+            [error]="gifError()"
+            (queryChange)="gifSearch.emit($event)"
+            (selectGif)="selectGif($event)"
+          />
+        }
+        <ng-content select="[composerSuffix]" />
+      </div>
     </div>
 
     @if (emptyAction(); as action) {
