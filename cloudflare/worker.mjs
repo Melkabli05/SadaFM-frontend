@@ -1,5 +1,5 @@
-const USER_ORIGIN = 'https://sadafm-user-service.onrender.com';
-const LIVE_ORIGIN = 'https://live-communication-service.onrender.com';
+const USER_ORIGIN = 'https://sadafm-user-service-c940e44af56e.herokuapp.com';
+const LIVE_ORIGIN = 'https://sadafm-live-service-32476a473f89.herokuapp.com';
 
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
