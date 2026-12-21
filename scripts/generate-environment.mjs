@@ -86,11 +86,11 @@ function serviceOrigin(name, fallback) {
 
 const userServiceOrigin = serviceOrigin(
   'USER_SERVICE_URL',
-  'https://SadaFM-user-service.onrender.com',
+  'https://sadafm-user-service-c940e44af56e.herokuapp.com',
 );
 const voiceServiceOrigin = serviceOrigin(
   'VOICE_SERVICE_URL',
-  'https://live-communication-service.onrender.com',
+  'https://sadafm-live-service-32476a473f89.herokuapp.com',
 );
 
 const values = {
@@ -157,7 +157,7 @@ const header =
 function render(production) {
   const streamUrl = production
     ? values.notificationsStreamUrl ||
-      (cloudflareBuild ? '/api/v1/notifications/stream' : 'https://SadaFM-user-service.onrender.com/api/v1/notifications/stream')
+      (cloudflareBuild ? '/api/v1/notifications/stream' : 'https://sadafm-user-service-c940e44af56e.herokuapp.com/api/v1/notifications/stream')
     : '/api/v1/notifications/stream';
   return (
     `${header}import type { AppEnvironment } from './app-environment';\n` +
