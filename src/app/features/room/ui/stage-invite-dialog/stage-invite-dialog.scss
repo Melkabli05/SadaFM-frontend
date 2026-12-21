@@ -172,14 +172,47 @@
 }
 
 .stage-invite-dialog-actions {
+  container: stage-invite-actions / inline-size;
+}
+
+.stage-invite-action-group {
+  --stage-invite-outer-corner: var(--shape-l-increased);
+  --stage-invite-inner-corner: var(--shape-xs);
+  display: grid;
+  inline-size: 100%;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   gap: var(--sp-xs);
-  flex-wrap: wrap;
+
+  app-button {
+    --app-button-shape: var(--stage-invite-start-corner) var(--stage-invite-end-corner)
+      var(--stage-invite-end-corner) var(--stage-invite-start-corner);
+  }
+
+  &:dir(rtl) app-button {
+    --app-button-shape: var(--stage-invite-end-corner) var(--stage-invite-start-corner)
+      var(--stage-invite-start-corner) var(--stage-invite-end-corner);
+  }
 }
 
 .stage-invite-secondary-action {
-  flex: 1 1 max-content;
+  --stage-invite-start-corner: var(--stage-invite-outer-corner);
+  --stage-invite-end-corner: var(--stage-invite-inner-corner);
 }
 
 .stage-invite-primary-action {
-  flex: 2 1 max-content;
+  --stage-invite-start-corner: var(--stage-invite-inner-corner);
+  --stage-invite-end-corner: var(--stage-invite-outer-corner);
+  --app-button-pressed-shape: var(--shape-m);
+}
+
+@container stage-invite-actions (inline-size < 16rem) {
+  .stage-invite-action-group {
+    grid-template-columns: minmax(0, 1fr);
+
+    & app-button,
+    &:dir(rtl) app-button {
+      --app-button-shape: var(--stage-invite-start-corner) var(--stage-invite-start-corner)
+        var(--stage-invite-end-corner) var(--stage-invite-end-corner);
+    }
+  }
 }

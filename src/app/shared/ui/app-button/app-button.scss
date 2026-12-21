@@ -108,10 +108,10 @@
 /* One palette + pill shape for every variant, tokens only. Raw
    matButton anchors get the same pairs from _material-overrides.scss;
    keep the two in sync. Main CTA = primary, secondary = tonal. */
-/* Expressive press morph for the primary action only: pill settles to
-   large corners while pressed, spring spatial token, hit area unchanged. */
+/* Primary actions keep the shared press response. Surface-specific groups
+   can set the pressed corner token without changing the tap target. */
 .app-button.is-primary:active:not(:disabled) {
-  --app-button-shape: var(--shape-l);
+  --app-button-shape: var(--app-button-pressed-shape, var(--shape-l));
 }
 
 .app-button.is-primary {

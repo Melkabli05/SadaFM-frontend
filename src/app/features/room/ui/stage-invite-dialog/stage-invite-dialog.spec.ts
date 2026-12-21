@@ -63,6 +63,9 @@ describe('StageInviteDialog', () => {
 
     const acceptBtn = el.querySelector('#acceptStageInviteBtn') as HTMLButtonElement;
     const declineBtn = el.querySelector('#declineStageInviteBtn') as HTMLButtonElement;
+    const actions = el.querySelector('[role="group"][aria-label="Stage invitation actions"]');
+    expect(actions?.contains(acceptBtn)).toBe(true);
+    expect(actions?.contains(declineBtn)).toBe(true);
     expect(acceptBtn.classList.contains('expressive-press')).toBe(true);
     expect(acceptBtn.querySelector('mat-icon')?.getAttribute('aria-hidden')).toBe('true');
     expect(acceptBtn.querySelector('mat-icon')?.textContent?.trim()).toBe('mic');
