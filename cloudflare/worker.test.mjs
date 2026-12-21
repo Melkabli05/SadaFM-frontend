@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import worker from './worker.mjs';
 
 const APP = 'https://sadafm-web-preview.example';
-const USER = 'https://sadafm-user-service.onrender.com';
-const LIVE = 'https://live-communication-service.onrender.com';
+const USER = 'https://sadafm-user-service-c940e44af56e.herokuapp.com';
+const LIVE = 'https://sadafm-live-service-32476a473f89.herokuapp.com';
 
 test('routes user, notification and live requests without altering query strings', async (t) => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ ok: true }));
