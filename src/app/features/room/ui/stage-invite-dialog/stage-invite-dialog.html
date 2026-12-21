@@ -45,29 +45,27 @@
     }
   </div>
   <div class="stage-invite-title-block">
-    <h2 id="stageInviteTitle" class="stage-invite-heading">You're invited on stage</h2>
-    <p class="stage-invite-inviter">{{ invite.inviterLabel }}</p>
+    <h2 id="stageInviteTitle" class="stage-invite-heading">
+      @if (invite.inviterId) {
+        <bdi>{{ invite.inviterLabel }}</bdi> invited you to speak
+      } @else {
+        Stage invitation
+      }
+    </h2>
+    <p id="stageInviteDesc" class="stage-invite-subtitle" role="status">
+      {{ isExpired() ? 'Invitation expired.' : "You'll join muted." }}
+    </p>
   </div>
 </div>
 
-<mat-dialog-content class="stage-invite-dialog-content">
-  <p id="stageInviteDesc" class="stage-invite-subtitle">
-    Join speakers in {{ invite.roomTitle }}. You'll start muted.
-  </p>
-
-  <div role="status" class="stage-invite-expiry">
-    @if (isExpired()) {
-      Invitation expired.
-    }
-  </div>
-
-  @if (errorMessage(); as error) {
+@if (errorMessage(); as error) {
+  <mat-dialog-content>
     <div class="stage-invite-error" role="alert">
       <mat-icon aria-hidden="true">error_outline</mat-icon>
       <span>{{ error }}</span>
     </div>
-  }
-</mat-dialog-content>
+  </mat-dialog-content>
+}
 
 <mat-dialog-actions class="stage-invite-dialog-actions">
   <div class="stage-invite-action-group" role="group" aria-label="Stage invitation actions">

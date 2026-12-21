@@ -10,6 +10,7 @@ describe('StageInviteDialog', () => {
     inviteId: 'room-1:u-1:1',
     roomId: 'room-1',
     roomTitle: 'Evening Japanese Lounge',
+    inviterId: 'kenji',
     inviterLabel: 'Kenji',
     inviterAvatarUrl: 'https://cdn.example.com/kenji.png',
     inviterInitial: 'K',
@@ -53,10 +54,11 @@ describe('StageInviteDialog', () => {
     const el = fixture.nativeElement as HTMLElement;
 
     expect(el.querySelector('#stageInviteTitle')?.textContent?.trim()).toBe(
-      "You're invited on stage",
+      'Kenji invited you to speak',
     );
-    expect(el.querySelector('.stage-invite-inviter')?.textContent?.trim()).toBe('Kenji');
-    expect(el.querySelector('#stageInviteDesc')?.textContent).toContain('Evening Japanese Lounge');
+    expect(el.querySelector('#stageInviteDesc')?.textContent?.trim()).toBe("You'll join muted.");
+    expect(el.textContent).not.toContain('Evening Japanese Lounge');
+    expect(el.textContent?.match(/Kenji/g)).toHaveLength(1);
     expect(el.querySelector('.stage-invite-avatar img')?.getAttribute('src')).toBe(
       'https://cdn.example.com/kenji.png',
     );
@@ -76,6 +78,17 @@ describe('StageInviteDialog', () => {
     declineBtn.click();
     expect(onAccept).toHaveBeenCalledTimes(1);
     expect(onDecline).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses a short neutral title when the sender was not identified', () => {
+    const unknownSender = { ...baseInvite, inviterId: null, inviterLabel: 'Host or moderator' };
+    const { fixture } = setup({
+      initialInvite: unknownSender,
+      invite: signal<ActiveStageInvite | null>(unknownSender),
+    });
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('#stageInviteTitle')?.textContent?.trim()).toBe('Stage invitation');
+    expect(el.textContent).not.toContain('Host or moderator');
   });
 
   it('disables both actions and updates button label while checking mic or accepting', () => {

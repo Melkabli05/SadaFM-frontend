@@ -668,7 +668,7 @@ describe('RoomPage', () => {
     expect(inviteDialogRef?._containerInstance._config.maxWidth).toBe('calc(100vw - 24px)');
     expect(inviteDialogRef?._containerInstance._config.position).toBeUndefined();
     expect(document.querySelector('#stageInviteTitle')?.textContent).toContain(
-      "You're invited on stage",
+      'Stage invitation',
     );
 
     // 1. Mic permission denied -> keeps dialog open with alert, does NOT hit accept endpoint
