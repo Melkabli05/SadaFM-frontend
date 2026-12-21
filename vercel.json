@@ -50,23 +50,23 @@
   "rewrites": [
     {
       "source": "/api/v1/users/:path*",
-      "destination": "https://SadaFM-user-service.onrender.com/api/v1/users/:path*"
+      "destination": "https://sadafm-user-service-c940e44af56e.herokuapp.com/api/v1/users/:path*"
     },
     {
       "source": "/api/v1/notifications",
-      "destination": "https://SadaFM-user-service.onrender.com/api/v1/notifications"
+      "destination": "https://sadafm-user-service-c940e44af56e.herokuapp.com/api/v1/notifications"
     },
     {
       "source": "/api/v1/notifications/:path((?!internal(?:/|$)).+)",
-      "destination": "https://SadaFM-user-service.onrender.com/api/v1/notifications/:path"
+      "destination": "https://sadafm-user-service-c940e44af56e.herokuapp.com/api/v1/notifications/:path"
     },
     {
       "source": "/api/v1/dm/:path*",
-      "destination": "https://SadaFM-user-service.onrender.com/api/v1/dm/:path*"
+      "destination": "https://sadafm-user-service-c940e44af56e.herokuapp.com/api/v1/dm/:path*"
     },
     {
       "source": "/api/:path((?!(?:v1/(?:notifications/internal|conversations|message-requests)|ws/chat)(?:/|$)).*)",
-      "destination": "https://live-communication-service.onrender.com/api/:path"
+      "destination": "https://sadafm-live-service-32476a473f89.herokuapp.com/api/:path"
     },
     {
       "source": "/rooms",
