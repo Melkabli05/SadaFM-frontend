@@ -172,6 +172,14 @@
 }
 
 .stage-invite-dialog-actions {
-  gap: var(--sp-s);
+  gap: var(--sp-xs);
   flex-wrap: wrap;
+}
+
+.stage-invite-secondary-action {
+  flex: 1 1 max-content;
+}
+
+.stage-invite-primary-action {
+  flex: 2 1 max-content;
 }

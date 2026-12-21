@@ -66,9 +66,11 @@
   }
 </mat-dialog-content>
 
-<mat-dialog-actions align="end" class="stage-invite-dialog-actions">
+<mat-dialog-actions class="stage-invite-dialog-actions">
   <app-button
-    variant="text"
+    class="stage-invite-secondary-action"
+    variant="tonal"
+    [lowEmphasis]="true"
     type="button"
     buttonId="declineStageInviteBtn"
     [disabled]="isBusy()"
@@ -78,7 +80,9 @@
     {{ isDeclining() ? 'Declining…' : isExpired() ? 'Close' : 'Decline' }}
   </app-button>
   <app-button
+    class="stage-invite-primary-action"
     variant="primary"
+    icon="mic"
     type="button"
     buttonId="acceptStageInviteBtn"
     [disabled]="isBusy() || isExpired()"
