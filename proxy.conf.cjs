@@ -22,9 +22,9 @@ const get = (name, fallback) => process.env[name] || dotenv[name] || fallback;
 
 const liveCommunicationService = get(
   'VOICE_SERVICE_URL',
-  'https://live-communication-service.onrender.com',
+  'https://sadafm-live-service-32476a473f89.herokuapp.com',
 );
-const userService = get('USER_SERVICE_URL', 'https://SadaFM-user-service.onrender.com');
+const userService = get('USER_SERVICE_URL', 'https://sadafm-user-service-c940e44af56e.herokuapp.com');
 
 const proxyTo = (target) => ({
   target,
