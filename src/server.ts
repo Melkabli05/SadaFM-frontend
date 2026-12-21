@@ -10,8 +10,8 @@ import { Readable } from 'node:stream';
 
 const browserDistFolder = join(import.meta.dirname, '../browser');
 
-const DEFAULT_USER_SERVICE_URL = 'https://SadaFM-user-service.onrender.com';
-const DEFAULT_VOICE_SERVICE_URL = 'https://live-communication-service.onrender.com';
+const DEFAULT_USER_SERVICE_URL = 'https://sadafm-user-service-c940e44af56e.herokuapp.com';
+const DEFAULT_VOICE_SERVICE_URL = 'https://sadafm-live-service-32476a473f89.herokuapp.com';
 
 const HOP_BY_HOP_HEADERS = new Set([
   'connection',
