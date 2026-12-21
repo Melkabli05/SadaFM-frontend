@@ -1,7 +1,25 @@
 @let invite = currentInvite();
+@let seconds = countdownSeconds();
 
 <div class="stage-invite-dialog-header" mat-dialog-title>
-  <div class="stage-invite-avatar-wrap" aria-hidden="true">
+  <div
+    class="stage-invite-avatar-wrap"
+    [class.stage-invite-avatar-wrap--timed]="seconds !== null"
+    [class.stage-invite-ending-soon]="isEndingSoon()"
+    [style.--stage-ring-size.px]="ringSize"
+    [style.--stage-ring-width.px]="ringStroke"
+    aria-hidden="true"
+  >
+    @if (seconds !== null) {
+      <div class="stage-invite-ring">
+        <mat-progress-spinner
+          mode="determinate"
+          [value]="countdownPercent()"
+          [diameter]="ringSize"
+          [strokeWidth]="ringStroke"
+        />
+      </div>
+    }
     <app-user-avatar
       class="avatar stage-invite-avatar"
       [class]="invite.inviterChipClass"
@@ -23,19 +41,22 @@
     Join speakers in {{ invite.roomTitle }}. You'll start muted.
   </p>
 
-  @if (countdownLabel(); as countdown) {
-    <div class="stage-invite-countdown">
-      <div class="stage-invite-countdown-row">
-        <mat-icon aria-hidden="true">schedule</mat-icon>
-        <span class="stage-invite-countdown-text">{{ countdown }}</span>
-      </div>
-      <mat-progress-bar
-        mode="determinate"
-        [value]="countdownPercent()"
-        [attr.aria-label]="countdown"
-      />
-    </div>
+  @if (seconds !== null && seconds > 0) {
+    <p
+      class="stage-invite-countdown"
+      [class.stage-invite-ending-soon]="isEndingSoon()"
+      role="timer"
+      aria-live="off"
+    >
+      {{ seconds }}s left
+    </p>
   }
+
+  <div role="status" class="stage-invite-expiry">
+    @if (isExpired()) {
+      Invitation expired.
+    }
+  </div>
 
   @if (errorMessage(); as error) {
     <div class="stage-invite-error" role="alert">
@@ -54,18 +75,17 @@
     [busy]="isDeclining()"
     (clicked)="decline()"
   >
-    {{ isDeclining() ? 'Declining…' : 'Decline' }}
+    {{ isDeclining() ? 'Declining…' : isExpired() ? 'Close' : 'Decline' }}
   </app-button>
   <app-button
     variant="primary"
     type="button"
     buttonId="acceptStageInviteBtn"
-    [disabled]="isBusy()"
+    [disabled]="isBusy() || isExpired()"
     [busy]="isAccepting()"
     [focusInitial]="true"
-    icon="mic"
     (clicked)="accept()"
   >
-    {{ isAccepting() ? 'Joining…' : 'Accept' }}
+    {{ isAccepting() ? 'Joining…' : 'Join stage' }}
   </app-button>
 </mat-dialog-actions>

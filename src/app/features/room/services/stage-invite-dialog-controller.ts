@@ -22,10 +22,8 @@ export class StageInviteDialogController {
   private readonly requestMicPermission = inject(STAGE_MIC_PERMISSION_REQUESTER);
   private readonly destroyRef = inject(DestroyRef);
 
-  private activeDialogRef: MatDialogRef<
-    StageInviteDialog,
-    StageInviteDialogCloseReason
-  > | null = null;
+  private activeDialogRef: MatDialogRef<StageInviteDialog, StageInviteDialogCloseReason> | null =
+    null;
   private activeInviteId: string | null = null;
   private readonly micError = signal<string | null>(null);
   private readonly actionError = signal<string | null>(null);
@@ -85,6 +83,7 @@ export class StageInviteDialogController {
         onDecline: () => {
           this.handleDecline(roomId, inviteId);
         },
+        onClose: () => this.close('settled'),
       },
     });
 
@@ -126,11 +125,13 @@ export class StageInviteDialogController {
 
     const permission = await this.requestMicPermission();
     this.checkingMic.set(false);
+    const activeInvite = this.facade.activeSelfInvite();
 
     if (
       this.destroyRef.destroyed ||
       currentRoomId() !== roomId ||
-      this.facade.activeSelfInvite()?.inviteId !== inviteId
+      activeInvite?.inviteId !== inviteId ||
+      Date.parse(activeInvite.expiresAt ?? '') <= Date.now()
     ) {
       return;
     }
