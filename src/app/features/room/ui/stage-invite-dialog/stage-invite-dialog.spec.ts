@@ -143,10 +143,13 @@ describe('StageInviteDialog', () => {
       const decline = el.querySelector('#declineStageInviteBtn') as HTMLButtonElement;
       const countdown = () => el.querySelector('[role="timer"]');
 
-      expect(countdown()?.textContent?.trim()).toBe('30s left');
+      expect(countdown()?.textContent?.trim()).toBe('0:30');
+      expect(countdown()?.getAttribute('aria-label')).toBe('30 seconds left');
+      expect(countdown()?.closest('.stage-invite-timepiece')).not.toBeNull();
+      expect(countdown()?.closest('[aria-hidden="true"]')).toBeNull();
       expect(countdown()?.getAttribute('aria-live')).toBe('off');
       const ring = el.querySelector('mat-progress-spinner') as HTMLElement;
-      expect(ring.style.width).toBe('64px');
+      expect(ring.style.width).toBe('80px');
       expect(el.querySelector('mat-progress-spinner')?.getAttribute('aria-valuenow')).toBe('50');
       expect(
         el.querySelector('mat-progress-spinner')?.closest('[aria-hidden="true"]'),
@@ -154,8 +157,8 @@ describe('StageInviteDialog', () => {
 
       vi.advanceTimersByTime(20_000);
       fixture.detectChanges();
-      expect(countdown()?.textContent?.trim()).toBe('10s left');
-      expect(countdown()?.classList.contains('stage-invite-ending-soon')).toBe(true);
+      expect(countdown()?.textContent?.trim()).toBe('0:10');
+      expect(!!countdown()?.closest('.stage-invite-ending-soon')).toBe(true);
       expect(fixture.componentInstance.countdownPercent()).toBeCloseTo((10 / 60) * 100);
 
       vi.advanceTimersByTime(10_000);

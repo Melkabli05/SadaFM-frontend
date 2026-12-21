@@ -12,10 +12,26 @@
   min-width: 0;
 }
 
+.stage-invite-timepiece {
+  --stage-ring-color: var(--mat-sys-primary);
+  --stage-clock-fill: var(--mat-sys-primary-container);
+  --stage-clock-ink: var(--mat-sys-on-primary-container);
+  --stage-clock-shape: var(--shape-full);
+  display: grid;
+  justify-items: center;
+  flex: 0 0 auto;
+}
+
+.stage-invite-timepiece.stage-invite-ending-soon {
+  --stage-ring-color: var(--mat-sys-secondary);
+  --stage-clock-fill: var(--mat-sys-secondary-container);
+  --stage-clock-ink: var(--mat-sys-on-secondary-container);
+  --stage-clock-shape: var(--shape-s);
+}
+
 .stage-invite-avatar-wrap {
   position: relative;
-  --stage-avatar-size: 48px;
-  --stage-ring-color: var(--mat-sys-primary);
+  --stage-avatar-size: var(--sp-48);
   display: grid;
   place-items: center;
   flex: 0 0 auto;
@@ -24,6 +40,7 @@
 }
 
 .stage-invite-avatar-wrap--timed {
+  --stage-avatar-size: calc(var(--sp-48) + var(--sp-s));
   inline-size: var(--stage-ring-size);
   block-size: var(--stage-ring-size);
 }
@@ -39,10 +56,6 @@
       active-indicator-color: var(--stage-ring-color),
     )
   );
-}
-
-.stage-invite-avatar-wrap.stage-invite-ending-soon {
-  --stage-ring-color: var(--mat-sys-secondary);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -126,20 +139,23 @@
 }
 
 .stage-invite-countdown {
-  align-self: flex-start;
-  margin: 0;
+  z-index: 1;
+  margin-block-start: calc(-1 * var(--sp-m));
+  min-inline-size: 4ch;
   padding: var(--sp-xxs) var(--sp-s);
-  border-radius: var(--r-full);
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
-  font-size: var(--type-size-metadata);
+  border: var(--sp-xxs) solid var(--dialog-surface);
+  border-radius: var(--stage-clock-shape);
+  background: var(--stage-clock-fill);
+  color: var(--stage-clock-ink);
+  font-size: var(--type-size-conversation);
+  font-weight: var(--type-weight-bold);
   line-height: 1.3;
+  text-align: center;
   font-variant-numeric: tabular-nums;
-}
-
-.stage-invite-countdown.stage-invite-ending-soon {
-  background: var(--mat-sys-secondary-container);
-  color: var(--mat-sys-on-secondary-container);
+  transition:
+    border-radius var(--motion-fast-spatial),
+    background-color var(--motion-fast-effects),
+    color var(--motion-fast-effects);
 }
 
 .stage-invite-expiry:empty {

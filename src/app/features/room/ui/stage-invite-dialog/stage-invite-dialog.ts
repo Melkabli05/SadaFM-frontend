@@ -34,8 +34,8 @@ export class StageInviteDialog {
 
   private readonly nowMs = signal(Date.now());
 
-  readonly ringSize = 64;
-  readonly ringStroke = 3;
+  readonly ringSize = 80;
+  readonly ringStroke = 4;
 
   readonly currentInvite = computed(() => this.data.invite() ?? this.data.initialInvite);
   readonly isAccepting = computed(
@@ -62,6 +62,12 @@ export class StageInviteDialog {
     const remaining = this.remainingMs();
     if (remaining === null) return null;
     return Math.ceil(remaining / SECOND_MS);
+  });
+
+  readonly countdownClock = computed(() => {
+    const seconds = this.countdownSeconds();
+    if (seconds === null || seconds === 0) return null;
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
   });
 
   readonly countdownPercent = computed(() =>

@@ -2,33 +2,47 @@
 @let seconds = countdownSeconds();
 
 <div class="stage-invite-dialog-header" mat-dialog-title>
-  <div
-    class="stage-invite-avatar-wrap"
-    [class.stage-invite-avatar-wrap--timed]="seconds !== null"
-    [class.stage-invite-ending-soon]="isEndingSoon()"
-    [style.--stage-ring-size.px]="ringSize"
-    [style.--stage-ring-width.px]="ringStroke"
-    aria-hidden="true"
-  >
-    @if (seconds !== null) {
-      <div class="stage-invite-ring">
-        <mat-progress-spinner
-          mode="determinate"
-          [value]="countdownPercent()"
-          [diameter]="ringSize"
-          [strokeWidth]="ringStroke"
-        />
-      </div>
+  <div class="stage-invite-timepiece" [class.stage-invite-ending-soon]="isEndingSoon()">
+    <div
+      class="stage-invite-avatar-wrap"
+      [class.stage-invite-avatar-wrap--timed]="seconds !== null"
+      [style.--stage-ring-size.px]="ringSize"
+      [style.--stage-ring-width.px]="ringStroke"
+      aria-hidden="true"
+    >
+      @if (seconds !== null) {
+        <div class="stage-invite-ring">
+          <mat-progress-spinner
+            mode="determinate"
+            [value]="countdownPercent()"
+            [diameter]="ringSize"
+            [strokeWidth]="ringStroke"
+          />
+        </div>
+      }
+      <app-user-avatar
+        class="avatar stage-invite-avatar"
+        [class]="invite.inviterChipClass"
+        [avatarUrl]="invite.inviterAvatarUrl"
+        [fallbackText]="invite.inviterInitial"
+      />
+      @if (seconds === null) {
+        <span class="stage-invite-mic-badge">
+          <mat-icon>mic</mat-icon>
+        </span>
+      }
+    </div>
+    @if (countdownClock(); as clock) {
+      <span
+        class="stage-invite-countdown"
+        role="timer"
+        aria-live="off"
+        [attr.aria-label]="seconds === 1 ? '1 second left' : seconds + ' seconds left'"
+        dir="ltr"
+      >
+        {{ clock }}
+      </span>
     }
-    <app-user-avatar
-      class="avatar stage-invite-avatar"
-      [class]="invite.inviterChipClass"
-      [avatarUrl]="invite.inviterAvatarUrl"
-      [fallbackText]="invite.inviterInitial"
-    />
-    <span class="stage-invite-mic-badge">
-      <mat-icon>mic</mat-icon>
-    </span>
   </div>
   <div class="stage-invite-title-block">
     <h2 id="stageInviteTitle" class="stage-invite-heading">You're invited on stage</h2>
@@ -40,17 +54,6 @@
   <p id="stageInviteDesc" class="stage-invite-subtitle">
     Join speakers in {{ invite.roomTitle }}. You'll start muted.
   </p>
-
-  @if (seconds !== null && seconds > 0) {
-    <p
-      class="stage-invite-countdown"
-      [class.stage-invite-ending-soon]="isEndingSoon()"
-      role="timer"
-      aria-live="off"
-    >
-      {{ seconds }}s left
-    </p>
-  }
 
   <div role="status" class="stage-invite-expiry">
     @if (isExpired()) {
