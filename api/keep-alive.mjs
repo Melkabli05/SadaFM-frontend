@@ -1,8 +1,8 @@
 // Render free-tier services spin down after ~15 minutes idle, so the first
 // visitor after a quiet spell waits on a cold start.
 const BACKEND_HEALTH_URLS = [
-  'https://SadaFM-user-service.onrender.com/health',
-  'https://live-communication-service.onrender.com/health',
+  'https://sadafm-user-service-c940e44af56e.herokuapp.com/health',
+  'https://sadafm-live-service-32476a473f89.herokuapp.com/health',
 ];
 
 export async function POST() {
