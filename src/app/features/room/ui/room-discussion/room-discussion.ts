@@ -537,6 +537,10 @@ export class RoomDiscussion {
     this.composerRef()?.focus();
   }
 
+  hasCommentEditorFocus(): boolean {
+    return this.composerRef()?.hasEditorFocus() ?? false;
+  }
+
   onEngageTopic(): void {
     if (!this.canSend() || !this.pinnedTopic()?.trim()) return;
     this.restoreComposerContext(`topic:${this.pinnedTopic()?.trim() ?? ''}`);

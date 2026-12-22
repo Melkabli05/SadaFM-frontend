@@ -755,7 +755,7 @@ describe('RoomPage', () => {
     http.verify();
   });
 
-  it('settles a stage invite without declining and sends a decline only when requested', async () => {
+  it('keeps an incoming stage invite out of a focused composer and declines only on request', async () => {
     let listener!: LiveKitListener;
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
@@ -868,6 +868,13 @@ describe('RoomPage', () => {
       stage: { speakers: ['host'], handRaiseQueue: [], pendingInvites: [] },
       timestamp: '2026-01-01T00:00:10Z',
     });
+    fixture.detectChanges();
+    const composer = (fixture.nativeElement as HTMLElement).querySelector<HTMLTextAreaElement>(
+      '#composerInput',
+    )!;
+    composer.focus();
+    composer.value = 'Keep this draft';
+    composer.dispatchEvent(new Event('input', { bubbles: true }));
     listener.onRoomEvent({
       type: 'STAGE_INVITED',
       targetUserId: 'listener-1',
@@ -875,7 +882,16 @@ describe('RoomPage', () => {
       timestamp: '2026-01-01T00:00:15Z',
     });
     fixture.detectChanges();
-    expect(dialog.openDialogs.length).toBe(1);
+    expect(dialog.openDialogs.length).toBe(0);
+    expect(document.activeElement).toBe(composer);
+    expect(composer.value).toBe('Keep this draft');
+
+    const shortcut = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '#reviewStageInviteBtn',
+    )!;
+    expect(shortcut).not.toBeNull();
+    shortcut.click();
+    await vi.waitFor(() => expect(dialog.openDialogs.length).toBe(1));
 
     // Escape / backdrop dismissal leaves the invitation pending.
     dialog.openDialogs[0]?.close(undefined);

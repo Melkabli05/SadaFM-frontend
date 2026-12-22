@@ -233,6 +233,11 @@ export class MessageComposer {
     }
   }
 
+  hasEditorFocus(): boolean {
+    const editor = this.textareaRef()?.nativeElement;
+    return !!editor && editor.ownerDocument.activeElement === editor;
+  }
+
   focus(caretPosition?: number): void {
     const textarea = this.textareaRef()?.nativeElement;
     if (!textarea) return;

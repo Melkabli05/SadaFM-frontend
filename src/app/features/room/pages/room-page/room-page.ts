@@ -90,7 +90,7 @@ export class RoomPage {
     return (
       !!invite &&
       invite.roomId === this.id() &&
-      this.stageInviteDialogs.dismissedInviteId() === invite.inviteId
+      this.stageInviteDialogs.reviewableInviteId() === invite.inviteId
     );
   });
   private readonly dialog = inject(MatDialog);
@@ -206,7 +206,11 @@ export class RoomPage {
     effect(() => {
       const currentRoom = this.isCurrentRoom();
       const invite = currentRoom ? this.facade.activeSelfInvite() : null;
-      untracked(() => this.stageInviteDialogs.sync(invite, () => this.id()));
+      untracked(() =>
+        this.stageInviteDialogs.sync(invite, () => this.id(), {
+          defer: this.keyboardOpen() || !!this.discussion()?.hasCommentEditorFocus(),
+        }),
+      );
     });
 
     let wasOnMicroMic = false;
@@ -253,7 +257,7 @@ export class RoomPage {
 
   reviewStageInvite(): void {
     if (!this.showStageInviteShortcut()) return;
-    this.stageInviteDialogs.sync(this.facade.activeSelfInvite(), () => this.id(), true);
+    this.stageInviteDialogs.sync(this.facade.activeSelfInvite(), () => this.id(), { reopen: true });
   }
 
   openRoomInviteDialog(): void {

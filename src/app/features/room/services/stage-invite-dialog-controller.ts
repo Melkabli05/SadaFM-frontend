@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { DestroyRef, inject, Service, signal } from '@angular/core';
 import { MatDialog, MatDialogState, type MatDialogRef } from '@angular/material/dialog';
 import type { ActiveStageInvite } from '../models/stage-request.model';
@@ -17,6 +18,7 @@ import {
 export class StageInviteDialogController {
   private readonly facade = inject(RoomFacade);
   private readonly dialog = inject(MatDialog);
+  private readonly liveAnnouncer = inject(LiveAnnouncer);
   private readonly requestMicPermission = inject(STAGE_MIC_PERMISSION_REQUESTER);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -27,8 +29,8 @@ export class StageInviteDialogController {
   private readonly actionError = signal<string | null>(null);
   private readonly checkingMic = signal(false);
 
-  private readonly dismissed = signal<string | null>(null);
-  readonly dismissedInviteId = this.dismissed.asReadonly();
+  private readonly reviewable = signal<string | null>(null);
+  readonly reviewableInviteId = this.reviewable.asReadonly();
 
   constructor() {
     this.destroyRef.onDestroy(() => {
@@ -36,17 +38,26 @@ export class StageInviteDialogController {
     });
   }
 
-  sync(invite: ActiveStageInvite | null, currentRoomId: () => string, reopen = false): void {
+  sync(
+    invite: ActiveStageInvite | null,
+    currentRoomId: () => string,
+    { reopen = false, defer = false } = {},
+  ): void {
     if (!invite) {
-      this.dismissed.set(null);
+      this.reviewable.set(null);
       this.close('settled');
       return;
     }
 
     if (this.activeDialogRef && this.activeInviteId === invite.inviteId) return;
-    if (!reopen && this.dismissed() === invite.inviteId) return;
+    if (!reopen && this.reviewable() === invite.inviteId) return;
     this.close('replaced');
     if (Date.parse(invite.expiresAt ?? '') <= Date.now()) return;
+    if (!reopen && (defer || this.dialog.openDialogs.length > 0)) {
+      this.reviewable.set(invite.inviteId);
+      void this.liveAnnouncer.announce('Stage invite available.', 'polite');
+      return;
+    }
     this.micError.set(null);
     this.actionError.set(null);
     this.checkingMic.set(false);
@@ -99,7 +110,7 @@ export class StageInviteDialogController {
     ref.afterClosed().subscribe((reason) => {
       if (this.activeDialogRef !== ref) return;
       if (reason === undefined && this.facade.activeSelfInvite()?.inviteId === inviteId) {
-        this.dismissed.set(inviteId);
+        this.reviewable.set(inviteId);
       }
       this.activeDialogRef = null;
       this.activeInviteId = null;
