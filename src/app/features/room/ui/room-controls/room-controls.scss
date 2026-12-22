@@ -2,14 +2,6 @@
   display: contents;
 }
 
-.room-controls-exit {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  flex-shrink: 0;
-}
-
 // ---- D. Voice Action Dock (Mobile-First >= 44px Touch Targets) ----
 .room-controls {
   display: flex;
@@ -74,58 +66,6 @@
   flex: 0 0 auto;
 }
 
-.ctrl-leave-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  min-height: 48px;
-  padding: 0 clamp(10px, 3vw, 16px);
-  border: 0;
-  border-radius: var(--r-l);
-  background: var(--mat-sys-surface-container-high);
-  color: var(--mat-sys-on-surface);
-  font: inherit;
-  font-size: 0.8125rem;
-  font-weight: 540;
-  white-space: nowrap;
-  flex-shrink: 0;
-  cursor: pointer;
-  transition:
-    transform 0.14s ease,
-    filter 0.14s ease;
-}
-
-.ctrl-leave-btn mat-icon {
-  width: 18px !important;
-  height: 18px !important;
-  font-size: 18px !important;
-  line-height: 18px !important;
-}
-
-.ctrl-leave-btn:active {
-  transform: scale(0.96);
-}
-
-.room-controls .ctrl-action-btn {
-  width: 48px !important;
-  height: 48px !important;
-  flex: 0 0 auto;
-  background: var(--mat-sys-surface-container-high) !important;
-  border: 0;
-  color: var(--mat-sys-on-surface) !important;
-  transition:
-    background-color 0.16s ease,
-    color 0.16s ease,
-    border-color 0.16s ease;
-}
-
-.room-controls .ctrl-action-btn:is(.is-active, [aria-pressed='true']) {
-  background: var(--primary-btn) !important;
-  color: var(--on-primary-btn) !important;
-  border-color: transparent;
-}
-
 .ctrl-hand-btn {
   min-height: 48px;
 }
@@ -145,7 +85,6 @@
 }
 
 @media (min-width: 30rem) {
-  .ctrl-leave-btn,
   .ctrl-hand-btn,
   .ctrl-retry-audio-btn,
   .ctrl-join-stage-btn {
@@ -196,7 +135,8 @@
 @media (max-width: 47.99rem) {
   .room-controls {
     margin: 0;
-    padding: 0 var(--room-bottom-inset, var(--sp-s)) max(var(--sp-xs), env(safe-area-inset-bottom, 0px));
+    padding: 0 var(--room-bottom-inset, var(--sp-s))
+      max(var(--sp-xs), env(safe-area-inset-bottom, 0px));
   }
 
   .room-controls-group {
@@ -221,5 +161,53 @@
 @media (max-height: 32rem) and (max-width: 47.9375rem) {
   .room-controls {
     padding-block-start: 0;
+  }
+}
+
+/* The same control templates are rendered inside the compact composer. */
+.ctrl-mic-btn.is-inline,
+.ctrl-activities-btn.is-inline {
+  --button-height-compact: var(--touch-min);
+  --app-button-compact-padding-inline: var(--sp-s);
+  flex: none;
+}
+
+/* Idle actions are glyphs on the shared Ocean rail. Only a live mic fills. */
+.ctrl-activities-btn.is-inline,
+.ctrl-mic-toggle.is-inline {
+  --app-button-tonal-bg: transparent;
+  --app-button-tonal-ink: var(--mat-sys-on-primary-container);
+  --app-button-shape: var(--r-full);
+}
+
+.ctrl-mic-btn.is-inline {
+  min-inline-size: var(--touch-min);
+}
+
+.ctrl-mic-toggle.is-inline {
+  --app-button-transition:
+    background-color var(--motion-fast-effects), color var(--motion-fast-effects),
+    border-radius var(--motion-fast-spatial);
+}
+
+@media (max-width: 24rem) {
+  .ctrl-mic-btn.is-inline {
+    --app-button-compact-padding-inline: 0;
+    inline-size: var(--touch-min);
+  }
+
+  .ctrl-mic-btn.is-inline .ctrl-mic-text,
+  :is(.ctrl-hand-btn, .ctrl-join-stage-btn).is-inline span {
+    display: none;
+  }
+
+  :is(.ctrl-hand-btn, .ctrl-join-stage-btn).is-inline {
+    inline-size: var(--touch-min);
+    min-inline-size: var(--touch-min);
+    padding-inline: 0;
+  }
+
+  :is(.ctrl-hand-btn, .ctrl-join-stage-btn).is-inline mat-icon {
+    margin: 0;
   }
 }

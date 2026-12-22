@@ -6,6 +6,11 @@
     <div class="crop-stage-wrap">
       <div
         class="crop-stage"
+        tabindex="0"
+        role="group"
+        aria-label="Photo position"
+        aria-describedby="cropKeyboardHint"
+        (keydown)="onStageKeydown($event)"
         (pointerdown)="onPointerDown($event)"
         (pointermove)="onPointerMove($event)"
         (pointerup)="onPointerUp($event)"
@@ -19,7 +24,9 @@
           aria-label="Circular profile photo crop preview"
         ></canvas>
       </div>
-      <p class="crop-hint">Drag to position.</p>
+      <p class="crop-hint" id="cropKeyboardHint">
+        Drag, or use arrow keys to position. Shift moves further.
+      </p>
     </div>
 
     <div class="crop-zoom-row">

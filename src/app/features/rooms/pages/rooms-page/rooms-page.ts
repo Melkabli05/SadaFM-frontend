@@ -12,9 +12,12 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { MatButtonModule } from '@angular/material/button';
+import { MatMenuModule } from '@angular/material/menu';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -81,6 +84,8 @@ interface RoomBannerSelection {
   imports: [
     AppButton,
     MatIconModule,
+    MatButtonModule,
+    MatMenuModule,
     SkeletonLoader,
     DiscoveryBanner,
     EmptyState,
@@ -98,11 +103,21 @@ export class RoomsPage {
   private readonly relationships = inject(SocialRelationshipStore);
   private readonly preferences = inject(PreferencesStore);
   private readonly dialog = inject(MatDialog);
+  private readonly bottomSheet = inject(MatBottomSheet);
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly pwa = inject(PwaService, { optional: true });
   private readonly analytics = inject(GoogleAnalyticsService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  readonly showProfileWelcome = signal(
+    this.router.currentNavigation()?.extras.info === 'profile-created',
+  );
+
+  focusRoomsAfterSetup(): void {
+    this.showProfileWelcome.set(false);
+    this.directory()?.nativeElement.focus();
+  }
+
   private readonly destroyRef = inject(DestroyRef);
   private readonly languageOptions = getIndexedLanguageOptions();
   private readonly languageLabelByCode = new Map(
@@ -241,6 +256,11 @@ export class RoomsPage {
     },
   });
   readonly displayedRooms = this.directoryOrder.asReadonly();
+  readonly directoryCards = computed(() => {
+    const featuredId = this.shownBanner()?.room?.id;
+    const rooms = this.displayedRooms();
+    return featuredId ? rooms.filter(({ id }) => id !== featuredId) : rooms;
+  });
 
   private readonly activityClock = signal(Date.now());
   private readonly activityClockReady = signal(false);
@@ -260,6 +280,7 @@ export class RoomsPage {
 
 
   readonly bannerPreference = signal<BannerPreference>('smart');
+  private readonly bannerRevision = signal(0);
   private readonly bannerDate = signal(new Date());
   private readonly curatedDay = computed(() => {
     const content = this.identity.me()?.dailyDiscovery;
@@ -283,13 +304,18 @@ export class RoomsPage {
     );
   });
 
-  private readonly bannerRooms = computed(() => {
-    const filter = this.selectedFilter();
-    return this.facade
-      .rooms()
-      .filter((room) => filter === 'all' || parseRoomLangFilter(room.targetLanguage) === filter)
-      .sort((a, b) => a.id.localeCompare(b.id));
-  });
+  private bannerRoomDetails(room: VoiceRoomDto) {
+    const host = room.host?.id === room.hostId ? room.host : null;
+    const hostName = host?.displayName?.trim() || host?.username?.trim();
+    const languageLabel = this.languageLabelByCode.get(parseRoomLangFilter(room.targetLanguage));
+    return hostName && languageLabel && room.title.trim() ? { hostName, languageLabel } : null;
+  }
+
+  private readonly bannerRooms = computed(() =>
+    this.displayedRooms()
+      .filter((room) => this.bannerRoomDetails(room) !== null)
+      .sort((a, b) => a.id.localeCompare(b.id)),
+  );
 
   private readonly followedBannerRoom = stableBannerRoom(() => {
     const recommendations = this.recommendationByRoomId();
@@ -307,16 +333,20 @@ export class RoomsPage {
 
   readonly banner = computed<RoomBannerSelection | null>(() => {
     const now = this.bannerDate();
+    const revision = this.bannerRevision();
+    const rotatedDate = new Date(now);
+    if (revision) rotatedDate.setDate(now.getDate() + revision);
     const period = timePeriodFor(now);
     const time = { timePeriod: period };
-    const rooms = this.bannerRooms();
-    const followed = this.followedBannerRoom();
-    const learning = this.learningBannerRoom();
+    const liveConfirmed = !this.roomAvailabilityUnknown();
+    const rooms = liveConfirmed ? this.bannerRooms() : [];
+    const followed = liveConfirmed ? this.followedBannerRoom() : null;
+    const learning = liveConfirmed ? this.learningBannerRoom() : null;
     const me = this.identity.me();
     const createdAt = me?.createdAt ? Date.parse(me.createdAt) : Number.NaN;
     const variant = selectBannerVariant({
-      preference: this.bannerPreference(), loaded: this.facade.hasLoaded(),
-      unavailable: this.roomAvailabilityUnknown(),
+      preference: this.bannerPreference(), online: this.roomConnectionAvailable(),
+      liveConfirmed,
       activeRoom: this.facade.activeRoomId() !== null,
       followedHostLive: !!followed, relevantRooms: learning !== null,
       isNewUser: Number.isFinite(createdAt) && now.getTime() - createdAt < 7 * 86_400_000,
@@ -324,35 +354,42 @@ export class RoomsPage {
     });
     if (!variant) return null;
     const langLabel = (code: string) => this.languageLabelByCode.get(parseRoomLangFilter(code)) ?? code;
-    if (variant === 'social' && followed) {
-      const host = followed.host?.displayName?.trim() || followed.host?.username?.trim() || 'Someone you follow';
-      return { room: followed, state: { ...time, variant, eyebrow: 'From your connections',
-        headline: `${host} is live`,
-        meta: `${langLabel(followed.targetLanguage)} · ${followed.title}`,
-        ctaLabel: 'Join room', icon: 'groups', language: followed.targetLanguage } };
-    }
-    if (variant === 'for-you' && learning) {
-      const first = learning;
-      return { room: first, state: { ...time, variant, eyebrow: 'For you',
-        headline: `Practise ${langLabel(first.targetLanguage)}?`,
-        meta: first.title,
-        ctaLabel: 'Join room', icon: 'forum', language: first.targetLanguage } };
-    }
-    if (variant === 'welcome' && rooms[0]) {
-      return { room: rooms[0], state: { ...time, variant, eyebrow: 'Welcome',
-        headline: 'Your first conversation', meta: 'Listen in first',
-        ctaLabel: 'Join room', icon: 'waving_hand' } };
+    const liveRoom = variant === 'social' ? followed : variant === 'for-you' ? learning
+      : variant === 'welcome' ? rooms[0] : null;
+    const liveDetails = liveRoom ? this.bannerRoomDetails(liveRoom) : null;
+    if (liveRoom && liveDetails) {
+      return { room: liveRoom, state: { ...time, variant,
+        eyebrow: variant === 'social' ? 'From your connections'
+          : variant === 'for-you' ? 'For you' : 'Welcome',
+        headline: liveRoom.title,
+        meta: '',
+        ...liveDetails,
+        ctaLabel: 'Join room',
+        icon: variant === 'social' ? 'groups' : variant === 'for-you' ? 'forum' : 'waving_hand',
+        language: liveRoom.targetLanguage,
+        liveParticipantCount: liveRoom.participantCount } };
     }
     if (variant === 'greeting') {
       const g = TIME_GREETINGS[period];
       return { room: null, state: { ...time, variant, eyebrow: period[0]!.toUpperCase() + period.slice(1),
-        headline: g.headline, meta: g.meta, ctaLabel: rooms.length ? 'Browse rooms' : 'Start a room',
+        headline: g.headline, meta: g.meta, ctaLabel: liveConfirmed && this.displayedRooms().length ? 'Browse rooms' : 'Start a room',
         icon: g.icon } };
     }
     const language = this.bannerLanguage();
     const cards = this.curatedDay()?.byLanguage[language];
-    const card = variant === 'language' ? cards?.expression ?? cards?.conversation
+    const preferredCard = variant === 'language' ? cards?.expression ?? cards?.conversation
       : variant === 'activity' ? cards?.activity : cards?.conversation;
+    const curatedCards = cards
+      ? [cards.conversation, cards.expression, cards.activity].filter(
+          (candidate, index, candidates) => candidate?.action.type === 'CREATE_ROOM'
+            && candidate.action.payload.language === language
+            && candidates.findIndex((entry) => entry?.id === candidate.id) === index,
+        )
+      : [];
+    const preferredIndex = Math.max(0, curatedCards.indexOf(preferredCard));
+    const card = revision > 0 && curatedCards.length > 1
+      ? curatedCards[(preferredIndex + revision) % curatedCards.length] ?? preferredCard
+      : preferredCard;
     if (card?.action.type === 'CREATE_ROOM' && card.action.payload.language === language) {
       const type = card.type;
       const resultVariant = type === 'EXPRESSION' ? 'language' : type === 'ACTIVITY' ? 'activity' : 'starter';
@@ -372,19 +409,21 @@ export class RoomsPage {
         headline: card.title, headlineLanguage: card.language, meta, metaLanguage: card.descriptionLanguage,
         ctaLabel: 'Start a room', icon: resultVariant === 'starter' ? 'chat_bubble_outline'
           : type === 'EXPRESSION' ? 'translate' : category?.icon ?? 'sports_esports',
-        language, topic: card.action.payload.title, category: category ? card.visualKey : resultVariant } };
+        language, topic: card.action.payload.title, category: category ? card.visualKey : resultVariant,
+        refreshable: curatedCards.length > 1 } };
     }
     if (variant === 'language' && supportsDailyContent(language)) {
-      const expr = dailyExpressionFor(language, now);
+      const expr = dailyExpressionFor(language, rotatedDate);
       return { room: null, state: { ...time, variant, eyebrow: `Expression of the day · ${langLabel(expr.language)}`,
         headline: expr.phrase, headlineLanguage: expr.language, meta: expr.meaning, ctaLabel: 'Start a room',
-        icon: 'translate', language: expr.language, topic: expr.phrase, category: 'language' } };
+        icon: 'translate', language: expr.language, topic: expr.phrase, category: 'language',
+        refreshable: true } };
     }
     if (variant === 'activity') {
-      const act = activitySuggestionFor(now);
+      const act = activitySuggestionFor(rotatedDate);
       return { room: null, state: { ...time, variant, eyebrow: 'Try something different',
         headline: act.headline, meta: act.meta, ctaLabel: 'Start a room',
-        icon: act.icon, language, topic: act.name, category: 'activity' } };
+        icon: act.icon, language, topic: act.name, category: 'activity', refreshable: true } };
     }
     const mePrefs = {
       interests: me?.interests,
@@ -393,7 +432,7 @@ export class RoomsPage {
         (entry) => parseRoomLangFilter(entry.languageCode) === language,
       )?.proficiencyLevel,
     };
-    const starter = conversationStarterFor(language, now, 0, mePrefs);
+    const starter = conversationStarterFor(language, now, revision, mePrefs);
     const meta = starter.language === language
       ? ''
       : `Topic in ${langLabel(starter.language)}`;
@@ -401,19 +440,27 @@ export class RoomsPage {
       eyebrow: `Today · ${langLabel(language)}`,
       headline: starter.topic, headlineLanguage: starter.language, meta,
       ctaLabel: 'Start a room', icon: 'chat_bubble_outline',
-      language, topic: starter.topic, category: starter.category } };
+      language, topic: starter.topic, category: starter.category, refreshable: true } };
   });
 
   readonly bannerFocused = signal(false);
   readonly bannerPressed = signal(false);
   // Hold a daily prompt during interaction; live destinations still obey current availability.
   readonly shownBanner = linkedSignal<
-    { candidate: RoomBannerSelection | null; held: boolean },
+    { candidate: RoomBannerSelection | null; held: boolean; revision: number; filter: RoomLangFilter },
     RoomBannerSelection | null
   >({
-    source: () => ({ candidate: this.banner(), held: this.bannerFocused() || this.bannerPressed() }),
-    computation: ({ candidate, held }, previous) =>
-      held && candidate && previous?.value?.state.topic ? previous.value : candidate,
+    source: () => ({
+      candidate: this.banner(),
+      held: this.bannerFocused() || this.bannerPressed(),
+      revision: this.bannerRevision(),
+      filter: this.selectedFilter(),
+    }),
+    computation: ({ candidate, held, revision, filter }, previous) =>
+      held && candidate && previous?.value?.state.topic &&
+      previous.source.revision === revision && previous.source.filter === filter
+        ? previous.value
+        : candidate,
   });
 
   private readonly reportedBannerKeys = new Set<string>();
@@ -458,15 +505,29 @@ export class RoomsPage {
 
     afterNextRender(() => {
       let timer: ReturnType<typeof setTimeout>;
-      const updateDay = () => {
+      const timeBoundaries = new Set([0, 5, 12, 18, 22]);
+      const updateClock = () => {
         const now = new Date();
+        if (localDayIndex(this.bannerDate()) !== localDayIndex(now)) this.bannerRevision.set(0);
         this.bannerDate.set(now);
-        const midnight = new Date(now);
-        midnight.setHours(24, 0, 0, 0);
-        timer = setTimeout(updateDay, midnight.getTime() - now.getTime());
+        const nextBoundary = new Date(now);
+        nextBoundary.setMinutes(0, 0, 0);
+        nextBoundary.setHours(nextBoundary.getHours() + 1);
+        while (!timeBoundaries.has(nextBoundary.getHours())) {
+          nextBoundary.setHours(nextBoundary.getHours() + 1);
+        }
+        timer = setTimeout(updateClock, Math.max(1_000, nextBoundary.getTime() - now.getTime()));
       };
-      updateDay();
-      this.destroyRef.onDestroy(() => clearTimeout(timer));
+      const onVisibility = () => {
+        clearTimeout(timer);
+        if (!document.hidden) updateClock();
+      };
+      updateClock();
+      document.addEventListener('visibilitychange', onVisibility);
+      this.destroyRef.onDestroy(() => {
+        clearTimeout(timer);
+        document.removeEventListener('visibilitychange', onVisibility);
+      });
     });
 
     effect(() => {
@@ -580,17 +641,29 @@ export class RoomsPage {
   }
 
   browseLanguages(): void {
-    openSearchablePicker(this.dialog, this.breakpoints, {
-      title: 'Browse languages',
-      searchLabel: 'Filter rooms by language',
-      searchPlaceholder: 'Search languages…',
-      allGroupLabel: 'All languages',
-      emptyNoun: 'languages',
-      options: this.languageOptions,
-      selectedValue: this.selectedFilter() === 'all' ? null : this.selectedFilter(),
-    }).subscribe((language) => {
-      if (language) this.onFilterChange(language, 'browse_picker');
-    });
+    openSearchablePicker(
+      this.dialog,
+      this.breakpoints,
+      {
+        title: 'Browse languages',
+        searchLabel: 'Filter rooms by language',
+        searchPlaceholder: 'Search languages…',
+        allGroupLabel: 'All languages',
+        emptyNoun: 'languages',
+        options: this.languageOptions,
+        selectedValue: this.selectedFilter() === 'all' ? null : this.selectedFilter(),
+      },
+      this.bottomSheet,
+    )
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((language) => {
+        if (language) this.onFilterChange(language, 'browse_picker');
+      });
+  }
+
+  onBannerRefresh(): void {
+    this.bannerEvent('banner_refresh_selected');
+    this.bannerRevision.update((revision) => revision + 1);
   }
 
   onBannerAction(banner = this.shownBanner()): void {
@@ -606,6 +679,11 @@ export class RoomsPage {
       return;
     }
     if (banner.room) this.joinRoom(banner.room);
+  }
+
+  hideFeaturedRoom(room: VoiceRoomDto): void {
+    this.facade.hideRoom(room.id);
+    this.directory()?.nativeElement.focus();
   }
 
   startRoom(): void {

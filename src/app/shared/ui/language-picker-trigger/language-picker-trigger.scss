@@ -132,6 +132,7 @@
   gap: var(--sp-s);
   padding: var(--sp-m) var(--sp-s);
   background-color: var(--lpt-card-surface);
+  background-image: var(--lpt-card-wash, none);
   color: var(--lpt-card-ink);
 
   .lpt-label,
@@ -169,8 +170,11 @@
   }
 
   &:focus-visible {
-    outline: 2px solid var(--lpt-card-ink);
-    outline-offset: -3px;
+    box-shadow: inset 0 0 0 2px var(--lpt-card-ink);
+  }
+
+  &.is-invalid {
+    @include mat.button-overrides((outlined-outline-color: var(--mat-sys-error)));
   }
 
   &:disabled {
@@ -179,13 +183,15 @@
 }
 
 .lpt-trigger.is-practice {
-  --lpt-card-surface: var(--mat-sys-primary-container);
-  --lpt-card-ink: var(--mat-sys-on-primary-container);
+  --lpt-card-surface: var(--learning-container);
+  --lpt-card-ink: var(--on-learning-container);
+  --lpt-card-wash: var(--brand-wash-lavender);
 }
 
 .lpt-trigger.is-speaker {
-  --lpt-card-surface: var(--mat-sys-secondary-container);
-  --lpt-card-ink: var(--mat-sys-on-secondary-container);
+  --lpt-card-surface: var(--spoken-container);
+  --lpt-card-ink: var(--on-spoken-container);
+  --lpt-card-wash: var(--brand-wash-ocean);
 }
 
 @each $state in enter, repeat {

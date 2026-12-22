@@ -27,7 +27,7 @@
         />
       } @else if (loadingSuggestions() && !recent().length) {
         <div class="picker-loading" role="status">
-          <mat-spinner diameter="22" aria-hidden="true" />
+          <app-loading-indicator label="" [size]="22" />
           <span>Loading suggestions…</span>
         </div>
       } @else if (suggestionsFailed()) {
@@ -42,7 +42,7 @@
       <p class="picker-hint">Enter at least 2 characters.</p>
     } @else if (loading()) {
       <div class="picker-loading" role="status">
-        <mat-spinner diameter="22" aria-hidden="true" />
+        <app-loading-indicator label="" [size]="22" />
         <span>Searching people…</span>
       </div>
     } @else if (failed()) {

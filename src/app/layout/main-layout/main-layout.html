@@ -11,11 +11,12 @@
   [class.in-room]="inRoom"
   [class.banner-visible]="bannerVisible"
   [class.room-active]="isRoomView"
-  [style.--chat-attention-tabbar-height]="chatNavHeight()"
+  [style.--mobile-nav-height]="mobileNavHeight()"
   [style.--chats-viewport-height]="chatViewportHeight()"
   [class.chats-active]="activeView() === 'chats'"
   [class.chat-focused]="focusedChat()"
   [class.mobile-chat-inbox]="mobileChatInbox"
+  [class.rooms-nav-tucked]="roomsNavTucked()"
   [class.onboarding-active]="onboardingActive"
 >
   <a class="skip-link" href="#main-content" (click)="skipToMain($event)">Skip to main content</a>
@@ -125,10 +126,12 @@
 
 <ng-template #mobileNavigation>
   <app-mobile-tabbar
+    [navigationTucked]="roomsNavTucked()"
     [profileName]="profileName"
     [avatarUrl]="profileAvatarUrl"
     [inRoom]="inRoom"
     [showRoomAction]="!mobileChatInbox"
+    [startRoomOpening]="app.startRoomOpening()"
     [chatsAvailable]="chats.canNavigate()"
     [chatsBadgeCount]="attention.badgeCount()"
     [chatsLabel]="attention.badgeLabel()"

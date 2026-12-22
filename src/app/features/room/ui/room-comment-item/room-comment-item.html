@@ -74,16 +74,38 @@
     </div>
 
     @if (msg.gifUrl; as gif) {
-      <img
-        class="msg-gif"
-        [src]="gif"
-        alt="GIF"
-        loading="lazy"
-        referrerpolicy="no-referrer"
-        [attr.width]="msg.gifWidth"
-        [attr.height]="msg.gifHeight"
-        (load)="mediaLoad.emit()"
-      />
+      <span class="msg-gif-frame">
+        <img
+          #gifImg
+          class="msg-gif"
+          [class.is-paused]="!gifPlaying()"
+          [src]="gif"
+          alt="GIF"
+          loading="lazy"
+          referrerpolicy="no-referrer"
+          [attr.width]="msg.gifWidth"
+          [attr.height]="msg.gifHeight"
+          (load)="mediaLoad.emit(); captureGifStill(gifImg, gifCanvas)"
+        />
+        <canvas
+          #gifCanvas
+          class="msg-gif msg-gif-still"
+          [hidden]="gifPlaying() || gifStillFailed()"
+          role="img"
+          aria-label="GIF, paused"
+        ></canvas>
+        @if (!gifPlaying() && gifStillFailed()) {
+          <span class="msg-gif-paused-label" role="img" aria-label="GIF, paused">GIF paused</span>
+        }
+        <button
+          type="button"
+          class="msg-gif-toggle"
+          [attr.aria-label]="gifPlaying() ? 'Pause GIF' : 'Play GIF'"
+          (click)="toggleGif(); captureGifStill(gifImg, gifCanvas)"
+        >
+          <mat-icon aria-hidden="true">{{ gifPlaying() ? 'pause' : 'play_arrow' }}</mat-icon>
+        </button>
+      </span>
     } @else if (msg.correction; as corr) {
       <app-room-comment-correction
         [correction]="corr"

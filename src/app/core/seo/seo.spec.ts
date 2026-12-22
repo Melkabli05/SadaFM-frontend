@@ -68,7 +68,7 @@ describe('seo.utils', () => {
 
 describe('public SEO routes', () => {
   it('exposes only indexable public pages with canonical and structured data', () => {
-    expect(PUBLIC_ROUTES.length).toBe(2);
+    expect(PUBLIC_ROUTES.map((route) => route.path)).toEqual(['', 'about', 'privacy']);
     for (const route of PUBLIC_ROUTES) {
       const seo = route.data?.['seo'] as RouteSeoData | undefined;
       expect(seo?.robots).toBe('index, follow');

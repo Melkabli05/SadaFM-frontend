@@ -1,0 +1,15 @@
+<span
+  class="status-cue__surface"
+  [class.status-cue--positive]="tone() === 'positive'"
+  [class.status-cue--primary]="tone() === 'primary'"
+  [class.status-cue--pending]="tone() === 'pending'"
+  [class.status-cue--neutral]="tone() === 'neutral'"
+  [class.status-cue--negative]="tone() === 'negative'"
+>
+  @if (icon(); as iconName) {
+    <mat-icon class="status-cue__icon" aria-hidden="true">{{ iconName }}</mat-icon>
+  } @else {
+    <span class="status-cue__mark" aria-hidden="true"></span>
+  }
+  <span class="status-cue__label">{{ label() }}</span>
+</span>

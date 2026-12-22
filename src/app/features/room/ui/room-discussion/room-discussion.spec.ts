@@ -1,8 +1,40 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { Component, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { DiscussionMessage } from '../../models/live-room.model';
+import { RoomControls } from '../room-controls/room-controls';
 import { RoomDiscussion } from './room-discussion';
+
+@Component({
+  imports: [RoomControls, RoomDiscussion],
+  template: `
+    <app-room-discussion
+      [inlineControls]="compact ? controls : null"
+      [messages]="[]"
+      [chatError]="false"
+      [canToggleComments]="true"
+      [commentsCollapsed]="true"
+      (sendMessage)="send($event)"
+    />
+    <app-room-controls
+      #controls
+      [compact]="compact"
+      [muted]="muted()"
+      [handRaised]="false"
+      [canUseMic]="true"
+      [canModerate]="true"
+      (toggleMute)="mute()"
+      (openActivities)="games()"
+    />
+  `,
+})
+class RoomDockFixture {
+  compact = true;
+  readonly muted = signal(false);
+  readonly mute = vi.fn();
+  readonly games = vi.fn();
+  readonly send = vi.fn();
+}
 
 describe('RoomDiscussion', () => {
   const sampleMessages: DiscussionMessage[] = [
@@ -22,9 +54,60 @@ describe('RoomDiscussion', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [RoomDiscussion],
+      imports: [RoomDiscussion, RoomDockFixture],
       providers: [provideZonelessChangeDetection()],
     }).compileComponents();
+  });
+
+  it('renders one room dock with inline GIF and reactions, and swaps Games for Send without moving the input', async () => {
+    const fixture = TestBed.createComponent(RoomDockFixture);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const dock = root.querySelector<HTMLFormElement>('#composer.is-docked')!;
+    const field = dock.querySelector<HTMLTextAreaElement>('#composerInput')!;
+    const gif = dock.querySelector('.composer-field [aria-label="Choose a GIF"]');
+    const reactions = dock.querySelector('.composer-field #reactBtn');
+    expect(gif).not.toBeNull();
+    expect(reactions).not.toBeNull();
+    expect(root.querySelectorAll('#reactBtn')).toHaveLength(1);
+    expect(root.querySelector('#disc-h')?.classList.contains('sr-only')).toBe(true);
+    expect(root.querySelector('.disc-head #leaveRoomBtn, .disc-head #leaveMenuBtn')).toBeNull();
+
+    const mic = dock.querySelector<HTMLButtonElement>('#muteBtn')!;
+    expect(mic.classList.contains('is-icon-only')).toBe(true);
+    expect(mic.querySelector('#muteLabel')).toBeNull();
+    expect(mic.querySelector('mat-icon')?.textContent?.trim()).toBe('mic');
+    expect(mic.getAttribute('aria-label')).toBe('Mic on. Mute mic');
+    fixture.componentInstance.muted.set(true);
+    await fixture.whenStable();
+    const mutedMic = dock.querySelector<HTMLButtonElement>('#muteBtn')!;
+    expect(mutedMic.querySelector('mat-icon')?.textContent?.trim()).toBe('mic_off');
+    expect(mutedMic.getAttribute('aria-label')).toBe('Mic off. Unmute mic');
+    expect(mutedMic.getAttribute('aria-pressed')).toBe('false');
+    mutedMic.click();
+    dock.querySelector<HTMLButtonElement>('#roomActivitiesBtn')!.click();
+    expect(fixture.componentInstance.mute).toHaveBeenCalledOnce();
+    expect(fixture.componentInstance.games).toHaveBeenCalledOnce();
+
+    field.focus();
+    field.value = 'Hello room';
+    field.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(field);
+    expect(dock.querySelector('#roomActivitiesBtn')).toBeNull();
+    expect(dock.querySelector('[aria-label="Choose a GIF"]')).toBe(gif);
+    expect(dock.querySelector('#reactBtn')).toBe(reactions);
+    dock.querySelector<HTMLButtonElement>('[aria-label="Send message"]')!.click();
+    expect(fixture.componentInstance.send).toHaveBeenCalledWith('Hello room');
+
+    fixture.componentInstance.compact = false;
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    expect(root.querySelector('#composerInput')).toBe(field);
+    expect(root.querySelector('#composer.is-docked')).toBeNull();
+    expect(root.querySelector('.room-controls #muteLabel')?.textContent?.trim()).toBe('Muted');
+    expect(root.querySelector('.room-controls #reactBtn')).not.toBeNull();
+    expect(root.querySelectorAll('#reactBtn')).toHaveLength(1);
   });
 
   it('hides starter chat while the host is alone without hiding the composer', () => {
@@ -41,6 +124,25 @@ describe('RoomDiscussion', () => {
     fixture.componentRef.setInput('hideEmptyChat', false);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.chat-starter-btn')).not.toBeNull();
+  });
+
+  it('scopes the live log to messages, excluding empty-state starters', () => {
+    const fixture = TestBed.createComponent(RoomDiscussion);
+    fixture.componentRef.setInput('messages', []);
+    fixture.componentRef.setInput('chatError', false);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.chat-starter-btn')).not.toBeNull();
+    expect(root.querySelector('[role="log"] .chat-starter-btn')).toBeNull();
+    expect(root.querySelector('[role="log"] #chatEmpty')).toBeNull();
+
+    fixture.componentRef.setInput('messages', sampleMessages);
+    fixture.detectChanges();
+    const log = root.querySelector('[role="log"]');
+    expect(log?.getAttribute('aria-live')).toBe('polite');
+    expect(log?.textContent).toContain('Welcome everyone!');
+    expect(log?.querySelector('.chat-starter-btn')).toBeNull();
+    expect(root.querySelector('#discMessages')?.hasAttribute('aria-live')).toBe(false);
   });
 
   it('reveals the first message without interrupting a draft when the empty history was hidden', () => {
@@ -225,7 +327,7 @@ describe('RoomDiscussion', () => {
     ]);
   });
 
-  it('preserves the scroll position when a reader is away from the latest messages', () => {
+  it('preserves the scroll position when a reader sends a comment away from the latest messages', () => {
     const fixture = TestBed.createComponent(RoomDiscussion);
     fixture.componentRef.setInput('messages', sampleMessages);
     fixture.componentRef.setInput('chatError', false);
@@ -238,6 +340,12 @@ describe('RoomDiscussion', () => {
     });
     scroll.scrollTop = 50;
     scroll.scrollTo = vi.fn();
+    scroll.dispatchEvent(new Event('scroll'));
+    const sent = vi.fn();
+    fixture.componentInstance.sendMessage.subscribe(sent);
+    fixture.componentInstance.onSubmitMessage('A reply while reading');
+    expect(sent).toHaveBeenCalledWith('A reply while reading');
+    expect(scroll.scrollTo).not.toHaveBeenCalled();
     fixture.componentRef.setInput('messages', [
       ...sampleMessages,
       { ...sampleMessages[0], id: 'm2' },
@@ -882,8 +990,9 @@ describe('RoomDiscussion', () => {
 
     // Native textarea with list suggestions and a polite screen-reader announcement.
     const textarea = fixture.nativeElement.querySelector('#composerInput') as HTMLTextAreaElement;
-    expect(textarea.hasAttribute('role')).toBe(false);
-    expect(textarea.getAttribute('aria-controls')).toBeNull();
+    expect(textarea.getAttribute('role')).toBe('combobox');
+    expect(textarea.getAttribute('aria-expanded')).toBe('false');
+    expect(textarea.getAttribute('aria-controls')).toBe('mentionAutocompleteList');
 
     textarea.value = 'Hey @';
     textarea.selectionStart = 5;
@@ -892,7 +1001,7 @@ describe('RoomDiscussion', () => {
     textarea.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
-    expect(textarea.hasAttribute('aria-expanded')).toBe(false);
+    expect(textarea.getAttribute('aria-expanded')).toBe('true');
     expect(textarea.getAttribute('aria-controls')).toBe('mentionAutocompleteList');
     expect(textarea.getAttribute('aria-activedescendant')).toBe('mention-opt-u-sofia');
     expect(fixture.componentInstance.mentionAnnouncement()).toContain('2 people available.');
@@ -905,7 +1014,7 @@ describe('RoomDiscussion', () => {
 
     textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
     fixture.detectChanges();
-    expect(textarea.hasAttribute('aria-controls')).toBe(false);
+    expect(textarea.getAttribute('aria-expanded')).toBe('false');
     expect(textarea.getAttribute('aria-activedescendant')).toBeNull();
   });
 

@@ -10,19 +10,52 @@
       >
       <span>{{ banner.eyebrow }}</span>
     </p>
+    @if (banner.hostName) {
+      <div class="banner-live">
+        <span class="banner-live-dot" aria-hidden="true"></span>
+        <span class="sada-type-label-large-emphasized">Live now</span>
+        @if (banner.liveParticipantCount !== undefined) {
+          <span class="banner-live-count">
+            @if (banner.liveParticipantCount === 1) {
+              1 person in room
+            } @else {
+              {{ banner.liveParticipantCount }} people in room
+            }
+          </span>
+        }
+      </div>
+    }
     <h2 [attr.lang]="banner.headlineLanguage ?? null" dir="auto">{{ banner.headline }}</h2>
+    @if (banner.hostName) {
+      <p class="banner-meta"><bdi>{{ banner.hostName }}</bdi> · {{ banner.languageLabel }}</p>
+    }
     @if (banner.meta) {
       <p class="banner-meta" [attr.lang]="banner.metaLanguage ?? null" dir="auto">
         {{ banner.meta }}
       </p>
     }
   </div>
-  <app-button
-    variant="primary"
-    buttonClass="banner-cta"
-    [busy]="joining()"
-    (clicked)="action.emit()"
-  >
-    {{ joining() ? 'Joining…' : banner.ctaLabel }}
-  </app-button>
+  <div class="banner-actions">
+    <app-button
+      variant="primary"
+      buttonClass="banner-cta"
+      [busy]="joining()"
+      [ariaLabel]="joining() ? 'Joining…' : banner.hostName ? 'Join room: ' + banner.headline : null"
+      (clicked)="action.emit()"
+    >
+      {{ joining() ? 'Joining…' : banner.ctaLabel }}
+    </app-button>
+    @if (banner.refreshable) {
+      <app-button
+        variant="text"
+        size="compact"
+        icon="refresh"
+        ariaLabel="Another idea: show another room idea"
+        (clicked)="refresh.emit()"
+      >
+        Another idea
+      </app-button>
+    }
+    <ng-content select="[bannerActions]" />
+  </div>
 </mat-card>

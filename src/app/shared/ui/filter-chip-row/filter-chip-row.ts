@@ -43,7 +43,7 @@ export interface FilterChipOption<T extends string = string> {
 export class FilterChipRow<T extends string = string> {
   readonly options = input.required<readonly FilterChipOption<T>[]>();
   readonly value = input.required<T>();
-  readonly showSelectionIndicator = input(false);
+  readonly showSelectionIndicator = input(true);
   readonly ariaLabel = input.required<string>();
   readonly valueChange = output<T>();
 

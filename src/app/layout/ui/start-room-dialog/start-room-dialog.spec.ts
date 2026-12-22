@@ -2,6 +2,7 @@ import { OverlayContainer } from '@angular/cdk/overlay';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
+import { MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import {
   MAT_DIALOG_DATA,
   MAT_DIALOG_DEFAULT_OPTIONS,
@@ -40,6 +41,39 @@ describe('StartRoomDialog', () => {
 
   afterEach(() => {
     TestBed.inject(OverlayContainer).ngOnDestroy();
+  });
+
+  it('moves the mobile sheet only while the software keyboard reduces the viewport', () => {
+    const viewport = Object.assign(new EventTarget(), { height: 800, offsetTop: 0, scale: 1 });
+    vi.stubGlobal('visualViewport', viewport);
+    const height = vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(800);
+    TestBed.overrideProvider(MatBottomSheetRef, { useValue: { dismiss: vi.fn() } });
+    const pane = document.createElement('div');
+    pane.className = 'sada-room-creation-sheet';
+    document.body.append(pane);
+    try {
+      const fixture = TestBed.createComponent(StartRoomDialog);
+      pane.append(fixture.nativeElement);
+      fixture.detectChanges();
+      TestBed.tick();
+      expect(pane.style.getPropertyValue('--sheet-keyboard-inset')).toBe('0px');
+
+      viewport.height = 420;
+      viewport.offsetTop = 20;
+      viewport.dispatchEvent(new Event('resize'));
+      expect(pane.style.getPropertyValue('--sheet-keyboard-inset')).toBe('360px');
+      expect(pane.style.getPropertyValue('--sheet-visible-height')).toBe('420px');
+
+      viewport.height = 800;
+      viewport.offsetTop = 0;
+      viewport.dispatchEvent(new Event('resize'));
+      expect(pane.style.getPropertyValue('--sheet-keyboard-inset')).toBe('0px');
+      fixture.destroy();
+    } finally {
+      pane.remove();
+      height.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 
   it('submits trimmed room settings from the Material controls', async () => {

@@ -23,7 +23,30 @@ describe('PersonRow', () => {
     }).compileComponents();
   });
 
-  it('renders identity, location, a native language and emits follow', () => {
+  it('shows at most one recognized, server-confirmed interest only when enabled', () => {
+    const fixture = TestBed.createComponent(PersonRow);
+    fixture.componentRef.setInput('person', {
+      ...samplePerson,
+      matchExplanation: {
+        score: 80,
+        reasons: [{ code: 'SHARED_INTERESTS', values: ['UNKNOWN', 'PHOTOGRAPHY', 'TRAVEL'] }],
+      },
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.person-shared-interest')).toBeNull();
+
+    fixture.componentRef.setInput('showSharedInterest', true);
+    fixture.detectChanges();
+    const line = fixture.nativeElement.querySelectorAll('.person-shared-interest');
+    expect(line).toHaveLength(1);
+    expect(line[0].textContent).toBe('You both like travel');
+
+    fixture.componentRef.setInput('person', samplePerson);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.person-shared-interest')).toBeNull();
+  });
+
+  it('renders the name, one known spoken language and emits follow', () => {
     const fixture = TestBed.createComponent(PersonRow);
     fixture.componentRef.setInput('person', samplePerson);
     const followSpy = vi.fn();
@@ -32,7 +55,7 @@ describe('PersonRow', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Amira');
     expect(fixture.nativeElement.textContent).toContain('@amira_lang');
-    expect(fixture.nativeElement.textContent).toContain('Morocco');
+    expect(fixture.nativeElement.textContent).not.toContain('Morocco');
     expect(fixture.nativeElement.textContent).toContain('Speaks');
     expect(fixture.nativeElement.textContent).toContain('Arabic');
     expect(fixture.nativeElement.querySelector('.person-match-info')).toBeNull();
@@ -59,7 +82,10 @@ describe('PersonRow', () => {
     expect(fixture.nativeElement.textContent).toContain('Speaks');
     expect(fixture.nativeElement.textContent).toContain('English');
     expect(fixture.nativeElement.textContent).toContain('Arabic');
-    expect(fixture.nativeElement.textContent).toContain('1 more');
+    expect(fixture.nativeElement.querySelectorAll('.person-language-group')).toHaveLength(2);
+    expect(fixture.nativeElement.textContent).not.toContain('French');
+    expect(fixture.nativeElement.textContent).not.toContain('Spanish');
+    expect(fixture.nativeElement.querySelector('summary')).toBeNull();
     expect(fixture.nativeElement.textContent).not.toContain('Similar learning levels');
     expect(fixture.nativeElement.textContent).not.toContain('82% fit');
     expect(fixture.nativeElement.textContent).not.toContain(
@@ -67,7 +93,7 @@ describe('PersonRow', () => {
     );
   });
 
-  it('keeps one verified reason when no reciprocal learning language is known', () => {
+  it('does not imply reciprocity when no learning language is confirmed', () => {
     const fixture = TestBed.createComponent(PersonRow);
     fixture.componentRef.setInput('person', {
       ...samplePerson,
@@ -78,7 +104,8 @@ describe('PersonRow', () => {
     });
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Similar learning levels');
+    expect(fixture.nativeElement.textContent).not.toContain('Learning');
+    expect(fixture.nativeElement.textContent).not.toContain('Similar learning levels');
     expect(fixture.nativeElement.textContent).not.toContain('82% fit');
   });
 
@@ -104,7 +131,12 @@ describe('PersonRow', () => {
     expect(fixture.nativeElement.querySelector('.person-follow-status')?.textContent).toContain(
       'Following',
     );
+    expect(profileButton.hasAttribute('aria-label')).toBe(false);
+    expect(profileButton.textContent).toContain('Amira');
+    expect(profileButton.querySelector('.person-language-label')?.textContent).toBe('Speaks');
+    expect(profileButton.querySelector('.person-language-names')?.textContent).toBe('Arabic');
     expect(fixture.nativeElement.querySelector('app-follow-button')).toBeNull();
+    expect(fixture.nativeElement.querySelector('a[href*="/chats"]')).toBeNull();
   });
 
   it('supports a compact search-row layout without changing profile or action behavior', () => {
@@ -118,7 +150,11 @@ describe('PersonRow', () => {
     expect(fixture.nativeElement.querySelector('.person-card')).toBeNull();
     expect(fixture.nativeElement.querySelector('.person-exchange')).toBeNull();
     expect(fixture.nativeElement.textContent).toContain('Arabic');
-    expect(fixture.nativeElement.textContent).toContain('Morocco');
+    expect(fixture.nativeElement.textContent).not.toContain('Morocco');
+    expect(fixture.nativeElement.textContent).not.toContain('@amira_lang');
+    expect(
+      fixture.nativeElement.querySelector('.user-identity').getAttribute('aria-label'),
+    ).toContain('@amira_lang');
     expect(fixture.nativeElement.querySelector('.user-identity')).toBeTruthy();
     expect(
       fixture.nativeElement.querySelector('.user-actions app-follow-button button'),
@@ -142,7 +178,8 @@ describe('PersonRow', () => {
         'app-follow-button button',
       );
       expect(follow.getAttribute('aria-label')).toBe('Follow Amira');
-      expect(follow.classList.contains('is-low-emphasis')).toBe(true);
+      expect(follow.classList.contains('is-low-emphasis')).toBe(layout === 'card');
+      expect(follow.classList.contains(layout === 'card' ? 'is-tonal' : 'is-primary')).toBe(true);
       expect(fixture.nativeElement.querySelector('a[href*="/chats"]')).toBeNull();
 
       follow.focus();
@@ -155,6 +192,9 @@ describe('PersonRow', () => {
       expect(link.getAttribute('aria-label')).toBe('Message Amira');
       expect(link.textContent).toContain('Message');
       expect(link.classList.contains('is-tonal')).toBe(true);
+      expect(fixture.nativeElement.querySelector('.person-follow-status')?.textContent).toContain(
+        'Following',
+      );
       expect(link.classList.contains('is-low-emphasis')).toBe(layout === 'row');
       expect(fixture.nativeElement.querySelector('app-follow-button')).toBeNull();
       expect(document.activeElement).toBe(link);

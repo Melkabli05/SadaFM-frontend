@@ -57,7 +57,7 @@
 
 .msg-correction-revised {
   margin: 0;
-  font-size: 0.9375rem;
+  font-size: var(--type-size-conversation);
   font-weight: 500;
   line-height: 1.45;
   color: var(--mat-sys-on-surface);
@@ -69,7 +69,7 @@
   text-decoration: none;
   background: var(--positive-container);
   color: var(--on-positive-container);
-  font-weight: 600;
+  font-weight: var(--type-weight-semibold);
   border-radius: 6px;
   padding: 0 6px;
 }
@@ -81,7 +81,7 @@
   margin: 8px 0 2px;
   padding-top: 8px;
   border-top: 1px solid var(--mat-sys-outline-variant);
-  font-size: 0.8125rem;
+  font-size: var(--type-size-metadata);
   line-height: 1.4;
   color: var(--mat-sys-on-surface-variant);
   word-break: break-word;
@@ -120,7 +120,7 @@
 }
 
 .msg-correction-status.is-dismissed {
-  background: var(--mat-sys-surface-variant);
+  background: var(--mat-sys-surface-container-highest);
   color: var(--mat-sys-on-surface-variant);
 }
 
@@ -133,5 +133,18 @@
 
 .msg-correction-actions app-button {
   min-height: 32px;
-  font-size: 0.8125rem;
+  font-size: var(--type-size-metadata);
+}
+
+.sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+:host-context([dir='rtl']) .msg-correction-arrow {
+  transform: scaleX(-1);
 }

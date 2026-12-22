@@ -29,6 +29,7 @@ import {
   sanitizeUserText,
   trimmedRequired,
 } from '../../../shared/utils/form-validators';
+import { keepSheetAboveKeyboard } from '../../../shared/utils/keep-sheet-above-keyboard';
 
 export interface StartRoomDialogData {
   readonly defaults?: Partial<
@@ -168,6 +169,7 @@ export class StartRoomDialog {
   );
 
   constructor() {
+    if (this.bottomSheetRef) keepSheetAboveKeyboard('sada-room-creation-sheet');
     const dialogInitiallyLocked = this.dialogRef?.disableClose;
     const sheetInitiallyLocked = this.bottomSheetRef?.disableClose;
     effect(() => {

@@ -3,6 +3,7 @@
     class="studio-title-group"
     [title]="dialogTitle()"
     titleId="engagementStudioTitle"
+    [titleTabIndex]="-1"
     [dialogTitle]="true"
     [showBack]="showStudioBack() && !setupSubmitting()"
     [backLabel]="null"
@@ -24,7 +25,6 @@
     @if (
       smart().contextLabel &&
       studioView() !== 'activities' &&
-      !showStudioBack() &&
       !isSubmittingPendingTruths() &&
       !quizFocused()
     ) {
@@ -100,9 +100,13 @@
           (change)="onMicroMicToggle($event.checked)"
           aria-label="Enable 30-second mic turns"
         />
-        <app-button variant="text" size="compact" class="studio-mic-manage"
+        <app-button
+          variant="text"
+          size="compact"
+          class="studio-mic-manage"
           (clicked)="openMicSettings()"
-        >Invite listeners</app-button>
+          >Invite listeners</app-button
+        >
       </section>
     </section>
   } @else if (studioView() === 'prompts') {
@@ -144,6 +148,7 @@
               [maxLength]="60"
               [value]="topicSearchDraft()"
               (valueChange)="onTopicSearchChange($event)"
+              (submitted)="refreshTopicSuggestions()"
             />
             <div class="studio-topic-filter-row" role="group" aria-label="Question topics">
               @for (topic of topicFilters; track topic.id) {

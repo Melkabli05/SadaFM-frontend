@@ -43,7 +43,7 @@
     margin: 0;
     font-size: 0.96875rem;
     line-height: 1.35;
-    font-weight: 540;
+    font-weight: 500;
     color: var(--mat-sys-on-surface);
   }
 
@@ -73,8 +73,8 @@
 
 .public-toc-title {
   margin: 0;
-  font-size: 0.8125rem;
-  font-weight: 540;
+  font-size: var(--type-size-metadata);
+  font-weight: 500;
   letter-spacing: 0.02em;
   color: var(--muted);
 }
@@ -92,14 +92,15 @@
   display: flex;
   align-items: center;
   gap: var(--sp-s);
-  min-height: var(--touch-min);
+  box-sizing: border-box;
+  min-block-size: var(--touch-min);
   padding: var(--sp-xs) var(--sp-s);
   border-radius: var(--r-s);
   color: var(--mat-sys-on-surface-variant);
   text-decoration: none;
   font-size: 0.875rem;
   line-height: 1.35;
-  font-weight: 450;
+  font-weight: 500;
   transition:
     background-color 140ms ease,
     color 140ms ease;
@@ -108,11 +109,10 @@
     background: var(--state-hover);
     color: var(--mat-sys-on-surface);
   }
-
 }
 
 .public-toc-num {
-  font-size: 0.75rem;
+  font-size: var(--type-size-metadata);
   font-variant-numeric: tabular-nums;
   color: var(--muted);
   flex: 0 0 auto;
@@ -124,11 +124,14 @@
   gap: 2px;
   padding-top: var(--sp-s);
   border-top: 1px solid var(--mat-sys-outline);
-  font-size: 0.8125rem;
+  font-size: var(--type-size-metadata);
   line-height: 1.45;
   color: var(--muted);
 
   a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--touch-min);
     color: var(--mat-sys-primary);
     text-decoration: none;
     font-weight: 500;
@@ -186,13 +189,13 @@
 
   strong {
     color: var(--mat-sys-on-surface);
-    font-weight: 540;
+    font-weight: 500;
   }
 }
 
 .public-section-index {
   font-size: 0.875rem;
-  font-weight: 540;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--mat-sys-primary);
   flex: 0 0 auto;
@@ -223,14 +226,18 @@
 
   p {
     margin: 0;
-    font-size: 0.9375rem;
+    font-size: var(--type-size-conversation);
     line-height: 1.5;
   }
 
   a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--touch-min);
     color: var(--mat-sys-primary);
     text-decoration: none;
     font-weight: 500;
+    overflow-wrap: anywhere;
 
     &:hover {
       text-decoration: underline;

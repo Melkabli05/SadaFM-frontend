@@ -1,3 +1,9 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
+import {
+  MAT_BOTTOM_SHEET_DATA,
+  MatBottomSheet,
+  MatBottomSheetRef,
+} from '@angular/material/bottom-sheet';
 import { Component, computed, inject, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import {
@@ -13,6 +19,9 @@ import type {
   LiveKitConnectionStatus,
   NoiseIsolationMode,
 } from '../../models/livekit.model';
+
+export const COMPACT_ROOM_CONTROLS = '(max-width: 47.99rem)';
+type AudioSettingsResult = 'micro-mic';
 
 /**
  * Live view of the toolbar's audio inputs, handed to the dialog so toggles
@@ -38,22 +47,17 @@ export interface RoomAudioSettingsData {
   readonly onSelectAudioOutputDevice: (deviceId: string) => void;
   readonly onRefreshAudioDevices: () => void;
   readonly onReconnectAudio: () => void;
-  readonly onOpenMicroMicSettings: () => void;
 }
 
 @Component({
   selector: 'app-room-audio-settings-dialog',
   imports: [MatButtonModule, MatDialogModule, MatIconModule],
   styleUrl: './room-audio-settings-menu.scss',
+  host: { '[class.is-audio-sheet]': 'isSheet' },
   template: `
     <div class="audio-settings-head">
       <h2 mat-dialog-title id="audioSettingsTitle">Audio settings</h2>
-      <button
-        matIconButton
-        type="button"
-        aria-label="Close audio settings"
-        (click)="dialogRef.close()"
-      >
+      <button matIconButton type="button" aria-label="Close audio settings" (click)="close()">
         <mat-icon aria-hidden="true">close</mat-icon>
       </button>
     </div>
@@ -181,7 +185,7 @@ export interface RoomAudioSettingsData {
             type="button"
             class="audio-settings-row"
             id="openMicroMicSettingsMenuItem"
-            (click)="openMicroMicSettings()"
+            (click)="close('micro-mic')"
           >
             <mat-icon aria-hidden="true">timer</mat-icon>
             <span class="audio-settings-row-copy">
@@ -201,8 +205,17 @@ export interface RoomAudioSettingsData {
   `,
 })
 export class RoomAudioSettingsDialog {
-  protected readonly data = inject<RoomAudioSettingsData>(MAT_DIALOG_DATA);
-  protected readonly dialogRef = inject(MatDialogRef<RoomAudioSettingsDialog>);
+  private readonly sheetRef = inject<
+    MatBottomSheetRef<RoomAudioSettingsDialog, AudioSettingsResult>
+  >(MatBottomSheetRef, { optional: true });
+  private readonly dialogRef = inject<MatDialogRef<RoomAudioSettingsDialog, AudioSettingsResult>>(
+    MatDialogRef,
+    { optional: true },
+  );
+  protected readonly isSheet = this.sheetRef !== null;
+  protected readonly data = this.isSheet
+    ? inject<RoomAudioSettingsData>(MAT_BOTTOM_SHEET_DATA)
+    : inject<RoomAudioSettingsData>(MAT_DIALOG_DATA);
 
   /** LiveKit device switching needs enumerateDevices + getUserMedia. */
   protected readonly micCapability = computed(
@@ -220,9 +233,9 @@ export class RoomAudioSettingsDialog {
     () => typeof HTMLMediaElement !== 'undefined' && 'setSinkId' in HTMLMediaElement.prototype,
   );
 
-  protected openMicroMicSettings(): void {
-    this.dialogRef.close();
-    this.data.onOpenMicroMicSettings();
+  protected close(result?: AudioSettingsResult): void {
+    if (this.sheetRef) this.sheetRef.dismiss(result);
+    else this.dialogRef?.close(result);
   }
 }
 
@@ -235,30 +248,36 @@ export class RoomAudioSettingsDialog {
   imports: [MatButtonModule, MatIconModule, MatTooltipModule],
   styleUrl: './room-audio-settings-menu.scss',
   template: `
-    <button
-      matIconButton
-      class="room-header-icon-btn"
-      id="audioSettingsBtn"
-      type="button"
-      aria-haspopup="dialog"
-      [attr.aria-label]="audioStatusLabel() + '. Audio settings'"
-      [matTooltip]="audioStatusLabel()"
-      (click)="openAudioSettings()"
-    >
-      <mat-icon aria-hidden="true">
-        {{
-          audioStatus() === 'failed'
-            ? 'signal_wifi_off'
-            : noiseIsolationMode() === 'krisp-active'
-              ? 'noise_aware'
-              : 'graphic_eq'
-        }}
-      </mat-icon>
-    </button>
+    @if (showTrigger()) {
+      <button
+        matIconButton
+        class="room-header-icon-btn"
+        id="audioSettingsBtn"
+        type="button"
+        aria-haspopup="dialog"
+        [attr.aria-label]="audioStatusLabel() + '. Audio settings'"
+        [matTooltip]="audioStatusLabel()"
+        (click)="openAudioSettings()"
+      >
+        <mat-icon aria-hidden="true">
+          {{
+            audioStatus() === 'failed'
+              ? 'signal_wifi_off'
+              : noiseIsolationMode() === 'krisp-active'
+                ? 'noise_aware'
+                : 'graphic_eq'
+          }}
+        </mat-icon>
+      </button>
+    }
   `,
 })
 export class RoomAudioSettingsMenu {
   private readonly dialog = inject(MatDialog);
+  private readonly bottomSheet = inject(MatBottomSheet);
+  private readonly breakpoints = inject(BreakpointObserver);
+
+  readonly showTrigger = input(true);
 
   readonly audioStatus = input<LiveKitConnectionStatus>('idle');
   readonly deafened = input(false);
@@ -311,10 +330,8 @@ export class RoomAudioSettingsMenu {
     }
   });
 
-  openAudioSettings(): void {
+  openAudioSettings(restoreTarget?: string): void {
     this.refreshAudioDevices.emit();
-    const compact =
-      typeof window !== 'undefined' && window.matchMedia('(max-width: 47.99rem)').matches;
     const data: RoomAudioSettingsData = {
       audioStatus: () => this.audioStatus(),
       deafened: () => this.deafened(),
@@ -334,19 +351,36 @@ export class RoomAudioSettingsMenu {
       onSelectAudioOutputDevice: (deviceId) => this.selectAudioOutputDevice.emit(deviceId),
       onRefreshAudioDevices: () => this.refreshAudioDevices.emit(),
       onReconnectAudio: () => this.reconnectAudio.emit(),
-      onOpenMicroMicSettings: () => this.openMicroMicSettings.emit(),
     };
-    this.dialog.open<RoomAudioSettingsDialog, RoomAudioSettingsData, void>(
-      RoomAudioSettingsDialog,
-      {
-        data,
-        autoFocus: 'dialog',
-        ariaLabelledBy: 'audioSettingsTitle',
-        width: compact ? '100%' : 'min(26rem, 92vw)',
-        maxWidth: compact ? '100vw' : '92vw',
-        maxHeight: compact ? '90dvh' : '84dvh',
-        ...(compact ? { panelClass: 'spd-sheet-panel', position: { bottom: '0px' } } : {}),
-      },
-    );
+    const closed = this.breakpoints.isMatched(COMPACT_ROOM_CONTROLS)
+      ? this.bottomSheet
+          .open<RoomAudioSettingsDialog, RoomAudioSettingsData, AudioSettingsResult>(
+            RoomAudioSettingsDialog,
+            {
+              data,
+              ariaLabel: 'Audio settings',
+              autoFocus: 'dialog',
+              panelClass: 'sada-room-audio-settings-sheet',
+              restoreFocus: restoreTarget ?? true,
+            },
+          )
+          .afterDismissed()
+      : this.dialog
+          .open<RoomAudioSettingsDialog, RoomAudioSettingsData, AudioSettingsResult>(
+            RoomAudioSettingsDialog,
+            {
+              data,
+              autoFocus: 'dialog',
+              ariaLabelledBy: 'audioSettingsTitle',
+              width: 'min(26rem, 92vw)',
+              maxWidth: '92vw',
+              maxHeight: '84dvh',
+            },
+          )
+          .afterClosed();
+    // Let the current modal finish closing before opening the moderator's studio.
+    closed.subscribe((result) => {
+      if (result === 'micro-mic') this.openMicroMicSettings.emit();
+    });
   }
 }

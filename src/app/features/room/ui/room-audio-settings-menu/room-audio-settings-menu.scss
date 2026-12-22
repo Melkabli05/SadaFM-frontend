@@ -17,7 +17,7 @@
 .audio-settings-status {
   margin: 0 0 var(--sp-s);
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: var(--type-size-metadata);
 }
 
 .audio-settings-section {
@@ -70,7 +70,7 @@
 
 .audio-settings-row-sub {
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: var(--type-size-metadata);
 }
 
 .audio-settings-switch {
@@ -80,7 +80,7 @@
   border-radius: var(--r-full);
   background: var(--mat-sys-surface-container-highest);
   position: relative;
-  transition: background-color 0.16s ease;
+  transition: background-color var(--motion-fast-effects);
 }
 
 .audio-settings-switch::after {
@@ -92,7 +92,7 @@
   height: 18px;
   border-radius: var(--r-full);
   background: var(--mat-sys-on-surface-variant);
-  transition: translate 0.16s ease;
+  transition: translate var(--motion-fast-spatial);
 }
 
 .audio-settings-row[aria-checked='true'] .audio-settings-switch {
@@ -155,4 +155,31 @@
   background: var(--mat-sys-secondary-container);
   color: var(--mat-sys-on-secondary-container);
   font-size: 0.875rem;
+}
+
+#audioSettingsBtn,
+.audio-settings-head button {
+  inline-size: var(--touch-min);
+  block-size: var(--touch-min);
+}
+
+:host(.is-audio-sheet) {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+  max-block-size: min(88dvh, calc(var(--sheet-visible-height, 100dvh) - var(--sp-l)));
+  overflow: hidden;
+}
+
+:host(.is-audio-sheet) .audio-settings-head {
+  flex: 0 0 auto;
+}
+
+:host(.is-audio-sheet) mat-dialog-content {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  max-block-size: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-block-end: calc(var(--sp-l) + env(safe-area-inset-bottom, 0px));
 }

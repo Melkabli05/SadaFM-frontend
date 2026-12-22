@@ -298,7 +298,12 @@ export class ProfilePage implements HasUnsavedProfileChanges {
         if (this.destroyRef.destroyed) return;
         document
           .getElementById(`${target}Section`)
-          ?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+          ?.scrollIntoView?.({
+            behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+              ? 'instant'
+              : 'smooth',
+            block: 'nearest',
+          });
       });
     });
   }

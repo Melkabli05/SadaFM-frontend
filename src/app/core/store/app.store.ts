@@ -35,6 +35,7 @@ export class AppStore {
   private readonly theme = inject(ThemeService);
   private readonly pwa = inject(PwaService);
   private readonly roomLauncher = inject(RoomLauncher);
+  readonly startRoomOpening = this.roomLauncher.startRoomOpening;
   private readonly dialog = inject(MatDialog);
   private readonly bottomSheet = inject(MatBottomSheet);
   private readonly profilePreviews = inject(ProfilePreviewService, {

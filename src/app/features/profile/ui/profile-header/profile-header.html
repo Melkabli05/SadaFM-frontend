@@ -53,7 +53,7 @@
             </span>
           }
           @if (isLive()) {
-            <span class="phead-live-dot" aria-label="In a live room"></span>
+            <span class="phead-live-dot" aria-hidden="true"></span>
           }
         </button>
       } @else {
@@ -72,7 +72,7 @@
             aria-hidden="true"
           />
           @if (isLive()) {
-            <span class="phead-live-dot" aria-label="In a live room"></span>
+            <span class="phead-live-dot" aria-hidden="true"></span>
           }
         </div>
       }
@@ -90,6 +90,12 @@
         <p class="phead-meta">
           @if (username(); as handle) {
             <span class="phead-handle" id="profileHandle" dir="ltr">&#64;{{ handle }}</span>
+          }
+          @if (isLive()) {
+            <span class="phead-live-cue">
+              <span class="phead-live-cue-dot" aria-hidden="true"></span>
+              Live now
+            </span>
           }
           @if (countryInfo; as location) {
             @if (username()) {
@@ -194,7 +200,9 @@
                   </span>
                 }
                 <span class="phead-new-tag">
-                  <mat-icon class="phead-new-icon" aria-hidden="true">north_east</mat-icon>
+                  <mat-icon class="phead-new-icon rtl-flip-icon" aria-hidden="true"
+                    >north_east</mat-icon
+                  >
                   <span class="phead-new-text">{{ newFollowersLabel() }}</span>
                 </span>
               </span>
@@ -255,7 +263,7 @@
         type="button"
         class="phead-preview-btn"
         buttonId="previewProfileBtn"
-        ariaLabel="Preview public profile"
+        ariaLabel="Preview profile: public profile"
         icon="visibility"
         (clicked)="previewProfile.emit()"
       >

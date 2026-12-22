@@ -14,7 +14,7 @@ describe("MobileTabbar", () => {
       providers: [
         provideZonelessChangeDetection(),
         provideRouter(
-          ["rooms", "people", "notifications", "profile"].map((path) => ({
+          ["rooms", "people", "chats", "notifications", "profile"].map((path) => ({
             path,
             component: TestPage,
           })),
@@ -63,9 +63,44 @@ describe("MobileTabbar", () => {
 
     const fab = element.querySelector<HTMLButtonElement>(".mobile-golive-fab");
     expect(fab?.closest("nav")).toBeNull();
+    // Material projects children into a zero-sized label when the button is icon-only.
+    // Keep the decorative layer beside the button so it can cover the full wrapper.
+    const ink = element.querySelector(".mobile-golive-ink");
+    expect(ink?.parentElement).toBe(fab?.parentElement);
+    expect(ink?.getAttribute("aria-hidden")).toBe("true");
     expect(fab?.getAttribute("aria-label")).toBe("Start a room");
     fab?.click();
     expect(openCreate).toHaveBeenCalledTimes(1);
+    expect(fab?.getAttribute("aria-haspopup")).toBe("dialog");
+
+    fixture.componentRef.setInput("startRoomOpening", true);
+    fixture.detectChanges();
+    expect(fab?.getAttribute("aria-busy")).toBe("true");
+    expect(fab?.getAttribute("aria-label")).toBe("Opening room setup");
+    fab?.click();
+    expect(openCreate).toHaveBeenCalledTimes(1);
+
+    fixture.componentRef.setInput("startRoomOpening", false);
+    fixture.detectChanges();
+    expect(fab?.getAttribute("aria-busy")).toBeNull();
+  });
+
+  it("shows Chats in the middle and exposes its unread label and current page", async () => {
+    const fixture = TestBed.createComponent(MobileTabbar);
+    fixture.componentRef.setInput("chatsAvailable", true);
+    fixture.componentRef.setInput("chatsBadgeCount", 2);
+    fixture.componentRef.setInput("chatsLabel", "Chats, 2 unread conversations");
+    await TestBed.inject(Router).navigateByUrl("/chats");
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const element = fixture.nativeElement as HTMLElement;
+    const tabs = Array.from(element.querySelectorAll(".mobile-tab"));
+    expect(tabs.map((tab) => tab.querySelector(".mobile-tab-label")?.textContent))
+      .toEqual(["Rooms", "People", "Chats", "Alerts", "Profile"]);
+    expect(tabs[2]?.getAttribute("aria-current")).toBe("page");
+    expect(tabs[2]?.getAttribute("aria-label")).toBe("Chats, 2 unread conversations");
+    expect(tabs[2]?.querySelector("app-count-badge")?.textContent?.trim()).toBe("2");
   });
 
   it("preserves the active-room creation guard and hides a zero unread count", () => {
@@ -76,6 +111,7 @@ describe("MobileTabbar", () => {
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelectorAll(".mobile-tab")).toHaveLength(4);
     expect(element.querySelector(".mobile-golive-fab")).toBeNull();
+    expect(element.querySelector(".mobile-golive-ink")).toBeNull();
     expect(element.querySelector(".mobile-tab-badge")).toBeNull();
   });
 });

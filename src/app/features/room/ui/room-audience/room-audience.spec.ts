@@ -28,6 +28,31 @@ describe('RoomAudience', () => {
     }).compileComponents();
   });
 
+  it('uses one disclosure and a reachable listener strip for small mobile audiences', () => {
+    const fixture = TestBed.createComponent(RoomAudience);
+    fixture.componentRef.setInput('listeners', listeners);
+    fixture.componentRef.setInput('listenerLabel', '2 listeners');
+    fixture.componentRef.setInput('compact', true);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const toggle = root.querySelector<HTMLButtonElement>('#audienceToggle')!;
+    expect(root.querySelector('.audience-section.is-compact-strip')).not.toBeNull();
+    expect(root.querySelectorAll('#audienceCount')).toHaveLength(1);
+    expect(toggle.getAttribute('aria-label')).toBe('Hide 2 listeners');
+    expect(root.querySelectorAll('.listener-tile')).toHaveLength(2);
+    toggle.click();
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-label')).toBe('Show 2 listeners');
+    expect(root.querySelector('#audienceList')).toBeNull();
+
+    toggle.click();
+    fixture.componentRef.setInput('hasMore', true);
+    fixture.detectChanges();
+    expect(root.querySelector('.audience-section.is-compact-strip')).toBeNull();
+    expect(root.textContent).toContain('Show more');
+  });
+
   it('switches to a non-horizontal listener view without duplicating participants', () => {
     const fixture = TestBed.createComponent(RoomAudience);
     fixture.componentRef.setInput('listeners', [

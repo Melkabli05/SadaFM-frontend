@@ -31,7 +31,7 @@ import {
   SegmentedControl,
   type SegmentedOption,
 } from '../../../../shared/ui/segmented-control/segmented-control';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { LoadingIndicator } from '../../../../shared/ui/loading-indicator/loading-indicator';
 import { PeopleFacade } from '../../store/people.facade';
 import { type PeopleView } from '../../store/people.store';
 import {
@@ -56,7 +56,7 @@ import { PersonRow } from '../../ui/person-row/person-row';
     SearchField,
     PageHeader,
     FilterTrigger,
-    MatProgressSpinnerModule,
+    LoadingIndicator,
   ],
   templateUrl: './people-page.html',
   styleUrl: './people-page.scss',

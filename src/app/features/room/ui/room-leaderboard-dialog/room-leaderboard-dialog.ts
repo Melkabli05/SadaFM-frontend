@@ -1,4 +1,14 @@
-import { Component, computed, effect, inject, signal, type Signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  signal,
+  type Signal,
+} from '@angular/core';
+import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -68,7 +78,7 @@ export interface RoomLeaderboardDialogData {
           matIconButton
           type="button"
           class="leaderboard-close"
-          mat-dialog-close
+          (click)="close()"
           aria-label="Close leaderboard"
         >
           <mat-icon aria-hidden="true">close</mat-icon>
@@ -373,7 +383,7 @@ export interface RoomLeaderboardDialogData {
         type="button"
         id="leaderboardCloseBtn"
         class="leaderboard-footer-btn"
-        mat-dialog-close
+        (click)="close()"
       >
         Close
       </button>
@@ -381,12 +391,28 @@ export interface RoomLeaderboardDialogData {
   `,
 })
 export class RoomLeaderboardDialog {
-  readonly data = inject<RoomLeaderboardDialogData>(MAT_DIALOG_DATA);
-  private readonly dialogRef = inject(MatDialogRef<RoomLeaderboardDialog, void>);
+  private readonly sheetRef = inject(MatBottomSheetRef<RoomLeaderboardDialog, void>, {
+    optional: true,
+  });
+  private readonly dialogRef = inject(MatDialogRef<RoomLeaderboardDialog, void>, {
+    optional: true,
+  });
+  readonly data = this.sheetRef
+    ? inject<RoomLeaderboardDialogData>(MAT_BOTTOM_SHEET_DATA)
+    : inject<RoomLeaderboardDialogData>(MAT_DIALOG_DATA);
   private readonly soundEffects = inject(RoomSoundEffects);
+  private choosingNextGame = false;
   readonly showAllRows = signal(false);
 
+  private readonly hostElement = inject(ElementRef<HTMLElement>);
+
   constructor() {
+    afterNextRender(() => {
+      const heading = this.hostElement.nativeElement.querySelector(
+        '#roomLeaderboardHeading',
+      ) as HTMLElement | null;
+      heading?.focus({ preventScroll: true });
+    });
     if (this.data.presentation !== 'LIVE') {
       const playerCount = this.data.snapshot()?.gamification?.players.length ?? 0;
       this.soundEffects.playGamificationResults(playerCount);
@@ -632,8 +658,21 @@ export class RoomLeaderboardDialog {
     }
   }
 
+  close(): void {
+    if (this.sheetRef) this.sheetRef.dismiss();
+    else this.dialogRef?.close();
+  }
+
   chooseNextGame(): void {
-    this.dialogRef.close();
+    if (this.choosingNextGame) return;
+    this.choosingNextGame = true;
+    if (this.sheetRef) {
+      // Wait for the sheet to release focus before the next overlay claims it.
+      this.sheetRef.afterDismissed().subscribe(() => this.data.onChooseNextGame?.());
+      this.sheetRef.dismiss();
+      return;
+    }
+    this.close();
     this.data.onChooseNextGame?.();
   }
 }

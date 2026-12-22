@@ -174,11 +174,13 @@ export class ProfileHeader {
     return `${base}, ${count} new`;
   });
 
-  readonly avatarAriaLabel = computed(() =>
-    this.isOwner() && this.canChangeAvatar()
-      ? `Change ${this.name()}'s profile photo`
-      : `${this.name()}'s profile picture`,
-  );
+  readonly avatarAriaLabel = computed(() => {
+    const base =
+      this.isOwner() && this.canChangeAvatar()
+        ? `Change ${this.name()}'s profile photo`
+        : `${this.name()}'s profile picture`;
+    return this.isLive() ? `${base}, in a live room` : base;
+  });
 
   constructor() {
     effect(() => {

@@ -49,7 +49,9 @@ export class PrivacyPage {
     event.preventDefault();
     const target = this.document.getElementById(id);
     if (!target) return;
-    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const reduced =
+      this.document.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? true;
+    target.scrollIntoView({ behavior: reduced ? 'instant' : 'smooth', block: 'start' });
     if (target instanceof HTMLElement) {
       target.setAttribute('tabindex', '-1');
       target.focus({ preventScroll: true });

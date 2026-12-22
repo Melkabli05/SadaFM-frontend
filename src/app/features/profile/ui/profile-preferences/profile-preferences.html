@@ -463,7 +463,7 @@
                 [attr.aria-describedby]="'room-invite-detail-' + option.value"
                 (change)="setInvitePolicy(option.value)"
               />
-              <span class="pp-privacy-icon pp-icon-invites" aria-hidden="true"
+              <span class="pp-privacy-icon" aria-hidden="true"
                 ><mat-icon>{{ option.icon }}</mat-icon></span
               >
               <span class="pp-privacy-copy">
@@ -534,7 +534,7 @@
           <span class="pp-blocked-people-content">
             <span class="pp-privacy-icon" aria-hidden="true"><mat-icon>block</mat-icon></span>
             <span>Blocked people</span>
-            <mat-icon class="pp-privacy-chevron" aria-hidden="true">chevron_right</mat-icon>
+            <mat-icon class="pp-privacy-chevron rtl-flip-icon" aria-hidden="true">chevron_right</mat-icon>
           </span>
         </button>
       </section>

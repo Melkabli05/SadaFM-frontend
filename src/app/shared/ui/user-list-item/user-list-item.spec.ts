@@ -39,7 +39,7 @@ describe('UserListItem', () => {
     ) as HTMLButtonElement;
     expect(button.textContent).toContain('Following');
     expect(button.classList.contains('is-following')).toBe(true);
-    expect(button.getAttribute('aria-label')).toBe('Unfollow Marisel V');
+    expect(button.getAttribute('aria-label')).toBe('Follow Marisel V');
     expect(button.getAttribute('aria-pressed')).toBe('true');
   });
 
@@ -91,7 +91,7 @@ describe('UserListItem', () => {
     expect(identity.getAttribute('aria-label')).toBe(
       'View Marisel V profile, @mariselv_ml28n3, speaks Spanish, French, United States',
     );
-    const capsule = fixture.nativeElement.querySelector('.user-language-capsule') as HTMLElement;
+    const capsule = fixture.nativeElement.querySelector('.user-language-capsule [title]') as HTMLElement;
     expect(capsule.title).toBe('Spanish, French');
   });
 

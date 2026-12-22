@@ -57,8 +57,7 @@
 }
 
 .pa-theme-card:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--focus-ring);
 }
 
 .pa-theme-selected {
@@ -96,16 +95,12 @@
     background: var(--mat-sys-surface-container);
   }
   &:focus-visible {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: -2px;
+    box-shadow: inset 0 0 0 2px var(--focus-ring);
   }
 }
 
 .pa-forward {
   color: var(--mat-sys-on-surface-variant);
-}
-:host-context([dir='rtl']) .pa-forward {
-  transform: scaleX(-1);
 }
 
 .pa-theme-preview {

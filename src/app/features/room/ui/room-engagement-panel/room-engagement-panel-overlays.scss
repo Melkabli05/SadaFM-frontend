@@ -52,7 +52,7 @@
 .smart-spark-kicker {
   color: var(--spark-accent);
   font-size: 0.71875rem;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: 0.01em;
 }
 
@@ -129,14 +129,14 @@
   gap: 2px;
   min-width: 0;
   color: var(--mat-sys-on-surface-variant);
-  font-size: 0.8125rem;
+  font-size: var(--type-size-metadata);
   line-height: 1.35;
 }
 
 .floating-banner-text strong {
   color: var(--mat-sys-on-surface);
   font-size: 0.875rem;
-  font-weight: 580;
+  font-weight: 500;
 }
 
 .invite-timer-copy {
@@ -155,7 +155,7 @@
 .micro-mic-intent-btn {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  min-height: var(--touch-min);
   padding: 0 12px;
   border: 1px solid var(--mat-sys-outline);
   border-radius: var(--r-full);
@@ -163,7 +163,7 @@
   color: var(--mat-sys-on-surface-variant);
   font: inherit;
   font-size: 0.78125rem;
-  font-weight: 550;
+  font-weight: 500;
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
@@ -186,8 +186,7 @@
 }
 
 .micro-mic-intent-btn:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--focus-ring);
 }
 
 @media (min-width: 48rem) {

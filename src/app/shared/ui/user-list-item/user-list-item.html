@@ -30,29 +30,39 @@
           <span class="user-badge">{{ badgeText }}</span>
         }
       </span>
-      <span class="user-meta">
-        <bdi class="user-handle" dir="ltr" [title]="'@' + username()">&#64;{{ username() }}</bdi>
-        @if (language(); as languageText) {
-          <span class="user-meta-separator user-language-separator" aria-hidden="true">·</span>
-          <app-language-chip class="user-language-inline" variant="inline" [label]="languageText" />
-        }
-        @if (country(); as countryText) {
-          <span class="user-meta-separator user-country-separator" aria-hidden="true">·</span>
-          <bdi class="user-country" dir="auto">{{ countryText }}</bdi>
-        }
-        @if (relationship(); as relationshipText) {
-          <span class="user-meta-separator user-relationship-separator" aria-hidden="true">·</span>
-          <span class="user-relationship" [title]="relationshipText">
-            <mat-icon aria-hidden="true">{{ relationshipIcon() }}</mat-icon>
-            <span>{{ relationshipText }}</span>
-          </span>
-        }
-      </span>
+      @if (identityDetail() !== null) {
+        <bdi class="user-meta user-identity-detail">{{ identityDetail() }}</bdi>
+      } @else {
+        <span class="user-meta">
+          <bdi class="user-handle" dir="ltr" [title]="'@' + username()">&#64;{{ username() }}</bdi>
+          @if (language(); as languageText) {
+            <span class="user-meta-separator user-language-separator" aria-hidden="true">·</span>
+            <app-language-chip
+              class="user-language-inline"
+              variant="inline"
+              [label]="languageText"
+            />
+          }
+          @if (country(); as countryText) {
+            <span class="user-meta-separator user-country-separator" aria-hidden="true">·</span>
+            <bdi class="user-country" dir="auto">{{ countryText }}</bdi>
+          }
+          @if (relationship(); as relationshipText) {
+            <span class="user-meta-separator user-relationship-separator" aria-hidden="true"
+              >·</span
+            >
+            <span class="user-relationship" [title]="relationshipText">
+              <mat-icon aria-hidden="true">{{ relationshipIcon() }}</mat-icon>
+              <span>{{ relationshipText }}</span>
+            </span>
+          }
+        </span>
+      }
     </span>
   </ng-template>
 
-  @if (language(); as languageText) {
-    <app-language-chip class="user-language-capsule" [label]="languageText" />
+  @if (language() && identityDetail() === null) {
+    <app-language-chip class="user-language-capsule" [label]="language()!" />
   }
 
   <div class="user-actions">

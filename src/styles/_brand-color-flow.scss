@@ -1,0 +1,24 @@
+// Keep the banner and compact Create Room action on the same organic orbit.
+@mixin orbit($name, $direction) {
+  @keyframes #{$name} {
+    0%,
+    100% {
+      transform: translate(
+        calc(var(--flow-origin-x, 23%) * #{$direction}),
+        var(--flow-origin-y, 10%)
+      ) scale(var(--flow-origin-scale, 1));
+    }
+  
+    28% {
+      transform: translate(calc(1% * #{$direction}), 21%) scale(1.08);
+    }
+  
+    55% {
+      transform: translate(calc(-19% * #{$direction}), 4%) scale(0.92);
+    }
+  
+    78% {
+      transform: translate(calc(4% * #{$direction}), -15%) scale(1.06);
+    }
+  }
+}

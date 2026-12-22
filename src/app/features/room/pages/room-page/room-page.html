@@ -53,6 +53,8 @@
           [handCount]="facade.handCount()"
           [isHost]="facade.isHost()"
           [canModerate]="facade.canModerate()"
+          [canLeaveQuietly]="!facade.isHost() || facade.hasOtherParticipants()"
+          [canLeaveStage]="facade.canLeaveStage()"
           [isStageFull]="facade.isStageFull()"
           [pendingRequests]="facade.pendingRequests()"
           [audioStatus]="facade.audioStatus()"
@@ -81,6 +83,8 @@
           (invitePeople)="openRoomInviteDialog()"
           (openEditRoom)="openEditRoomDialog()"
           (openEndRoom)="openEndRoomDialog()"
+          (leaveQuietly)="facade.leaveQuietly(id())"
+          (leaveStage)="facade.leaveStage(id())"
           (approveRequest)="facade.approveRequest(id(), $event)"
           (dismissRequest)="facade.dismissHandRaise(id(), $event)"
           (viewRequestProfile)="openProfilePreview($event, { kind: 'listener' })"
@@ -109,6 +113,16 @@
             [audioState]="facade.audioSessionState()"
             (resumeAudio)="facade.resumeAudioRecovery()"
           />
+        }
+        @if (showStageInviteShortcut()) {
+          <app-button
+            variant="tonal"
+            icon="mic"
+            ariaHasPopup="dialog"
+            buttonId="reviewStageInviteBtn"
+            (clicked)="reviewStageInvite()"
+            >Stage invite</app-button
+          >
         }
       </div>
 
@@ -139,6 +153,10 @@
           (practicePinned)="onPracticePinned($event)"
           (tryPinnedMicroMic)="onTryPinnedMicroMic()"
         />
+
+        @if (isCompactMobile()) {
+          <ng-container [ngTemplateOutlet]="audience" />
+        }
 
         <app-room-engagement-panel
           [showActivityLauncher]="false"
@@ -217,23 +235,30 @@
           (activeTurnChange)="onTurnSpotlightChange($event)"
         />
 
-        <app-room-audience
-          [listeners]="facade.listeners()"
-          [listenerLabel]="
-            facade.audienceCount() === 1 ? '1 listener' : facade.audienceCount() + ' listeners'
-          "
-          [hasMore]="facade.hasMoreAudience()"
-          [loading]="facade.audienceLoading()"
-          [isHost]="facade.isHost()"
-          [canModerate]="facade.canModerate()"
-          [isStageFull]="facade.isStageFull()"
-          [currentUserId]="facade.currentUserId()"
-          [hostId]="facade.hostId()"
-          [moderatorIds]="facade.moderatorIds()"
-          [chatMutedUsers]="facade.chatMutedUsers()"
-          (loadMore)="facade.loadMoreAudience(id())"
-          (listenerAction)="onListenerAction($event)"
-        />
+        @if (!isCompactMobile()) {
+          <ng-container [ngTemplateOutlet]="audience" />
+        }
+
+        <ng-template #audience>
+          <app-room-audience
+            [compact]="isCompactMobile() && facade.audienceCount() === facade.listeners().length"
+            [listeners]="facade.listeners()"
+            [listenerLabel]="
+              facade.audienceCount() === 1 ? '1 listener' : facade.audienceCount() + ' listeners'
+            "
+            [hasMore]="facade.hasMoreAudience()"
+            [loading]="facade.audienceLoading()"
+            [isHost]="facade.isHost()"
+            [canModerate]="facade.canModerate()"
+            [isStageFull]="facade.isStageFull()"
+            [currentUserId]="facade.currentUserId()"
+            [hostId]="facade.hostId()"
+            [moderatorIds]="facade.moderatorIds()"
+            [chatMutedUsers]="facade.chatMutedUsers()"
+            (loadMore)="facade.loadMoreAudience(id())"
+            (listenerAction)="onListenerAction($event)"
+          />
+        </ng-template>
       </div>
 
       <div
@@ -247,8 +272,9 @@
         "
       >
         <app-room-discussion
+          [inlineControls]="isCompactMobile() ? roomControls : null"
           [roomId]="id()"
-          [canToggleComments]="canToggleGameComments() && !keepWordBoardDuringTyping()"
+          [canToggleComments]="canToggleGameComments()"
           [commentsCollapsed]="effectiveGameCommentsCollapsed()"
           (toggleComments)="gameCommentsCollapsed.set(!gameCommentsCollapsed())"
           [messages]="facade.messages()"
@@ -295,14 +321,13 @@
         />
       </div>
 
-      <div class="room-dock-col">
+      <div class="room-dock-col" [hidden]="isCompactMobile()">
         <app-room-controls
+          #roomControls
+          [compact]="isCompactMobile()"
           [muted]="facade.muted()"
           [handRaised]="facade.handRaised()"
-          [isHost]="facade.isHost()"
           [canModerate]="facade.canModerate()"
-          [canLeaveQuietly]="!facade.isHost() || facade.hasOtherParticipants()"
-          [canLeaveStage]="facade.canLeaveStage()"
           [canUseMic]="facade.canUseMic()"
           [mutedByHost]="facade.mutedByHost()"
           [micLockedByTurn]="facade.micLockedByTurn()"
@@ -320,8 +345,6 @@
           (claimStageSeat)="facade.claimStageSeat(id())"
           (toggleMute)="facade.toggleMute(id())"
           (reconnectAudio)="facade.reconnectAudio(id())"
-          (leaveQuietly)="facade.leaveQuietly(id())"
-          (leaveStage)="facade.leaveStage(id())"
         />
       </div>
     </div>

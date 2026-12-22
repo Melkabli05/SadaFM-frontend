@@ -27,7 +27,7 @@
 .inroom-card {
   @include mat.card-overrides(
     (
-      filled-container-shape: 20px,
+      filled-container-shape: var(--shape-l-increased),
     )
   );
 }
@@ -155,7 +155,7 @@
       icon-color: var(--muted),
       icon-size: 18px,
       state-layer-size: 32px,
-      touch-target-size: 44px,
+      touch-target-size: 48px,
     )
   );
 }
@@ -166,7 +166,7 @@
       icon-color: var(--on-primary-btn),
       icon-size: 18px,
       state-layer-size: 34px,
-      touch-target-size: 34px,
+      touch-target-size: 48px,
     )
   );
 }

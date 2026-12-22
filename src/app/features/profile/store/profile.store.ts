@@ -857,7 +857,7 @@ export class ProfileStore {
         if (res.avatarUploadFailed) {
           this.toast?.show('Profile created without a photo. You can add one in Edit profile.');
         }
-        void this.router?.navigate(['/rooms']);
+        void this.router?.navigate(['/rooms'], { info: 'profile-created' });
       }
     });
   }
@@ -871,8 +871,7 @@ export class ProfileStore {
         if (wasOnboarding) {
           // Completion events fire in IdentityStore.saveProfile (see
           // createProfile); this path previously missed profile_completed.
-          this.toast?.show('Profile created.');
-          void this.router?.navigate(['/rooms']);
+          void this.router?.navigate(['/rooms'], { info: 'profile-created' });
         }
       } else {
         this.analytics.sendEvent('profile_save_failed', {

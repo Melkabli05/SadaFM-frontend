@@ -35,30 +35,46 @@
     }
     @switch (state()) {
       @case ('sent') {
-        <p class="invite-success" role="status">
-          {{ persistent() ? 'Invitation sent.' : 'Invitation request accepted.' }}
-        </p>
+        <app-status-cue
+          role="status"
+          aria-live="polite"
+          tone="positive"
+          icon="check"
+          [label]="persistent() ? 'Invitation sent.' : 'Invitation request accepted.'"
+        />
       }
       @case ('already') {
-        <p class="invite-success" role="status">This person was already invited to this room.</p>
+        <app-status-cue
+          role="status"
+          aria-live="polite"
+          tone="positive"
+          icon="check"
+          label="This person was already invited to this room."
+        />
       }
       @case ('sending') {
-        <p role="status">Requesting invitation…</p>
+        <app-status-cue role="status" aria-live="polite" tone="pending" label="Requesting invitation…" />
       }
       @case ('unknown') {
-        <p class="invite-error" role="alert">
-          {{
-            persistent()
-              ? 'Couldn’t confirm the invitation. Retry uses the same invitation ID.'
-              : 'Couldn’t confirm the request. Sending again may create another alert.'
-          }}
-        </p>
+        <app-status-cue tone="neutral" icon="help_outline" label="Invitation unconfirmed" />
+        <p class="invite-error" role="alert">Retry won’t send a duplicate invitation.</p>
       }
       @case ('unavailable') {
-        <p class="invite-error" role="alert">Can’t invite this person.</p>
+        <app-status-cue
+          role="alert"
+          aria-live="assertive"
+          tone="negative"
+          icon="person_off"
+          label="Can’t invite this person."
+        />
       }
       @case ('failed') {
-        <p class="invite-error" role="alert">Couldn’t request the invitation. Try again.</p>
+        <app-status-cue
+          role="alert"
+          tone="negative"
+          icon="error_outline"
+          label="Couldn’t request the invitation."
+        />
       }
     }
   </mat-dialog-content>

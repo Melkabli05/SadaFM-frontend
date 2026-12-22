@@ -31,7 +31,7 @@ describe('ThemeService', () => {
     expect(document.documentElement.style.colorScheme).toBe('dark');
     expect(localStorage.getItem(COLOR_SCHEME_STORAGE_KEY)).toBe('dark');
     expect(document.head.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe(
-      '#101819',
+      '#101820',
     );
 
     theme.toggle();
@@ -39,7 +39,7 @@ describe('ThemeService', () => {
     expect(theme.colorScheme()).toBe('light');
     expect(document.documentElement.style.colorScheme).toBe('light');
     expect(document.head.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe(
-      '#f5fafa',
+      '#f6f8fc',
     );
 
     theme.setPreference('system');

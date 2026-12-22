@@ -56,7 +56,7 @@
             matButton="tonal"
             type="button"
             [attr.aria-label]="
-              'Remove spoken language filter: ' + facade.spokenLanguageFilterLabel()
+              'Speaks ' + facade.spokenLanguageFilterLabel() + ': remove spoken language filter'
             "
             (click)="removeFilter('spoken')"
           >
@@ -70,7 +70,9 @@
             class="people-applied-learning"
             type="button"
             [attr.aria-label]="
-              'Remove learning language filter: ' + facade.learningLanguageFilterLabel()
+              'Learning ' +
+              facade.learningLanguageFilterLabel() +
+              ': remove learning language filter'
             "
             (click)="removeFilter('learning')"
           >
@@ -98,7 +100,7 @@
       @case ('reloading') {
         @if (people.length === 0) {
           <div class="people-loading" role="status">
-            <mat-progress-spinner mode="indeterminate" [diameter]="32" aria-hidden="true" />
+            <app-loading-indicator label="" [size]="32" />
             <span class="sr-only">Loading people…</span>
           </div>
         } @else {
@@ -142,6 +144,9 @@
     }
 
     <ng-template #peopleList>
+      <p class="sr-only" role="status">
+        {{ people.length }} {{ people.length === 1 ? 'person' : 'people' }} shown
+      </p>
       @if (people.length > 0) {
         <div
           class="people-grid"
@@ -154,6 +159,7 @@
             <app-person-row
               [person]="person"
               [showMessage]="chats.available()"
+              [showSharedInterest]="facade.view() === 'for-you' && !facade.hasQuery()"
               [layout]="facade.view() === 'explore' ? 'row' : 'card'"
               [busy]="facade.busyIds().has(person.id)"
               (openProfile)="facade.openPersonProfile($event)"
@@ -178,7 +184,7 @@
           <app-empty-state message="No partners found.">
             <button matButton="tonal" type="button" (click)="selectPeopleSection('explore')">
               Explore people
-              <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+              <mat-icon class="rtl-flip-icon" aria-hidden="true">arrow_forward</mat-icon>
             </button>
           </app-empty-state>
         }
@@ -189,7 +195,7 @@
           <button
             matButton="outlined"
             type="button"
-            aria-label="Load more language partners"
+            aria-label="More partners: load more language partners"
             [disabled]="facade.loading()"
             (click)="facade.loadMore()"
           >

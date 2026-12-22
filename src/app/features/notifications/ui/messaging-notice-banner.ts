@@ -63,8 +63,8 @@ import { MessagingAttentionService } from '../data-access/messaging-attention.se
       inset-block: calc(var(--touch-min) + var(--sp-m) + env(safe-area-inset-top, 0px)) auto;
     }
     .notice {
-      --notice-accent: var(--mat-sys-primary-container);
-      --notice-ink: var(--mat-sys-on-primary-container);
+      --notice-accent: var(--spoken-container);
+      --notice-ink: var(--on-spoken-container);
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
       align-items: center;
@@ -78,8 +78,8 @@ import { MessagingAttentionService } from '../data-access/messaging-attention.se
       animation: notice-enter var(--motion-fast) var(--motion-standard-easing);
     }
     .notice.is-invite {
-      --notice-accent: var(--mat-sys-secondary-container);
-      --notice-ink: var(--mat-sys-on-secondary-container);
+      --notice-accent: var(--social-container);
+      --notice-ink: var(--on-social-container);
     }
     .notice button {
       min-block-size: var(--touch-min);

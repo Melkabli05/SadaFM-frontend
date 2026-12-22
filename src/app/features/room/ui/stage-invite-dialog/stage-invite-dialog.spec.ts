@@ -10,6 +10,7 @@ describe('StageInviteDialog', () => {
     inviteId: 'room-1:u-1:1',
     roomId: 'room-1',
     roomTitle: 'Evening Japanese Lounge',
+    inviterId: 'kenji',
     inviterLabel: 'Kenji',
     inviterAvatarUrl: 'https://cdn.example.com/kenji.png',
     inviterInitial: 'K',
@@ -24,6 +25,7 @@ describe('StageInviteDialog', () => {
     const checkingMic = signal(false);
     const onAccept = vi.fn();
     const onDecline = vi.fn();
+    const onClose = vi.fn();
 
     const data: StageInviteDialogData = {
       initialInvite: baseInvite,
@@ -33,20 +35,18 @@ describe('StageInviteDialog', () => {
       checkingMic,
       onAccept,
       onDecline,
+      onClose,
       ...overrides,
     };
 
     TestBed.configureTestingModule({
       imports: [StageInviteDialog],
-      providers: [
-        provideZonelessChangeDetection(),
-        { provide: MAT_DIALOG_DATA, useValue: data },
-      ],
+      providers: [provideZonelessChangeDetection(), { provide: MAT_DIALOG_DATA, useValue: data }],
     });
 
     const fixture = TestBed.createComponent(StageInviteDialog);
     fixture.detectChanges();
-    return { fixture, invite, micError, actionError, checkingMic, onAccept, onDecline };
+    return { fixture, invite, micError, actionError, checkingMic, onAccept, onDecline, onClose };
   }
 
   it('renders inviter identity, accessible heading/description, and invokes Accept/Decline callbacks', () => {
@@ -54,22 +54,41 @@ describe('StageInviteDialog', () => {
     const el = fixture.nativeElement as HTMLElement;
 
     expect(el.querySelector('#stageInviteTitle')?.textContent?.trim()).toBe(
-      "You're invited on stage",
+      'Kenji invited you to speak',
     );
-    expect(el.querySelector('.stage-invite-inviter')?.textContent?.trim()).toBe('Kenji');
-    expect(el.querySelector('#stageInviteDesc')?.textContent).toContain('Evening Japanese Lounge');
+    expect(el.querySelector('#stageInviteDesc')?.textContent?.trim()).toBe("You'll join muted.");
+    expect(el.textContent).not.toContain('Evening Japanese Lounge');
+    expect(el.textContent?.match(/Kenji/g)).toHaveLength(1);
     expect(el.querySelector('.stage-invite-avatar img')?.getAttribute('src')).toBe(
       'https://cdn.example.com/kenji.png',
     );
 
     const acceptBtn = el.querySelector('#acceptStageInviteBtn') as HTMLButtonElement;
     const declineBtn = el.querySelector('#declineStageInviteBtn') as HTMLButtonElement;
+    const actions = el.querySelector('[role="group"][aria-label="Stage invitation actions"]');
+    expect(actions?.contains(acceptBtn)).toBe(true);
+    expect(actions?.contains(declineBtn)).toBe(true);
+    expect(acceptBtn.classList.contains('expressive-press')).toBe(true);
+    expect(acceptBtn.querySelector('mat-icon')?.getAttribute('aria-hidden')).toBe('true');
+    expect(acceptBtn.querySelector('mat-icon')?.textContent?.trim()).toBe('mic');
+    expect(declineBtn.classList.contains('is-low-emphasis')).toBe(true);
     expect(acceptBtn.hasAttribute('cdkfocusinitial')).toBe(true);
 
     acceptBtn.click();
     declineBtn.click();
     expect(onAccept).toHaveBeenCalledTimes(1);
     expect(onDecline).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses a short neutral title when the sender was not identified', () => {
+    const unknownSender = { ...baseInvite, inviterId: null, inviterLabel: 'Host or moderator' };
+    const { fixture } = setup({
+      initialInvite: unknownSender,
+      invite: signal<ActiveStageInvite | null>(unknownSender),
+    });
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('#stageInviteTitle')?.textContent?.trim()).toBe('Stage invitation');
+    expect(el.textContent).not.toContain('Host or moderator');
   });
 
   it('disables both actions and updates button label while checking mic or accepting', () => {
@@ -103,54 +122,69 @@ describe('StageInviteDialog', () => {
 
     expect(el.querySelector('[role="alert"]')).toBeNull();
 
-    micError.set('Microphone access is blocked. Allow microphone permission in your browser settings.');
+    micError.set(
+      'Microphone access is blocked. Allow microphone permission in your browser settings.',
+    );
     fixture.detectChanges();
 
     const alert = el.querySelector('[role="alert"]');
     expect(alert?.textContent).toContain('Microphone access is blocked');
   });
 
-  it('omits countdown bar when expiresAt is absent and ticks down accurately when provided', () => {
+  it('omits the timer when the server does not supply a valid deadline', () => {
+    const { fixture, invite } = setup();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[role="timer"]')).toBeNull();
+
+    invite.set({ ...baseInvite, expiresAt: 'not-a-date' });
+    fixture.detectChanges();
+    expect(el.querySelector('mat-progress-spinner')).toBeNull();
+    expect((el.querySelector('#acceptStageInviteBtn') as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('uses the existing deadline, highlights the last ten seconds and blocks expired joins', () => {
     vi.useFakeTimers();
     try {
       vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
-
-      // Without expiresAt -> no countdown progress bar is rendered
-      const noTimer = setup();
-      expect(
-        (noTimer.fixture.nativeElement as HTMLElement).querySelector('.stage-invite-countdown'),
-      ).toBeNull();
-      noTimer.fixture.destroy();
-      TestBed.resetTestingModule();
-
-      // With expiresAt 30s in the future -> shows countdown and ticks down cleanly
-      const expiresAt = '2026-01-01T00:00:30.000Z';
-      const timedInvite: ActiveStageInvite = { ...baseInvite, expiresAt };
-      const { fixture } = setup({
+      const timedInvite = { ...baseInvite, expiresAt: '2026-01-01T00:00:30.000Z' };
+      const { fixture, onAccept, onDecline, onClose } = setup({
         initialInvite: timedInvite,
         invite: signal<ActiveStageInvite | null>(timedInvite),
       });
       const el = fixture.nativeElement as HTMLElement;
+      const accept = el.querySelector('#acceptStageInviteBtn') as HTMLButtonElement;
+      const decline = el.querySelector('#declineStageInviteBtn') as HTMLButtonElement;
+      const countdown = () => el.querySelector('[role="timer"]');
 
-      expect(el.querySelector('.stage-invite-countdown')).not.toBeNull();
-      expect(el.querySelector('.stage-invite-countdown-text')?.textContent?.trim()).toBe(
-        'Expires in 30s',
-      );
-      expect(el.querySelector('mat-progress-bar')).not.toBeNull();
+      expect(countdown()?.textContent?.trim()).toBe('0:30');
+      expect(countdown()?.getAttribute('aria-label')).toBe('30 seconds left');
+      expect(countdown()?.closest('.stage-invite-timepiece')).not.toBeNull();
+      expect(countdown()?.closest('[aria-hidden="true"]')).toBeNull();
+      expect(countdown()?.getAttribute('aria-live')).toBe('off');
+      const ring = el.querySelector('mat-progress-spinner') as HTMLElement;
+      expect(ring.style.width).toBe('80px');
+      expect(el.querySelector('mat-progress-spinner')?.getAttribute('aria-valuenow')).toBe('50');
+      expect(
+        el.querySelector('mat-progress-spinner')?.closest('[aria-hidden="true"]'),
+      ).not.toBeNull();
+
+      vi.advanceTimersByTime(20_000);
+      fixture.detectChanges();
+      expect(countdown()?.textContent?.trim()).toBe('0:10');
+      expect(!!countdown()?.closest('.stage-invite-ending-soon')).toBe(true);
+      expect(fixture.componentInstance.countdownPercent()).toBeCloseTo((10 / 60) * 100);
 
       vi.advanceTimersByTime(10_000);
       fixture.detectChanges();
-      expect(el.querySelector('.stage-invite-countdown-text')?.textContent?.trim()).toBe(
-        'Expires in 20s',
-      );
-      expect(fixture.componentInstance.countdownPercent()).toBeCloseTo((20 / 30) * 100, 0);
-
-      vi.advanceTimersByTime(20_500);
-      fixture.detectChanges();
-      expect(el.querySelector('.stage-invite-countdown-text')?.textContent?.trim()).toBe(
-        'Expiring…',
-      );
-      expect(fixture.componentInstance.countdownPercent()).toBe(0);
+      expect(countdown()).toBeNull();
+      expect(el.querySelector('[role="status"]')?.textContent?.trim()).toBe('Invitation expired.');
+      expect(accept.disabled).toBe(true);
+      fixture.componentInstance.accept();
+      decline.click();
+      expect(onAccept).not.toHaveBeenCalled();
+      expect(onDecline).not.toHaveBeenCalled();
+      expect(onClose).toHaveBeenCalledOnce();
+      fixture.destroy();
     } finally {
       vi.useRealTimers();
     }

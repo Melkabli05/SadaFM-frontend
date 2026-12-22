@@ -21,7 +21,14 @@ describe('Public pages (About & Privacy)', () => {
     expect(host.querySelector('.home-eq')).toBeTruthy();
     expect(host.querySelectorAll('.public-step-card')).toHaveLength(3);
     expect(host.querySelectorAll('.public-faq-item')).toHaveLength(4);
-    expect(host.querySelector('.public-primary-cta')?.getAttribute('href')).toBe('/rooms');
+    expect(host.querySelector('.public-primary-cta a')?.getAttribute('href')).toBe('/rooms');
+    // One filled primary per surface: the closing repeat is tonal.
+    expect(host.querySelectorAll('.is-primary')).toHaveLength(1);
+    expect(host.querySelector('.public-closing-band .is-tonal')).toBeTruthy();
+    expect(host.querySelector('.home-brand')?.getAttribute('dir')).toBe('ltr');
+    expect(host.querySelector('button[aria-label="Dark mode"]')?.getAttribute('aria-pressed')).toBe(
+      'false',
+    );
   });
 
   it('renders PrivacyPage with highlights strip, 8 indexed sections, table of contents, and privacy@sadafm.com', () => {

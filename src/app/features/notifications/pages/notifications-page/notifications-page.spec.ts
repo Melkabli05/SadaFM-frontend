@@ -11,6 +11,8 @@ import type {
 } from '../../models/notification.model';
 import { NotificationsStore } from '../../store/notifications.store';
 import { matchesNotificationFilter } from '../../utils/notification.utils';
+import { ChatsAvailability } from '../../../../core/services/chats-availability';
+import { resolveNotificationAction } from '../../utils/notification-action';
 import { NotificationsPage } from './notifications-page';
 
 const SAMPLE_ITEMS: readonly NotificationDto[] = [
@@ -89,6 +91,10 @@ describe('NotificationsPage', () => {
         { provide: Router, useValue: { navigate: routerNavigate } },
         { provide: MatDialog, useValue: { open: dialogOpen } },
         {
+          provide: ChatsAvailability,
+          useValue: { available: signal(false), accountId: signal(null) },
+        },
+        {
           provide: NotificationsStore,
           useValue: {
             items: items.asReadonly(),
@@ -117,6 +123,15 @@ describe('NotificationsPage', () => {
               if (!item.referenceId || item.type === 'NEW_FOLLOWER') return 'unknown';
               return liveRoomIds().has(item.referenceId) ? 'live' : 'ended';
             },
+            actionFor: (item: NotificationDto) =>
+              resolveNotificationAction(item, {
+                room: item.referenceId && liveRoomIds().has(item.referenceId) ? 'live' : 'ended',
+                followsMe: item.type === 'NEW_FOLLOWER',
+                following: false,
+              }),
+            actionContextFor: () => ({ following: false, followsMe: true }),
+            verifyLiveMute: vi.fn(),
+            canOpenActor: () => true,
             canFollowActorBack: () => true,
             isFollowingActor: () => false,
             isFollowingActorBusy: () => false,
@@ -147,16 +162,16 @@ describe('NotificationsPage', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelectorAll('app-notification-row')).toHaveLength(2);
-    expect(fixture.nativeElement.querySelector('.notifications-sub')?.textContent).toContain(
-      '1 unread notification',
-    );
     expect(fixture.nativeElement.querySelector('.notifications-push-banner')).toBeTruthy();
-
-    const tabs = fixture.nativeElement.querySelectorAll(
-      'mat-chip-option',
-    ) as NodeListOf<HTMLButtonElement>;
-    expect(fixture.nativeElement.querySelectorAll('.filter-chip-count')).toHaveLength(1);
-    tabs[1]?.click();
+    const filters = fixture.nativeElement.querySelector(
+      '[aria-label="Filter alerts"]',
+    ) as HTMLElement;
+    const unread = Array.from(filters.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Unread'),
+    );
+    expect(unread?.querySelector('.segmented-count')?.textContent).toContain('1');
+    expect(filters.querySelectorAll('.segmented-count')).toHaveLength(1);
+    unread?.click();
     fixture.detectChanges();
     expect(filter()).toBe('unread');
     expect(fixture.nativeElement.querySelectorAll('app-notification-row')).toHaveLength(1);
@@ -170,7 +185,7 @@ describe('NotificationsPage', () => {
     expect(fixture.nativeElement.querySelector('.notifications-push-banner')).toBeNull();
   });
 
-  it('shows distinct caught-up state and routes its action', () => {
+  it('shows distinct caught-up state and returns to all alerts', () => {
     const fixture = TestBed.createComponent(NotificationsPage);
     fixture.detectChanges();
     items.set(SAMPLE_ITEMS.map((item) => ({ ...item, read: true })));
@@ -178,28 +193,33 @@ describe('NotificationsPage', () => {
     filter.set('unread');
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain("You're all caught up");
+    expect(fixture.nativeElement.textContent).toContain('All caught up');
     expect(fixture.nativeElement.textContent).not.toContain('You have no unread notifications.');
-    expect(fixture.nativeElement.textContent.match(/You're all caught up/g)).toHaveLength(1);
-    const action: HTMLButtonElement | null = fixture.nativeElement.querySelector(
-      '.notifications-state-hint button',
-    );
+    expect(fixture.nativeElement.textContent.match(/All caught up/g)).toHaveLength(1);
+    const action: HTMLButtonElement | null =
+      fixture.nativeElement.querySelector('app-empty-state button');
+    expect(action?.textContent).toContain('View all');
     action?.click();
-    expect(routerNavigate).toHaveBeenCalledWith(['/rooms']);
+    fixture.detectChanges();
+    expect(filter()).toBe('all');
+    expect(fixture.nativeElement.textContent).toContain('Amina');
+    expect(routerNavigate).not.toHaveBeenCalled();
   });
 
   it('prioritizes live rooms and removes the join action after the room ends', () => {
     const fixture = TestBed.createComponent(NotificationsPage);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('.notifications-happening-now')).toBeTruthy();
-    expect(fixture.nativeElement.textContent).toContain('Happening now');
-    expect(fixture.nativeElement.textContent).toContain('Join');
+    const live = fixture.nativeElement.querySelector(
+      '.notif-row[data-type="HOST_WENT_LIVE"]',
+    ) as HTMLElement;
+    expect(live.querySelector('.notif-live-cue')).not.toBeNull();
+    expect(live.querySelector('.notif-quick-action-btn')?.textContent).toContain('Join room');
 
     liveRoomIds.set(new Set());
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.notifications-happening-now')).toBeNull();
-    expect(fixture.nativeElement.textContent).toContain('Ended');
+    expect(fixture.nativeElement.querySelector('.notif-live-cue')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.notif-ended-cue')?.textContent).toContain('Room ended');
     expect(
       fixture.nativeElement.querySelector(
         '.notif-row[data-type="HOST_WENT_LIVE"] .notif-quick-action-btn',

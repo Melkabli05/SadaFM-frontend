@@ -1,7 +1,7 @@
 @use './theme' as theme;
 
 :root {
-  --bg: var(--mat-sys-background);
+  --bg: var(--mat-sys-surface);
   --surface: var(--mat-sys-surface);
   --card: var(--mat-sys-surface-container-low);
   --card-hover: var(--mat-sys-surface-container);
@@ -29,9 +29,30 @@
   --on-social-container: var(--mat-sys-on-secondary-container);
 
   // Decorative hue-shift endpoints. Never use as text or status colors.
-  --brand-shift-ocean: #7ad9f1;
-  --brand-shift-coral: #f6a5b1;
-  --brand-shift-lavender: #b4b9fa;
+  --brand-shift-ocean: #{theme.$ocean-sky};
+  --brand-shift-coral: #{theme.$coral-rose};
+  --brand-shift-lavender: #{theme.$lavender-periwinkle};
+  --brand-wash-ocean: linear-gradient(
+    145deg, var(--spoken-container) 12%,
+    light-dark(
+      color-mix(in oklab, var(--spoken-container), var(--brand-shift-ocean) 32%),
+      color-mix(in oklab, var(--spoken-container), var(--brand-shift-ocean) 14%)
+    )
+  );
+  --brand-wash-coral: linear-gradient(
+    145deg, var(--social-container) 12%,
+    light-dark(
+      color-mix(in oklab, var(--social-container), var(--brand-shift-coral) 32%),
+      color-mix(in oklab, var(--social-container), var(--brand-shift-coral) 14%)
+    )
+  );
+  --brand-wash-lavender: linear-gradient(
+    145deg, var(--learning-container) 12%,
+    light-dark(
+      color-mix(in oklab, var(--learning-container), var(--brand-shift-lavender) 32%),
+      color-mix(in oklab, var(--learning-container), var(--brand-shift-lavender) 14%)
+    )
+  );
 
   // Featured live-room banner only, not a global status color.
   --rooms-live-orange: light-dark(#a64c13, #ffb784);
@@ -61,23 +82,24 @@
   --accent-secondary-container: var(--mat-sys-secondary-container);
   --on-accent-secondary-container: var(--mat-sys-on-secondary-container);
 
-  --dialog-surface: var(--mat-sys-surface-container-low);
+  --dialog-surface: var(--mat-sys-surface-container-high);
   --chip-on-card: var(--mat-sys-surface-container-highest);
   --surface-elevated: var(--mat-sys-surface-container-lowest);
-  --menu-bg: var(--mat-sys-surface-container-lowest);
+  --menu-bg: var(--mat-sys-surface-container);
   --menu-ink: var(--mat-sys-on-surface);
   --menu-variant: var(--mat-sys-on-surface-variant);
   --menu-hover: var(--mat-sys-surface-container-high);
   --menu-danger: var(--mat-sys-error);
-  --elevation-1: light-dark(0 6px 20px 0 rgb(0 0 0 / 12%), 0 8px 26px 0 rgb(0 0 0 / 36%));
-  --elevation-2: light-dark(0 14px 36px 0 rgb(0 0 0 / 18%), 0 16px 42px 0 rgb(0 0 0 / 48%));
+  --elevation-1: var(--mat-sys-level1);
+  --elevation-2: var(--mat-sys-level2);
 
   --mic-muted-bg: var(--mat-sys-surface-container-high);
   --mic-muted-ink: var(--mat-sys-on-surface-variant);
   --notification-unread-bg: var(--mat-sys-surface-container);
 
   --state-hover: color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent);
-  --state-pressed: color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent);
+  --state-pressed: color-mix(in srgb, var(--mat-sys-on-surface) 10%, transparent);
+  --state-focus: color-mix(in srgb, var(--mat-sys-on-surface) 10%, transparent);
 
   --sp-xxs: 2px;
   --sp-xs: 4px;
@@ -145,20 +167,31 @@
   );
   --inroom-banner-height: 60px;
 
-  --r-xs: 4px;
-  --r-s: 8px;
-  --r-m: 12px;
-  --r-l: 16px;
-  --r-l-inc: 20px;
-  --r-l-max: 24px;
-  --r-xl: 28px;
-  --r-xl-inc: 32px;
-  --r-full: 9999px;
-  --shape-s: var(--r-s);
-  --shape-m: var(--r-m);
-  --shape-l: var(--r-l);
-  --shape-xl: var(--r-xl); /* 28px */
-  --shape-full: var(--r-full);
+  --r-xs: var(--shape-xs);
+  --r-s: var(--shape-s);
+  --r-m: var(--shape-m);
+  --r-l: var(--shape-l);
+  --r-l-inc: var(--shape-l-increased);
+  --r-l-max: var(--shape-xl); /* aligned to M3 extra-large 28px; was a non-M3 24px step */
+  --r-xl: var(--shape-xl);
+  --r-xl-inc: var(--shape-xl-increased);
+  --r-full: var(--shape-full);
+  --shape-none: var(--mat-sys-corner-none);
+  --shape-xs: var(--mat-sys-corner-extra-small);
+  --shape-s: var(--mat-sys-corner-small);
+  --shape-m: var(--mat-sys-corner-medium);
+  --shape-l: var(--mat-sys-corner-large);
+  --shape-l-increased: 20px;
+  --shape-xl: var(--mat-sys-corner-extra-large);
+  --shape-xl-increased: 32px;
+  --shape-xxl: 48px;
+  --shape-full: var(--mat-sys-corner-full);
+  /* Sheets round the leading (top) corners only when docked; floating
+     sheets round every corner. Snackbar uses the large corner family. */
+  --sheet-corner: var(--shape-xl);
+  --sheet-corner-floating: var(--shape-xl-increased);
+  --sheet-shape: var(--sheet-corner) var(--sheet-corner) 0 0;
+  --snackbar-shape: var(--shape-l);
 
   --font: #{theme.$font-family};
   --font-brand: var(--font);
@@ -175,6 +208,8 @@
   --type-page-title: clamp(1.5rem, 1.25rem + 1.25vw, 2rem);
   --type-profile-name: clamp(1.75rem, 3vw, 2.5rem);
   --type-dialog-title: clamp(1.375rem, 2.6vw, 1.75rem);
+  --type-dialog-title-weight: var(--type-weight-medium);
+  --type-dialog-title-line-height: 1.3;
   /* Exact type scale: 36 / 28 / 22 / 16 / 14 / 12. */
   --type-size-display: 2.25rem; /* 36px */
   --type-size-headline: 1.75rem; /* 28px */
@@ -182,13 +217,15 @@
   --type-size-body: 1rem; /* 16px */
   --type-size-supporting: 0.875rem; /* 14px */
   --type-size-label: 0.75rem; /* 12px */
+  --type-size-metadata: 0.8125rem; /* 13px dense metadata, DESIGN.md range */
+  --type-size-conversation: 0.9375rem; /* 15px conversation text, DESIGN.md range */
   --type-line-display: 1.15;
   --type-line-headline: 1.2;
   --type-line-title: 1.3;
   --type-line-body: 1.5;
   --type-line-supporting: 1.4;
   --type-line-label: 1.4;
-  --type-title-emphasized: 650;
+  --type-title-emphasized: 600;
   --type-headline-emphasized: 700;
   --icon-s: 1rem;
   --icon-m: 1.25rem;
@@ -231,10 +268,23 @@
   --skeleton-base: var(--mat-sys-surface-container-high);
   --skeleton-sheen: var(--mat-sys-surface-container-lowest);
 
+  // Normative M3 Expressive spring conversion for web
+  // (m3.material.io/styles/motion/overview/specs). Spatial curves may
+  // overshoot for shape/position; effects curves never overshoot, so they
+  // stay safe for opacity and color. The @supports block below swaps in
+  // sampled linear() springs at the same durations where supported.
+  --motion-fast-spatial: 350ms cubic-bezier(.42, 1.67, .21, .90);
+  --motion-default-spatial: 500ms cubic-bezier(.38, 1.21, .22, 1);
+  --motion-slow-spatial: 650ms cubic-bezier(.39, 1.29, .35, .98);
+  --motion-fast-effects: 150ms cubic-bezier(.31, .94, .34, 1);
+  --motion-default-effects: 200ms cubic-bezier(.34, .80, .34, 1);
+  --motion-slow-effects: 300ms cubic-bezier(.34, .88, .34, 1);
+
   --motion-fast: 120ms;
   --motion-standard: 220ms;
   --motion-spatial: 300ms;
   --motion-effects: 180ms;
+  --motion-energy: var(--motion-fast-spatial);
   --motion-standard-easing: cubic-bezier(0.2, 0, 0, 1);
   --motion-spring-easing: cubic-bezier(0.34, 1.28, 0.64, 1);
   --motion-duration-fast: var(--motion-fast);
@@ -247,10 +297,12 @@
 
 @media (max-width: 47.99rem) {
   :root {
-    --button-height: 40px;
-    --button-height-compact: 36px;
-    --segmented-height: 40px;
-    --chip-height: 32px;
+    /* Mobile controls are a full 48px tall: no hit-area expansion, so
+       neighbouring targets can never overlap. */
+    --button-height: var(--touch-min);
+    --button-height-compact: var(--touch-min);
+    --segmented-height: var(--touch-min);
+    --chip-height: var(--touch-min);
     --segmented-gap: var(--sp-xs);
     --card-pad: 12px;
     --section-gap: 16px;
@@ -269,16 +321,27 @@
   }
 }
 
+/* High-contrast scheme: Angular mat.theme has no contrast parameter, so
+   strengthen the essential pairs here. Measured against surface
+   (#f6f8fc light / #101820 dark): on-surface-variant 10.4:1 / 14.1:1,
+   outline 9.4:1 / 11.7:1, primary 9.2:1 / 13.0:1, on-primary on primary
+   9.8:1 / 9.5:1 — all above the M3 high-contrast 7:1 essential target.
+   outline-variant stays a non-essential boundary (5.1:1 / 7.2:1). */
 @media (prefers-contrast: more) {
   :root {
-    --mat-sys-outline: light-dark(#465a5c, #e1ebea);
-    --mat-sys-outline-variant: light-dark(#758688, #8b9d9f);
+    --mat-sys-on-surface-variant: light-dark(#2c3e4a, #d7e6f2);
+    --mat-sys-outline: light-dark(#33454f, #c3d3df);
+    --mat-sys-outline-variant: light-dark(#5a6d78, #93a7b4);
+    --mat-sys-primary: light-dark(#004a5f, #a5e6f7);
     --focus-ring: var(--mat-sys-primary);
   }
 }
 
 @media (forced-colors: active) {
   :root {
+    --brand-wash-ocean: none;
+    --brand-wash-coral: none;
+    --brand-wash-lavender: none;
     --mat-sys-background: Canvas;
     --mat-sys-surface: Canvas;
     --mat-sys-surface-container-lowest: Canvas;
@@ -382,10 +445,12 @@
     scroll-behavior: auto !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-delay: 0ms !important;
     transition-duration: 0.01ms !important;
   }
 
-  :is(button, a, [role='button']):active {
+  .expressive-press:active {
     transform: none;
   }
 }
@@ -449,4 +514,51 @@
     --type-size-headline: 1.375rem;
     --type-size-title: 1.125rem;
   }
+}
+
+@supports (animation-timing-function: linear(0, 1)) {
+  :root {
+    --motion-fast-spatial: 350ms linear(0, .1847, .5274, .8269, 1.0111, 1.0863, 1.0906, 1.0632, 1.031, 1.0072, .9947, .991, 1);
+    --motion-default-spatial: 500ms linear(0, .1673, .4571, .7051, .8695, .9601, 1.001, 1.0141, 1.0144, 1.0104, 1.0062, 1.0031, 1);
+    --motion-slow-spatial: 650ms linear(0, .1706, .464, .7127, .8755, .9638, 1.0027, 1.0144, 1.0141, 1.0099, 1.0057, 1.0027, 1);
+    --motion-fast-effects: 150ms linear(0, .1625, .4213, .635, .7817, .8739, .929, .9607, .9786, .9885, .9938, .9967, 1);
+    --motion-default-effects: 200ms linear(0, .1675, .431, .6454, .7907, .8807, .9337, .9638, .9806, .9895, .9946, .9972, 1);
+    --motion-slow-effects: 300ms linear(0, .1749, .445, .6605, .8034, .8901, .9402, .968, .9831, .9912, .9955, .9977, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast-spatial: 0ms linear;
+    --motion-default-spatial: 0ms linear;
+    --motion-slow-spatial: 0ms linear;
+    --motion-fast-effects: 0ms linear;
+    --motion-default-effects: 0ms linear;
+    --motion-slow-effects: 0ms linear;
+  }
+}
+
+// All 15 emphasized roles, built on Angular's current baseline sizes and line heights.
+$m3-emphasis: (
+  display-large: 500, display-medium: 500, display-small: 500,
+  headline-large: 500, headline-medium: 500, headline-small: 500,
+  title-large: 500, title-medium: 700, title-small: 700,
+  body-large: 500, body-medium: 500, body-small: 500,
+  label-large: 700, label-medium: 700, label-small: 700,
+);
+
+@each $role, $weight in $m3-emphasis {
+  .sada-type-#{$role}-emphasized {
+    font: var(--mat-sys-#{$role});
+    font-weight: $weight;
+    letter-spacing: var(--mat-sys-#{$role}-tracking);
+  }
+}
+
+/* Arabic is a medium language-height script: give body/label text ~7%
+   more line height so glyphs do not clip in fixed-height controls. */
+:lang(ar) {
+  --type-line-body: 1.6;
+  --type-line-supporting: 1.5;
+  --type-line-label: 1.5;
 }

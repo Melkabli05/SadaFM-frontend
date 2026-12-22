@@ -1,143 +1,141 @@
-<div class="room-controls" role="group" aria-label="Voice room controls">
-  <div class="room-controls-group">
-    @if (canUseMic()) {
-      <app-button
-        [variant]="muted() ? 'tonal' : 'primary'"
-        size="compact"
-        class="ctrl-mic-btn ctrl-mic-toggle"
-        buttonId="muteBtn"
-        [icon]="muted() ? 'mic_off' : 'mic'"
-        [ariaLabel]="muted() ? 'Muted. Unmute mic' : 'Mic on. Mute mic'"
-        [tooltip]="micError() || (muted() ? 'Unmute mic' : 'Mute mic')"
-        (clicked)="toggleMute.emit()"
-      ><span id="muteLabel">{{ muted() ? 'Muted' : 'Mic on' }}</span></app-button>
-    } @else if (mutedByHost()) {
-      <app-button variant="tonal" size="compact" class="ctrl-mic-btn"
-        buttonId="hostMutedBtn" icon="mic_off" [disabled]="true"
-        ariaLabel="Muted by host" tooltip="Muted by the host"
-      >Muted by host</app-button>
-    } @else if (micLockedByTurn()) {
-      <app-button variant="tonal" size="compact" class="ctrl-mic-btn"
-        buttonId="hotSeatMicLockedBtn" icon="mic_off" [disabled]="true"
-        ariaLabel="Mic locked until your turn" tooltip="Your mic opens when it's your Hot Seat turn"
-      >Wait your turn</app-button>
-    }
-
-    @if (canClaimStageSeat()) {
-      <button
-        matButton="tonal"
-        type="button"
-        class="ctrl-join-stage-btn"
-        id="joinStageBtn"
-        [disabled]="claimingSeat()"
-        [attr.aria-label]="claimingSeat() ? 'Joining stage' : 'Join stage'"
-        (click)="claimStageSeat.emit()"
-      >
-        <mat-icon aria-hidden="true">mic</mat-icon>
-        <span>{{ claimingSeat() ? 'Joining…' : 'Join stage' }}</span>
-      </button>
-    }
-
-    @if (canRaiseHand()) {
-      <button
-        matButton="tonal"
-        type="button"
-        class="ctrl-hand-btn"
-        id="raiseHandBtn"
-        [disabled]="togglingHand()"
-        [class.is-active]="handRaised()"
-        [attr.aria-label]="handRaised() ? 'Hand raised. Lower hand' : 'Raise hand'"
-        [matTooltip]="
-          handRaised()
-            ? 'Your request is sent. You can keep listening until the host invites you.'
-            : 'Ask to speak when you are ready. You can keep listening first.'
-        "
-        (click)="toggleHand.emit()"
-      >
-        <mat-icon aria-hidden="true">front_hand</mat-icon>
-        <span>{{ handRaised() ? 'Hand raised' : 'Raise hand' }}</span>
-      </button>
-    }
-
-    @if (canModerate() || hasLiveActivity()) {
-      <app-button
-        variant="tonal"
-        size="compact"
-        class="ctrl-activities-btn"
-        buttonId="roomActivitiesBtn"
-        icon="sports_esports"
-        ariaLabel="Games"
-        (clicked)="openActivities.emit()"
-      >Games</app-button>
-    }
-
-    @if (audioFailed()) {
-      <button
-        matButton="tonal"
-        type="button"
-        class="ctrl-retry-audio-btn"
-        id="retryAudioBtn"
-        [attr.aria-label]="reconnectingAudio() ? 'Reconnecting audio' : 'Retry audio'"
-        [matTooltip]="reconnectingAudio() ? 'Reconnecting audio' : 'Retry audio'"
-        [disabled]="reconnectingAudio()"
-        (click)="reconnectAudio.emit()"
-      >
-        <mat-icon aria-hidden="true">refresh</mat-icon>
-        <span>{{ reconnectingAudio() ? 'Reconnecting…' : 'Retry audio' }}</span>
-      </button>
-    }
-
-    <app-room-reaction-picker
-      variant="control"
-      (reactionPicked)="reactionPicked.emit($event.code)"
-    />
-  </div>
-
-  @if (isHost() ? canLeaveQuietly() : canLeaveStage() || canLeaveQuietly()) {
-    <div class="room-controls-exit">
-      @if (isHost() || !canLeaveStage()) {
-        <button
-          matIconButton
-          type="button"
-          class="ctrl-action-btn"
-          id="leaveRoomBtn"
-          aria-label="Leave room"
-          matTooltip="Leave room"
-          (click)="leaveQuietly.emit()"
-        >
-          <mat-icon aria-hidden="true">logout</mat-icon>
-        </button>
-      } @else {
-        <button
-          matButton="outlined"
-          type="button"
-          class="ctrl-leave-btn"
-          id="leaveMenuBtn"
-          aria-label="Leave"
-          [matMenuTriggerFor]="leaveMenu"
-        >
-          <mat-icon aria-hidden="true">logout</mat-icon>
-          <span>Leave</span>
-        </button>
-
-        <mat-menu #leaveMenu="matMenu" class="SadaFM-menu" yPosition="above">
-          <button mat-menu-item type="button" id="leaveStageMenuItem" (click)="leaveStage.emit()">
-            <mat-icon>arrow_downward</mat-icon>
-            <span>Leave stage</span>
-          </button>
-          @if (canLeaveQuietly()) {
-            <button
-              mat-menu-item
-              type="button"
-              id="leaveQuietlyMenuItem"
-              (click)="leaveQuietly.emit()"
-            >
-              <mat-icon>logout</mat-icon>
-              <span>Leave room</span>
-            </button>
-          }
-        </mat-menu>
-      }
+@if (!compact()) {
+  <div class="room-controls" role="group" aria-label="Voice room controls">
+    <div class="room-controls-group">
+      <ng-container [ngTemplateOutlet]="participation" />
+      <ng-container [ngTemplateOutlet]="games" />
+      <ng-container [ngTemplateOutlet]="retryAudio" />
+      <ng-container [ngTemplateOutlet]="reactions" />
     </div>
+  </div>
+}
+
+<ng-template #participation>
+  @if (canUseMic()) {
+    <app-button
+      [variant]="muted() ? 'tonal' : 'primary'"
+      size="compact"
+      class="ctrl-mic-btn ctrl-mic-toggle"
+      [class.is-inline]="compact()"
+      buttonId="muteBtn"
+      [iconOnly]="compact()"
+      [icon]="muted() ? 'mic_off' : 'mic'"
+      [ariaLabel]="
+        muted() ? (compact() ? 'Mic off. Unmute mic' : 'Muted. Unmute mic') : 'Mic on. Mute mic'
+      "
+      [ariaPressed]="!muted()"
+      [tooltip]="micError() || (muted() ? 'Unmute mic' : 'Mute mic')"
+      (clicked)="toggleMute.emit()"
+    >
+      @if (!compact()) {
+        <span id="muteLabel">{{ muted() ? 'Muted' : 'Mic on' }}</span>
+      }
+    </app-button>
+  } @else if (mutedByHost()) {
+    <app-button
+      variant="tonal"
+      size="compact"
+      class="ctrl-mic-btn"
+      [class.is-inline]="compact()"
+      buttonId="hostMutedBtn"
+      icon="mic_off"
+      [disabled]="true"
+      ariaLabel="Muted by host"
+      tooltip="Muted by the host"
+      ><span class="ctrl-mic-text">Muted by host</span></app-button
+    >
+  } @else if (micLockedByTurn()) {
+    <app-button
+      variant="tonal"
+      size="compact"
+      class="ctrl-mic-btn"
+      [class.is-inline]="compact()"
+      buttonId="hotSeatMicLockedBtn"
+      icon="mic_off"
+      [disabled]="true"
+      ariaLabel="Mic locked until your turn"
+      tooltip="Your mic opens when it's your Hot Seat turn"
+      ><span class="ctrl-mic-text">Wait your turn</span></app-button
+    >
   }
-</div>
+
+  @if (canClaimStageSeat()) {
+    <button
+      matButton="filled"
+      type="button"
+      class="ctrl-join-stage-btn"
+      [class.is-inline]="compact()"
+      id="joinStageBtn"
+      [disabled]="claimingSeat()"
+      [attr.aria-label]="claimingSeat() ? 'Joining stage' : 'Join stage'"
+      (click)="claimStageSeat.emit()"
+    >
+      <mat-icon aria-hidden="true">mic</mat-icon>
+      <span>{{ claimingSeat() ? 'Joining…' : 'Join stage' }}</span>
+    </button>
+  }
+
+  @if (canRaiseHand() && (!compact() || !canClaimStageSeat())) {
+    <button
+      matButton="tonal"
+      type="button"
+      class="ctrl-hand-btn"
+      [class.is-inline]="compact()"
+      id="raiseHandBtn"
+      [disabled]="togglingHand()"
+      [class.is-active]="handRaised()"
+      [attr.aria-label]="handRaised() ? 'Hand raised. Lower hand' : 'Raise hand'"
+      [attr.aria-pressed]="handRaised()"
+      [matTooltip]="
+        handRaised()
+          ? 'Your request is sent. You can keep listening until the host invites you.'
+          : 'Ask to speak when you are ready. You can keep listening first.'
+      "
+      (click)="toggleHand.emit()"
+    >
+      <mat-icon aria-hidden="true">{{
+        compact() && handRaised() ? 'check' : 'front_hand'
+      }}</mat-icon>
+      <span>{{ handRaised() ? 'Hand raised' : 'Raise hand' }}</span>
+    </button>
+  }
+</ng-template>
+
+<ng-template #games>
+  @if (canModerate() || hasLiveActivity()) {
+    <app-button
+      variant="tonal"
+      size="compact"
+      class="ctrl-activities-btn"
+      [class.is-inline]="compact()"
+      buttonId="roomActivitiesBtn"
+      icon="sports_esports"
+      [iconOnly]="compact()"
+      ariaLabel="Games"
+      [tooltip]="compact() ? 'Games' : ''"
+      (clicked)="openActivities.emit()"
+      >Games</app-button
+    >
+  }
+</ng-template>
+
+<ng-template #retryAudio>
+  @if (audioFailed()) {
+    <button
+      matButton="tonal"
+      type="button"
+      class="ctrl-retry-audio-btn"
+      id="retryAudioBtn"
+      [attr.aria-label]="reconnectingAudio() ? 'Reconnecting audio' : 'Retry audio'"
+      [matTooltip]="reconnectingAudio() ? 'Reconnecting audio' : 'Retry audio'"
+      [disabled]="reconnectingAudio()"
+      (click)="reconnectAudio.emit()"
+    >
+      <mat-icon aria-hidden="true">refresh</mat-icon>
+      <span>{{ reconnectingAudio() ? 'Reconnecting…' : 'Retry audio' }}</span>
+    </button>
+  }
+</ng-template>
+
+<ng-template #reactions>
+  <app-room-reaction-picker variant="control" (reactionPicked)="reactionPicked.emit($event.code)" />
+</ng-template>

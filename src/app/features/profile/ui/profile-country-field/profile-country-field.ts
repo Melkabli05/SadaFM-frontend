@@ -11,6 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatAutocompleteModule, MatAutocompleteTrigger } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -393,6 +394,7 @@ import { countryFlagCodeFor, displayCountryName } from '../../utils/profile-form
 })
 export class ProfileCountryField {
   private readonly dialog = inject(MatDialog);
+  private readonly bottomSheet = inject(MatBottomSheet);
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly autocompleteTrigger = viewChild(MatAutocompleteTrigger);
   private readonly countryInputRef = viewChild<ElementRef<HTMLInputElement>>('countryInput');
@@ -540,18 +542,23 @@ export class ProfileCountryField {
     if (event?.currentTarget instanceof HTMLElement) {
       event.currentTarget.focus({ preventScroll: true });
     }
-    openSearchablePicker(this.dialog, this.breakpoints, {
-      title: 'Choose country',
-      searchLabel: 'Search countries',
-      searchPlaceholder: 'Country, native name, or code…',
-      allGroupLabel: 'All countries',
-      emptyNoun: 'countries',
-      options: this.indexedCountries,
-      selectedValue: this.countryCode(),
-      allowClear: true,
-      clearLabel: 'Not set',
-      fallbackIcon: 'public',
-    }).subscribe((selected) => {
+    openSearchablePicker(
+      this.dialog,
+      this.breakpoints,
+      {
+        title: 'Choose country',
+        searchLabel: 'Search countries',
+        searchPlaceholder: 'Country, native name, or code…',
+        allGroupLabel: 'All countries',
+        emptyNoun: 'countries',
+        options: this.indexedCountries,
+        selectedValue: this.countryCode(),
+        allowClear: true,
+        clearLabel: 'Not set',
+        fallbackIcon: 'public',
+      },
+      this.bottomSheet,
+    ).subscribe((selected) => {
       if (selected !== undefined) {
         this.onCountrySelected(selected);
       }

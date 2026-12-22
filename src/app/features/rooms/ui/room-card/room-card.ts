@@ -5,9 +5,9 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import type { RoomSpeakerSummary, VoiceRoomDto } from '../../../../shared/models/voice-room.model';
-import { CountBadge } from '../../../../shared/ui/count-badge/count-badge';
 import { AppButton, type AppButtonVariant } from '../../../../shared/ui/app-button/app-button';
 import { LanguageChip } from '../../../../shared/ui/language-chip/language-chip';
+import { StatusCue } from '../../../../shared/ui/status-cue/status-cue';
 import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
 import { avatarChipClassFor } from '../../../../shared/utils/avatar-chip.utils';
 import { ROOM_CARD_AVATAR_LIMIT } from '../../constants/rooms.constants';
@@ -69,7 +69,7 @@ function toAvatarBadge(
     MatMenuModule,
     MatTooltipModule,
     LanguageChip,
-    CountBadge,
+    StatusCue,
     UserAvatar,
   ],
   templateUrl: './room-card.html',
@@ -160,19 +160,22 @@ export class RoomCard {
 
   readonly avatars = computed(() => {
     const room = this.room();
+    if (this.hasUnknownAvailability() || room.participantCount <= 1) return [];
     const profiles = this.profileById();
+    const limit = Math.min(ROOM_CARD_AVATAR_LIMIT, room.participantCount - Number(!!room.hostId));
     const seen = new Set<string>(room.hostId ? [room.hostId] : []);
     const badges: AvatarBadge[] = [];
 
     for (const id of room.speakers) {
-      if (badges.length >= ROOM_CARD_AVATAR_LIMIT) break;
-      if (!id || seen.has(id)) continue;
+      if (badges.length >= limit) break;
+      const profile = profiles.get(id);
+      if (!profile || seen.has(id)) continue;
       seen.add(id);
-      badges.push(toAvatarBadge(id, profiles.get(id), 'Speaker'));
+      badges.push(toAvatarBadge(id, profile, 'Speaker'));
     }
 
     for (const participant of room.participantProfiles ?? []) {
-      if (badges.length >= ROOM_CARD_AVATAR_LIMIT) break;
+      if (badges.length >= limit) break;
       if (!participant.id || seen.has(participant.id)) continue;
       seen.add(participant.id);
       badges.push(toAvatarBadge(participant.id, participant, 'Participant'));
@@ -180,10 +183,6 @@ export class RoomCard {
 
     return badges;
   });
-
-  readonly moreCount = computed(() =>
-    Math.max(0, this.room().participantCount - this.avatars().length - Number(!!this.hostAvatar())),
-  );
 
   onPrimaryAction(): void {
     switch (this.roomState()) {

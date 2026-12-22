@@ -7,11 +7,25 @@
   display: grid;
   grid-template-columns: var(--touch-min) minmax(0, 1fr) var(--touch-min);
   align-items: center;
-  gap: var(--sp-xxs);
-  border-radius: var(--r-xl);
-  background: var(--mat-sys-surface-container-low);
-  color: var(--mat-sys-on-surface);
-  padding: var(--sp-xxs);
+  gap: var(--composer-dock-spacing, var(--sp-xxs));
+  border-radius: var(--r-full);
+  background: var(--composer-dock-surface, var(--spoken-container));
+  background-image: var(--composer-dock-wash, none);
+  color: var(--composer-dock-ink, var(--on-spoken-container));
+  padding: var(--composer-dock-inset, var(--sp-xxs));
+}
+
+.dock.is-recording {
+  --composer-dock-surface: var(--social-container);
+  --composer-dock-wash: var(--brand-wash-coral);
+  --composer-dock-ink: var(--on-social-container);
+}
+
+.dock > app-chat-voice-note {
+  min-inline-size: 0;
+  padding-inline: var(--sp-xxs);
+  border-radius: var(--r-l-max);
+  background: var(--mat-sys-surface-container-lowest);
 }
 
 .secondary,
@@ -23,24 +37,34 @@
 }
 
 .secondary {
-  color: var(--mat-sys-on-surface-variant);
+  color: inherit;
 }
 
 .primary {
   border-radius: var(--r-full);
   background: var(--mat-sys-primary);
   color: var(--mat-sys-on-primary);
+  transition:
+    border-radius var(--motion-fast-spatial),
+    background-color var(--motion-fast-effects),
+    color var(--motion-fast-effects);
+}
+
+.is-recording .primary {
+  background: var(--mat-sys-secondary);
+  color: var(--mat-sys-on-secondary);
+}
+
+.primary:active:not([aria-disabled='true']) {
+  border-radius: var(--composer-dock-action-shape, var(--r-s));
 }
 
 .primary.is-stop {
-  border-radius: var(--r-m);
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
+  border-radius: var(--composer-dock-action-shape, var(--r-m));
 }
 
 .dock button:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--focus-ring);
 }
 
 .dock button[aria-disabled='true'] {
@@ -51,8 +75,12 @@
 .capture {
   display: flex;
   align-items: center;
-  gap: var(--sp-s);
+  gap: var(--sp-xxs);
   min-inline-size: 0;
+  min-block-size: var(--touch-min);
+  padding-inline: var(--sp-s);
+  border-radius: var(--r-l-max);
+  background: var(--mat-sys-surface-container-lowest);
 }
 
 .capture-indicator {
@@ -84,9 +112,17 @@
 }
 
 .elapsed,
-.label {
+.label,
+.recording-label {
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-label-medium);
+}
+
+.recording-label {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .elapsed {
@@ -103,7 +139,17 @@
   white-space: nowrap;
 }
 
+@media (forced-colors: active) {
+  .dock {
+    border: 1px solid ButtonText;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .primary {
+    transition: none;
+  }
+
   .wave span {
     // Preserve a visible recording indicator and timer without continuously moving bars.
     block-size: 2px;

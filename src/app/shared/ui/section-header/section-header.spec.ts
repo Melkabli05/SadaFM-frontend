@@ -52,7 +52,7 @@ describe('SectionHeader', () => {
     expect(root.querySelector('.page-header-title-meta')?.textContent).toContain('badge');
     expect(root.querySelector('.page-header-actions button')?.textContent).toContain('Manage');
 
-    root.querySelector<HTMLButtonElement>('.page-header-back')?.click();
+    root.querySelector<HTMLButtonElement>('.page-header-back button')?.click();
     expect(fixture.componentInstance.backCount).toBe(1);
   });
 

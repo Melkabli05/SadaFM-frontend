@@ -24,7 +24,7 @@ describe('room-engagement-suggestions', () => {
     expect(fastGroup.recommendedDurationMinutes).toBe(1);
     expect(fastGroup.recommendedMode).toBe('FINISH_SENTENCE');
     expect(fastGroup.recommendedTab).toBe('warmup');
-    expect(fastGroup.hotSeatPrompts[0]).toContain('Japanese');
+    expect(fastGroup.hotSeatPrompts[0]).toMatch(/breakfast|coffee|food/i);
     expect(fastGroup.pollPresets[0]?.question).toContain('Japanese');
     expect(fastGroup.quizPresets.length).toBeGreaterThanOrEqual(3);
     expect(fastGroup.wordCluePresets[0]?.answerText).toBe('espresso');

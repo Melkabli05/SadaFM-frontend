@@ -70,6 +70,11 @@ describe('ProfileOnboardingForm', () => {
     expect(document.activeElement).toBe(root.querySelector('h1'));
     expect(root.querySelector('h1')?.textContent).toContain('Your languages');
     expect(root.querySelector('#onboardingProgress')?.textContent).toContain('Step 2 of 3');
+    expect(root.querySelector('.pof-progress-track span:nth-child(1).is-complete')).toBeTruthy();
+    expect(root.querySelector('.pof-progress-track span:nth-child(2).is-current')).toBeTruthy();
+    expect(
+      root.querySelector('.pof-progress-track span:nth-child(3)[class]')?.className,
+    ).toBeFalsy();
     expect(saved).not.toHaveBeenCalled();
     expect(root.querySelector('#onboardingLanguagesHint')).toBeNull();
     submit();
@@ -94,6 +99,9 @@ describe('ProfileOnboardingForm', () => {
     expect(form.step()).toBe(1);
     expect(form.model().displayName).toBe('Amina');
     expect(form.selectedGender()).toBe('FEMALE');
+    // Selected gender carries a check cue, not color alone.
+    expect(root.querySelector('#onboardingGenderFemale .pof-gender-check')).toBeTruthy();
+    expect(root.querySelector('#onboardingGenderMale .pof-gender-check')).toBeNull();
     submit();
     expect(form.hasPrimaryNative()).toBe(true);
     submit();
@@ -160,7 +168,9 @@ describe('ProfileOnboardingForm', () => {
       .componentInstance as ProfileDetailsForm;
     root.querySelector<HTMLButtonElement>('[data-interest="COOKING"]')!.click();
     fixture.detectChanges();
-    expect(root.querySelector('[data-interest="COOKING"]')?.getAttribute('aria-pressed')).toBe('true');
+    expect(root.querySelector('[data-interest="COOKING"]')?.getAttribute('aria-pressed')).toBe(
+      'true',
+    );
     details.toggleObjective('CONFIDENCE_SPEAKING');
     // Even a prefilled schedule must not be sent by signup.
     details.selectPreset('WEEKENDS');

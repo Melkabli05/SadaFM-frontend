@@ -1,5 +1,14 @@
-import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, input, output } from '@angular/core';
+import { DOCUMENT, isPlatformBrowser, NgTemplateOutlet } from '@angular/common';
+import {
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  output,
+  PLATFORM_ID,
+  signal,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
@@ -57,6 +66,39 @@ export class RoomCommentItem {
   readonly commentAction = output<CommentActionEvent>();
   readonly mediaLoad = output<void>();
 
+  private readonly document = inject(DOCUMENT);
+  private readonly platformId = inject(PLATFORM_ID);
+
+  /** GIF playback: reduced-motion starts paused on a captured still frame. */
+  readonly gifPlaying = linkedSignal({
+    source: () => this.message().gifUrl ?? null,
+    computation: () =>
+      !(
+        isPlatformBrowser(this.platformId) &&
+        this.document.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      ),
+  });
+  readonly gifStillFailed = signal(false);
+
+  toggleGif(): void {
+    this.gifPlaying.update((playing) => !playing);
+  }
+
+  /** Freeze the current frame into the canvas; falls back to a labelled still. */
+  captureGifStill(img: HTMLImageElement, canvas: HTMLCanvasElement): void {
+    if (this.gifPlaying() || !img.naturalWidth || !img.naturalHeight) return;
+    try {
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('no 2d context');
+      context.drawImage(img, 0, 0);
+      this.gifStillFailed.set(false);
+    } catch {
+      this.gifStillFailed.set(true);
+    }
+  }
+
   readonly effectiveCanModerate = computed(() => this.isHost() || this.canModerate());
   readonly isSystemMessage = computed(() => Boolean(this.message().isSystem));
   readonly canPin = computed(() => canPinOrCorrectMessage(this.message()));
@@ -93,7 +135,6 @@ export class RoomCommentItem {
     const msg = this.message();
     return this.isHost() || (this.effectiveCanModerate() && !msg.isHost && !msg.isSystem);
   });
-
 
   readonly canTranslate = computed(() => this.canCopy() && !this.isSystemMessage());
 

@@ -12,6 +12,65 @@ describe('MessageComposer', () => {
     }).compileComponents();
   });
 
+  it('keeps the lower tool row for a wrapped room draft until the draft clears', () => {
+    let resize: (() => void) | undefined;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resize = callback;
+        }
+        observe = vi.fn();
+        disconnect = vi.fn();
+      },
+    );
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    }));
+    try {
+      const fixture = TestBed.createComponent(MessageComposer);
+      fixture.componentRef.setInput('appearance', 'tonal');
+      fixture.componentRef.setInput('docked', true);
+      fixture.componentInstance.value.set('A sample draft');
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      const form = root.querySelector('form')!;
+      const textarea = form.querySelector('textarea')!;
+      textarea.style.lineHeight = '22px';
+      textarea.style.paddingBlock = '12px';
+      let scrollHeight = 48;
+      Object.defineProperty(textarea, 'scrollHeight', { get: () => scrollHeight });
+      textarea.focus();
+      expect(resize).toBeDefined();
+
+      resize?.();
+      fixture.detectChanges();
+      expect(form.classList.contains('has-dock-tools-below')).toBe(false);
+      scrollHeight = 68;
+      resize?.();
+      fixture.detectChanges();
+      expect(form.classList.contains('has-dock-tools-below')).toBe(true);
+      expect(document.activeElement).toBe(textarea);
+
+      scrollHeight = 48;
+      resize?.();
+      fixture.detectChanges();
+      expect(form.classList.contains('has-dock-tools-below')).toBe(true);
+
+      fixture.componentInstance.value.set('');
+      fixture.detectChanges();
+      expect(form.classList.contains('has-dock-tools-below')).toBe(false);
+      expect(form.querySelector('textarea')).toBe(textarea);
+      expect(document.activeElement).toBe(textarea);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('emits sanitized submitMessage on Enter and preserves newline on Shift+Enter', () => {
     const fixture = TestBed.createComponent(MessageComposer);
     const submitSpy = vi.fn();
@@ -63,9 +122,16 @@ describe('MessageComposer', () => {
     textarea.dispatchEvent(newline);
     expect(newline.defaultPrevented).toBe(false);
     expect(submit).not.toHaveBeenCalled();
-    textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, cancelable: true }));
+    textarea.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, cancelable: true }),
+    );
     expect(submit).toHaveBeenCalledExactlyOnceWith('Hello');
-    const repeat = new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, repeat: true, cancelable: true });
+    const repeat = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      ctrlKey: true,
+      repeat: true,
+      cancelable: true,
+    });
     textarea.dispatchEvent(repeat);
     expect(repeat.defaultPrevented).toBe(true);
     expect(submit).toHaveBeenCalledTimes(1);
@@ -76,7 +142,11 @@ describe('MessageComposer', () => {
     fixture.componentInstance.value.set('Hello');
     fixture.detectChanges();
     const textarea = fixture.nativeElement.querySelector('textarea') as HTMLTextAreaElement;
-    const pointer = { isPrimary: true, button: 0, preventDefault: vi.fn() } as unknown as PointerEvent;
+    const pointer = {
+      isPrimary: true,
+      button: 0,
+      preventDefault: vi.fn(),
+    } as unknown as PointerEvent;
     textarea.focus();
     fixture.componentInstance.keepTextFocus(pointer);
     expect(pointer.preventDefault).toHaveBeenCalledOnce();
@@ -143,8 +213,9 @@ describe('MessageComposer', () => {
       fixture.detectChanges();
       primary().click();
       fixture.detectChanges();
-      expect(fixture.nativeElement.querySelector('app-voice-recorder.composer-voice--tonal'))
-        .not.toBeNull();
+      expect(
+        fixture.nativeElement.querySelector('app-voice-recorder.composer-voice--tonal'),
+      ).not.toBeNull();
       expect(request).toHaveBeenCalledTimes(1);
       fixture.destroy();
     } finally {
@@ -193,7 +264,9 @@ describe('MessageComposer', () => {
     const composer = fixture.componentInstance;
     const changes = vi.fn();
     const gif: GifItem = {
-      id: 'wave', title: 'Wave', previewUrl: 'https://static.klipy.com/wave.gif',
+      id: 'wave',
+      title: 'Wave',
+      previewUrl: 'https://static.klipy.com/wave.gif',
       url: 'https://static.klipy.com/wave.gif',
     };
     fixture.componentRef.setInput('gifEnabled', true);
@@ -501,8 +574,9 @@ describe('MessageComposer', () => {
     fixture.detectChanges();
 
     const textarea = fixture.nativeElement.querySelector('textarea') as HTMLTextAreaElement;
-    expect(textarea.getAttribute('role')).toBeNull();
-    expect(textarea.getAttribute('aria-expanded')).toBeNull();
+    expect(textarea.getAttribute('role')).toBe('combobox');
+    expect(textarea.getAttribute('aria-expanded')).toBe('true');
+    expect(textarea.getAttribute('aria-haspopup')).toBe('listbox');
     expect(textarea.getAttribute('aria-controls')).toBe('mentionList');
     expect(textarea.getAttribute('aria-activedescendant')).toBe('opt-1');
 

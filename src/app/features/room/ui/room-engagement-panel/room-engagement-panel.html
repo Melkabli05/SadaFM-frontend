@@ -278,8 +278,15 @@
               </div>
 
               <div class="engage-round-meta">
-                @if (active.type === 'WORD_CHALLENGE' && showActivityTimer() && isActivityEndingSoon()) {
-                  <span class="engage-word-countdown" aria-hidden="true">{{ activitySeconds() }}s</span>
+                @if (showActivityTimer()) {
+                  <span
+                    class="engage-timer-text"
+                    [class.engage-word-countdown]="
+                      active.type === 'WORD_CHALLENGE' && isActivityEndingSoon()
+                    "
+                    aria-hidden="true"
+                    >{{ formatTimer(activitySeconds()) }}</span
+                  >
                 }
                 @if (
                   active.type === 'QUIZ_ROUND' &&
@@ -554,7 +561,9 @@
                   >
                     Reveal answer
                   </button>
-                } @else if (canModerate() && active.type !== 'QUIZ_ROUND' && isUnrevealedGuessGame()) {
+                } @else if (
+                  canModerate() && active.type !== 'QUIZ_ROUND' && isUnrevealedGuessGame()
+                ) {
                   <button
                     matButton="filled"
                     type="button"
@@ -756,7 +765,7 @@
       </div>
 
       <div class="floating-banner-actions">
-        <button matButton="outlined" type="button" (click)="leaveStage.emit()">Leave stage</button>
+        <button matButton="text" type="button" (click)="leaveStage.emit()">Leave stage</button>
         @if (microMicSeconds() === 0) {
           <button matButton="filled" type="button" (click)="extendMicroMic.emit(microSpeaker.id)">
             Add 30 seconds
@@ -788,7 +797,7 @@
         </div>
       </div>
       <div class="floating-banner-actions">
-        <button matButton="outlined" type="button" (click)="respond(false)">Not now</button>
+        <button matButton="text" type="button" (click)="respond(false)">Not now</button>
         <button matButton="filled" type="button" (click)="respond(true)">Join the mic</button>
       </div>
     </div>

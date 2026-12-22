@@ -10,6 +10,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -85,6 +86,7 @@ function draftsEqual(
 export class ProfileLanguagesSection {
   private readonly destroyRef = inject(DestroyRef);
   private readonly dialog = inject(MatDialog);
+  private readonly bottomSheet = inject(MatBottomSheet);
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly indexedLanguages = getIndexedLanguageOptions();
   private readonly languageByCode = new Map(
@@ -236,18 +238,26 @@ export class ProfileLanguagesSection {
   openBrowseLanguages(event?: Event, replaceNative = false): void {
     event?.stopPropagation();
     if (this.busy() || (!replaceNative && !this.showAddPicker())) return;
+    if (event?.currentTarget instanceof HTMLElement) {
+      event.currentTarget.focus({ preventScroll: true });
+    }
     const addImmediately = this.breakpoints.isMatched('(max-width: 47.99rem)') || !this.hasNative();
-    openSearchablePicker(this.dialog, this.breakpoints, {
-      title: replaceNative ? 'Choose your native language' : this.addLanguageTitle(),
-      searchLabel: 'Search languages',
-      searchPlaceholder: 'Language, native name, or code…',
-      allGroupLabel: 'All languages',
-      emptyNoun: 'languages',
-      options: this.indexedLanguages,
-      selectedValue: this.addCode(),
-      excludedValues: this.excludedBaseCodes(),
-      fallbackIcon: 'translate',
-    }).subscribe((selected) => {
+    openSearchablePicker(
+      this.dialog,
+      this.breakpoints,
+      {
+        title: replaceNative ? 'Choose your native language' : this.addLanguageTitle(),
+        searchLabel: 'Search languages',
+        searchPlaceholder: 'Language, native name, or code…',
+        allGroupLabel: 'All languages',
+        emptyNoun: 'languages',
+        options: this.indexedLanguages,
+        selectedValue: this.addCode(),
+        excludedValues: this.excludedBaseCodes(),
+        fallbackIcon: 'translate',
+      },
+      this.bottomSheet,
+    ).subscribe((selected) => {
       if (!selected) return;
       if (replaceNative) {
         this.draftRows.update((rows) =>

@@ -33,10 +33,14 @@
 }
 
 .app {
+  --mobile-nav-block-size: max(var(--mobile-nav-height, 0px), var(--mobile-tabbar-height));
+  --mobile-dock-clearance: calc(
+    var(--mobile-tabbar-clearance) + var(--mobile-nav-block-size) - var(--mobile-tabbar-height)
+  );
   --inroom-player-inline-start: max(var(--sp-s), env(safe-area-inset-left, 0px));
   --inroom-player-inline-end: max(var(--sp-s), env(safe-area-inset-right, 0px));
   --inroom-player-block-end: calc(
-    var(--mobile-tabbar-height) + var(--mobile-tabbar-offset) + var(--sp-s) +
+    var(--mobile-nav-block-size) + var(--mobile-tabbar-offset) + var(--sp-s) +
       env(safe-area-inset-bottom, 0px)
   );
   --inroom-player-max-width: 28rem;
@@ -46,6 +50,13 @@
   min-width: 0;
   min-height: 100vh;
   min-height: 100dvh;
+}
+
+.app.rooms-nav-tucked {
+  --mobile-dock-clearance: calc(
+    var(--mobile-nav-height, var(--mobile-tabbar-height)) + var(--mobile-tabbar-offset) +
+      var(--sp-xs) + env(safe-area-inset-bottom, 0px)
+  );
 }
 
 .app-drawer-container,
@@ -78,8 +89,7 @@
   flex-direction: column;
   width: 100%;
   min-width: 0;
-  padding-block: var(--page-pad-y)
-    calc(var(--mobile-tabbar-clearance) + var(--mobile-tabbar-extra-clearance, 0px));
+  padding-block: var(--page-pad-y) var(--mobile-dock-clearance);
   padding-left: max(var(--page-pad-x), env(safe-area-inset-left, 0px));
   padding-right: max(var(--page-pad-x), env(safe-area-inset-right, 0px));
 }
@@ -90,7 +100,7 @@
 
 .app.banner-visible .main {
   padding-top: var(--page-pad-y);
-  padding-bottom: calc(var(--mobile-tabbar-clearance) + var(--inroom-banner-height) + var(--sp-m));
+  padding-bottom: calc(var(--mobile-dock-clearance) + var(--inroom-banner-height) + var(--sp-m));
 }
 
 .app.room-active {
@@ -181,7 +191,7 @@
   height: 100%;
 }
 .app.chats-active.banner-visible:not(.chat-focused, .mobile-chat-inbox) .main {
-  padding-bottom: calc(var(--mobile-tabbar-clearance) + var(--mobile-tabbar-extra-clearance, 0px));
+  padding-bottom: var(--mobile-dock-clearance);
 }
 .app.chats-active .main > app-chats-page {
   display: block;
@@ -232,8 +242,7 @@
   }
 
   .app.chats-active.chat-focused .main {
-    padding-block: env(safe-area-inset-top, 0px)
-      max(var(--sp-s), env(safe-area-inset-bottom, 0px));
+    padding-block: env(safe-area-inset-top, 0px) max(var(--sp-s), env(safe-area-inset-bottom, 0px));
     // Notch insets are physical even when the conversation is RTL.
     padding-left: max(var(--sp-s), env(safe-area-inset-left, 0px));
     padding-right: max(var(--sp-s), env(safe-area-inset-right, 0px));
@@ -242,12 +251,6 @@
 @media (min-width: 48rem) {
   .app.chats-active.banner-visible .main {
     padding-bottom: var(--page-pad-y);
-  }
-}
-
-@media (max-width: 20rem) {
-  .app:not(.in-room):has(~ app-mobile-tabbar.with-chats) {
-    --mobile-tabbar-extra-clearance: calc(var(--touch-min) + var(--sp-xs));
   }
 }
 
@@ -262,8 +265,8 @@
 @media (max-width: 64rem) {
   .app {
     --messaging-notice-nav-floor: calc(
-      max(var(--chat-attention-tabbar-height, 0px), var(--mobile-tabbar-height)) +
-        var(--mobile-tabbar-offset) + env(safe-area-inset-bottom, 0px) + var(--sp-s)
+      var(--mobile-nav-block-size) + var(--mobile-tabbar-offset) +
+        env(safe-area-inset-bottom, 0px) + var(--sp-s)
     );
     --messaging-notice-offset: var(--messaging-notice-nav-floor);
   }

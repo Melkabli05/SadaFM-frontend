@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import {
   afterNextRender,
@@ -24,6 +25,7 @@ import { map } from 'rxjs';
 import type { UserSummaryResponse } from '../../../../core/auth/auth.models';
 import { BackendReaction } from '../../../../shared/models/voice-room.model';
 import { PEOPLE_PICKER_SHEET } from '../../../../shared/utils/people-picker-sheet';
+import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import { KEYBOARD_OFFSET_THRESHOLD_PX } from '../../constants/room.constants';
 import {
@@ -59,7 +61,9 @@ import {
     MatButtonModule,
     MatCardModule,
     MatIconModule,
+    NgTemplateOutlet,
     AudioRecoveryBanner,
+    AppButton,
     RoomToolbar,
     RoomStage,
     RoomAudience,
@@ -81,6 +85,14 @@ export class RoomPage {
   private readonly inviteSuggestions = inject(RoomInviteSuggestions);
   private readonly dialogs = inject(RoomDialogController);
   private readonly stageInviteDialogs = inject(StageInviteDialogController);
+  readonly showStageInviteShortcut = computed(() => {
+    const invite = this.facade.activeSelfInvite();
+    return (
+      !!invite &&
+      invite.roomId === this.id() &&
+      this.stageInviteDialogs.reviewableInviteId() === invite.inviteId
+    );
+  });
   private readonly dialog = inject(MatDialog);
   private readonly bottomSheet = inject(MatBottomSheet);
   private inviteSheet?: MatBottomSheetRef<RoomInviteDialog>;
@@ -106,7 +118,7 @@ export class RoomPage {
   private lastFocusTick = this.facade.focusStageTick();
   readonly isCompactMobile = toSignal(
     this.breakpoints.observe('(max-width: 47.99rem)').pipe(map((state) => state.matches)),
-    { initialValue: false },
+    { initialValue: this.breakpoints.isMatched('(max-width: 47.99rem)') },
   );
   readonly activeActivityMode = computed(() => this.facade.engagement()?.activity?.type ?? null);
   readonly compactMobileStage = computed(
@@ -146,12 +158,9 @@ export class RoomPage {
   readonly canToggleGameComments = computed(
     () => this.isMobilePortrait() && this.hasExpandedActivity(),
   );
-  readonly gameCommentsCollapsed = linkedSignal(() => this.canToggleGameComments());
-  readonly keepWordBoardDuringTyping = computed(
-    () => this.canToggleGameComments() && this.keyboardOpen() && this.activeActivityMode() === 'WORD_CHALLENGE',
-  );
+  readonly gameCommentsCollapsed = linkedSignal(() => this.liveDockActivity() !== null);
   readonly effectiveGameCommentsCollapsed = computed(
-    () => this.gameCommentsCollapsed() || this.keepWordBoardDuringTyping(),
+    () => this.canToggleGameComments() && this.gameCommentsCollapsed(),
   );
   readonly isCurrentRoom = computed(() => this.facade.roomId() === this.id());
   readonly stageSpeakerIds = computed<ReadonlySet<string>>(
@@ -197,7 +206,11 @@ export class RoomPage {
     effect(() => {
       const currentRoom = this.isCurrentRoom();
       const invite = currentRoom ? this.facade.activeSelfInvite() : null;
-      untracked(() => this.stageInviteDialogs.sync(invite, () => this.id()));
+      untracked(() =>
+        this.stageInviteDialogs.sync(invite, () => this.id(), {
+          defer: this.keyboardOpen() || !!this.discussion()?.hasCommentEditorFocus(),
+        }),
+      );
     });
 
     let wasOnMicroMic = false;
@@ -240,6 +253,11 @@ export class RoomPage {
   openEditRoomDialog(): void {
     const roomId = this.id();
     this.dialogs.openEditRoom(roomId, () => this.isStillInRoom(roomId));
+  }
+
+  reviewStageInvite(): void {
+    if (!this.showStageInviteShortcut()) return;
+    this.stageInviteDialogs.sync(this.facade.activeSelfInvite(), () => this.id(), { reopen: true });
   }
 
   openRoomInviteDialog(): void {

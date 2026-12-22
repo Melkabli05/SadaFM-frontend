@@ -9,6 +9,7 @@
   [title]="data.title"
   [showClose]="true"
   [focusInitial]="true"
+  (closed)="dismissSheet()"
 />
 
 <div class="spd-search-wrap">
@@ -44,6 +45,8 @@
         [class.is-selected]="!data.selectedValue"
         [attr.aria-selected]="!data.selectedValue"
         data-picker-value=""
+        [attr.tabindex]="tabStopValue() === '' ? 0 : -1"
+        (focus)="tabStopValue.set('')"
         (click)="select('')"
         (keydown)="onOptionKeydown($event)"
       >
@@ -77,6 +80,8 @@
               [class.is-selected]="selected"
               [attr.aria-selected]="selected"
               [attr.data-picker-value]="opt.value"
+              [attr.tabindex]="tabStopValue() === opt.value ? 0 : -1"
+              (focus)="tabStopValue.set(opt.value)"
               (click)="select(opt.value)"
               (keydown)="onOptionKeydown($event)"
             >
@@ -129,6 +134,8 @@
               [class.is-selected]="selected"
               [attr.aria-selected]="selected"
               [attr.data-picker-value]="opt.value"
+              [attr.tabindex]="tabStopValue() === opt.value ? 0 : -1"
+              (focus)="tabStopValue.set(opt.value)"
               (click)="select(opt.value)"
               (keydown)="onOptionKeydown($event)"
             >
@@ -176,6 +183,8 @@
               [class.is-selected]="selected"
               [attr.aria-selected]="selected"
               [attr.data-picker-value]="opt.value"
+              [attr.tabindex]="tabStopValue() === opt.value ? 0 : -1"
+              (focus)="tabStopValue.set(opt.value)"
               (click)="select(opt.value)"
               (keydown)="onOptionKeydown($event)"
             >

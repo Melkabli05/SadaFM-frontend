@@ -6,7 +6,7 @@
   >Skip to main content</a>
 
   <header class="home-header">
-    <a class="home-brand" routerLink="/" aria-label="SadaFM home">
+    <a class="home-brand" dir="ltr" routerLink="/" aria-label="SadaFM home">
       <img
         class="brand-mark"
         [src]="theme.isDark() ? 'brand/SadaFM-mark-dark.svg' : 'brand/SadaFM-mark.svg'"
@@ -26,7 +26,7 @@
         type="button"
         class="home-theme-btn"
         [iconOnly]="true"
-        [ariaLabel]="themeToggleLabel()"
+        ariaLabel="Dark mode"
         [ariaPressed]="theme.isDark()"
         [tooltip]="themeToggleLabel()"
         [icon]="theme.isDark() ? 'light_mode' : 'dark_mode'"
@@ -166,8 +166,8 @@
         <p>Join an open room or start your own conversation in seconds.</p>
       </div>
       <app-button
-        variant="primary"
-        class="btn-lg-pill home-primary-btn"
+        variant="tonal"
+        class="btn-lg-pill"
         [routerLink]="'/rooms'"
         icon="arrow_forward"
         iconPosition="end"

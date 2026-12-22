@@ -6,7 +6,7 @@
   [busy]="busy()"
   [disabled]="disabled()"
   [buttonId]="buttonId()"
-  [buttonClass]="state() === 'following' ? 'follow-button is-following' : 'follow-button'"
+  [buttonClass]="state() === 'following' ? 'follow-button is-following expressive-press' : 'follow-button expressive-press'"
   [ariaPressed]="state() === 'following'"
   [ariaLabel]="ariaLabel()"
   (clicked)="clicked.emit($event)"

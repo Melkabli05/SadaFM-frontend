@@ -63,6 +63,9 @@
               (mousedown)="keepFocus($event)"
               (click)="onTapButton(btn)"
             >
+              @if (btn.picked) {
+                <mat-icon class="live-peek-choice-check" aria-hidden="true">check</mat-icon>
+              }
               {{ btn.label }}
             </button>
           }

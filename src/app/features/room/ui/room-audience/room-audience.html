@@ -1,9 +1,15 @@
 @if (hasAudience()) {
-  <section class="audience-section" aria-labelledby="audience-h">
+  <section
+    class="audience-section"
+    [class.is-compact-strip]="compactStrip()"
+    aria-labelledby="audience-h"
+  >
     <div class="audience-bar">
       <div class="audience-title-group">
-        <h2 id="audience-h" class="audience-label">Listeners</h2>
-        <span class="audience-count" id="audienceCount">{{ listenerLabel() }}</span>
+        <h2 id="audience-h" class="audience-label" [class.sr-only]="compactStrip()">Listeners</h2>
+        @if (!compactStrip()) {
+          <span class="audience-count" id="audienceCount">{{ listenerLabel() }}</span>
+        }
       </div>
 
       <div class="audience-bar-actions">
@@ -26,10 +32,22 @@
           id="audienceToggle"
           [attr.aria-controls]="audienceVisible() ? 'audienceList' : null"
           [attr.aria-expanded]="audienceVisible()"
+          [attr.aria-label]="
+            compactStrip() ? (audienceVisible() ? 'Hide ' : 'Show ') + listenerLabel() : null
+          "
           [matTooltip]="audienceVisible() ? 'Hide listeners' : 'Show listeners'"
           (click)="audienceVisible.set(!audienceVisible())"
         >
-          {{ audienceVisible() ? 'Hide listeners' : 'Show listeners' }}
+          @if (compactStrip()) {
+            <mat-icon aria-hidden="true">{{
+              audienceVisible() ? 'expand_less' : 'expand_more'
+            }}</mat-icon>
+          }
+          @if (compactStrip()) {
+            <span id="audienceCount">{{ listenerLabel() }}</span>
+          } @else {
+            {{ audienceVisible() ? 'Hide listeners' : 'Show listeners' }}
+          }
         </button>
       </div>
     </div>
@@ -38,74 +56,67 @@
       <ng-template #listenerTileBody let-listener>
         <app-user-identity
           class="listener-identity"
-          layout="stacked"
+          [layout]="compactStrip() ? 'row' : 'stacked'"
           [name]="listener.name"
           [avatarSrc]="listener.avatarUrl"
           [avatarFallbackText]="listener.initial"
           [avatarChipClass]="listener.chipClass"
           matRipple
         >
-          @if (listener.reconnecting) {
-            <span
-              identityAvatarBadge
-              class="listener-badge listener-badge-reconnecting"
-              aria-hidden="true"
-              title="Reconnecting"
-            >
-              <mat-icon>sync</mat-icon>
-            </span>
-          } @else if (isHostListener(listener)) {
-            <span
-              identityAvatarBadge
-              class="listener-badge listener-badge-invited"
-              aria-hidden="true"
-              title="Host"
-            >
-              <mat-icon>star</mat-icon>
-            </span>
-          } @else {
-            @switch (listener.stageRequest.kind) {
-              @case ('handRaised') {
-                <span
-                  identityAvatarBadge
-                  class="listener-badge listener-badge-hand"
-                  aria-hidden="true"
-                  title="Hand raised"
-                >
-                  <mat-icon>front_hand</mat-icon>
-                </span>
-              }
-              @case ('handRaisedAndInvited') {
-                <span
-                  identityAvatarBadge
-                  class="listener-badge listener-badge-hand"
-                  aria-hidden="true"
-                  title="Hand raised · Stage invite pending"
-                >
-                  <mat-icon>front_hand</mat-icon>
-                </span>
-              }
-              @case ('invited') {
-                <span
-                  identityAvatarBadge
-                  class="listener-badge listener-badge-invited"
-                  aria-hidden="true"
-                  title="Stage invite pending"
-                >
-                  <mat-icon>mail</mat-icon>
-                </span>
-              }
-              @default {
-                <span identityAvatarBadge class="listener-presence-dot" aria-hidden="true"></span>
+          <ng-container ngProjectAs="[identityAvatarBadge]">
+            @if (listener.reconnecting) {
+              <span
+                class="listener-badge listener-badge-reconnecting"
+                aria-hidden="true"
+                title="Reconnecting"
+              >
+                <mat-icon>sync</mat-icon>
+              </span>
+            } @else if (isHostListener(listener)) {
+              <span class="listener-badge listener-badge-invited" aria-hidden="true" title="Host">
+                <mat-icon>star</mat-icon>
+              </span>
+            } @else {
+              @switch (listener.stageRequest.kind) {
+                @case ('handRaised') {
+                  <span
+                    class="listener-badge listener-badge-hand"
+                    aria-hidden="true"
+                    title="Hand raised"
+                  >
+                    <mat-icon>front_hand</mat-icon>
+                  </span>
+                }
+                @case ('handRaisedAndInvited') {
+                  <span
+                    class="listener-badge listener-badge-hand"
+                    aria-hidden="true"
+                    title="Hand raised · Stage invite pending"
+                  >
+                    <mat-icon>front_hand</mat-icon>
+                  </span>
+                }
+                @case ('invited') {
+                  <span
+                    class="listener-badge listener-badge-invited"
+                    aria-hidden="true"
+                    title="Stage invite pending"
+                  >
+                    <mat-icon>mail</mat-icon>
+                  </span>
+                }
+                @default {
+                  <span class="listener-presence-dot" aria-hidden="true"></span>
+                }
               }
             }
-          }
+          </ng-container>
         </app-user-identity>
       </ng-template>
 
       <div
         class="audience-rail"
-        [class.is-list-view]="listenerListMode()"
+        [class.is-list-view]="!compactStrip() && listenerListMode()"
         id="audienceList"
         role="list"
         aria-label="Listeners in the room"

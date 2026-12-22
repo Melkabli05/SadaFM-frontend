@@ -4,6 +4,7 @@
 
   @media (prefers-reduced-motion: no-preference) {
     --app-button-transition:
+      transform var(--motion-fast) var(--motion-spring-easing),
       background-color var(--motion-fast) var(--motion-standard-easing),
       color var(--motion-effects) var(--motion-standard-easing),
       border-radius var(--motion-standard) var(--motion-standard-easing);

@@ -12,6 +12,7 @@ import {
 import { MatDialog, MatDialogModule, type MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { AppButton } from '../../../../shared/ui/app-button/app-button';
+import { StatusCue } from '../../../../shared/ui/status-cue/status-cue';
 import { firstValueFrom } from 'rxjs';
 
 export type ChatRoomInviteState =
@@ -19,7 +20,7 @@ export type ChatRoomInviteState =
 
 @Component({
   selector: 'app-chat-room-invite',
-  imports: [AppButton, MatIconModule, MatDialogModule],
+  imports: [AppButton, MatIconModule, MatDialogModule, StatusCue],
   templateUrl: './chat-room-invite.html',
   styleUrl: './chat-room-invite.scss',
 })

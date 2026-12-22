@@ -22,7 +22,7 @@ describe('ChatVoiceDock', () => {
     const fixture = mount();
     const stop = vi.fn();
     const send = vi.fn();
-    fixture.componentInstance.stop.subscribe(stop);
+    fixture.componentInstance.stopRecording.subscribe(stop);
     fixture.componentInstance.send.subscribe(send);
     fixture.detectChanges();
 

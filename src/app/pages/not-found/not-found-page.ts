@@ -1,5 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
-import { MatIconModule } from '@angular/material/icon';
+import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ThemeService } from '../../core/services/theme';
 import { AppButton } from '../../shared/ui/app-button/app-button';
@@ -29,10 +28,10 @@ import { AppButton } from '../../shared/ui/app-button/app-button';
             type="button"
             buttonClass="home-theme-btn"
             [iconOnly]="true"
-            [ariaLabel]="themeToggleLabel()"
+            [ariaLabel]="'Dark mode'"
             [ariaPressed]="theme.isDark()"
             [icon]="theme.isDark() ? 'light_mode' : 'dark_mode'"
-            [tooltip]="themeToggleLabel()"
+            [tooltip]="'Dark mode'"
             (clicked)="theme.toggle()"
           />
         </div>
@@ -75,11 +74,19 @@ import { AppButton } from '../../shared/ui/app-button/app-button';
     :host {
       display: block;
     }
+
+    .home-brand {
+      display: inline-flex;
+      align-items: center;
+      min-inline-size: var(--touch-min);
+      min-block-size: var(--touch-min);
+    }
+
+    :host-context([dir='rtl']) .home-primary-btn .app-button-icon {
+      transform: scaleX(-1);
+    }
   `,
 })
 export class NotFoundPage {
   readonly theme = inject(ThemeService);
-  readonly themeToggleLabel = computed(() =>
-    this.theme.isDark() ? 'Switch to light mode' : 'Switch to dark mode',
-  );
 }

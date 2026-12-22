@@ -5,17 +5,16 @@
 .stage-reactions-layer {
   position: absolute;
   z-index: 8;
-  top: 6px;
-  right: 10px;
-  left: 10px;
+  inset-block-start: 6px;
+  inset-inline: 10px;
   height: 52px;
   pointer-events: none;
 }
 
 .stage-reaction {
   position: absolute;
-  top: 0;
-  right: calc(var(--reaction-lane, 0) * 64px);
+  inset-block-start: 0;
+  inset-inline-end: calc(var(--reaction-lane, 0) * 64px);
   display: inline-flex;
   flex-direction: column;
   align-items: center;
@@ -37,22 +36,27 @@
   justify-content: center;
   font-size: 1.5rem;
   line-height: 1;
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.18));
+  filter: drop-shadow(
+    0 4px 10px color-mix(in srgb, var(--mat-sys-shadow) calc(0.18 * 100%), transparent)
+  );
 }
 
 .stage-reaction-count {
-  font-size: 0.6875rem;
+  font-size: var(--type-size-metadata);
   font-weight: 700;
   line-height: 1;
   color: var(--mat-sys-on-surface);
 }
 
 .stage-reaction-name {
-  font-size: 0.6875rem;
-  font-weight: 600;
-  line-height: 1.1;
+  padding-inline: var(--sp-s);
+  border-radius: var(--r-full);
+  background: var(--mat-sys-surface-container-high);
   color: var(--mat-sys-on-surface);
-  max-width: 72px;
+  font-size: var(--type-size-metadata);
+  font-weight: var(--type-weight-semibold);
+  line-height: 1.35;
+  max-width: 96px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -89,12 +93,11 @@
 
 @media (min-width: 48rem) {
   .stage-reactions-layer {
-    top: 12px;
-    right: 16px;
-    left: 16px;
+    inset-block-start: 12px;
+    inset-inline: 16px;
   }
 
   .stage-reaction {
-    right: calc(var(--reaction-lane, 0) * 76px);
+    inset-inline-end: calc(var(--reaction-lane, 0) * 76px);
   }
 }

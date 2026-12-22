@@ -59,7 +59,15 @@
 }
 
 .room-invite-section-heading mat-icon {
-  color: var(--mat-sys-primary);
+  display: grid;
+  place-items: center;
+  inline-size: var(--avatar-size-sm);
+  block-size: var(--avatar-size-sm);
+  border-radius: var(--r-xs);
+  background: var(--social-container);
+  background-image: var(--brand-wash-coral);
+  color: var(--on-social-container);
+  font-size: var(--icon-s);
   flex: 0 0 auto;
 }
 

@@ -175,25 +175,40 @@ export interface StorySummaryView {
             <button
               type="button"
               id="storyConsentIncludeBtn"
+              class="engage-story-consent-btn"
+              [class.is-selected]="myConsent() === 'INCLUDE_NAME'"
               [attr.aria-pressed]="myConsent() === 'INCLUDE_NAME'"
               (click)="consentChange.emit('INCLUDE_NAME')"
             >
+              @if (myConsent() === 'INCLUDE_NAME') {
+                <mat-icon aria-hidden="true">check</mat-icon>
+              }
               Share with my name
             </button>
             <button
               type="button"
               id="storyConsentAnonymousBtn"
+              class="engage-story-consent-btn"
+              [class.is-selected]="myConsent() === 'ANONYMOUS'"
               [attr.aria-pressed]="myConsent() === 'ANONYMOUS'"
               (click)="consentChange.emit('ANONYMOUS')"
             >
+              @if (myConsent() === 'ANONYMOUS') {
+                <mat-icon aria-hidden="true">check</mat-icon>
+              }
               Share anonymously
             </button>
             <button
               type="button"
               id="storyConsentExcludeBtn"
+              class="engage-story-consent-btn"
+              [class.is-selected]="myConsent() === 'EXCLUDE'"
               [attr.aria-pressed]="myConsent() === 'EXCLUDE'"
               (click)="consentChange.emit('EXCLUDE')"
             >
+              @if (myConsent() === 'EXCLUDE') {
+                <mat-icon aria-hidden="true">check</mat-icon>
+              }
               Don't share my lines
             </button>
           </div>
@@ -201,6 +216,7 @@ export interface StorySummaryView {
         <button
           type="button"
           id="copySharedStoryBtn"
+          class="engage-story-consent-btn"
           [disabled]="!sharedStoryText()"
           (click)="copySharedStory()"
         >
@@ -246,6 +262,7 @@ export interface StorySummaryView {
         }
       </div>
       <form class="engage-story-form" (submit)="submitLine($event)">
+        <label class="sr-only" for="storyChainInput">Add a sentence to the story</label>
         <input
           type="text"
           id="storyChainInput"

@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule } from '@angular/material/dialog';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { LoadingIndicator } from '../../../../shared/ui/loading-indicator/loading-indicator';
 import { DialogHeader } from '../../../../shared/ui/dialog-header/dialog-header';
 import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
 import { SearchField } from '../../../../shared/ui/search-field/search-field';
@@ -24,7 +24,7 @@ import type { PickerRecipient } from '../../data-access/chat-recipient-suggestio
     EmptyState,
     MatButtonModule,
     MatDialogModule,
-    MatProgressSpinnerModule,
+    LoadingIndicator,
     NgTemplateOutlet,
     SearchField,
     UserAvatar,

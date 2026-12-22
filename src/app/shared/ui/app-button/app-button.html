@@ -1,12 +1,6 @@
 <ng-template #content>
   @if (isBusy()) {
-    <mat-progress-spinner
-      class="app-button-spinner"
-      mode="indeterminate"
-      diameter="16"
-      strokeWidth="2"
-      aria-hidden="true"
-    />
+    <app-loading-indicator class="app-button-spinner" label="" [size]="16" />
   } @else if (icon(); as iconName) {
     <mat-icon
       class="app-button-icon"
@@ -29,6 +23,7 @@
     [class.is-destructive]="variant() === 'destructive'"
     [class.is-low-emphasis]="lowEmphasis()"
     [class.is-icon-only]="iconOnly()"
+    [class.expressive-press]="variant() === 'primary'"
     [matButton]="appearance()"
     [matTooltip]="tooltip() ?? ''"
     [matTooltipDisabled]="tooltipDisabled() || !tooltip()"
@@ -42,6 +37,7 @@
     [attr.rel]="target() === '_blank' ? (rel() || 'noopener noreferrer') : rel()"
     [attr.id]="buttonId()"
     [attr.aria-label]="ariaLabel()"
+    [attr.aria-pressed]="ariaPressed()"
     [attr.aria-haspopup]="ariaHasPopup()"
     [attr.aria-busy]="isBusy() || null"
     [attr.aria-disabled]="isDisabled() || null"
@@ -61,6 +57,7 @@
     [class.is-destructive]="variant() === 'destructive'"
     [class.is-low-emphasis]="lowEmphasis()"
     [class.is-icon-only]="iconOnly()"
+    [class.expressive-press]="variant() === 'primary'"
     [matButton]="appearance()"
     [matTooltip]="tooltip() ?? ''"
     [matTooltipDisabled]="tooltipDisabled() || !tooltip()"

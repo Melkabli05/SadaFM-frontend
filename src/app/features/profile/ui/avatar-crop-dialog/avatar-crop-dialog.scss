@@ -17,6 +17,10 @@
   touch-action: none;
 }
 
+.crop-stage:focus-visible {
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
 .crop-stage:active {
   cursor: grabbing;
 }

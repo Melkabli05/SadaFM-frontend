@@ -25,6 +25,26 @@ describe('NotificationRow', () => {
     }).compileComponents();
   });
 
+  it.each(['HOST_WENT_LIVE', 'ROOM_DIRECT_INVITE', 'COMMENT_REPLY', 'NEW_FOLLOWER'] as const)(
+    'keeps the same event icon and color selector with or without an actor for %s',
+    (type) => {
+      const fixture = TestBed.createComponent(NotificationRow);
+      fixture.componentRef.setInput('item', { ...SAMPLE, type });
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      const badge = root.querySelector('.notif-type-badge');
+      expect(badge?.getAttribute('data-type')).toBe(type);
+      const icon = badge?.textContent?.trim();
+      expect(icon).toBeTruthy();
+
+      fixture.componentRef.setInput('item', { ...SAMPLE, type, actorId: '', actorName: null });
+      fixture.detectChanges();
+      const fallback = root.querySelector('.notif-event-icon');
+      expect(fallback?.getAttribute('data-type')).toBe(type);
+      expect(fallback?.textContent?.trim()).toBe(icon);
+    },
+  );
+
   it('keeps unread and live status without a corner dot', () => {
     const fixture = TestBed.createComponent(NotificationRow);
     fixture.componentRef.setInput('item', SAMPLE);
@@ -153,7 +173,7 @@ describe('NotificationRow', () => {
     }
   });
 
-  it('disables clicking when a room notification has ended while keeping mark-read available', () => {
+  it('renders ended room notifications as static content, not a disabled button, keeping mark-read available', () => {
     for (const type of [
       'HOST_WENT_LIVE',
       'ROOM_DIRECT_INVITE',
@@ -174,13 +194,16 @@ describe('NotificationRow', () => {
       expect(row?.classList.contains('is-live')).toBe(false);
       expect(row?.classList.contains('is-ended')).toBe(true);
 
-      const trigger: HTMLButtonElement | null =
-        fixture.nativeElement.querySelector('.notif-row-trigger');
+      const trigger: HTMLElement | null = fixture.nativeElement.querySelector('.notif-row-trigger');
       if (type === 'ROOM_DIRECT_INVITE') {
         expect(trigger).toBeNull();
         expect(fixture.nativeElement.querySelector('.notif-invite-action button')).toBeNull();
       } else {
-        expect(trigger?.disabled).toBe(true);
+        // Non-clickable rows are plain content: no button, nothing disabled.
+        expect(trigger?.tagName).toBe('DIV');
+        expect(fixture.nativeElement.querySelector('button.notif-row-trigger')).toBeNull();
+        expect(trigger?.hasAttribute('disabled')).toBe(false);
+        expect(trigger?.getAttribute('aria-disabled')).toBeNull();
       }
       trigger?.click();
       expect(openSpy).not.toHaveBeenCalled();

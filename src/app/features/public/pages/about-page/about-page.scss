@@ -15,9 +15,9 @@
 
 .public-section-kicker {
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: var(--type-size-metadata);
   line-height: 1.25;
-  font-weight: 540;
+  font-weight: 500;
   letter-spacing: 0.02em;
   color: var(--muted);
 }
@@ -49,7 +49,7 @@
     margin: 0;
     font-size: 1.25rem;
     line-height: 1.3;
-    font-weight: 520;
+    font-weight: 500;
     letter-spacing: -0.01em;
   }
 
@@ -89,7 +89,7 @@
 
   p {
     margin: 0;
-    font-size: 0.9375rem;
+    font-size: var(--type-size-conversation);
     line-height: 1.55;
     color: var(--mat-sys-on-surface-variant);
   }
@@ -112,17 +112,20 @@
   flex: 0 0 auto;
 
   &.is-forum {
-    background: var(--primary-container);
-    color: var(--on-primary-container);
+    background: var(--social-container);
+    background-image: var(--brand-wash-coral);
+    color: var(--on-social-container);
   }
 
   &.is-listen {
     background: var(--spoken-container);
+    background-image: var(--brand-wash-ocean);
     color: var(--on-spoken-container);
   }
 
   &.is-mic {
     background: var(--primary-container);
+    background-image: var(--brand-wash-ocean);
     color: var(--on-primary-container);
   }
 }
@@ -152,13 +155,13 @@
     margin: 0;
     font-size: 1.0625rem;
     line-height: 1.35;
-    font-weight: 540;
+    font-weight: 500;
     color: var(--mat-sys-on-surface);
   }
 
   p {
     margin: 0;
-    font-size: 0.9375rem;
+    font-size: var(--type-size-conversation);
     line-height: 1.55;
     color: var(--mat-sys-on-surface-variant);
   }
@@ -185,12 +188,12 @@
     margin: 0;
     font-size: 1.25rem;
     line-height: 1.3;
-    font-weight: 520;
+    font-weight: 500;
   }
 
   p {
     margin: 0;
-    font-size: 0.9375rem;
+    font-size: var(--type-size-conversation);
     color: var(--mat-sys-on-surface-variant);
   }
 }

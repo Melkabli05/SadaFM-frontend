@@ -2,6 +2,7 @@ import {
   afterRenderEffect,
   computed,
   DestroyRef,
+  effect,
   type ElementRef,
   inject,
   Injectable,
@@ -36,7 +37,6 @@ export class RoomChatScrollController {
   private hasInitialScrolled = false;
   private lastMessageCount = 0;
   private lastBottomMessageId: string | null = null;
-  private forceScrollBottom = false;
   private isAutoScrolling = false;
   private lastScrollTop = 0;
   private autoScrollTimer: ReturnType<typeof setTimeout> | null = null;
@@ -48,6 +48,21 @@ export class RoomChatScrollController {
 
   bind(sources: ChatScrollSources): void {
     this.scrollElSignal = sources.scrollEl;
+
+    effect((onCleanup) => {
+      const el = sources.scrollEl()?.nativeElement;
+      if (!el || typeof ResizeObserver === 'undefined') return;
+      const viewport = new ResizeObserver(() => {
+        // The dock follows the native keyboard. Keep following the latest only
+        // for readers already there; let the browser anchor an older comment.
+        if (el.clientHeight > 0 && !this.isScrolledAway()) {
+          el.scrollTop = el.scrollHeight;
+          this.lastScrollTop = el.scrollTop;
+        }
+      });
+      viewport.observe(el);
+      onCleanup(() => viewport.disconnect());
+    });
 
     afterRenderEffect({
       earlyRead: () => {
@@ -101,10 +116,7 @@ export class RoomChatScrollController {
           this.showNewMessagesPill.set(false);
           this.unreadCount.set(0);
           this.isScrolledAway.set(false);
-        } else if (
-          this.forceScrollBottom ||
-          (appended && (nearBottom || this.isAutoScrolling))
-        ) {
+        } else if (appended && (nearBottom || this.isAutoScrolling)) {
           // Scroll to the post-render height, not the pre-render `bottom`
           // captured in earlyRead: the new message(s) grew the list, so the
           // old target stops short — most visible with tall/GIF messages.
@@ -121,17 +133,12 @@ export class RoomChatScrollController {
         } else {
           this.isScrolledAway.set(!nearBottom);
         }
-        this.forceScrollBottom = false;
       },
     });
   }
 
   captureThreadAnchor(el: HTMLElement): void {
     this.pendingThreadAnchor = { el, top: el.getBoundingClientRect().top };
-  }
-
-  markForceScrollBottom(): void {
-    this.forceScrollBottom = true;
   }
 
   scrollToLatest(): void {
@@ -207,7 +214,10 @@ export class RoomChatScrollController {
 
   private scrollToBottomSmooth(el: HTMLDivElement, bottom = el.scrollHeight): void {
     if (typeof el.scrollTo === 'function') {
-      el.scrollTo({ top: bottom, behavior: 'smooth' });
+      const reduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      el.scrollTo({ top: bottom, behavior: reduced ? 'instant' : 'smooth' });
     } else {
       el.scrollTop = bottom;
     }

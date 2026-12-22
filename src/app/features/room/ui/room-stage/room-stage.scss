@@ -15,12 +15,14 @@
   background: var(--mat-sys-surface-container);
 }
 
-
+/* Mobile: heading stays available to AT (aria-labelledby) without taking space. */
 .stage-bar {
-  display: none;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-s);
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .stage-label {
@@ -28,7 +30,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.8125rem;
+  font-size: var(--type-size-metadata);
   line-height: 1.125rem;
   font-weight: var(--type-title-emphasized);
   letter-spacing: 0.02em;
@@ -61,8 +63,8 @@
   height: 28px;
   margin-top: 1px;
   border-radius: 10px 16px 10px 16px;
-  background: var(--mat-sys-secondary-container);
-  color: var(--mat-sys-on-secondary-container);
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -89,12 +91,12 @@
   align-items: baseline;
   flex-wrap: wrap;
   gap: 0 6px;
-  font-size: 0.75rem;
+  font-size: var(--type-size-metadata);
   line-height: 1.125rem;
 }
 
 .stage-pinned-author {
-  font-weight: 540;
+  font-weight: 500;
   color: var(--mat-sys-on-surface);
   max-width: 22ch;
   white-space: nowrap;
@@ -104,7 +106,7 @@
 
 .stage-pinned-role {
   font-weight: 500;
-  color: var(--positive-ink);
+  color: var(--mat-sys-primary);
 }
 
 .stage-pinned-text {
@@ -144,14 +146,21 @@
   color: var(--muted);
 }
 
+:host-context([dir='rtl']) .stage-pinned-corr-arrow {
+  transform: scaleX(-1);
+}
+
 .stage-pinned-revised {
-  color: var(--positive-ink);
+  padding-inline: var(--sp-xs);
+  border-radius: var(--r-xs);
+  background: var(--positive-container);
+  color: var(--on-positive-container);
   font-weight: 500;
 }
 
 .stage-pinned-tip {
   margin: 2px 0 0;
-  font-size: 0.8125rem;
+  font-size: var(--type-size-metadata);
   line-height: 1.35;
   color: var(--muted);
 }
@@ -163,16 +172,16 @@
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 0.75rem;
+  font-size: var(--type-size-metadata);
   font-weight: 500;
   cursor: pointer;
   border-radius: var(--r-xs);
+  min-block-size: var(--touch-min);
 }
 
 .stage-pinned-more:hover {
   color: var(--mat-sys-on-surface);
 }
-
 
 .stage-pinned-close {
   margin: -4px -6px -4px 0;
@@ -216,7 +225,16 @@
   }
 
   .stage-bar {
+    position: static;
+    inline-size: auto;
+    block-size: auto;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
     display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-s);
   }
 
   .stage-pinned-banner {
@@ -231,7 +249,7 @@
   }
 
   .stage-pinned-text {
-    font-size: 0.9375rem;
+    font-size: var(--type-size-conversation);
     line-height: 1.45;
     -webkit-line-clamp: 3;
   }
@@ -305,8 +323,8 @@
 }
 
 .stage-pinned-tag {
-  font-size: 0.71875rem;
-  font-weight: 580;
+  font-size: var(--type-size-metadata);
+  font-weight: 500;
   color: var(--mat-sys-primary);
   letter-spacing: 0.01em;
 }
@@ -322,17 +340,17 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-height: 30px;
+  min-height: var(--touch-min);
   padding: 0 10px;
   border-radius: var(--r-full);
   border: 1px solid color-mix(in srgb, var(--mat-sys-primary) 28%, var(--mat-sys-outline));
   background: color-mix(in srgb, var(--primary-btn) 22%, var(--mat-sys-surface));
   color: var(--mat-sys-primary);
   font: inherit;
-  font-size: 0.75rem;
-  font-weight: 560;
+  font-size: var(--type-size-metadata);
+  font-weight: 500;
   cursor: pointer;
-  transition: background-color 0.14s ease;
+  transition: background-color var(--motion-fast-effects);
 }
 
 .stage-pinned-action-btn:hover {
@@ -373,7 +391,6 @@
   transform: scale(0.96);
 }
 
-
 .speaker-tile-open .speaker-avatar-shell {
   position: relative;
   width: 50px;
@@ -413,9 +430,9 @@
 }
 
 .speaker-tile-open .speaker-name-muted {
-  font-size: 0.71875rem;
-  line-height: 0.9375rem;
-  font-weight: 450;
+  font-size: var(--type-size-metadata);
+  line-height: 1.125rem;
+  font-weight: 500;
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
@@ -441,7 +458,7 @@
   }
 
   .speaker-tile-open .speaker-name-muted {
-    font-size: 0.8125rem;
+    font-size: var(--type-size-metadata);
     line-height: 1.125rem;
   }
 }
@@ -456,4 +473,13 @@
     width: 64px;
     height: 64px;
   }
+}
+
+.sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

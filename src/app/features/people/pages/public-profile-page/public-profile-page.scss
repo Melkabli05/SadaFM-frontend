@@ -151,6 +151,7 @@
   place-items: center;
   border-radius: var(--r-m);
   background: var(--spoken-container);
+  background-image: var(--brand-wash-ocean);
   color: var(--on-spoken-container);
 }
 
@@ -190,19 +191,15 @@
 }
 
 .public-profile-spoken {
-  color: var(--mat-sys-on-surface);
+  background: var(--spoken-container);
+  background-image: var(--brand-wash-ocean);
+  color: var(--on-spoken-container);
 }
 
 .public-profile-learning {
-  color: var(--mat-sys-on-surface);
-}
-
-.public-profile-spoken strong {
-  color: var(--mat-sys-primary);
-}
-
-.public-profile-learning strong {
-  color: var(--mat-sys-tertiary);
+  background: var(--learning-container);
+  background-image: var(--brand-wash-lavender);
+  color: var(--on-learning-container);
 }
 
 .public-profile-exchange-arrow {

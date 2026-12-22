@@ -11,11 +11,11 @@
       [seed]="n.actorId || n.id"
       loading="lazy"
     />
-    <span class="notif-type-badge" [attr.data-type]="n.type" aria-hidden="true">
+    <span class="notif-type-badge alert-event-badge" [attr.data-type]="n.type" aria-hidden="true">
       <mat-icon>{{ typeIcon() }}</mat-icon>
     </span>
   } @else {
-    <span class="notif-event-icon" [attr.data-type]="n.type" aria-hidden="true">
+    <span class="notif-event-icon alert-event-badge" [attr.data-type]="n.type" aria-hidden="true">
       <mat-icon>{{ typeIcon() }}</mat-icon>
     </span>
   }
@@ -93,13 +93,7 @@
       </div>
     </div>
   } @else {
-    <button
-      type="button"
-      class="notif-row-trigger"
-      [disabled]="!canClick"
-      [attr.aria-disabled]="!canClick ? 'true' : null"
-      (click)="onRowClick()"
-    >
+    <ng-template #rowCopy>
       <span class="notif-copy">
         <span class="notif-title">{{ displayTitle() }}</span>
 
@@ -129,7 +123,17 @@
           }
         </span>
       </span>
-    </button>
+    </ng-template>
+    @if (canClick) {
+      <button type="button" class="notif-row-trigger" (click)="onRowClick()">
+        <ng-container *ngTemplateOutlet="rowCopy" />
+      </button>
+    } @else {
+      <!-- Non-clickable alerts are plain content, not a disabled button. -->
+      <div class="notif-row-trigger notif-row-static">
+        <ng-container *ngTemplateOutlet="rowCopy" />
+      </div>
+    }
   }
 
   @if (primary && !isInvite()) {
@@ -137,7 +141,7 @@
       @switch (primary.kind) {
         @case ('following') {
           @if (followBusy()) {
-            <app-button variant="tonal" size="compact" [loading]="true">Following…</app-button>
+            <span class="notif-following-state" role="status">Updating follow…</span>
           } @else {
             <span class="notif-following-state"
               ><mat-icon aria-hidden="true">check</mat-icon> Following</span

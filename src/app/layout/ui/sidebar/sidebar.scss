@@ -21,6 +21,8 @@
 .brand-link {
   display: inline-flex;
   align-items: center;
+  min-inline-size: var(--touch-min);
+  min-block-size: var(--touch-min);
   gap: 10px;
   border-radius: var(--r-s);
   color: inherit;
@@ -41,11 +43,20 @@
 }
 
 .sidebar-toggle mat-icon {
-  transition: transform 0.15s ease;
+  transition: transform var(--motion-fast-spatial);
 }
 
 :host(.sidebar-collapsed) .sidebar-toggle mat-icon {
   transform: rotate(180deg);
+}
+
+/* Chevron points toward the inline start it collapses to; mirror in RTL. */
+:host-context([dir='rtl']) .sidebar-toggle mat-icon {
+  transform: scaleX(-1);
+}
+
+:host-context([dir='rtl']):host(.sidebar-collapsed) .sidebar-toggle mat-icon {
+  transform: scaleX(-1) rotate(180deg);
 }
 
 .mainnav-list {
@@ -96,7 +107,7 @@
   text-decoration: none;
   cursor: pointer;
   user-select: none;
-  transition: background-color 0.15s ease;
+  transition: background-color var(--motion-fast-effects);
 }
 
 .account:hover {
@@ -119,14 +130,14 @@
   --user-identity-name-weight: 500;
   --user-identity-name-line-height: 1.25rem;
   --user-identity-meta-color: var(--muted);
-  --user-identity-avatar-background: var(--ai-gradient);
-  --user-identity-avatar-color: var(--nb-white);
+  --user-identity-avatar-background: var(--avatar-tone-aqua-bg);
+  --user-identity-avatar-color: var(--avatar-tone-aqua-ink);
   flex: 1 1 auto;
   min-width: 0;
 }
 
 .account-name {
-  font-size: 0.9375rem;
+  font-size: var(--type-size-conversation);
   font-weight: 500;
   line-height: 1.25rem;
 }
@@ -134,7 +145,7 @@
 .account-sub {
   display: block;
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: var(--type-size-metadata);
   line-height: 1.0625rem;
   font-weight: 400;
 }

@@ -26,8 +26,8 @@ app-dialog-header {
 }
 
 .filter-group {
-  --filter-selected: var(--mat-sys-primary-container);
-  --filter-ink: var(--mat-sys-on-primary-container);
+  --filter-selected: var(--spoken-container);
+  --filter-ink: var(--on-spoken-container);
   --filter-role: var(--mat-sys-primary);
   min-inline-size: 0;
   margin: 0;
@@ -42,9 +42,9 @@ app-dialog-header {
 }
 
 .filter-group-learning {
-  --filter-selected: var(--mat-sys-secondary-container);
-  --filter-ink: var(--mat-sys-on-secondary-container);
-  --filter-role: var(--mat-sys-secondary);
+  --filter-selected: var(--learning-container);
+  --filter-ink: var(--on-learning-container);
+  --filter-role: var(--mat-sys-tertiary);
 }
 
 legend {
@@ -125,8 +125,7 @@ legend mat-icon {
   }
 
   input:focus-visible + span {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: -2px;
+    box-shadow: inset 0 0 0 2px var(--focus-ring);
   }
 
   @media (hover: hover) {

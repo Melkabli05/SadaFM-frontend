@@ -1,0 +1,114 @@
+:host {
+  display: inline-flex;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  vertical-align: middle;
+}
+
+.status-cue__surface {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-xs);
+  min-block-size: 24px;
+  max-inline-size: 100%;
+  padding: var(--sp-xxs) var(--sp-s);
+  border-radius: var(--r-m);
+  background: var(--mat-sys-surface-container);
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-small);
+  line-height: 1.25;
+}
+
+.status-cue__label {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.status-cue__icon {
+  flex: 0 0 auto;
+  inline-size: 16px;
+  block-size: 16px;
+  font-size: 16px;
+}
+
+.status-cue__mark {
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: var(--r-full);
+  background: currentColor;
+}
+
+.status-cue--positive {
+  border-radius: var(--r-full);
+  background: var(--positive-container);
+  color: var(--on-positive-container);
+}
+
+.status-cue--positive .status-cue__mark {
+  background: var(--positive);
+  animation: status-cue-arrive var(--motion-spatial) var(--motion-spring-easing) both;
+}
+
+.status-cue--primary {
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+
+.status-cue--pending {
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+
+.status-cue--pending .status-cue__mark {
+  inline-size: 10px;
+  block-size: 10px;
+  border: 2px solid currentColor;
+  background: transparent;
+}
+
+.status-cue--negative {
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+}
+
+@keyframes status-cue-arrive {
+  from {
+    opacity: 0.7;
+    transform: scale(0.65);
+  }
+
+  65% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-cue__mark {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .status-cue__surface {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  .status-cue--positive .status-cue__mark {
+    background: Highlight;
+  }
+
+  .status-cue--pending .status-cue__mark {
+    border-color: Highlight;
+  }
+}

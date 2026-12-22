@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { UserIdentity, type UserIdentityLayout } from './user-identity';
 import type { UserAvatarSize } from '../user-avatar/user-avatar';
@@ -7,12 +7,12 @@ import type { UserAvatarSize } from '../user-avatar/user-avatar';
   imports: [UserIdentity],
   template: `<app-user-identity
     [name]="name"
-    [handle]="handle"
-    [avatarSrc]="avatarSrc"
-    [avatarSize]="avatarSize"
-    [layout]="layout"
-    [avatarFallbackText]="fallbackText"
-    [avatarChipClass]="chipClass"
+    [handle]="handle()"
+    [avatarSrc]="avatarSrc()"
+    [avatarSize]="avatarSize()"
+    [layout]="layout()"
+    [avatarFallbackText]="fallbackText()"
+    [avatarChipClass]="chipClass()"
   >
     @if (showMeta) {
       <span identityMeta>Profile</span>
@@ -24,12 +24,12 @@ import type { UserAvatarSize } from '../user-avatar/user-avatar';
 })
 class Host {
   name = 'Amina El Fassi';
-  handle: string | null = 'amina';
-  avatarSrc: string | null = null;
-  avatarSize: UserAvatarSize | null = null;
-  layout: UserIdentityLayout = 'row';
-  fallbackText = '';
-  chipClass = '';
+  readonly handle = signal<string | null>('amina');
+  readonly avatarSrc = signal<string | null>(null);
+  readonly avatarSize = signal<UserAvatarSize | null>(null);
+  readonly layout = signal<UserIdentityLayout>('row');
+  readonly fallbackText = signal('');
+  readonly chipClass = signal('');
   showMeta = false;
   showBadge = false;
 }
@@ -59,13 +59,13 @@ describe('UserIdentity', () => {
 
   it('strips a leading @ from the handle and omits an empty handle', () => {
     const fixture = TestBed.createComponent(Host);
-    fixture.componentInstance.handle = '@amina';
+    fixture.componentInstance.handle.set('@amina');
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.user-identity-handle')?.textContent).toBe(
       '@amina',
     );
 
-    fixture.componentInstance.handle = '  ';
+    fixture.componentInstance.handle.set('  ');
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.user-identity-handle')).toBeNull();
   });
@@ -87,7 +87,7 @@ describe('UserIdentity', () => {
   it('keeps an Arabic name intact in the bdi and derives its initial', () => {
     const fixture = TestBed.createComponent(Host);
     fixture.componentInstance.name = 'محمد الكبلي';
-    fixture.componentInstance.handle = null;
+    fixture.componentInstance.handle.set(null);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('.user-identity-name')?.textContent).toBe(
@@ -98,8 +98,8 @@ describe('UserIdentity', () => {
 
   it('passes avatar src, size, fallback text and chip class through', () => {
     const fixture = TestBed.createComponent(Host);
-    fixture.componentInstance.avatarSrc = 'https://example.com/a.png';
-    fixture.componentInstance.avatarSize = 'sm';
+    fixture.componentInstance.avatarSrc.set('https://example.com/a.png');
+    fixture.componentInstance.avatarSize.set('sm');
     fixture.detectChanges();
 
     const host = fixture.nativeElement.querySelector('app-user-identity') as HTMLElement;
@@ -108,9 +108,9 @@ describe('UserIdentity', () => {
     expect(avatar.classList.contains('avatar-size-sm')).toBe(true);
     expect(avatar.querySelector('img')?.getAttribute('src')).toBe('https://example.com/a.png');
 
-    fixture.componentInstance.avatarSrc = null;
-    fixture.componentInstance.fallbackText = 'AE';
-    fixture.componentInstance.chipClass = 'avatar-chip-warm';
+    fixture.componentInstance.avatarSrc.set(null);
+    fixture.componentInstance.fallbackText.set('AE');
+    fixture.componentInstance.chipClass.set('avatar-chip-warm');
     fixture.detectChanges();
     expect(avatar.textContent?.trim()).toBe('AE');
     expect(avatar.querySelector('.user-avatar-face')?.classList.contains('avatar-chip-warm')).toBe(
@@ -120,13 +120,13 @@ describe('UserIdentity', () => {
 
   it('applies compact and stacked layout classes and stays noninteractive', () => {
     const fixture = TestBed.createComponent(Host);
-    fixture.componentInstance.layout = 'compact';
+    fixture.componentInstance.layout.set('compact');
     fixture.detectChanges();
     const host = fixture.nativeElement.querySelector('app-user-identity') as HTMLElement;
     expect(host.classList.contains('layout-compact')).toBe(true);
     expect(host.querySelector('button, a')).toBeNull();
 
-    fixture.componentInstance.layout = 'stacked';
+    fixture.componentInstance.layout.set('stacked');
     fixture.detectChanges();
     expect(host.classList.contains('layout-stacked')).toBe(true);
     expect(host.classList.contains('layout-compact')).toBe(false);

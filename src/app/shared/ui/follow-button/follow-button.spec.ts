@@ -35,7 +35,7 @@ describe('FollowButton', () => {
     const { button } = create({ state: 'follow-back', name: 'Amira' });
     expect(button.textContent).toContain('Follow back');
     expect(button.textContent).toContain('person_add');
-    expect(button.getAttribute('aria-label')).toBe('Follow back Amira');
+    expect(button.getAttribute('aria-label')).toBe('Follow Amira');
     expect(button.getAttribute('aria-pressed')).toBe('false');
   });
 
@@ -44,7 +44,7 @@ describe('FollowButton', () => {
     expect(button.textContent).toContain('Following');
     expect(button.textContent).toContain('check');
     expect(button.classList.contains('is-following')).toBe(true);
-    expect(button.getAttribute('aria-label')).toBe('Unfollow Amira');
+    expect(button.getAttribute('aria-label')).toBe('Follow Amira');
     expect(button.getAttribute('aria-pressed')).toBe('true');
   });
 

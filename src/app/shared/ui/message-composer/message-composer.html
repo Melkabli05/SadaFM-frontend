@@ -30,7 +30,11 @@
 }
 
 @if (contextTone() !== 'learning' && selectedGif(); as selection) {
-  <div class="reply-banner gif-preview" [class.gif-preview--tonal]="appearance() === 'tonal'">
+  <div
+    class="reply-banner gif-preview"
+    [class.gif-preview--tonal]="appearance() === 'tonal'"
+    [class.is-docked-preview]="docked()"
+  >
     <ng-content select="[gifPreviewMedia]">
       @if (selection.stillUrl; as still) {
         <img [src]="still" alt="" referrerpolicy="no-referrer" />
@@ -92,21 +96,24 @@
     animate.enter="composer-mode-enter"
     class="composer"
     [class.is-tonal]="appearance() === 'tonal'"
+    [class.is-docked]="docked()"
+    [class.has-dock-tools-below]="dockToolsBelow()"
     [attr.id]="formId()"
     [attr.aria-label]="formAriaLabel()"
     (submit)="onSubmit($event)"
   >
+    <ng-content select="[composerLeading]" />
     <div class="composer-field">
       <ng-content select="[composerTools]" />
       <textarea
         #composerInput
         dir="auto"
-        rows="1"
+        [rows]="dockToolsBelow() ? 3 : 1"
         cdkTextareaAutosize
-        [cdkTextareaAutosize]="autosize()"
+        [cdkTextareaAutosize]="useAutosize()"
         [cdkAutosizeMinRows]="1"
-        [cdkAutosizeMaxRows]="5"
-        [class.is-autosized]="autosize()"
+        [cdkAutosizeMaxRows]="docked() ? 3 : 5"
+        [class.is-autosized]="useAutosize()"
         (input)="onInput($event)"
         (click)="onSyncCaret()"
         (keyup)="onSyncCaret()"
@@ -118,43 +125,61 @@
         [formField]="messageField"
         [placeholder]="placeholder()"
         [attr.aria-label]="ariaLabel()"
-        [attr.aria-controls]="
-          comboboxControlsId() && comboboxExpanded() ? comboboxControlsId() : null
+        [attr.role]="comboboxControlsId() ? 'combobox' : null"
+        [attr.aria-expanded]="comboboxControlsId() ? comboboxExpanded() : null"
+        [attr.aria-haspopup]="comboboxControlsId() ? 'listbox' : null"
+        [attr.aria-controls]="comboboxControlsId()"
+        [attr.aria-activedescendant]="
+          comboboxControlsId() && comboboxExpanded() ? comboboxActiveDescendant() : null
         "
-        [attr.aria-activedescendant]="comboboxControlsId() ? comboboxActiveDescendant() : null"
         [attr.aria-autocomplete]="comboboxControlsId() ? 'list' : null"
         autocomplete="off"
         [attr.enterkeyhint]="enterToSend() ? 'send' : 'enter'"
       ></textarea>
 
-      @if (!disabled() && gifEnabled()) {
-        <app-gif-picker-menu
-          [results]="gifResults()"
-          [recent]="gifRecent()"
-          [loading]="gifLoading()"
-          [error]="gifError()"
-          (queryChange)="gifSearch.emit($event)"
-          (selectGif)="selectGif($event)"
-        />
-      }
+      <div class="composer-accessories">
+        @if (!disabled() && gifEnabled()) {
+          <app-gif-picker-menu
+            [results]="gifResults()"
+            [recent]="gifRecent()"
+            [loading]="gifLoading()"
+            [error]="gifError()"
+            (queryChange)="gifSearch.emit($event)"
+            (selectGif)="selectGif($event)"
+          />
+        }
+        <ng-content select="[composerSuffix]" />
+      </div>
     </div>
 
-    <button
-      #primaryAction
-      matMiniFab
-      class="send-btn"
-      [class.is-record]="canStartVoice()"
-      type="button"
-      [disabled]="!canStartVoice() && !canSubmit()"
-      [attr.aria-label]="canStartVoice() ? 'Record voice note' : sendAriaLabel()"
-      [attr.aria-busy]="sending()"
-      (pointerdown)="keepTextFocus($event)"
-      (click)="onPrimaryAction($event)"
-    >
-      <mat-icon aria-hidden="true">{{
-        canStartVoice() ? 'mic' : sending() ? 'progress_activity' : sendIcon()
-      }}</mat-icon>
-    </button>
+    @if (emptyAction(); as action) {
+      @if (!value().trim() && !sending()) {
+        <ng-container [ngTemplateOutlet]="action" />
+      } @else {
+        <ng-container [ngTemplateOutlet]="sendAction" />
+      }
+    } @else {
+      <ng-container [ngTemplateOutlet]="sendAction" />
+    }
+
+    <ng-template #sendAction>
+      <button
+        #primaryAction
+        matMiniFab
+        class="send-btn"
+        [class.is-record]="canStartVoice()"
+        type="button"
+        [disabled]="!canStartVoice() && !canSubmit()"
+        [attr.aria-label]="canStartVoice() ? 'Record voice note' : sendAriaLabel()"
+        [attr.aria-busy]="sending()"
+        (pointerdown)="keepTextFocus($event)"
+        (click)="onPrimaryAction($event)"
+      >
+        <mat-icon aria-hidden="true">{{
+          canStartVoice() ? 'mic' : sending() ? 'progress_activity' : sendIcon()
+        }}</mat-icon>
+      </button>
+    </ng-template>
   </form>
 }
 

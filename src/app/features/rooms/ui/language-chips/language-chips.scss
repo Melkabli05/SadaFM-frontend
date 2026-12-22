@@ -49,8 +49,17 @@
   min-block-size: var(--touch-min);
 }
 
-@media (max-width: 26rem) {
+.more-languages mat-icon {
+  margin-inline: 0 var(--sp-xs);
+}
+
+@media (max-width: 47.99rem) {
+  :host {
+    gap: var(--sp-s);
+  }
+
   .more-languages {
+    inline-size: var(--touch-min);
     min-inline-size: var(--touch-min);
     padding-inline: 0;
   }

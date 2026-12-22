@@ -27,4 +27,15 @@ describe('NotFoundPage', () => {
     const homeLink = el.querySelector('main a[href="/"]') as HTMLAnchorElement | null;
     expect(homeLink?.textContent).toContain('Go home');
   });
+
+  it('keeps a stable theme label with pressed state', () => {
+    const fixture = TestBed.createComponent(NotFoundPage);
+    fixture.detectChanges();
+
+    const themeButton = fixture.nativeElement.querySelector(
+      '.home-theme-btn',
+    ) as HTMLButtonElement;
+    expect(themeButton.getAttribute('aria-label')).toBe('Dark mode');
+    expect(themeButton.getAttribute('aria-pressed')).toMatch(/^(true|false)$/);
+  });
 });

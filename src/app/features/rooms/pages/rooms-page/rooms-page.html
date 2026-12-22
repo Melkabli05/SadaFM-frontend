@@ -1,23 +1,62 @@
 @let isLoading = facade.loading();
-@let hasLoaded = facade.hasLoaded();
 @let visibleRooms = displayedRooms();
 @let availabilityUnknown = roomAvailabilityUnknown();
 @let bannerStartsRoom = shownBanner()?.state.ctaLabel === 'Start a room';
 <div class="view view-rooms">
   <h1 class="sr-only">Rooms</h1>
+  @if (showProfileWelcome()) {
+    <section class="profile-welcome" aria-labelledby="profile-welcome-title">
+      <span class="profile-welcome-icon" aria-hidden="true"><mat-icon>forum</mat-icon></span>
+      <div class="profile-welcome-copy">
+        <h2 id="profile-welcome-title">Ready to practise</h2>
+        <p>Your profile is set up. Pick a room and listen in.</p>
+      </div>
+      <app-button variant="tonal" size="compact" (clicked)="focusRoomsAfterSetup()">
+        Find a room
+      </app-button>
+    </section>
+  }
   @if (shownBanner(); as currentBanner) {
     <app-discovery-banner
       [state]="currentBanner.state"
       [browsingLanguage]="selectedFilter() !== 'all'"
       [joining]="currentBanner.room !== null && joiningRoomId() === currentBanner.room.id"
       (action)="onBannerAction(currentBanner)"
+      (refresh)="onBannerRefresh()"
       (focusin)="bannerFocused.set(true)"
       (focusout)="bannerFocused.set(false)"
       (pointerdown)="bannerPressed.set(true)"
       (pointerup)="bannerPressed.set(false)"
       (pointercancel)="bannerPressed.set(false)"
       (pointerleave)="bannerPressed.set(false)"
-    />
+    >
+      @if (currentBanner.room; as room) {
+        <ng-container ngProjectAs="[bannerActions]">
+          <button
+            matIconButton
+            type="button"
+            [attr.aria-label]="'Room options: ' + room.title"
+            [matMenuTriggerFor]="featuredRoomMenu"
+          >
+            <mat-icon aria-hidden="true">more_horiz</mat-icon>
+          </button>
+          <mat-menu #featuredRoomMenu="matMenu" class="SadaFM-menu" xPosition="before">
+            <button mat-menu-item type="button" (click)="facade.pinRoom(room.id)">
+              <mat-icon aria-hidden="true">push_pin</mat-icon>
+              <span>{{ facade.pinnedIdsSet().has(room.id) ? 'Unpin room' : 'Pin room' }}</span>
+            </button>
+            <button mat-menu-item type="button" (click)="facade.openUserProfile(room.hostId)">
+              <mat-icon aria-hidden="true">person</mat-icon>
+              <span>View host</span>
+            </button>
+            <button mat-menu-item type="button" (click)="hideFeaturedRoom(room)">
+              <mat-icon aria-hidden="true">visibility_off</mat-icon>
+              <span>Not interested</span>
+            </button>
+          </mat-menu>
+        </ng-container>
+      }
+    </app-discovery-banner>
   }
 
   <section #directory tabindex="-1" class="rooms-directory" aria-labelledby="live-h">
@@ -28,7 +67,7 @@
       @if (!bannerStartsRoom && visibleRooms.length > 0) {
         <app-button
           headerActions
-          variant="primary"
+          variant="tonal"
           class="rooms-start-btn"
           icon="add"
           (clicked)="startRoom()"
@@ -46,7 +85,7 @@
     />
 
     <div class="cards" [attr.aria-busy]="isLoading">
-      @if (isLoading && !hasLoaded) {
+      @if (isLoading && visibleRooms.length === 0) {
         <section class="rooms-state-card" role="status">
           <span class="sr-only">Loading rooms…</span>
           <app-skeleton-loader width="40%" />
@@ -74,7 +113,7 @@
             </app-button>
           </div>
         }
-        @for (room of displayedRooms(); track room.id) {
+        @for (room of directoryCards(); track room.id) {
           <app-room-card
             [room]="room"
             [currentRoomId]="facade.activeRoomId()"
@@ -92,9 +131,7 @@
           />
         }
         @if (visibleRooms.length === 0) {
-          @if (isLoading) {
-            <app-skeleton-loader ariaLabel="Loading rooms…" width="70%" />
-          } @else if (availabilityUnknown) {
+          @if (availabilityUnknown) {
             <app-empty-state
               variant="error"
               id="roomsErrorHint"

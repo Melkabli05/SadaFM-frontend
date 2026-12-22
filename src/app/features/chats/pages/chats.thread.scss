@@ -32,17 +32,48 @@
 
 /* Timeline and composer */
 .thread-header {
-  min-block-size: var(--touch-min);
+  min-block-size: 60px;
   flex: none;
-  padding: var(--sp-xxs) var(--sp-xs);
-  border-block-end: 1px solid var(--mat-sys-outline-variant);
-  background: var(--mat-sys-surface-container-low);
+  padding: var(--sp-xs) var(--sp-xs) var(--sp-xs) var(--sp-xxs);
+  border-block-end: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant) 65%, transparent);
+  background: color-mix(in srgb, var(--mat-sys-surface-container-low) 92%, var(--mat-sys-surface));
+}
+
+.thread-identity {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  min-inline-size: 0;
+  gap: 1px;
 }
 
 .thread-header h2 {
   min-inline-size: 0;
   font-size: 1.0625rem;
   font-weight: var(--type-title-emphasized);
+  line-height: 1.22;
+}
+
+.thread-subtitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.78125rem;
+  line-height: 1.25;
+}
+
+.thread-subtitle-icon {
+  flex: none;
+  inline-size: 13px;
+  block-size: 13px;
+  font-size: 13px;
+  line-height: 13px;
 }
 .thread {
   background: var(--mat-sys-surface);
@@ -142,8 +173,7 @@
 }
 .message:focus-visible,
 .quote-preview:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
+  box-shadow: inset 0 0 0 2px var(--focus-ring);
 }
 
 /* Message actions and reactions */
@@ -234,8 +264,7 @@
   );
 
   &:focus-visible {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: -3px;
+    box-shadow: inset 0 0 0 2px var(--focus-ring);
   }
 
   &[aria-expanded='true'] {
@@ -257,7 +286,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .message-menu-trigger:not([aria-expanded='true']) {
-    opacity: 0;
+    opacity: 0.55;
   }
 
   .message:is(:hover, :focus-within) .message-menu-trigger {
@@ -287,6 +316,11 @@
   align-items: start;
 }
 
+.reaction-chip-count {
+  margin-inline-start: var(--sp-xxs);
+  font-variant-numeric: tabular-nums;
+}
+
 .reaction-chip[aria-pressed='true'] > span {
   background: var(--mat-sys-primary-container);
   color: var(--mat-sys-on-primary-container);
@@ -303,9 +337,32 @@
 }
 
 .dm-composer {
-  --message-composer-send-shape: var(--r-l);
-  --message-composer-tonal-gap: var(--sp-xs);
+  --composer-dock-surface: var(--spoken-container);
+  --composer-dock-ink: var(--on-spoken-container);
+  --composer-dock-wash: var(--brand-wash-ocean);
+  --composer-dock-inset: var(--sp-xs);
+  --composer-dock-spacing: var(--sp-xs);
+  --composer-dock-action-shape: var(--r-full);
+  --composer-dock-icon-enter: var(--motion-fast-spatial);
+  padding: var(--sp-xs) var(--sp-s);
+  padding-block-end: max(var(--sp-xs), env(safe-area-inset-bottom));
+  border-block-start: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant) 55%, transparent);
   background: var(--mat-sys-surface);
+}
+
+// Lavender is a coaching cue, not another action or an error.
+.dm-composer.is-coaching {
+  --composer-dock-surface: var(--learning-container);
+  --composer-dock-ink: var(--on-learning-container);
+  --composer-dock-wash: var(--brand-wash-lavender);
+  --composer-dock-action-surface: var(--mat-sys-tertiary);
+  --composer-dock-action-ink: var(--mat-sys-on-tertiary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dm-composer {
+    --composer-dock-icon-enter: 0ms linear;
+  }
 }
 
 .dm-menu-learning mat-icon {

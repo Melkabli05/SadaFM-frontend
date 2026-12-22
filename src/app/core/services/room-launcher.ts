@@ -1,5 +1,5 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { DestroyRef, inject, Service } from '@angular/core';
+import { computed, DestroyRef, inject, Service, signal } from '@angular/core';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
@@ -61,14 +61,15 @@ export class RoomLauncher {
   private readonly analytics = inject(GoogleAnalyticsService);
   private readonly toast = inject(ToastNotifier);
   private creatingRoom = false;
-  private openingRoomForm = false;
+  private readonly roomFormState = signal<'idle' | 'opening' | 'open'>('idle');
+  readonly startRoomOpening = computed(() => this.roomFormState() === 'opening');
 
   openStartRoom(
     destroyRef?: DestroyRef,
     preferredTargetLanguage?: string | null,
     suggestedTopic?: string | null,
   ): void {
-    if (this.creatingRoom || this.openingRoomForm) return;
+    if (this.creatingRoom || this.roomFormState() !== 'idle') return;
 
     if (!this.identity.isAuthenticated()) {
       this.identity.signIn('login', '/rooms');
@@ -81,7 +82,7 @@ export class RoomLauncher {
     }
 
     const dialogId = 'start-room';
-    this.openingRoomForm = true;
+    this.roomFormState.set('opening');
     void import('../../layout/ui/start-room-dialog/start-room-dialog').then(
       (dialogModule) => {
         if (
@@ -89,7 +90,7 @@ export class RoomLauncher {
           this.creatingRoom ||
           this.dialog.getDialogById(dialogId)
         ) {
-          this.openingRoomForm = false;
+          this.roomFormState.set('idle');
           return;
         }
         const defaults = this.resolveDefaults(
@@ -119,7 +120,7 @@ export class RoomLauncher {
           },
         };
         const onClosed = (config: CreateVoiceRoomPayload | undefined): void => {
-          this.openingRoomForm = false;
+          this.roomFormState.set('idle');
           if (
             handledInDialog ||
             !config ||
@@ -146,6 +147,7 @@ export class RoomLauncher {
             data,
             maxHeight: 'min(92dvh, 48rem)',
           });
+          this.roomFormState.set('open');
           ref.afterDismissed().subscribe(onClosed);
           return;
         }
@@ -162,15 +164,15 @@ export class RoomLauncher {
           autoFocus: 'first-tabbable',
           data,
         });
+        this.roomFormState.set('open');
         ref.afterClosed().subscribe(onClosed);
       },
-      () => {
-        this.openingRoomForm = false;
-        if (!destroyRef?.destroyed) {
-          this.toast.show("Couldn't open the room form. Try again.");
-        }
-      },
-    );
+    ).catch(() => {
+      this.roomFormState.set('idle');
+      if (!destroyRef?.destroyed) {
+        this.toast.show("Couldn't open the room form. Try again.");
+      }
+    });
   }
 
   private resolveDefaults(

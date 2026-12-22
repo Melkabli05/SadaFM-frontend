@@ -120,12 +120,12 @@
   display: grid;
   align-items: stretch;
   justify-items: stretch;
-  width: 44px !important;
-  min-width: 44px !important;
-  max-width: 44px;
-  height: 44px !important;
-  min-height: 44px !important;
-  max-height: 44px;
+  width: var(--touch-min) !important;
+  min-width: var(--touch-min) !important;
+  max-width: var(--touch-min);
+  height: var(--touch-min) !important;
+  min-height: var(--touch-min) !important;
+  max-height: var(--touch-min);
   padding: 0 !important;
   border: 0;
   border-radius: var(--r-full);
@@ -147,14 +147,13 @@
 }
 
 .emoji-menu-btn:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
+  box-shadow: inset 0 0 0 2px var(--focus-ring);
 }
 
 .emoji-menu-btn .emoji-menu-glyph {
   transform: translate3d(0, 0, 0) scale(1);
   transform-origin: center center;
-  transition: transform 0.18s cubic-bezier(0.2, 0, 0, 1);
+  transition: transform var(--motion-fast-spatial);
   will-change: transform;
   backface-visibility: hidden;
 }
@@ -167,12 +166,12 @@
 .emoji-menu-btn:hover .emoji-menu-glyph,
 .emoji-menu-btn.is-hovered .emoji-menu-glyph,
 .emoji-menu-btn:focus-visible .emoji-menu-glyph {
-  transition: transform 0.24s cubic-bezier(0.34, 1.16, 0.64, 1);
+  transition: transform var(--motion-fast-spatial);
   transform: translate3d(0, 0, 0) scale(1.25);
 }
 
 .emoji-menu-btn:active .emoji-menu-glyph {
-  transition: transform 0.1s cubic-bezier(0.2, 0, 0, 1);
+  transition: transform var(--motion-fast-spatial);
   transform: translate3d(0, 0, 0) scale(1.12);
 }
 

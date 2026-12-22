@@ -38,7 +38,7 @@
 
 .micro-mic-bridge-copy strong {
   font-size: 0.875rem;
-  font-weight: 620;
+  font-weight: 600;
   color: var(--mat-sys-on-surface);
   line-height: 1.25;
 }
@@ -282,7 +282,7 @@
   margin: 0;
   font-size: 0.96875rem;
   line-height: 1.42;
-  font-weight: 560;
+  font-weight: 500;
   color: var(--mat-sys-on-surface);
   overflow-wrap: anywhere;
   text-wrap: pretty;
@@ -314,7 +314,7 @@
   align-items: center;
   justify-content: center;
   font-size: 0.71875rem;
-  font-weight: 600;
+  font-weight: var(--type-weight-semibold);
   flex: 0 0 auto;
 }
 
@@ -329,7 +329,7 @@
 .truth-feedback {
   margin: 0;
   font-size: 0.875rem;
-  font-weight: 600;
+  font-weight: var(--type-weight-semibold);
   color: var(--positive-ink);
   font-variant-numeric: tabular-nums;
 }
@@ -408,7 +408,7 @@
   background: transparent;
   color: var(--mat-sys-on-surface-variant);
   font-size: 0.78125rem;
-  font-weight: 600;
+  font-weight: var(--type-weight-semibold);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }

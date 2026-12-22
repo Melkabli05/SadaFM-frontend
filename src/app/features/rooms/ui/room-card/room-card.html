@@ -43,9 +43,12 @@
   <div class="room-status">
     <app-language-chip [code]="item.targetLanguage" tone="neutral" variant="inline" />
     @if (unknown) {
-      <span class="room-distinct-status">
-        <mat-icon aria-hidden="true">wifi_off</mat-icon>Live status unknown
-      </span>
+      <app-status-cue
+        class="room-distinct-status"
+        label="Live status unknown"
+        tone="neutral"
+        icon="wifi_off"
+      />
     } @else if (activity) {
       <span class="room-activity" [class]="activity.colorClass">
         <mat-icon aria-hidden="true">{{ activity.icon }}</mat-icon>
@@ -97,8 +100,32 @@
     } @else {
       <p class="room-count">{{ unknown ? 'Last known: ' : '' }}{{ participantsLabel() }}</p>
     }
+    @if (participants.length) {
+      <div class="room-participants" role="group" aria-label="Participant preview">
+        @for (avatar of participants; track avatar.userId) {
+          <button
+            type="button"
+            class="room-avatar"
+            [attr.aria-label]="'View profile: ' + avatar.displayName"
+            [matTooltip]="avatar.displayName"
+            (click)="openProfile.emit(avatar.userId)"
+          >
+            <app-user-avatar
+              class="avatar-visual"
+              [avatarUrl]="avatar.avatarUrl"
+              [name]="avatar.displayName"
+              [fallbackText]="avatar.initial"
+              [chipClass]="avatar.chipClass"
+              loading="lazy"
+              aria-hidden="true"
+            />
+          </button>
+        }
+      </div>
+    }
     <app-button
       class="join-btn"
+      size="compact"
       [variant]="actionVariant()"
       [icon]="actionIcon()"
       [iconPosition]="state === 'current' ? 'end' : 'start'"
@@ -110,37 +137,4 @@
       {{ actionLabel() }}
     </app-button>
   </div>
-
-  @if (participants.length) {
-    <div class="room-participants" role="group" aria-label="Participant preview">
-      @for (avatar of participants; track avatar.userId) {
-        <button
-          type="button"
-          class="room-avatar"
-          [attr.aria-label]="'View profile: ' + avatar.displayName"
-          [matTooltip]="avatar.displayName"
-          (click)="openProfile.emit(avatar.userId)"
-        >
-          <app-user-avatar
-            class="avatar-visual"
-            [avatarUrl]="avatar.avatarUrl"
-            [name]="avatar.displayName"
-            [fallbackText]="avatar.initial"
-            [chipClass]="avatar.chipClass"
-            loading="lazy"
-            aria-hidden="true"
-          />
-        </button>
-      }
-      @if (moreCount(); as more) {
-        <app-count-badge
-          class="room-avatar-more"
-          [count]="more"
-          prefix="+"
-          size="lg"
-          [ariaLabel]="more + ' more people'"
-        />
-      }
-    </div>
-  }
 </mat-card>

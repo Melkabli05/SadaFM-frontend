@@ -231,7 +231,7 @@ function supportedTimezones(): readonly string[] {
                 type="button"
                 class="availability-column"
                 [attr.aria-pressed]="isSlotFullyAvailable(slot.code)"
-                [attr.aria-label]="'Toggle all days for ' + slot.label"
+                [attr.aria-label]="slot.label + ' ' + slot.hours + ': toggle all days'"
                 (click)="toggleAvailabilityColumn(slot.code)"
               >
                 <span>{{ slot.label }}</span>
@@ -245,7 +245,7 @@ function supportedTimezones(): readonly string[] {
                 type="button"
                 class="availability-day"
                 [attr.aria-pressed]="isDayFullyAvailable(day.dayOfWeek)"
-                [attr.aria-label]="'Toggle all times for ' + day.long"
+                [attr.aria-label]="day.short + ': toggle all times for ' + day.long"
                 (click)="toggleAvailabilityDay(day.dayOfWeek)"
               >
                 {{ day.short }}
@@ -280,7 +280,9 @@ function supportedTimezones(): readonly string[] {
           matButton="text"
           type="button"
           #timezoneToggle
-          [attr.aria-label]="timezonePickerOpen() ? 'Done changing time zone' : 'Change time zone'"
+          [attr.aria-label]="
+            timezonePickerOpen() ? 'Done: finish changing time zone' : 'Change: change time zone'
+          "
           [attr.aria-expanded]="timezonePickerOpen()"
           [attr.aria-controls]="timezonePickerOpen() ? 'availabilityTimezoneField' : null"
           (click)="toggleTimezonePicker()"
@@ -439,8 +441,8 @@ function supportedTimezones(): readonly string[] {
       block-size: var(--icon-m);
     }
     .interest-choice[aria-pressed='true'] {
-      color: var(--mat-sys-on-secondary-container);
-      background: var(--mat-sys-secondary-container);
+      color: var(--selected-ink);
+      background: var(--selected-bg);
     }
     .interest-choice:disabled {
       opacity: 0.55;
@@ -510,7 +512,7 @@ function supportedTimezones(): readonly string[] {
     }
     .availability-grid {
       display: grid;
-      grid-template-columns: minmax(3.25rem, 0.9fr) repeat(4, minmax(2.5rem, 1fr));
+      grid-template-columns: minmax(3.25rem, 0.9fr) repeat(4, minmax(3rem, 1fr));
       gap: 0.25rem;
       align-items: center;
       min-width: 0;
@@ -519,7 +521,7 @@ function supportedTimezones(): readonly string[] {
     .availability-day {
       inline-size: 100%;
       min-width: 0;
-      min-height: 2.75rem;
+      min-height: var(--touch-min);
       padding-inline: 0.125rem;
       line-height: 1.15;
     }
@@ -541,8 +543,8 @@ function supportedTimezones(): readonly string[] {
     .availability-cell {
       inline-size: 100%;
       min-width: 0;
-      min-inline-size: 2.75rem;
-      min-block-size: 2.75rem;
+      min-inline-size: var(--touch-min);
+      min-block-size: var(--touch-min);
       padding: 0;
       background: var(--mat-sys-surface-container-high);
       color: var(--mat-sys-on-surface-variant);
@@ -635,7 +637,7 @@ function supportedTimezones(): readonly string[] {
         block-size: 1.25rem;
       }
       .availability-grid {
-        grid-template-columns: minmax(2.75rem, 0.8fr) repeat(4, minmax(2.75rem, 1fr));
+        grid-template-columns: minmax(2.75rem, 0.8fr) repeat(4, minmax(3rem, 1fr));
         gap: 0.125rem;
       }
     }

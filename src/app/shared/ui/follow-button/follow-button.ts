@@ -59,16 +59,10 @@ export class FollowButton {
 
   readonly icon = computed(() => (this.state() === 'following' ? 'check' : 'person_add'));
 
+  /* Stable accessible name across the toggle: aria-pressed carries the
+     following state, so the label must not also flip to "Unfollow". */
   readonly ariaLabel = computed(() => {
     const name = this.name().trim();
-    if (!name) return null;
-    switch (this.state()) {
-      case 'following':
-        return `Unfollow ${name}`;
-      case 'follow-back':
-        return `Follow back ${name}`;
-      default:
-        return `Follow ${name}`;
-    }
+    return name ? `Follow ${name}` : null;
   });
 }

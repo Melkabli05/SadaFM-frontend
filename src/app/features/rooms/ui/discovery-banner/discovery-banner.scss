@@ -1,3 +1,5 @@
+@use '../../../../../styles/brand-color-flow' as brand-flow;
+
 :host {
   display: block;
   --banner-accent: var(--spoken-container);
@@ -5,26 +7,21 @@
   --banner-shift: var(--brand-shift-ocean);
   --banner-flow-direction: 1;
   --banner-tone: var(--mat-sys-primary);
+  --banner-mark-fill: var(--brand-wash-ocean);
 }
 
 :host(:dir(rtl)) {
   --banner-flow-direction: -1;
 }
 
+:host([data-variant='starter']),
 :host([data-variant='language']),
-:host([data-variant='activity']),
-:host([data-color-context='language-filter']) {
-  --banner-accent: var(--learning-container);
-  --banner-on-accent: var(--on-learning-container);
-  --banner-tone: var(--mat-sys-tertiary);
-  --banner-shift: var(--brand-shift-lavender);
-}
-
-:host([data-variant='starter']) {
+:host([data-variant='activity']) {
   --banner-accent: var(--rooms-daily-blue-container);
   --banner-on-accent: var(--rooms-on-daily-blue-container);
   --banner-tone: var(--rooms-daily-blue);
   --banner-shift: var(--rooms-daily-blue-shift);
+  --banner-mark-fill: none;
 }
 
 :host([data-color-context='live']) {
@@ -32,6 +29,7 @@
   --banner-on-accent: var(--rooms-on-live-orange-container);
   --banner-tone: var(--rooms-live-orange);
   --banner-shift: var(--rooms-live-orange-shift);
+  --banner-mark-fill: none;
 }
 
 :host([data-color-context='joining']) {
@@ -40,6 +38,7 @@
   --banner-shift: var(--brand-shift-ocean);
   --banner-tone: var(--mat-sys-primary);
   --banner-wash-strength: 74%;
+  --banner-mark-fill: var(--brand-wash-ocean);
 }
 
 // Keep the minimal greeting neutral, with no decorative layer.
@@ -60,10 +59,11 @@
   display: flex;
   flex-direction: row;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   gap: var(--sp-s) var(--sp-l);
   padding: var(--sp-m) var(--sp-l);
   color: var(--mat-sys-on-surface);
+  animation: banner-arrive var(--motion-default-effects) both;
 }
 
 .banner-ink {
@@ -77,6 +77,9 @@
 
 .banner-ink::before,
 .banner-ink::after {
+  --flow-origin-x: -12%;
+  --flow-origin-y: -11%;
+  --flow-origin-scale: .92;
   content: '';
   position: absolute;
   inset: -34% -18%;
@@ -110,11 +113,7 @@
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .banner-ink::before,
   .banner-ink::after {
-    animation: banner-color-flow 11s ease-in-out infinite;
-  }
-
-  .banner-ink::after {
-    animation-delay: -5.5s;
+    animation: banner-color-flow 4800ms ease-in-out 1;
   }
 
   .banner-card:has(:focus-visible) .banner-ink::before,
@@ -130,24 +129,7 @@
   }
 }
 
-@keyframes banner-color-flow {
-  0%,
-  100% {
-    transform: translate(calc(23% * var(--banner-flow-direction)), 10%) scale(1);
-  }
-
-  28% {
-    transform: translate(calc(1% * var(--banner-flow-direction)), 21%) scale(1.08);
-  }
-
-  55% {
-    transform: translate(calc(-19% * var(--banner-flow-direction)), 4%) scale(0.92);
-  }
-
-  78% {
-    transform: translate(calc(4% * var(--banner-flow-direction)), -15%) scale(1.06);
-  }
-}
+@include brand-flow.orbit(banner-color-flow, var(--banner-flow-direction));
 
 .banner-copy {
   flex: 1 1 18rem;
@@ -178,7 +160,57 @@
   padding: var(--sp-xs);
   border-radius: var(--r-s);
   background: var(--banner-accent);
+  background-image: var(--banner-mark-fill);
   color: var(--banner-on-accent);
+  transition:
+    background-color var(--motion-fast-effects),
+    color var(--motion-fast-effects),
+    border-radius var(--motion-fast-spatial);
+}
+
+@media (hover: hover) {
+  .banner-card:hover .banner-mark {
+    border-radius: var(--r-m);
+    transform: scale(1.04);
+    transition: border-radius var(--motion-energy), transform var(--motion-energy);
+  }
+}
+
+.banner-card:focus-within .banner-mark {
+  border-radius: var(--r-m);
+  transform: scale(1.04);
+  transition: border-radius var(--motion-energy), transform var(--motion-energy);
+}
+
+:host([data-variant='social']) .banner-mark {
+  border-radius: var(--r-full);
+}
+
+:host([data-variant='language']) .banner-mark,
+:host([data-variant='activity']) .banner-mark {
+  border-radius: var(--r-l);
+}
+
+.banner-live {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-xs);
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-large);
+}
+
+.banner-live-dot {
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--positive);
+}
+
+.banner-live-count {
+  padding-inline-start: var(--sp-xs);
+  border-inline-start: 1px solid var(--mat-sys-outline-variant);
 }
 
 h2 {
@@ -193,5 +225,42 @@ h2 {
 @media (forced-colors: active) {
   .banner-ink {
     display: none;
+  }
+
+  .banner-mark {
+    background-image: none;
+  }
+}
+
+.banner-actions {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-xs);
+}
+
+@keyframes banner-arrive {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .banner-card {
+    animation: none;
+  }
+
+  .banner-mark {
+    transition: none;
+  }
+
+  .banner-card:hover .banner-mark,
+  .banner-card:focus-within .banner-mark {
+    transform: none;
   }
 }

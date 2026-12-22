@@ -242,6 +242,38 @@ describe('RoomPage', () => {
     return { fixture, store, http, base, header };
   }
 
+  it('keeps the composer focused and retains a failed draft until the retry is acknowledged', async () => {
+    const { fixture, http, base } = await joinForHeaderAction('HOST');
+    const root = fixture.nativeElement as HTMLElement;
+    const textarea = root.querySelector<HTMLTextAreaElement>('#composerInput')!;
+    textarea.focus();
+    textarea.value = 'Hello room';
+    textarea.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    const send = () => {
+      textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+      fixture.detectChanges();
+      return http.expectOne({ method: 'POST', url: base + '/comments' });
+    };
+    send().flush({ detail: 'Temporary failure' }, { status: 500, statusText: 'Server error' });
+    fixture.detectChanges();
+    expect(textarea.value).toBe('Hello room');
+    expect(document.activeElement).toBe(textarea);
+
+    send().flush({
+      id: 'comment',
+      authorId: 'host',
+      type: 'TEXT',
+      content: 'Hello room',
+      createdAt: '2026-01-01T00:00:00Z',
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(textarea.value).toBe('');
+    expect(document.activeElement).toBe(textarea);
+  });
+
   it('closes the host room only after confirmation and keeps it open on backend failure', async () => {
     const { fixture, store, http, base, header } = await joinForHeaderAction('HOST');
     const more = header.querySelector<HTMLButtonElement>('#roomMoreBtn');
@@ -550,7 +582,8 @@ describe('RoomPage', () => {
       granted: false,
       message: 'Microphone access is blocked. Allow microphone permission and try again.',
     };
-    const micRequester = vi.fn(async () => micResult);
+    let micInFlight: Promise<MicPermissionResult> | undefined;
+    const micRequester = vi.fn(async () => micInFlight ?? micResult);
 
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
@@ -635,9 +668,44 @@ describe('RoomPage', () => {
     expect(inviteDialogRef?._containerInstance._config.width).toBe('440px');
     expect(inviteDialogRef?._containerInstance._config.maxWidth).toBe('calc(100vw - 24px)');
     expect(inviteDialogRef?._containerInstance._config.position).toBeUndefined();
-    expect(document.querySelector('#stageInviteTitle')?.textContent).toContain(
-      "You're invited on stage",
-    );
+    expect(document.querySelector('#stageInviteTitle')?.textContent).toContain('Stage invitation');
+
+    // Closing the overlay is not a response. A pending invite can be reviewed again.
+    inviteDialogRef?.close();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(dialog.openDialogs).toHaveLength(0);
+      expect(fixture.componentInstance.showStageInviteShortcut()).toBe(true);
+    });
+    expect(fixture.componentInstance.facade.hasPendingStageInvite()).toBe(true);
+    const reviewInvite = (fixture.nativeElement as HTMLElement).querySelector(
+      '#reviewStageInviteBtn',
+    ) as HTMLButtonElement;
+    expect(reviewInvite.textContent?.trim()).toContain('Stage invite');
+    reviewInvite.click();
+    await vi.waitFor(() => {
+      expect(dialog.openDialogs).toHaveLength(1);
+      expect(document.querySelector('#acceptStageInviteBtn')).not.toBeNull();
+    });
+
+    // A late permission result from a dismissed dialog must not join the stage.
+    let resolveMic!: (result: MicPermissionResult) => void;
+    micInFlight = new Promise((resolve) => {
+      resolveMic = resolve;
+    });
+    (document.querySelector('#acceptStageInviteBtn') as HTMLButtonElement).click();
+    expect(micRequester).toHaveBeenCalledOnce();
+    dialog.openDialogs[0]?.close();
+    await vi.waitFor(() => expect(dialog.openDialogs).toHaveLength(0));
+    reviewInvite.click();
+    await vi.waitFor(() => {
+      expect(dialog.openDialogs).toHaveLength(1);
+      expect(document.querySelector('#acceptStageInviteBtn')).not.toBeNull();
+    });
+    resolveMic({ granted: true });
+    micInFlight = undefined;
+    await fixture.whenStable();
+    http.expectNone({ method: 'POST', url: base + '/stage/invite/accept' });
 
     // 1. Mic permission denied -> keeps dialog open with alert, does NOT hit accept endpoint
     const acceptBtn = document.querySelector('#acceptStageInviteBtn') as HTMLButtonElement;
@@ -687,7 +755,7 @@ describe('RoomPage', () => {
     http.verify();
   });
 
-  it('auto-closes the stage invite dialog without calling decline when host accepts raised hand or cancels invite, and declines on backdrop close', async () => {
+  it('keeps an incoming stage invite out of a focused composer and declines only on request', async () => {
     let listener!: LiveKitListener;
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
@@ -794,12 +862,19 @@ describe('RoomPage', () => {
     http.expectNone({ method: 'POST', url: base + '/stage/invite/decline' });
     expect(toastSpy.show).toHaveBeenCalledWith("Hand accepted — you're on stage.");
 
-    // Move back to audience and receive a fresh invite -> dismiss via backdrop (undefined result) calls decline
+    // Move back to audience and receive a fresh invite.
     listener.onRoomEvent({
       type: 'STAGE_UPDATED',
       stage: { speakers: ['host'], handRaiseQueue: [], pendingInvites: [] },
       timestamp: '2026-01-01T00:00:10Z',
     });
+    fixture.detectChanges();
+    const composer = (fixture.nativeElement as HTMLElement).querySelector<HTMLTextAreaElement>(
+      '#composerInput',
+    )!;
+    composer.focus();
+    composer.value = 'Keep this draft';
+    composer.dispatchEvent(new Event('input', { bubbles: true }));
     listener.onRoomEvent({
       type: 'STAGE_INVITED',
       targetUserId: 'listener-1',
@@ -807,10 +882,29 @@ describe('RoomPage', () => {
       timestamp: '2026-01-01T00:00:15Z',
     });
     fixture.detectChanges();
-    expect(dialog.openDialogs.length).toBe(1);
+    expect(dialog.openDialogs.length).toBe(0);
+    expect(document.activeElement).toBe(composer);
+    expect(composer.value).toBe('Keep this draft');
 
-    // Simulate Escape / backdrop dismiss closing with undefined
+    const shortcut = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '#reviewStageInviteBtn',
+    )!;
+    expect(shortcut).not.toBeNull();
+    shortcut.click();
+    await vi.waitFor(() => expect(dialog.openDialogs.length).toBe(1));
+
+    // Escape / backdrop dismissal leaves the invitation pending.
     dialog.openDialogs[0]?.close(undefined);
+    await vi.waitFor(() => expect(dialog.openDialogs.length).toBe(0));
+    http.expectNone({ method: 'POST', url: base + '/stage/invite/decline' });
+    expect(fixture.componentInstance.facade.hasPendingStageInvite()).toBe(true);
+    fixture.componentInstance.reviewStageInvite();
+    const declineButton = await vi.waitFor(() => {
+      const button = document.querySelector<HTMLButtonElement>('#declineStageInviteBtn');
+      expect(button).not.toBeNull();
+      return button!;
+    });
+    declineButton.click();
     const declineReq = await vi.waitFor(() =>
       http.expectOne({ method: 'POST', url: base + '/stage/invite/decline' }),
     );

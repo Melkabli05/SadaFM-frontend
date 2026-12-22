@@ -5,9 +5,15 @@ import {
   computed,
   type ElementRef,
   inject,
+  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
+import {
+  MAT_BOTTOM_SHEET_DATA,
+  MatBottomSheet,
+  MatBottomSheetRef,
+} from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
@@ -24,6 +30,7 @@ import {
   type IndexedPickerOption,
   type PickerOptionItem,
 } from '../../../core/utils/picker-search.utils';
+import { keepSheetAboveKeyboard } from '../../utils/keep-sheet-above-keyboard';
 import { DialogHeader } from '../dialog-header/dialog-header';
 import { SearchField } from '../search-field/search-field';
 
@@ -42,16 +49,27 @@ export interface SearchablePickerDialogData {
   readonly fallbackIcon?: string;
 }
 
+const PICKER_SHEET_CLASS = 'sada-searchable-picker-sheet';
+
 export function openSearchablePicker(
   dialog: MatDialog,
   breakpoints: BreakpointObserver,
   data: SearchablePickerDialogData,
+  bottomSheet?: MatBottomSheet,
 ): Observable<string | undefined> {
   const isMobile = breakpoints.isMatched('(max-width: 47.99rem)');
+  if (isMobile && bottomSheet) {
+    return bottomSheet
+      .open<SearchablePickerDialog, SearchablePickerDialogData, string>(
+        SearchablePickerDialog,
+        { data, ariaLabel: data.title, panelClass: PICKER_SHEET_CLASS, autoFocus: 'dialog' },
+      )
+      .afterDismissed();
+  }
   const config: MatDialogConfig<SearchablePickerDialogData> = isMobile
     ? {
         data,
-        panelClass: 'spd-sheet-panel',
+        panelClass: ['spd-sheet-panel', 'sada-picker-dialog'],
         width: '100%',
         maxWidth: '100%',
         maxHeight: '86dvh',
@@ -60,6 +78,7 @@ export function openSearchablePicker(
       }
     : {
         data,
+        panelClass: 'sada-picker-dialog',
         width: 'min(460px, 92vw)',
         maxWidth: '92vw',
         maxHeight: '82dvh',
@@ -89,10 +108,15 @@ export function openSearchablePicker(
   styleUrl: './searchable-picker-dialog.scss',
 })
 export class SearchablePickerDialog {
-  private readonly dialogRef = inject(
-    MatDialogRef<SearchablePickerDialog, string | undefined>,
-  );
-  readonly data = inject<SearchablePickerDialogData>(MAT_DIALOG_DATA);
+  private readonly sheetRef = inject(MatBottomSheetRef<SearchablePickerDialog, string>, {
+    optional: true,
+  });
+  private readonly dialogRef = inject(MatDialogRef<SearchablePickerDialog, string>, {
+    optional: true,
+  });
+  readonly data = this.sheetRef
+    ? inject<SearchablePickerDialogData>(MAT_BOTTOM_SHEET_DATA)
+    : inject<SearchablePickerDialogData>(MAT_DIALOG_DATA);
 
   private readonly searchFieldRef = viewChild<SearchField>('searchField');
   private readonly listboxRef =
@@ -121,6 +145,16 @@ export class SearchablePickerDialog {
     }),
   );
 
+  readonly tabStopValue = linkedSignal(() => {
+    const part = this.partition();
+    if (part.mode === 'search') return part.results[0]?.value ?? null;
+
+    const selected = part.popular.find((option) => this.isSelected(option.value)) ??
+      part.rest.find((option) => this.isSelected(option.value));
+    return selected?.value ??
+      (this.data.allowClear ? '' : (part.popular[0]?.value ?? part.rest[0]?.value ?? null));
+  });
+
   readonly announcement = computed(() => {
     const q = this.query().trim();
     const part = this.partition();
@@ -138,8 +172,10 @@ export class SearchablePickerDialog {
   });
 
   constructor() {
+    if (this.sheetRef) keepSheetAboveKeyboard(PICKER_SHEET_CLASS);
     afterNextRender(() => {
       if (
+        !this.sheetRef &&
         typeof window !== 'undefined' &&
         window.matchMedia?.('(pointer: fine)').matches
       ) {
@@ -166,7 +202,12 @@ export class SearchablePickerDialog {
   }
 
   select(value: string): void {
-    this.dialogRef.close(value);
+    if (this.sheetRef) this.sheetRef.dismiss(value);
+    else this.dialogRef?.close(value);
+  }
+
+  dismissSheet(): void {
+    this.sheetRef?.dismiss();
   }
 
   onSearchSubmitted(): void {
@@ -177,13 +218,13 @@ export class SearchablePickerDialog {
   }
 
   onSearchArrowDown(event: Event): void {
-    const first =
+    const tabStop =
       this.listboxRef()?.nativeElement.querySelector<HTMLButtonElement>(
-        'button[role="option"]',
+        'button[role="option"][tabindex="0"]',
       );
-    if (first) {
+    if (tabStop) {
       event.preventDefault();
-      first.focus();
+      tabStop.focus();
     }
   }
 

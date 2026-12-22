@@ -57,11 +57,18 @@ describe('ProfileAccount', () => {
     const darkCard = fixture.nativeElement.querySelector(
       'button[aria-label="Dark theme"]',
     ) as HTMLButtonElement;
-    expect(darkCard.getAttribute('aria-pressed')).toBe('true');
+    expect(darkCard.getAttribute('role')).toBe('radio');
+    expect(darkCard.getAttribute('aria-checked')).toBe('true');
+    expect(darkCard.getAttribute('aria-pressed')).toBeNull();
+    expect(darkCard.tabIndex).toBe(0);
     expect(darkCard.querySelector('.pa-theme-selected')?.textContent).toBe('check_circle');
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelectorAll('.pa-theme-card')).toHaveLength(3);
-    expect(host.querySelectorAll('.pa-theme-card[aria-pressed="true"]')).toHaveLength(1);
+    expect(host.querySelector('[role="radiogroup"]')).toBeTruthy();
+    expect(host.querySelectorAll('.pa-theme-card[aria-checked="true"]')).toHaveLength(1);
+    expect(
+      host.querySelector<HTMLButtonElement>('button[aria-label="System theme"]')?.tabIndex,
+    ).toBe(-1);
   });
 
   it('shows App section and Install SadaFM app only when canInstall or iOS hint applies, and emits signOutClicked', () => {

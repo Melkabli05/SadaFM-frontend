@@ -6,8 +6,8 @@ export type DailyKind = 'starter' | 'language' | 'activity';
 
 export interface BannerPolicyInput {
   readonly preference: BannerPreference;
-  readonly loaded: boolean;
-  readonly unavailable: boolean;
+  readonly online: boolean;
+  readonly liveConfirmed: boolean;
   readonly activeRoom?: boolean;
   readonly followedHostLive: boolean;
   readonly relevantRooms: boolean;
@@ -50,9 +50,11 @@ export function dailyKindFor(date: Date): DailyKind {
 
 /** Pure, deterministic selection. Social/relevant always beat decoration. */
 export function selectBannerVariant(input: BannerPolicyInput): BannerVariant | null {
-  if (input.preference === 'hidden' || !input.loaded || input.unavailable || input.activeRoom) return null;
+  if (input.preference === 'hidden' || !input.online || input.activeRoom) return null;
   if (input.preference === 'minimal') return 'greeting';
   if (input.preference === 'daily') return input.curatedKind ?? dailyKindFor(input.date);
+  // The local starter is useful before the directory responds; unverified rooms are not.
+  if (!input.liveConfirmed) return 'starter';
   if (input.followedHostLive) return 'social';
   if (input.relevantRooms) return 'for-you';
   if (input.isNewUser && input.roomCount > 0) return 'welcome';

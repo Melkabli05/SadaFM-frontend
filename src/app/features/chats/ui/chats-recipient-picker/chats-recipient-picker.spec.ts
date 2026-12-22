@@ -74,22 +74,22 @@ describe('ChatsRecipientPicker', () => {
       pane.append(fixture.nativeElement);
       fixture.detectChanges();
       TestBed.tick();
-      expect(pane.style.getPropertyValue('--people-picker-keyboard-inset')).toBe('0px');
+      expect(pane.style.getPropertyValue('--sheet-keyboard-inset')).toBe('0px');
 
       viewport.height = 300;
       viewport.offsetTop = 40;
       viewport.dispatchEvent(new Event('resize'));
-      expect(pane.style.getPropertyValue('--people-picker-visible-height')).toBe('300px');
-      expect(pane.style.getPropertyValue('--people-picker-keyboard-inset')).toBe('460px');
+      expect(pane.style.getPropertyValue('--sheet-visible-height')).toBe('300px');
+      expect(pane.style.getPropertyValue('--sheet-keyboard-inset')).toBe('460px');
 
       viewport.scale = 2;
       viewport.dispatchEvent(new Event('resize'));
-      expect(pane.style.getPropertyValue('--people-picker-keyboard-inset')).toBe('');
+      expect(pane.style.getPropertyValue('--sheet-keyboard-inset')).toBe('');
 
       fixture.destroy();
       viewport.scale = 1;
       viewport.dispatchEvent(new Event('resize'));
-      expect(pane.style.getPropertyValue('--people-picker-keyboard-inset')).toBe('');
+      expect(pane.style.getPropertyValue('--sheet-keyboard-inset')).toBe('');
     } finally {
       pane.remove();
       height.mockRestore();

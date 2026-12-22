@@ -1,0 +1,67 @@
+:host {
+  --loading-indicator-size: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--loading-indicator-size);
+  block-size: var(--loading-indicator-size);
+  flex: 0 0 auto;
+  color: var(--mat-sys-primary);
+}
+
+:host(.is-contained) {
+  border-radius: var(--r-full);
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+
+/* Shape morph, not a spinning track: corners travel the M3 shape scale
+   (full -> large -> medium -> small) while the shape turns, using the
+   expressive spatial spring so it gathers and settles like a voice cue. */
+.loading-indicator-shape {
+  inline-size: 62%;
+  block-size: 62%;
+  background: currentColor;
+  border-radius: var(--r-full);
+  animation: loading-indicator-morph 1.6s var(--motion-spring-easing, ease-in-out) infinite;
+}
+
+@keyframes loading-indicator-morph {
+  0% {
+    border-radius: var(--r-full);
+    transform: rotate(0deg) scale(1);
+  }
+  25% {
+    border-radius: 38% 62% 55% 45% / 55% 40% 60% 45%;
+    transform: rotate(90deg) scale(0.92);
+  }
+  50% {
+    border-radius: var(--r-m);
+    transform: rotate(180deg) scale(1);
+  }
+  75% {
+    border-radius: 62% 38% 45% 55% / 45% 60% 40% 55%;
+    transform: rotate(270deg) scale(0.92);
+  }
+  100% {
+    border-radius: var(--r-full);
+    transform: rotate(360deg) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-indicator-shape {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  :host(.is-contained) {
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  .loading-indicator-shape {
+    background: CanvasText;
+  }
+}

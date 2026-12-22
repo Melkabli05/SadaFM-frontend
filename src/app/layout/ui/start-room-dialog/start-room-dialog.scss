@@ -4,7 +4,7 @@
   display: flex;
   flex-direction: column;
   max-block-size: min(92vh, 48rem);
-  max-block-size: min(92dvh, 48rem);
+  max-block-size: min(92dvh, 48rem, calc(var(--sheet-visible-height, 100dvh) - var(--sp-s)));
   container: room-creation / inline-size;
 }
 
@@ -104,8 +104,9 @@ app-dialog-header,
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   inline-size: 100%;
+  block-size: auto;
   min-block-size: var(--touch-min);
-  padding: var(--sp-m);
+  padding: var(--sp-s) var(--sp-m);
   border: 0;
   border-radius: inherit;
   background: transparent;
@@ -119,8 +120,7 @@ app-dialog-header,
 }
 
 .sr-more-toggle:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -3px;
+  box-shadow: inset 0 0 0 2px var(--focus-ring);
 }
 
 .sr-more-toggle:disabled {
@@ -250,7 +250,7 @@ app-dialog-header,
   background: transparent;
   color: var(--mat-sys-on-surface);
   font: var(--mat-sys-title-large);
-  font-weight: 600;
+  font-weight: var(--type-weight-semibold);
   font-variant-numeric: tabular-nums;
   text-align: center;
   text-align-last: center;
@@ -263,8 +263,7 @@ app-dialog-header,
   }
 
   &:focus-visible {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: -2px;
+    box-shadow: inset 0 0 0 2px var(--focus-ring);
   }
 
   &:disabled {
@@ -356,7 +355,7 @@ app-dialog-header,
 
 @media (max-width: 47.99rem) {
   .sr-actions {
-    padding-block-end: calc(var(--sp-m) + env(safe-area-inset-bottom, 0px));
+    padding-block-end: max(var(--sp-m), env(safe-area-inset-bottom, 0px));
   }
 }
 

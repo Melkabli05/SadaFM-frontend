@@ -24,7 +24,7 @@
 }
 
 .studio-difficulty-toggle mat-button-toggle {
-  min-height: var(--segmented-height);
+  min-height: var(--touch-min);
 }
 
 .studio-difficulty-btn-inner {
@@ -34,35 +34,12 @@
   font-weight: var(--segmented-label-weight);
 }
 
-.studio-difficulty-bar:not(.is-expressive)
-  .studio-difficulty-toggle
-  [data-difficulty-filter='easy'] {
+/* One aqua selected state for every difficulty, not green/lavender/error. */
+.studio-difficulty-bar:not(.is-expressive) .studio-difficulty-toggle mat-button-toggle {
   @include mat.button-toggle-overrides(
     (
-      selected-state-background-color: var(--positive-container),
-      selected-state-text-color: var(--on-positive-container),
-    )
-  );
-}
-
-.studio-difficulty-bar:not(.is-expressive)
-  .studio-difficulty-toggle
-  [data-difficulty-filter='medium'] {
-  @include mat.button-toggle-overrides(
-    (
-      selected-state-background-color: var(--mat-sys-tertiary-container),
-      selected-state-text-color: var(--mat-sys-on-tertiary-container),
-    )
-  );
-}
-
-.studio-difficulty-bar:not(.is-expressive)
-  .studio-difficulty-toggle
-  [data-difficulty-filter='hard'] {
-  @include mat.button-toggle-overrides(
-    (
-      selected-state-background-color: var(--mat-sys-error-container),
-      selected-state-text-color: var(--mat-sys-on-error-container),
+      selected-state-background-color: var(--selected-bg),
+      selected-state-text-color: var(--selected-ink),
     )
   );
 }

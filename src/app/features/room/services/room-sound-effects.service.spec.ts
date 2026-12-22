@@ -132,6 +132,18 @@ describe('RoomSoundEffects', () => {
     return context;
   }
 
+  it('keeps the answer tap and immediate reveal cues quiet', async () => {
+    const service = createService();
+    service.playAnswerSubmitted();
+    await vi.waitFor(() => expect(audioContext().sources).toHaveLength(1));
+    service.playAnswerReveal(false);
+    await vi.waitFor(() => expect(audioContext().sources).toHaveLength(2));
+
+    expect(fetch).toHaveBeenNthCalledWith(1, '/assets/audio/answer-submit.mp3', { cache: 'force-cache' });
+    expect(audioContext().gains[1]?.gain.setValueAtTime).toHaveBeenCalledWith(0.035, 0);
+    expect(audioContext().gains[2]?.gain.setValueAtTime).toHaveBeenCalledWith(0.045, 0);
+  });
+
   it('uses the solo celebration and timed group applause for standings', async () => {
     const service = createService();
     service.playGamificationResults(1);

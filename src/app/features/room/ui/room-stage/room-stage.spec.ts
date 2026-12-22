@@ -98,6 +98,7 @@ describe('RoomStage', () => {
     fixture.componentRef.setInput('maxSeats', 8);
     fixture.componentRef.setInput('stageReactions', [
       { id: 1, userId: 'elena', emoji: '❤️', reactorName: 'Elena', count: 2, lane: 0 },
+      { id: 2, userId: 'omar', emoji: '👏', reactorName: 'Omar', count: 1, lane: 1 },
     ]);
     fixture.componentRef.setInput('speakerReactions', new Map([['elena', '❤️']]));
     fixture.detectChanges();
@@ -108,6 +109,10 @@ describe('RoomStage', () => {
     const badgeEmoji = fixture.nativeElement.querySelector(
       '.speaker-badge-reaction app-animated-emoji',
     );
+    const reactionIds = [...fixture.nativeElement.querySelectorAll('.stage-reaction')].map(
+      (el: Element) => el.id,
+    );
+    expect(reactionIds).toEqual(['stageReaction-1', 'stageReaction-2']);
     expect(stageEmoji?.getAttribute('data-animated')).toBe('true');
     expect(stageEmoji?.querySelector('source')?.getAttribute('srcset')).toContain(
       '/2764_fe0f/512.webp',
@@ -165,6 +170,13 @@ describe('RoomStage', () => {
     expect(
       fixture.nativeElement.querySelector('[data-speaker-id="sp-2"]')?.getAttribute('aria-label'),
     ).toContain('muted by host');
+
+    // Non-color cue: an unmuted speaker who is not you still gets a mic badge.
+    const micOnBadge = fixture.nativeElement.querySelector(
+      '[data-speaker-id="host-1"] .speaker-badge-mic',
+    ) as HTMLElement | null;
+    expect(micOnBadge?.getAttribute('title')).toBe('Mic on');
+    expect(micOnBadge?.textContent).toContain('mic');
 
     // Moderator can moderate regular speaker, cannot moderate host, and cannot transfer host
     expect(fixture.componentInstance.canModerateTarget(speakers[0]!)).toBe(false);

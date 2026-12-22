@@ -89,8 +89,7 @@
   }
 
   &:focus-visible {
-    outline: 2px solid currentColor;
-    outline-offset: -4px;
+    box-shadow: inset 0 0 0 2px currentColor;
   }
 
   &:active {
@@ -101,11 +100,6 @@
 .inbox-swipe-action.pin-action {
   --inbox-swipe-action-bg: var(--mat-sys-primary-container);
   color: var(--mat-sys-on-primary-container);
-}
-
-.inbox-swipe-action.archive-action {
-  --inbox-swipe-action-bg: var(--mat-sys-secondary-container);
-  color: var(--mat-sys-on-secondary-container);
 }
 
 .is-swipe-reveal-dragging .inbox-swipe-actions {

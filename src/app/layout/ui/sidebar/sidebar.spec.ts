@@ -81,6 +81,30 @@ describe('Sidebar', () => {
     expect(spy).toHaveBeenCalledTimes(1);
   });
 
+  it('never renders the theme action as selected in dark mode', () => {
+    const fixture = TestBed.createComponent(Sidebar);
+    fixture.componentRef.setInput('collapsed', false);
+    fixture.componentRef.setInput('colorScheme', 'dark');
+    fixture.detectChanges();
+
+    const btn = fixture.nativeElement.querySelector('.theme-account-btn') as HTMLButtonElement;
+    expect(btn.classList.contains('active')).toBe(false);
+    expect(btn.hasAttribute('aria-pressed')).toBe(false);
+    expect(btn.getAttribute('aria-label')).toBe('Light mode');
+  });
+
+  it('opens rail tooltips toward the inline end in RTL', () => {
+    document.documentElement.dir = 'rtl';
+    try {
+      const fixture = TestBed.createComponent(Sidebar);
+      fixture.componentRef.setInput('collapsed', true);
+      fixture.detectChanges();
+      expect(fixture.componentInstance.tooltipPosition()).toBe('left');
+    } finally {
+      document.documentElement.dir = '';
+    }
+  });
+
   it('keeps the collapsed sidebar control available to reopen the sidebar', () => {
     const fixture = TestBed.createComponent(Sidebar);
     fixture.componentRef.setInput('collapsed', true);

@@ -1,7 +1,7 @@
 @switch (loadState()) {
   @case ('loading') {
     <section class="public-profile-state" role="status" aria-live="polite" aria-busy="true">
-      <mat-progress-spinner mode="indeterminate" diameter="28" aria-hidden="true" />
+      <app-loading-indicator label="" [size]="28" />
       <span>Loading profile…</span>
     </section>
   }
@@ -103,6 +103,7 @@
               } @else {
                 <app-follow-button
                   class="public-profile-follow-action"
+                  [quiet]="!!activeRoom.value()"
                   [state]="view.stats.followsMe ? 'follow-back' : 'follow'"
                   [busy]="followBusy()"
                   [name]="view.profile.displayName"
@@ -200,7 +201,9 @@
                       </div>
                     }
                     @if (match.theyCanHelpWith.length && match.youCanHelpWith.length) {
-                      <mat-icon class="public-profile-exchange-arrow" aria-hidden="true"
+                      <mat-icon
+                        class="public-profile-exchange-arrow rtl-flip-icon"
+                        aria-hidden="true"
                         >sync_alt</mat-icon
                       >
                     }

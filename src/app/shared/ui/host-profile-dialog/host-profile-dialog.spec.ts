@@ -226,7 +226,7 @@ describe('HostProfileDialog', () => {
       'Jilali',
     );
     expect(fixture.nativeElement.querySelector('#hostProfileStatus')?.textContent).toContain(
-      'Host · On mic · You',
+      'Host · You',
     );
     expect(fixture.nativeElement.querySelector('#hostProfileMeta')?.textContent).toContain(
       'Morocco',
@@ -238,7 +238,7 @@ describe('HostProfileDialog', () => {
     expect(fixture.nativeElement.querySelector('.hp-languages')?.textContent).toContain('Native');
     expect(fixture.nativeElement.querySelector('.hp-languages')?.textContent).toContain('English');
     expect(fixture.nativeElement.querySelector('.hp-languages')?.textContent).toMatch(
-      /Learning\s+·\s+Intermediate/u,
+      /I'm learning\s*English\s+Intermediate/u,
     );
     expect(fixture.nativeElement.querySelector('.hp-languages')?.textContent).not.toMatch(/🇸🇦|🇬🇧/u);
     expect(fixture.nativeElement.querySelector('#hostProfileBadgeStat')).toBeNull();

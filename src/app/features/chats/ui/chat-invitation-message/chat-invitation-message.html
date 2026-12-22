@@ -31,7 +31,9 @@
   >
     @for (view of [statusPresentation()]; track view.status) {
       @if (view.status !== 'available' && view.text) {
-        <span [animate.enter]="view.changed ? 'invite-status-enter' : []">{{ view.text }}</span>
+        <span [animate.enter]="view.changed ? 'invite-status-enter' : []">
+          <app-status-cue [tone]="statusTone()" [icon]="statusIcon()" [label]="view.text" />
+        </span>
       }
     }
   </span>

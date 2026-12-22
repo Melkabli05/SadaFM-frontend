@@ -93,11 +93,13 @@ describe('AppButton', () => {
     host.info.set(info);
     host.iconOnly.set(true);
     host.ariaLabel.set('Message Amina');
+    host.ariaPressed.set(true);
     fixture.detectChanges();
 
     const link = fixture.nativeElement.querySelector('a') as HTMLAnchorElement;
     expect(link.getAttribute('href')).toBe('/chats?recipientId=person-1');
     expect(link.getAttribute('aria-label')).toBe('Message Amina');
+    expect(link.getAttribute('aria-pressed')).toBe('true');
     link.click();
     expect(navigate).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ info }));
   });
@@ -139,14 +141,14 @@ describe('AppButton', () => {
     expect(button).toBeTruthy();
   });
 
-  it('disables, announces busy and swaps the icon for a spinner while loading', () => {
+  it('disables, announces busy and swaps the icon for the loading indicator while loading', () => {
     const { fixture, host } = create();
     host.icon.set('check');
     host.loading.set(true);
     const button = refresh(fixture);
     expect(button.disabled).toBe(true);
     expect(button.getAttribute('aria-busy')).toBe('true');
-    expect(button.querySelector('mat-progress-spinner')).toBeTruthy();
+    expect(button.querySelector('app-loading-indicator')).toBeTruthy();
     expect(button.querySelector('mat-icon')).toBeNull();
     expect(button.textContent).toContain('Save changes');
     button.click();

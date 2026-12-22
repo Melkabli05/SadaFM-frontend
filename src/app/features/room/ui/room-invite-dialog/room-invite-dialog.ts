@@ -13,7 +13,7 @@ import {
 import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { LoadingIndicator } from '../../../../shared/ui/loading-indicator/loading-indicator';
 import type { UserSummaryResponse } from '../../../../core/auth/auth.models';
 import { UsersApi } from '../../../../core/auth/users-api';
 import { errorMessage } from '../../../../core/http/http-error.interceptor';
@@ -63,7 +63,7 @@ const SEARCH_DEBOUNCE_MS = 300;
     AppButton,
     MatDialogModule,
     MatIconModule,
-    MatProgressSpinnerModule,
+    LoadingIndicator,
     CountBadge,
     SearchField,
     UserListItem,

@@ -1,4 +1,5 @@
-import { Component, computed, input, output } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatRippleModule } from '@angular/material/core';
@@ -36,6 +37,13 @@ import { UserIdentity } from '../../../shared/ui/user-identity/user-identity';
   styleUrl: './sidebar.scss',
 })
 export class Sidebar {
+  private readonly document = inject(DOCUMENT);
+
+  /** Rail tooltips open toward the content: inline-end in both directions. */
+  readonly tooltipPosition = computed<'left' | 'right'>(() =>
+    this.document.documentElement.dir === 'rtl' ? 'left' : 'right',
+  );
+
   readonly collapsed = input.required<boolean>();
   readonly chatsBadgeCount = input(0);
   readonly chatsLabel = input('Chats');

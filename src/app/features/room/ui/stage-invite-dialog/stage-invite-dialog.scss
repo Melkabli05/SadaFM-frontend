@@ -1,3 +1,5 @@
+@use '@angular/material' as mat;
+
 :host {
   display: block;
 }
@@ -7,25 +9,72 @@
   align-items: center;
   gap: var(--sp-m);
   margin: 0;
+  min-width: 0;
+}
+
+.stage-invite-timepiece {
+  --stage-ring-color: var(--mat-sys-primary);
+  --stage-clock-fill: var(--mat-sys-primary-container);
+  --stage-clock-ink: var(--mat-sys-on-primary-container);
+  --stage-clock-shape: var(--shape-full);
+  display: grid;
+  justify-items: center;
+  flex: 0 0 auto;
+}
+
+.stage-invite-timepiece.stage-invite-ending-soon {
+  --stage-ring-color: var(--mat-sys-secondary);
+  --stage-clock-fill: var(--mat-sys-secondary-container);
+  --stage-clock-ink: var(--mat-sys-on-secondary-container);
+  --stage-clock-shape: var(--shape-s);
 }
 
 .stage-invite-avatar-wrap {
   position: relative;
-  flex: 0 0 48px;
-  width: 48px;
-  height: 48px;
+  --stage-avatar-size: var(--sp-48);
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  inline-size: var(--stage-avatar-size);
+  block-size: var(--stage-avatar-size);
+}
+
+.stage-invite-avatar-wrap--timed {
+  --stage-avatar-size: calc(var(--sp-48) + var(--sp-s));
+  inline-size: var(--stage-ring-size);
+  block-size: var(--stage-ring-size);
+}
+
+.stage-invite-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-full);
+  box-shadow: inset 0 0 0 var(--stage-ring-width) var(--mat-sys-outline-variant);
+
+  @include mat.progress-spinner-overrides(
+    (
+      active-indicator-color: var(--stage-ring-color),
+    )
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  // The text still updates; hide the sweep rather than overriding Material's SVG.
+  .stage-invite-ring {
+    display: none;
+  }
 }
 
 .stage-invite-avatar {
-  width: 48px;
-  height: 48px;
+  inline-size: var(--stage-avatar-size);
+  block-size: var(--stage-avatar-size);
   border-radius: var(--r-full);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
   font-size: 1.125rem;
-  font-weight: 600;
+  font-weight: var(--type-weight-semibold);
 }
 
 .stage-invite-mic-badge {
@@ -38,8 +87,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--mat-sys-primary);
-  color: var(--mat-sys-on-primary);
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
   border: 2px solid var(--dialog-surface);
 }
 
@@ -62,56 +111,35 @@
   font-size: var(--type-dialog-title);
   font-weight: var(--type-headline-emphasized);
   line-height: 1.3;
+  overflow-wrap: anywhere;
   color: var(--mat-sys-on-surface);
-}
-
-.stage-invite-inviter {
-  margin: 0;
-  font-size: 0.875rem;
-  line-height: 1.3;
-  color: var(--mat-sys-on-surface-variant);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.stage-invite-dialog-content {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-m);
 }
 
 .stage-invite-subtitle {
   margin: 0;
-  font-size: 0.9375rem;
+  font-size: var(--type-size-conversation);
   line-height: 1.45;
   color: var(--mat-sys-on-surface-variant);
 }
 
 .stage-invite-countdown {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-xs);
-  padding: var(--sp-m);
-  border-radius: var(--r-l);
-  background: var(--mat-sys-surface-container);
-}
-
-.stage-invite-countdown-row {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-xs);
-  font-size: 0.8125rem;
+  z-index: 1;
+  margin-block-start: calc(-1 * var(--sp-m));
+  min-inline-size: 4ch;
+  padding: var(--sp-xxs) var(--sp-s);
+  border: var(--sp-xxs) solid var(--dialog-surface);
+  border-radius: var(--stage-clock-shape);
+  background: var(--stage-clock-fill);
+  color: var(--stage-clock-ink);
+  font-size: var(--type-size-conversation);
+  font-weight: var(--type-weight-bold);
   line-height: 1.3;
-  color: var(--mat-sys-on-surface-variant);
+  text-align: center;
   font-variant-numeric: tabular-nums;
-}
-
-.stage-invite-countdown-row mat-icon {
-  width: 16px;
-  height: 16px;
-  font-size: 16px;
-  line-height: 16px;
+  transition:
+    border-radius var(--motion-fast-spatial),
+    background-color var(--motion-fast-effects),
+    color var(--motion-fast-effects);
 }
 
 .stage-invite-error {
@@ -136,6 +164,47 @@
 }
 
 .stage-invite-dialog-actions {
-  gap: var(--sp-s);
-  flex-wrap: wrap;
+  container: stage-invite-actions / inline-size;
+}
+
+.stage-invite-action-group {
+  --stage-invite-outer-corner: var(--shape-l-increased);
+  --stage-invite-inner-corner: var(--shape-xs);
+  display: grid;
+  inline-size: 100%;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--sp-xs);
+
+  app-button {
+    --app-button-shape: var(--stage-invite-start-corner) var(--stage-invite-end-corner)
+      var(--stage-invite-end-corner) var(--stage-invite-start-corner);
+  }
+
+  &:dir(rtl) app-button {
+    --app-button-shape: var(--stage-invite-end-corner) var(--stage-invite-start-corner)
+      var(--stage-invite-start-corner) var(--stage-invite-end-corner);
+  }
+}
+
+.stage-invite-secondary-action {
+  --stage-invite-start-corner: var(--stage-invite-outer-corner);
+  --stage-invite-end-corner: var(--stage-invite-inner-corner);
+}
+
+.stage-invite-primary-action {
+  --stage-invite-start-corner: var(--stage-invite-inner-corner);
+  --stage-invite-end-corner: var(--stage-invite-outer-corner);
+  --app-button-pressed-shape: var(--shape-m);
+}
+
+@container stage-invite-actions (inline-size < 16rem) {
+  .stage-invite-action-group {
+    grid-template-columns: minmax(0, 1fr);
+
+    & app-button,
+    &:dir(rtl) app-button {
+      --app-button-shape: var(--stage-invite-start-corner) var(--stage-invite-start-corner)
+        var(--stage-invite-end-corner) var(--stage-invite-end-corner);
+    }
+  }
 }

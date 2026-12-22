@@ -12,7 +12,8 @@
   overscroll-behavior-inline: contain;
   /* Room for the chip focus ring, plus end room so the last chip can
      scroll fully clear instead of sitting clipped at the edge. */
-  padding: 2px var(--sp-s) 2px 2px;
+  padding-block: 2px;
+  padding-inline: 2px var(--sp-s);
   scroll-padding-inline: var(--sp-s);
   scroll-snap-type: inline proximity;
 }
@@ -40,6 +41,27 @@
 .filter-chip-listbox mat-chip-option {
   flex: 0 0 auto;
   scroll-snap-align: start;
+}
+
+/* Chip height is the 48px touch target on mobile (see _tokens.scss);
+   the expansion below is a no-op there and only covers a consumer
+   shrinking --chip-height on desktop. Host padding keeps any expanded
+   area inside the scroll container instead of clipping it. */
+.filter-chip-listbox ::ng-deep .mdc-evolution-chip__action {
+  position: relative;
+}
+
+.filter-chip-listbox ::ng-deep .mdc-evolution-chip__action::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block: min(0px, calc((100% - var(--touch-min)) / 2));
+}
+
+@media (max-width: 47.99rem) {
+  :host {
+    padding-block: calc((var(--touch-min) - var(--chip-height)) / 2 + 2px);
+  }
 }
 
 .filter-chip-icon {

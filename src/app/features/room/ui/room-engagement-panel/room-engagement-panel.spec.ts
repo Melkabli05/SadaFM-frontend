@@ -172,8 +172,9 @@ describe('RoomEngagementPanel', () => {
     fixture.componentInstance.now.set(now);
     fixture.detectChanges();
     expect(fixture.componentInstance.activitySeconds()).toBeLessThanOrEqual(10);
-    expect(host.querySelector('.engage-word-countdown')?.textContent?.trim())
-      .toBe(`${fixture.componentInstance.activitySeconds()}s`);
+    expect(host.querySelector('.engage-word-countdown')?.textContent?.trim()).toBe(
+      `${fixture.componentInstance.activitySeconds()}s`,
+    );
     expect(host.querySelector('.engage-word-countdown')?.getAttribute('aria-hidden')).toBe('true');
   });
 
@@ -455,12 +456,18 @@ describe('RoomEngagementPanel', () => {
     expect(openBtn).not.toBeNull();
     openBtn?.click();
     fixture.detectChanges();
+    (
+      document.querySelector('.studio-game-catalog-row[data-mode="HOT_SEAT"]') as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
 
     expect(document.querySelector('.studio-context-badge')?.textContent).toContain(
       'Tokyo Travel Stories',
     );
 
-    const shuffleBtn = document.querySelector('#shuffleHotSeatBtn') as HTMLButtonElement | null;
+    const shuffleBtn = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('[data-mode="HOT_SEAT"] button'),
+    ).find((button) => button.textContent?.includes('Shuffle prompt'));
     expect(shuffleBtn).not.toBeNull();
     shuffleBtn?.click();
     fixture.detectChanges();
@@ -512,12 +519,15 @@ describe('RoomEngagementPanel', () => {
     ) as HTMLButtonElement | undefined;
     quizMode?.click();
     fixture.detectChanges();
-    (document.querySelector('#quizSourceBrowseToggle button') as HTMLButtonElement | null)?.click();
+    Array.from(document.querySelectorAll<HTMLButtonElement>('button'))
+      .find((button) => button.textContent?.includes('Find a question'))
+      ?.click();
     fixture.detectChanges();
-
-    const suggestion = document.querySelector(
-      '.studio-suggestion-item .studio-preset-chip',
-    ) as HTMLButtonElement | null;
+    expect(document.querySelector('.studio-suggestion-list a')).toBeNull();
+    const suggestion = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('.studio-suggestion-list .studio-preset-chip'),
+    ).find((button) => button.textContent?.includes('Which answer is right?'));
+    expect(suggestion).toBeDefined();
     suggestion?.click();
     fixture.detectChanges();
     (document.querySelector('#launchEngagementBtn') as HTMLButtonElement).click();
@@ -533,7 +543,6 @@ describe('RoomEngagementPanel', () => {
       ]),
     });
     expect((launchedChains[0] as { items: unknown[] }).items).toHaveLength(5);
-    expect(document.querySelector('.studio-suggestion-item a')).toBeNull();
     TestBed.inject(MatDialog).closeAll();
   });
 
@@ -569,16 +578,15 @@ describe('RoomEngagementPanel', () => {
     ) as HTMLButtonElement | undefined;
     wordMode?.click();
     fixture.detectChanges();
-    const suggestionsToggle = document.querySelector('#gameSourceSuggestionsToggle button');
-    if (!(suggestionsToggle instanceof HTMLButtonElement)) {
-      throw new Error('Suggestions source toggle was not rendered');
-    }
-    suggestionsToggle.click();
+    Array.from(document.querySelectorAll<HTMLButtonElement>('button'))
+      .find((button) => button.textContent?.includes('Browse clues'))
+      ?.click();
     fixture.detectChanges();
-
-    const suggestion = document.querySelector(
-      '.studio-suggestion-item .studio-preset-chip',
-    ) as HTMLButtonElement | null;
+    expect(document.querySelector('.studio-suggestion-list a')).toBeNull();
+    const suggestion = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('.studio-suggestion-list .studio-preset-chip'),
+    ).find((button) => button.textContent?.includes('A vehicle that runs on rails.'));
+    expect(suggestion).toBeDefined();
     suggestion?.click();
     fixture.detectChanges();
     (document.querySelector('#launchEngagementBtn') as HTMLButtonElement).click();
@@ -588,8 +596,6 @@ describe('RoomEngagementPanel', () => {
       prompt: 'A vehicle that runs on rails.',
       answerText: 'train',
     });
-    expect(document.querySelector('.studio-suggestion-item a')).toBeNull();
-
     fixture.componentRef.setInput('snapshot', {
       revision: 2,
       serverNow: Date.now(),
@@ -744,7 +750,7 @@ describe('RoomEngagementPanel', () => {
     expect(fixture.nativeElement.textContent).toContain('Pass to Tariq');
   });
 
-  it('keeps the quiz answer hidden until reveal and shows the vote breakdown afterward', () => {
+  it('keeps the quiz answer hidden until reveal and marks the correct choice without percentages', () => {
     const fixture = createPanelFixture();
     fixture.componentRef.setInput('canModerate', true);
     fixture.componentRef.setInput('currentUserId', 'host-1');
@@ -795,9 +801,12 @@ describe('RoomEngagementPanel', () => {
 
     expect(fixture.nativeElement.querySelectorAll('.truth-option.is-interactive')).toHaveLength(0);
     expect(fixture.nativeElement.querySelectorAll('.truth-option.is-revealed')).toHaveLength(4);
-    expect(fixture.nativeElement.querySelector('.truth-option.is-odd')?.textContent).toContain(
-      'Correct answer',
-    );
+    const correct = fixture.nativeElement.querySelector('.truth-option.quiz-is-correct');
+    expect(correct?.querySelector('.truth-text')?.textContent).toBe('C');
+    expect(correct?.querySelector('.quiz-result-icon')?.textContent.trim()).toBe('check');
+    expect(correct?.querySelector('.sr-only')?.textContent).toBe('Your answer, correct');
+    expect(fixture.nativeElement.querySelector('.truth-option.quiz-is-incorrect')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toMatch(/\d+%/);
     expect(fixture.nativeElement.querySelector('.truth-feedback')).toBeNull();
     expect(
       fixture.nativeElement.querySelector('.sr-only[aria-live="polite"]')?.textContent,
@@ -880,7 +889,7 @@ describe('RoomEngagementPanel', () => {
 
     const microBanner = fixture.nativeElement.querySelector('.micro-mic-banner');
     expect(microBanner?.classList.contains('is-expired')).toBe(true);
-    expect(microBanner?.textContent).toContain('Your turn is up');
+    expect(microBanner?.textContent).toContain("Time's up");
     (microBanner?.querySelectorAll('button')[1] as HTMLButtonElement | undefined)?.click();
     expect(extensions).toEqual(['micro-you']);
   });
@@ -1055,12 +1064,16 @@ describe('RoomEngagementPanel', () => {
     ) as HTMLButtonElement;
     quizMode.click();
     fixture.detectChanges();
-    (document.querySelector('#quizSourceBrowseToggle button') as HTMLButtonElement | null)?.click();
+    Array.from(document.querySelectorAll<HTMLButtonElement>('button'))
+      .find((button) => button.textContent?.includes('Find a question'))
+      ?.click();
     fixture.detectChanges();
 
-    expect(document.querySelectorAll('.studio-suggestion-item').length).toBeGreaterThan(0);
+    expect(
+      document.querySelectorAll('.studio-suggestion-list .studio-preset-chip').length,
+    ).toBeGreaterThan(0);
     (
-      document.querySelector('.studio-suggestion-item .studio-preset-chip') as HTMLButtonElement
+      document.querySelector('.studio-suggestion-list .studio-preset-chip') as HTMLButtonElement
     ).click();
     fixture.detectChanges();
     (document.querySelector('#launchEngagementBtn') as HTMLButtonElement).click();
@@ -1075,6 +1088,8 @@ describe('RoomEngagementPanel', () => {
       ).items[0],
     ).toMatchObject({ options: expect.any(Array), answerIndex: 0 });
 
+    TestBed.inject(MatDialog).closeAll();
+    fixture.detectChanges();
     (fixture.nativeElement.querySelector('#openActivitiesStudioBtn') as HTMLButtonElement).click();
     fixture.detectChanges();
     const wordMode = Array.from(document.querySelectorAll('.studio-game-catalog-row')).find(
@@ -1083,13 +1098,12 @@ describe('RoomEngagementPanel', () => {
     wordMode.click();
     fixture.detectChanges();
 
-    const wordChoice = document.querySelector(
-      '.studio-suggestion-item .studio-preset-chip',
-    ) as HTMLButtonElement;
-    expect(wordChoice).not.toBeNull();
-    wordChoice.click();
-    fixture.detectChanges();
-    (document.querySelector('#launchEngagementBtn') as HTMLButtonElement).click();
+    expect(
+      document.querySelector('.studio-word-preview .studio-feature-prompt')?.textContent?.trim()
+        .length,
+    ).toBeGreaterThan(0);
+    const launchButtons = document.querySelectorAll<HTMLButtonElement>('#launchEngagementBtn');
+    launchButtons[launchButtons.length - 1]!.click();
 
     expect(started[0]).toMatchObject({
       type: 'WORD_CHALLENGE',
@@ -1132,6 +1146,24 @@ describe('RoomEngagementPanel', () => {
         categoryId: 'geography',
         categoryLabel: 'Geography & Travel',
       },
+      {
+        id: 'sci-q2',
+        mode: 'QUIZ_ROUND',
+        text: 'What is the chemical symbol for water?',
+        options: ['H2O', 'CO2', 'O2', 'NaCl'],
+        answerIndex: 0,
+        categoryId: 'science',
+        categoryLabel: 'Science & Nature',
+      },
+      {
+        id: 'sci-q3',
+        mode: 'QUIZ_ROUND',
+        text: 'Which planet is known as the Red Planet?',
+        options: ['Mars', 'Venus', 'Jupiter', 'Saturn'],
+        answerIndex: 0,
+        categoryId: 'science',
+        categoryLabel: 'Science & Nature',
+      },
       ...TEST_ENGAGEMENT_CONTENT.filter(
         (suggestion) => suggestion.mode === 'QUIZ_ROUND' && suggestion.categoryId === 'science',
       ),
@@ -1151,34 +1183,36 @@ describe('RoomEngagementPanel', () => {
     ) as HTMLButtonElement;
     quizMode.click();
     fixture.detectChanges();
-    (document.querySelector('#quizSourceBrowseToggle button') as HTMLButtonElement | null)?.click();
+    Array.from(document.querySelectorAll<HTMLButtonElement>('button'))
+      .find((button) => button.textContent?.includes('Find a question'))
+      ?.click();
     fixture.detectChanges();
 
-    // Open Category <mat-select> and pick "Science & Nature"
-    const categoryTrigger = document.querySelector('#studioCategorySelect') as HTMLElement;
-    expect(categoryTrigger).not.toBeNull();
-    categoryTrigger.click();
-    fixture.detectChanges();
-
-    const scienceOpt = Array.from(document.querySelectorAll('mat-option')).find((opt) =>
-      opt.textContent?.includes('Science & Nature'),
-    ) as HTMLElement | undefined;
-    expect(scienceOpt).toBeDefined();
-    scienceOpt?.click();
+    const scienceChip = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('.studio-topic-filter'),
+    ).find((chip) => chip.textContent?.trim() === 'Science');
+    expect(scienceChip).toBeDefined();
+    scienceChip?.click();
     fixture.detectChanges();
 
     expect(suggestionRequests).toContainEqual(
       expect.objectContaining({ categoryId: 'science', refresh: false }),
     );
-    expect(document.querySelectorAll('.studio-suggestion-item').length).toBeGreaterThan(0);
-    expect(document.querySelector('.studio-suggestion-item')?.textContent).toContain('Neutron');
+    expect(
+      document.querySelectorAll('.studio-suggestion-list .studio-preset-chip').length,
+    ).toBeGreaterThan(0);
+    expect(document.querySelector('.studio-quiz-category-title')?.textContent).toContain(
+      'Science & Nature',
+    );
+    expect(
+      document.querySelector('.studio-suggestion-list .studio-preset-chip')?.textContent,
+    ).toContain('What particle has zero electric charge?');
 
-    // Submit topic search query
-    const searchInput = document.querySelector('#studioTopicSearchInput') as HTMLInputElement;
+    const searchInput = document.querySelector('#studioPromptSearchInput') as HTMLInputElement;
     searchInput.value = 'electric';
     searchInput.dispatchEvent(new Event('input'));
     fixture.detectChanges();
-    (document.querySelector('#studioSearchSubmitBtn') as HTMLButtonElement).click();
+    searchInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     fixture.detectChanges();
 
     expect(suggestionRequests).toContainEqual(
@@ -1189,28 +1223,30 @@ describe('RoomEngagementPanel', () => {
       }),
     );
 
-    // Clear search so all science quizzes are eligible for chaining
-    (document.querySelector('[aria-label="Clear topic search"]') as HTMLButtonElement).click();
+    (document.querySelector('[aria-label="Clear search"]') as HTMLButtonElement).click();
     fixture.detectChanges();
 
-    // Select five quiz rounds via <mat-select>
-    const countSelect = document.querySelector('#quizChainCountSelect') as HTMLElement;
-    countSelect.click();
+    Array.from(
+      document.querySelectorAll<HTMLButtonElement>('.studio-suggestion-list .studio-preset-chip'),
+    )
+      .find((chip) => chip.textContent?.includes('zero electric charge'))
+      ?.click();
     fixture.detectChanges();
-    const countPanelId = countSelect.getAttribute('aria-controls');
+
+    (document.querySelector('#browseQuizTimerDisclosure summary') as HTMLElement).click();
+    fixture.detectChanges();
     const countOptions = Array.from(
-      document.querySelectorAll(countPanelId ? `#${countPanelId} mat-option` : 'mat-option'),
+      document.querySelectorAll<HTMLButtonElement>(
+        '[aria-labelledby="browseQuizRoundLengthLabel"] button',
+      ),
     );
     expect(countOptions.map((option) => option.textContent?.trim())).toEqual([
-      '5 questions',
-      '10 questions',
-      '15 questions',
-      '20 questions',
+      '5',
+      '10',
+      '15',
+      '20',
     ]);
-    const fiveOpt = countOptions.find((opt) => opt.textContent?.includes('5 questions')) as
-      HTMLElement | undefined;
-    expect(fiveOpt).toBeDefined();
-    fiveOpt?.click();
+    countOptions.find((option) => option.textContent?.trim() === '5')?.click();
     fixture.detectChanges();
 
     const launchBtn = document.querySelector('#launchEngagementBtn') as HTMLButtonElement;
@@ -1292,7 +1328,7 @@ describe('RoomEngagementPanel', () => {
     TestBed.inject(MatDialog).closeAll();
   });
 
-  it('exposes inline desktop header actions for switching/ending games and closing polls', () => {
+  it('exposes launcher switch, overflow end, and inline poll close actions', () => {
     const now = Date.now();
     const fixture = createPanelFixture();
     let clearedCount = 0;
@@ -1335,23 +1371,26 @@ describe('RoomEngagementPanel', () => {
     fixture.detectChanges();
 
     const switchBtn = fixture.nativeElement.querySelector(
-      '#activityInlineSwitchBtn',
-    ) as HTMLButtonElement | null;
-    const endBtn = fixture.nativeElement.querySelector(
-      '#activityInlineEndBtn',
-    ) as HTMLButtonElement | null;
-    const cancelChainBtn = fixture.nativeElement.querySelector(
-      '#activityInlineCancelChainBtn',
+      '#openActivitiesStudioBtn',
     ) as HTMLButtonElement | null;
     const closePollBtn = fixture.nativeElement.querySelector(
       '#pollInlineCloseBtn',
     ) as HTMLButtonElement | null;
 
-    expect(switchBtn?.textContent).toContain('Switch game');
-    expect(endBtn?.textContent).toContain('End game');
-    expect(endBtn?.getAttribute('aria-label')).toBe('End without revealing');
-    expect(cancelChainBtn).toBeNull();
+    expect(switchBtn?.getAttribute('aria-label')).toBe('Choose another activity');
+    expect(switchBtn?.textContent).toContain('Activities');
     expect(closePollBtn?.textContent).toContain('Close poll');
+
+    (fixture.nativeElement.querySelector('#activityMoreMenuBtn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const menuItems = Array.from(document.querySelectorAll('[mat-menu-item]'));
+    const endBtn = menuItems.find((item) => item.textContent?.includes('End without revealing')) as
+      HTMLButtonElement | undefined;
+    expect(endBtn).toBeDefined();
+    expect(menuItems.some((item) => item.textContent?.includes('Cancel remaining chain'))).toBe(
+      false,
+    );
 
     endBtn?.click();
     closePollBtn?.click();
@@ -1415,14 +1454,16 @@ describe('RoomEngagementPanel', () => {
     });
     fixture.detectChanges();
 
-    // Hot Seat card mini-avatar renders user photo
-    const miniAvatarImg = fixture.nativeElement.querySelector(
-      '.engage-mini-avatar img',
-    ) as HTMLImageElement | null;
-    expect(miniAvatarImg?.getAttribute('src')).toBe('https://cdn.example.com/salma.jpg');
+    expect(fixture.nativeElement.querySelector('#activityStatusBar')?.textContent).toContain(
+      'Salma is speaking',
+    );
+    expect(fixture.nativeElement.querySelector('#hotSeatQueueStat')?.textContent?.trim()).toBe(
+      '3 of 3',
+    );
 
-    // Open 30s Mic modal
-    (fixture.nativeElement.querySelector('#openMicroMicStudioBtn') as HTMLButtonElement).click();
+    (fixture.nativeElement.querySelector('#openActivitiesStudioBtn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (document.querySelector('.studio-mic-manage button') as HTMLButtonElement).click();
     fixture.detectChanges();
 
     const personAvatars = Array.from(
@@ -1479,14 +1520,12 @@ describe('RoomEngagementPanel', () => {
       'https://cdn.example.com/jilali-v2.jpg',
     );
     expect(rows[0]?.querySelector('.studio-person-status')?.textContent?.trim()).toBe(
-      'Hand raised',
+      'Invitation pending',
     );
     expect(rows[1]?.querySelector('.studio-person-avatar')?.textContent?.trim()).toBe('A');
 
-    const turnButtons = Array.from(
-      document.querySelectorAll('.studio-person-actions button'),
-    ).filter((btn) => btn.textContent?.trim() === '30s turn') as HTMLButtonElement[];
-    expect(turnButtons.every((btn) => btn.disabled)).toBe(true);
+    expect(document.querySelector('[aria-label="More actions for Jilali 2"]')).toBeNull();
+    expect(document.body.textContent).toContain('The stage is full.');
 
     // Broken image falls back gracefully to user initial
     const jilaliImg = rows[0]?.querySelector('.studio-person-avatar img') as HTMLImageElement;
@@ -1498,11 +1537,15 @@ describe('RoomEngagementPanel', () => {
     // When stage frees up, 30s turn promotes without closing the live panel
     fixture.componentRef.setInput('isStageFull', false);
     fixture.detectChanges();
-    const activeTurnBtn = Array.from(
-      document.querySelectorAll('.studio-person-actions button'),
-    ).find((btn) => btn.textContent?.trim() === '30s turn') as HTMLButtonElement;
-    expect(activeTurnBtn.disabled).toBe(false);
-    activeTurnBtn.click();
+    (
+      document.querySelector('[aria-label="More actions for Jilali 2"]') as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
+    const giveTurn = Array.from(document.querySelectorAll('[mat-menu-item]')).find((btn) =>
+      btn.textContent?.includes('Give a 30-second turn'),
+    ) as HTMLButtonElement;
+    expect(giveTurn.disabled).toBe(false);
+    giveTurn.click();
     fixture.detectChanges();
     expect(promoted).toEqual(['l-jilali']);
     expect(document.querySelector('#engagementStudioTitle')).not.toBeNull();
@@ -1510,7 +1553,7 @@ describe('RoomEngagementPanel', () => {
     TestBed.inject(MatDialog).closeAll();
   });
 
-  it('launches 1-tap smart Auto-pick right from the bar while keeping Studio secondary under Customize', () => {
+  it('launches 1-tap smart Auto-pick right from the bar while keeping Studio secondary under Activities', () => {
     const fixture = createPanelFixture();
     const quizChains: unknown[] = [];
     const micToggles: boolean[] = [];
@@ -1560,7 +1603,8 @@ describe('RoomEngagementPanel', () => {
       '#openActivitiesStudioBtn',
     ) as HTMLButtonElement | null;
     expect(autoPickBtn?.textContent?.trim()).toBe('Play 3-question Tokyo quiz');
-    expect(customizeBtn?.textContent?.trim()).toBe('Customize');
+    expect(customizeBtn?.textContent?.trim()).toBe('Activities');
+    expect(customizeBtn?.getAttribute('aria-label')).toBe('Choose an activity');
 
     autoPickBtn?.click();
     expect(quizChains.length).toBe(1);
@@ -2326,7 +2370,7 @@ describe('RoomEngagementPanel', () => {
     const summary = fixture.nativeElement.querySelector('#quizRoundSummary')?.textContent ?? '';
     expect(hud).toContain('Score 95');
     expect(hud).toContain('1 streak');
-    expect(summary).toContain('3 of 4 right (75%)');
+    expect(summary.trim()).toBe('3 of 4 right');
     expect(fixture.nativeElement.querySelector('.truth-feedback')).toBeNull();
     expect(/\p{Extended_Pictographic}/u.test(fixture.nativeElement.textContent ?? '')).toBe(false);
 
@@ -2833,8 +2877,8 @@ describe('RoomEngagementPanel', () => {
         },
       });
       fixture.detectChanges();
-      expect(fixture.nativeElement.querySelector('#hotSeatQueueStat')?.textContent).toContain(
-        'Turn 2 of 3',
+      expect(fixture.nativeElement.querySelector('#hotSeatQueueStat')?.textContent?.trim()).toBe(
+        '2 of 3',
       );
       expect(fixture.nativeElement.querySelector('#hotSeatProp-CLAP')).toBeNull();
 
@@ -2846,6 +2890,14 @@ describe('RoomEngagementPanel', () => {
         revision: 3,
         serverNow: Date.now(),
         microMicEnabled: false,
+        activity: {
+          id: 'hs-1',
+          type: 'HOT_SEAT',
+          authorId: 'host-1',
+          speakerUserId: 'sp-1',
+          startedAt: t0,
+          prompt: 'What habit changed your week?',
+        },
         gamification: {
           players: [
             {
@@ -2943,11 +2995,14 @@ describe('RoomEngagementPanel', () => {
     expect(fixture.nativeElement.querySelector('#quizRoundSummary')).toBeNull();
     expect(fixture.nativeElement.querySelector('.truth-feedback')).toBeNull();
 
-    const outcomes = Array.from(
-      fixture.nativeElement.querySelectorAll('.truth-outcome'),
-    ) as HTMLElement[];
-    expect(outcomes.length).toBe(1);
-    expect(outcomes[0]?.textContent?.replace(/\s+/g, ' ').trim()).toContain('100%');
+    const correct = fixture.nativeElement.querySelectorAll('.quiz-is-correct');
+    expect(correct).toHaveLength(1);
+    expect(correct[0].querySelector('.truth-text')?.textContent).toBe(
+      '“Sorry, could you say it once more?”',
+    );
+    expect(correct[0].querySelector('.quiz-result-icon')?.textContent.trim()).toBe('check');
+    expect(text).not.toMatch(/\d+%/);
+    expect(fixture.nativeElement.querySelector('.quiz-feedback')?.textContent).toContain('+96 pts');
   });
 
   it('uses only a top timer rail and shows the revealed word once in tiles', () => {
@@ -3032,7 +3087,7 @@ describe('RoomEngagementPanel', () => {
     expect(text).not.toContain('Votes ·');
   });
 
-  it('renders custom Quiz picks category accordions with icons and toggles expanded state cleanly', () => {
+  it('renders custom Quiz picks as flat category sections with icons and no answer peeking', () => {
     const fixture = createPanelFixture();
     fixture.componentRef.setInput('canModerate', true);
     fixture.componentRef.setInput('isHost', true);
@@ -3053,23 +3108,31 @@ describe('RoomEngagementPanel', () => {
     expect(quizBtn).toBeDefined();
     quizBtn.click();
     fixture.detectChanges();
-    (document.querySelector('#quizSourceBrowseToggle button') as HTMLButtonElement | null)?.click();
+    const findQuestionBtn = Array.from(document.querySelectorAll('button')).find((btn) =>
+      btn.textContent?.includes('Find a question'),
+    ) as HTMLButtonElement;
+    expect(findQuestionBtn).toBeDefined();
+    findQuestionBtn.click();
     fixture.detectChanges();
 
     const headers = Array.from(
       document.querySelectorAll('.studio-quiz-category-head'),
-    ) as HTMLButtonElement[];
-    expect(headers.length).toBeGreaterThanOrEqual(2);
-    expect(document.querySelectorAll('mat-expansion-panel').length).toBe(0);
-    expect(headers[0]?.querySelector('app-engagement-icon')).not.toBeNull();
-    expect(headers[0]?.getAttribute('aria-expanded')).toBe('true');
-    expect(headers[1]?.getAttribute('aria-expanded')).toBe('false');
-
-    // Toggle second category open cleanly
-    headers[1]?.click();
-    fixture.detectChanges();
-    expect(headers[1]?.getAttribute('aria-expanded')).toBe('true');
-    expect(document.querySelectorAll('.studio-quiz-category-body').length).toBe(2);
+    ) as HTMLElement[];
+    expect(headers).toHaveLength(2);
+    expect(
+      headers.map((h) => h.querySelector('.studio-quiz-category-title')?.textContent?.trim()),
+    ).toEqual(['Science & Nature', 'Geography & Travel']);
+    expect(headers.every((h) => h.tagName === 'H4' && h.querySelector('app-engagement-icon'))).toBe(
+      true,
+    );
+    expect(headers.every((h) => h.getAttribute('aria-expanded') === null)).toBe(true);
+    expect(document.querySelectorAll('mat-expansion-panel')).toHaveLength(0);
+    expect(document.querySelectorAll('.studio-quiz-category-body')).toHaveLength(2);
+    expect(
+      Array.from(document.querySelectorAll('.studio-quiz-category-count')).map((el) =>
+        el.textContent?.trim(),
+      ),
+    ).toEqual(['3', '1']);
 
     expect(document.querySelector('#toggleQuizAnswersBtn')).toBeNull();
     expect(document.querySelectorAll('.studio-quiz-option-row.is-answer').length).toBe(0);
@@ -3113,14 +3176,16 @@ describe('RoomEngagementPanel', () => {
     ) as HTMLButtonElement;
     quizMode.click();
     fixture.detectChanges();
-    (document.querySelector('#quizSourceBrowseToggle button') as HTMLButtonElement | null)?.click();
+    Array.from(document.querySelectorAll<HTMLButtonElement>('button'))
+      .find((button) => button.textContent?.includes('Find a question'))
+      ?.click();
     fixture.detectChanges();
 
     const questionCounts = Array.from(document.querySelectorAll('.studio-quiz-category-count')).map(
       (element) => element.textContent?.trim(),
     );
-    expect(questionCounts).toHaveLength(2);
-    expect(questionCounts.every((count) => count?.startsWith('50'))).toBe(true);
+    expect(questionCounts).toEqual(['50', '50']);
+    expect(document.querySelectorAll('.studio-quiz-category-body')).toHaveLength(2);
 
     TestBed.inject(MatDialog).closeAll();
   });
@@ -3149,6 +3214,8 @@ describe('RoomEngagementPanel', () => {
     ) as HTMLButtonElement;
     quizMode.click();
     fixture.detectChanges();
+    (document.querySelector('button.studio-selected-pack') as HTMLButtonElement).click();
+    fixture.detectChanges();
 
     const packCards = Array.from(
       document.querySelectorAll('button.studio-quiz-pack-card'),
@@ -3162,16 +3229,29 @@ describe('RoomEngagementPanel', () => {
     expect(landmarksCard?.getAttribute('aria-pressed')).toBe('true');
     expect(landmarksCard?.textContent).toContain('Suggested');
 
-    const launchBtn = document.querySelector('#launchEngagementBtn') as HTMLButtonElement;
-    expect(launchBtn.disabled).toBe(false);
-
     const englishCard = packCards.find((card) => card.dataset['pack'] === 'everyday-english');
     englishCard?.click();
     fixture.detectChanges();
-    expect(englishCard?.getAttribute('aria-pressed')).toBe('true');
-    expect(englishCard?.querySelector('.studio-mode-check')).not.toBeNull();
-    expect(landmarksCard?.getAttribute('aria-pressed')).toBe('false');
+    expect(document.querySelector('button.studio-selected-pack')?.textContent).toContain(
+      'Everyday English',
+    );
 
+    (document.querySelector('button.studio-selected-pack') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const reopened = Array.from(
+      document.querySelectorAll('button.studio-quiz-pack-card'),
+    ) as HTMLButtonElement[];
+    const englishReopened = reopened.find((card) => card.dataset['pack'] === 'everyday-english');
+    expect(englishReopened?.getAttribute('aria-pressed')).toBe('true');
+    expect(englishReopened?.querySelector('.studio-mode-check')).not.toBeNull();
+    expect(
+      reopened.find((card) => card.dataset['pack'] === 'landmarks')?.getAttribute('aria-pressed'),
+    ).toBe('false');
+    englishReopened?.click();
+    fixture.detectChanges();
+
+    const launchBtn = document.querySelector('#launchEngagementBtn') as HTMLButtonElement;
+    expect(launchBtn.disabled).toBe(false);
     launchBtn.click();
     fixture.detectChanges();
 
@@ -3184,7 +3264,7 @@ describe('RoomEngagementPanel', () => {
     TestBed.inject(MatDialog).closeAll();
   });
 
-  it('renders pack sample preview without answer peeking and collapses optional round settings in Studio', () => {
+  it('shows selected pack without sample peeking and collapses optional round settings in Studio', () => {
     const fixture = createPanelFixture();
     fixture.componentRef.setInput('canModerate', true);
     fixture.componentRef.setInput('isHost', true);
@@ -3206,15 +3286,20 @@ describe('RoomEngagementPanel', () => {
     quizMode.click();
     fixture.detectChanges();
 
-    const preview = document.querySelector('.studio-preview-card');
-    expect(preview).not.toBeNull();
-    expect(preview?.textContent).toContain('Ready to start');
-    expect(preview?.textContent).toContain('5 of 100 questions');
-    expect(document.querySelectorAll('.studio-pack-sample-item').length).toBeGreaterThanOrEqual(2);
-    expect(document.querySelectorAll('.studio-pack-sample-answer').length).toBe(0);
-
+    const selectedPack = document.querySelector('button.studio-selected-pack');
+    expect(selectedPack?.textContent).toContain('Landmark trail');
+    expect(selectedPack?.textContent).toContain('100 questions · EN');
+    expect(
+      document.querySelector('#packOptionsDisclosure .studio-optional-meta')?.textContent,
+    ).toContain('5 questions · All difficulties');
+    expect(
+      document.querySelectorAll('.studio-pack-sample-item, .studio-pack-sample-answer'),
+    ).toHaveLength(0);
     expect(document.querySelector('#togglePackAnswersBtn')).toBeNull();
-    expect(document.querySelector('#shuffleQuizPackBtn')).not.toBeNull();
+    expect(document.querySelector('#shuffleQuizPackQueueBtn')).not.toBeNull();
+    expect(document.querySelector('#launchEngagementBtn')?.textContent).toContain(
+      'Start 5-question quiz',
+    );
 
     const optionsDisclosure = document.querySelector(
       '#packOptionsDisclosure',
@@ -3376,7 +3461,16 @@ describe('RoomEngagementPanel', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('#openRoomLeaderboardBtn')).toBeNull();
     expect(fixture.nativeElement.querySelector('#openActivitiesStudioBtn')).not.toBeNull();
-    expect(fixture.nativeElement.querySelector('#openMicroMicStudioBtn')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('#openMicroMicStudioBtn')).toBeNull();
+    (fixture.nativeElement.querySelector('#openActivitiesStudioBtn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(document.querySelector('.studio-mic-launcher')?.textContent).toContain('30-second mic');
+    expect(document.querySelector('[aria-label="Enable 30-second mic turns"]')).not.toBeNull();
+    expect(document.querySelector('.studio-mic-manage button')?.textContent).toContain(
+      'Invite listeners',
+    );
+    TestBed.inject(MatDialog).closeAll();
+    fixture.detectChanges();
 
     // Standings dialog still opens via openStandings()
     fixture.componentInstance.openStandings();
@@ -3395,6 +3489,29 @@ describe('RoomEngagementPanel', () => {
     fixture.componentRef.setInput('canModerate', true);
     fixture.componentRef.setInput('isHost', true);
     fixture.componentRef.setInput('currentUserId', 'host-1');
+    fixture.componentRef.setInput('contentSuggestions', [
+      {
+        id: 'hs-easy',
+        mode: 'HOT_SEAT',
+        text: 'Easy hot-seat prompt',
+        categoryId: 'science',
+        difficulty: 'easy',
+      },
+      {
+        id: 'hs-medium',
+        mode: 'HOT_SEAT',
+        text: 'Medium hot-seat prompt',
+        categoryId: 'geography',
+        difficulty: 'medium',
+      },
+      {
+        id: 'hs-hard',
+        mode: 'HOT_SEAT',
+        text: 'Hard hot-seat prompt',
+        categoryId: 'food',
+        difficulty: 'hard',
+      },
+    ]);
     fixture.componentRef.setInput('snapshot', {
       revision: 1,
       serverNow: Date.now(),
@@ -3405,51 +3522,70 @@ describe('RoomEngagementPanel', () => {
     (fixture.nativeElement.querySelector('#openActivitiesStudioBtn') as HTMLButtonElement).click();
     fixture.detectChanges();
 
-    expect(document.querySelectorAll('.studio-game-pack-card')).toHaveLength(4);
+    const click = (selector: string) => {
+      const el = document.querySelector<HTMLButtonElement>(selector);
+      expect(el, selector).not.toBeNull();
+      el!.click();
+      fixture.detectChanges();
+    };
+    const packIds = () =>
+      Array.from(document.querySelectorAll('.studio-game-pack-card')).map((c) =>
+        c.getAttribute('data-game-pack'),
+      );
+    const backToSetup = () => click('button[aria-label="Back to setup"]');
+    const backToGames = () => click('button[aria-label="Back to games"]');
+
+    click('[data-mode="HOT_SEAT"]');
+    click('.studio-selected-pack');
+    expect(packIds()).toHaveLength(4);
+    expect(packIds().every((id) => id?.endsWith('-en'))).toBe(true);
+    click('[data-pack-lang="fr"] button');
+    expect(packIds()).toHaveLength(4);
+    expect(packIds().every((id) => id?.endsWith('-fr'))).toBe(true);
+    backToSetup();
+    click('.studio-browse-prompts');
     expect(
       Array.from(document.querySelectorAll('.studio-difficulty-group-head')).map((el) =>
         el.textContent?.trim(),
       ),
     ).toEqual(['Easy', 'Medium', 'Hard']);
-
-    (document.querySelector('[data-pack-lang="fr"] button') as HTMLButtonElement | null)?.click();
-    fixture.detectChanges();
-    expect(document.querySelector('[data-game-pack$="-fr"]')).not.toBeNull();
-    (
-      document.querySelector('[data-difficulty-filter="hard"] button') as HTMLButtonElement | null
-    )?.click();
-    fixture.detectChanges();
+    click('[data-difficulty-filter="hard"] button');
     expect(
       Array.from(document.querySelectorAll('.studio-difficulty-group-head')).map((el) =>
         el.textContent?.trim(),
       ),
     ).toEqual(['Hard']);
+    expect(
+      Array.from(document.querySelectorAll('.studio-difficulty-sections .studio-preset-chip')).map(
+        (el) => el.textContent?.trim(),
+      ),
+    ).toEqual(['Hard hot-seat prompt']);
+    backToSetup();
+    backToGames();
 
-    const storyMode = Array.from(document.querySelectorAll('.studio-game-catalog-row')).find(
-      (button) => button.textContent?.includes('Story chain'),
-    ) as HTMLButtonElement;
-    storyMode.click();
-    fixture.detectChanges();
-    expect(document.querySelectorAll('.studio-game-pack-card')).toHaveLength(4);
-    expect(document.querySelector('.studio-difficulty-sections')?.textContent).toMatch(
-      /conscience|miroir|pardon|inconnu|nuit/i,
+    click('[data-mode="FINISH_SENTENCE"]');
+    click('.studio-selected-pack');
+    expect(packIds()).toHaveLength(4);
+    expect(packIds().every((id) => id?.endsWith('-fr'))).toBe(true);
+    expect(document.querySelector('.studio-pack-catalog')?.textContent).toMatch(
+      /conscience|inconnus/i,
     );
+    backToSetup();
+    backToGames();
 
-    const truthsMode = Array.from(document.querySelectorAll('.studio-game-catalog-row')).find(
-      (button) => button.textContent?.includes('Two truths'),
-    ) as HTMLButtonElement;
-    truthsMode.click();
-    fixture.detectChanges();
-    expect(document.querySelectorAll('.studio-game-pack-card')).toHaveLength(4);
+    click('[data-mode="TWO_TRUTHS"]');
+    click('.studio-truths-inspiration');
+    expect(packIds()).toHaveLength(4);
+    expect(packIds().every((id) => id?.endsWith('-fr'))).toBe(true);
+    backToSetup();
+    backToGames();
 
-    const pollTab = Array.from(
-      document.querySelectorAll('.studio-tabs mat-button-toggle button'),
-    ).find((btn) => btn.textContent?.includes('Poll')) as HTMLButtonElement | undefined;
-    pollTab?.click();
-    fixture.detectChanges();
-    expect(document.querySelectorAll('.studio-game-pack-card')).toHaveLength(4);
-    (document.querySelector('#launchPollBtn') as HTMLButtonElement).click();
-    fixture.detectChanges();
+    click('[data-mode="POLL"]');
+    click('.studio-selected-pack');
+    expect(packIds()).toHaveLength(4);
+    expect(packIds().every((id) => id?.endsWith('-fr'))).toBe(true);
+    click('.studio-game-pack-card[data-game-pack$="-fr"]');
+    click('#launchPollBtn');
     expect(openedPolls).toHaveLength(1);
 
     TestBed.inject(MatDialog).closeAll();
@@ -3480,13 +3616,18 @@ describe('RoomEngagementPanel', () => {
     ) as HTMLButtonElement;
     quizMode.click();
     fixture.detectChanges();
-    (
-      document.querySelector('[data-difficulty-filter="hard"] button') as HTMLButtonElement | null
-    )?.click();
+    (document.querySelector('#packOptionsDisclosure summary') as HTMLElement).click();
     fixture.detectChanges();
-    expect(document.querySelector('.studio-preview-card')?.textContent).toContain(
-      '5 of 33 hard questions',
-    );
+    (document.querySelector('[data-difficulty-filter="hard"] button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(
+      document.querySelector('#packOptionsDisclosure .studio-optional-meta')?.textContent,
+    ).toContain('5 questions · Hard');
+    expect(
+      document
+        .querySelector('[data-difficulty-filter="hard"]')
+        ?.classList.contains('mat-button-toggle-checked'),
+    ).toBe(true);
     (document.querySelector('#launchEngagementBtn') as HTMLButtonElement).click();
     fixture.detectChanges();
 
@@ -3523,12 +3664,27 @@ describe('RoomEngagementPanel', () => {
     ) as HTMLButtonElement;
     wordMode.click();
     fixture.detectChanges();
-    (document.querySelector('[data-pack-lang="ar"] button') as HTMLButtonElement | null)?.click();
+    const click = (selector: string) => {
+      const el = document.querySelector<HTMLButtonElement>(selector);
+      expect(el, selector).not.toBeNull();
+      el!.click();
+      fixture.detectChanges();
+    };
+    click('.studio-feature-actions button:first-of-type');
+    expect(document.querySelectorAll('.studio-game-pack-card')).toHaveLength(4);
+    click('[data-pack-lang="ar"] button');
+    expect(
+      document
+        .querySelector('.studio-game-pack-card[data-game-pack="wc-cafe-ar"]')
+        ?.getAttribute('aria-pressed'),
+    ).toBe('true');
+    click('button[aria-label="Back to setup"]');
+    Array.from(document.querySelectorAll<HTMLButtonElement>('.studio-feature-actions button'))
+      .find((b) => b.textContent?.includes('Browse clues'))!
+      .click();
     fixture.detectChanges();
-    (
-      document.querySelector('[data-difficulty-filter="medium"] button') as HTMLButtonElement | null
-    )?.click();
-    fixture.detectChanges();
+    click('[data-difficulty-filter="medium"] button');
+    click('button[aria-label="Back to setup"]');
     (document.querySelector('#wordTimerDisclosure summary') as HTMLElement).click();
     fixture.detectChanges();
     const threeWordsOpt = Array.from(
@@ -3540,9 +3696,15 @@ describe('RoomEngagementPanel', () => {
     fixture.detectChanges();
 
     expect(launchedWordChains).toHaveLength(1);
-    const mediumArWords = (launchedWordChains[0] as { items: { difficulty?: string }[] }).items;
+    const mediumArWords = (
+      launchedWordChains[0] as { items: { id: string; difficulty?: string }[] }
+    ).items;
     expect(mediumArWords).toHaveLength(3);
-    expect(mediumArWords.every((item) => item.difficulty === 'medium')).toBe(true);
+    expect(
+      mediumArWords.every(
+        (item) => item.id.startsWith('wc-cafe-ar-') && item.difficulty === 'medium',
+      ),
+    ).toBe(true);
 
     TestBed.inject(MatDialog).closeAll();
   });

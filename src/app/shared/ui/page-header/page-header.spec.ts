@@ -73,7 +73,7 @@ describe('PageHeader', () => {
     );
     expect(root.querySelector('.page-header-actions')?.textContent).toContain('3 saved');
 
-    const back = root.querySelector<HTMLButtonElement>('.page-header-back');
+    const back = root.querySelector<HTMLButtonElement>('.page-header-back button');
     expect(back?.getAttribute('aria-label')).toBe('Back to profile');
     expect(back?.textContent).toContain('arrow_back');
     expect(back?.textContent).not.toContain('Back to profile');
@@ -85,7 +85,7 @@ describe('PageHeader', () => {
     const fixture = TestBed.createComponent(TextBackHost);
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
-    const back = root.querySelector<HTMLButtonElement>('.page-header-back');
+    const back = root.querySelector<HTMLButtonElement>('.page-header-back button');
 
     expect(back?.id).toBe('profileEditorBack');
     expect(back?.hasAttribute('aria-label')).toBe(false);

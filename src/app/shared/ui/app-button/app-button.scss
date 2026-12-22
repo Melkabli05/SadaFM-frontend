@@ -11,10 +11,25 @@
 }
 
 .app-button {
+  position: relative;
   flex: 1 1 auto;
   min-inline-size: 0;
   white-space: nowrap;
-  transition: var(--app-button-transition, revert-layer);
+  transition: var(
+    --app-button-transition,
+    transform var(--motion-fast) var(--motion-spring-easing),
+    border-radius var(--motion-fast-spatial)
+  );
+}
+
+/* Compact is 44px on desktop and the full 48px touch target on mobile
+   (see _tokens.scss); the hit-area expansion below only covers the
+   desktop compact height and is a no-op at 48px. */
+.app-button::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block: min(0px, calc((100% - var(--touch-min)) / 2));
 }
 
 :host(.is-icon-only) .app-button {
@@ -93,6 +108,12 @@
 /* One palette + pill shape for every variant, tokens only. Raw
    matButton anchors get the same pairs from _material-overrides.scss;
    keep the two in sync. Main CTA = primary, secondary = tonal. */
+/* Primary actions keep the shared press response. Surface-specific groups
+   can set the pressed corner token without changing the tap target. */
+.app-button.is-primary:active:not(:disabled) {
+  --app-button-shape: var(--app-button-pressed-shape, var(--shape-l));
+}
+
 .app-button.is-primary {
   @include mat.button-overrides(
     (
@@ -100,6 +121,8 @@
       filled-label-text-color: var(--mat-sys-on-primary),
       filled-state-layer-color: var(--mat-sys-on-primary),
       filled-container-shape: var(--app-button-shape, var(--r-full)),
+      // Label-large emphasized (700) for the one primary action.
+      filled-label-text-weight: var(--type-weight-bold),
     )
   );
 }
@@ -113,19 +136,6 @@
       tonal-container-shape: var(--app-button-shape, var(--r-full)),
     )
   );
-}
-
-.app-button.is-outlined {
-  @include mat.button-overrides(
-    (
-      outlined-outline-width: 0px,
-      outlined-outline-color: transparent,
-      outlined-label-text-color: var(--mat-sys-on-surface),
-      outlined-container-shape: var(--r-full),
-    )
-  );
-
-  background: var(--mat-sys-surface-container-low);
 }
 
 .app-button.is-text {

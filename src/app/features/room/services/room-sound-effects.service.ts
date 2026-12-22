@@ -23,10 +23,10 @@ interface SoundEffectAsset {
 
 const SOUND_EFFECT_ASSETS: Readonly<Record<RoomSoundEffect, SoundEffectAsset>> = {
   'hand-raise': { url: '/assets/audio/hand-raise-welcome.mp3', gain: 0.5 },
-  'answer-submitted': { url: '/assets/audio/answer-submit.mp3', gain: 0.45 },
-  'answer-reveal': { url: '/assets/audio/answer-reveal.mp3', gain: 0.45 },
-  'answer-correct': { url: '/assets/audio/answer-correct.mp3', gain: 0.55 },
-  'answer-incorrect': { url: '/assets/audio/answer-incorrect.mp3', gain: 0.4 },
+  'answer-submitted': { url: '/assets/audio/answer-submit.mp3', gain: 0.035 },
+  'answer-reveal': { url: '/assets/audio/answer-reveal.mp3', gain: 0.04 },
+  'answer-correct': { url: '/assets/audio/answer-correct.mp3', gain: 0.085 },
+  'answer-incorrect': { url: '/assets/audio/answer-incorrect.mp3', gain: 0.045 },
   'story-turn': { url: '/assets/audio/story-turn.mp3', gain: 0.4 },
   'gamification-results': {
     url: '/assets/audio/gamification-results-celebration.mp3',

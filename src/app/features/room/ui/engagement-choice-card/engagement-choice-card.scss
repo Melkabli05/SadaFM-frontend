@@ -41,8 +41,7 @@
 }
 
 .truth-option.is-interactive:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--focus-ring);
 }
 
 .truth-option.is-selected,
@@ -91,7 +90,7 @@
   border-radius: var(--r-full);
   background: var(--mat-sys-surface);
   font-size: 0.75rem;
-  font-weight: 650;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -118,14 +117,14 @@
   flex: 0 0 auto;
   color: var(--mat-sys-on-surface-variant);
   font-size: 0.75rem;
-  font-weight: 640;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .truth-outcome-you {
   color: var(--mat-sys-on-surface-variant);
-  font-weight: 600;
+  font-weight: var(--type-weight-semibold);
 }
 
 .truth-option.is-revealed.is-odd .truth-outcome {
@@ -142,7 +141,7 @@
 .quiz-feedback {
   margin: 0;
   font-size: 0.875rem;
-  font-weight: 600;
+  font-weight: var(--type-weight-semibold);
   line-height: 1.4;
 }
 
@@ -156,7 +155,7 @@
   border-radius: var(--r-m);
   background: var(--mat-sys-surface-container-low);
   color: var(--mat-sys-on-surface);
-  font-size: 0.8125rem;
+  font-size: var(--type-size-metadata);
   line-height: 1.4;
 }
 
@@ -182,7 +181,7 @@
 
 :host([data-mode='QUIZ_ROUND']) .engage-prompt {
   font-size: clamp(1rem, 2vw, 1.125rem);
-  font-weight: 600;
+  font-weight: var(--type-weight-semibold);
 }
 
 :host([data-mode='QUIZ_ROUND']) .truth-options {
@@ -201,10 +200,51 @@
   color: var(--engage-on-selection);
 }
 
-:host([data-mode='QUIZ_ROUND']) .truth-option.is-revealed.is-odd .truth-index {
+.truth-option.quiz-is-correct {
+  --quiz-result-bg: var(--positive-container);
+  --quiz-result-text: var(--on-positive-container);
+  --quiz-result-badge: var(--positive);
+  --quiz-result-badge-text: var(--on-positive);
+}
+
+.truth-option.quiz-is-incorrect {
+  --quiz-result-bg: var(--mat-sys-error-container);
+  --quiz-result-text: var(--mat-sys-on-error-container);
+  --quiz-result-badge: var(--mat-sys-error);
+  --quiz-result-badge-text: var(--mat-sys-on-error);
+}
+
+.truth-option:is(.quiz-is-correct, .quiz-is-incorrect) {
+  border-color: var(--quiz-result-badge);
+  background-color: var(--quiz-result-bg);
+  color: var(--quiz-result-text);
+}
+
+:host([data-mode='QUIZ_ROUND']) .truth-option:is(.quiz-is-correct, .quiz-is-incorrect) .truth-index {
   border-color: transparent;
-  background: var(--mat-sys-tertiary);
-  color: var(--mat-sys-on-tertiary);
+  background-color: var(--quiz-result-badge);
+  color: var(--quiz-result-badge-text);
+}
+
+.quiz-result-icon {
+  inline-size: 1rem;
+  block-size: 1rem;
+  font-size: 1rem;
+
+  @starting-style {
+    opacity: 0;
+    scale: 0.8;
+  }
+
+  transition:
+    opacity var(--motion-fast) var(--motion-standard-easing),
+    scale var(--motion-fast) var(--motion-standard-easing);
+}
+
+@media (forced-colors: active) {
+  .truth-option:is(.quiz-is-correct, .quiz-is-incorrect) {
+    border-color: CanvasText;
+  }
 }
 
 @media (max-width: 47.99rem) {
@@ -215,17 +255,6 @@
 
   :host([data-mode='QUIZ_ROUND']) .truth-option {
     min-height: var(--touch-min);
-  }
-
-  :host([data-mode='QUIZ_ROUND']) .truth-option.is-revealed {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    row-gap: var(--sp-xs);
-  }
-
-  :host([data-mode='QUIZ_ROUND']) .truth-option.is-revealed .truth-outcome {
-    grid-column: 2;
-    justify-self: start;
   }
 
   .engage-flag-frame {

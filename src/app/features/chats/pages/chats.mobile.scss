@@ -32,6 +32,7 @@
 }
 @media (width <= 359px) {
   .thread-header {
+    min-block-size: 56px;
     padding-inline: var(--sp-xxs);
     gap: var(--sp-xxs);
   }
@@ -41,7 +42,7 @@
   }
   .history,
   .composer {
-    padding-inline: var(--sp-s);
+    padding-inline: var(--sp-xs);
   }
 }
 @container chat-workspace (width < 800px) and (height < 420px) {

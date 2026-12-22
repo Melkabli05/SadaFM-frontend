@@ -100,7 +100,6 @@
                 class="row"
                 data-swipe-reveal-trigger
                 [class.unread-row]="row.unreadCount > 0"
-                [class.request-row]="row.incomingRequest"
                 [routerLink]="['/chats', row.id]"
                 [queryParams]="{ view: view() === 'all' ? null : view() }"
                 [attr.aria-current]="id() === row.id ? 'page' : null"
@@ -114,7 +113,7 @@
                 />
                 <span class="summary">
                   <span class="inbox-row-line">
-                    <strong>{{ name }}</strong>
+                    <strong [title]="name">{{ name }}</strong>
                     @if (pinned) {
                       <mat-icon class="inbox-pin-icon" aria-label="Pinned chat">push_pin</mat-icon>
                     }
@@ -123,9 +122,18 @@
                     }}</time>
                   </span>
                   <span class="inbox-row-line">
-                    <span class="inbox-preview"
+                    <span class="inbox-preview" [title]="row.lastMessagePreview ?? null"
                       ><bdi>{{ row.lastMessagePreview ?? 'No messages yet' }}</bdi></span
                     >
+                    @if (row.incomingRequest) {
+                      <mat-icon
+                        class="request-icon"
+                        role="img"
+                        aria-hidden="false"
+                        aria-label="Message request"
+                        >person_add</mat-icon
+                      >
+                    }
                     @if (row.muted) {
                       <mat-icon class="inbox-muted" aria-label="Muted">notifications_off</mat-icon>
                     }
@@ -211,11 +219,30 @@
           [src]="profile?.avatarUrl"
           [name]="profile?.displayName ?? 'Conversation'"
         />
-        <h2 class="thread-title">
-          {{
-            profile?.displayName ?? (thread?.incomingRequest ? 'Message request' : 'Conversation')
-          }}
-        </h2>
+        <div class="thread-identity">
+          <h2
+            class="thread-title"
+            [title]="
+              profile?.displayName ?? (thread?.incomingRequest ? 'Message request' : 'Conversation')
+            "
+          >
+            {{
+              profile?.displayName ?? (thread?.incomingRequest ? 'Message request' : 'Conversation')
+            }}
+          </h2>
+          @if (thread?.muted) {
+            <span class="thread-subtitle">
+              <mat-icon class="thread-subtitle-icon" aria-hidden="true">notifications_off</mat-icon>
+              Muted
+            </span>
+          } @else if (thread?.incomingRequest) {
+            <span class="thread-subtitle">Message request</span>
+          } @else if (thread?.archived) {
+            <span class="thread-subtitle">Archived</span>
+          } @else if (profile?.username; as handle) {
+            <span class="thread-subtitle" dir="ltr">@{{ handle }}</span>
+          }
+        </div>
         @if (thread) {
           @if (thread.state === 'ACTIVE' && app.activeRoomId(); as roomId) {
             <app-chat-room-invite
@@ -270,7 +297,10 @@
 
       @if (thread?.incomingRequest) {
         <div class="notice" role="region" aria-label="Message request">
-          <p>Accept to reply, react, and send voice notes.</p>
+          <p class="request-hint">
+            <mat-icon class="request-icon" aria-hidden="true">person_add</mat-icon>
+            Accept to reply, react, and send voice notes.
+          </p>
           <app-button variant="primary" [disabled]="dm.handlingRequest()" (clicked)="decide(true)"
             >Accept</app-button
           >
@@ -355,6 +385,9 @@
                       [class.gif-bubble]="message.kind === 'GIF' && !message.deleted"
                       [class.invitation-bubble]="message.kind === 'ROOM_INVITE' && !message.deleted"
                     >
+                      <span class="sr-only"
+                        >{{ mine ? 'You' : (profile?.displayName ?? 'They') }} said:</span
+                      >
                       @if (message.deleted) {
                         <span class="message-text">Message deleted</span>
                       } @else {
@@ -365,7 +398,9 @@
                             <button
                               type="button"
                               class="quote-preview"
-                              [attr.aria-label]="'Jump to original: ' + (quote.snippet || 'Message')"
+                              [attr.aria-label]="
+                                'Jump to original: ' + (quote.snippet || 'Message')
+                              "
                               (click)="jump(quote.messageId)"
                             >
                               <span class="quote-line">
@@ -461,20 +496,25 @@
                 </div>
                 @if (!message.deleted && message.reactions.length) {
                   <div class="message-reactions">
-                    @for (reaction of message.reactions; track reaction.userId) {
+                    @for (reaction of aggregatedReactions(message); track reaction.emoji) {
                       <button
                         type="button"
                         class="reaction-chip"
                         animate.enter="dm-reaction-enter"
                         [attr.aria-busy]="dm.pendingReactionIds().has(message.id) ? 'true' : null"
-                        [attr.aria-label]="emojiLabels[reaction.emoji]"
-                        [attr.aria-pressed]="reaction.userId === dm.currentUserId()"
+                        [attr.aria-label]="reaction.label"
+                        [attr.aria-pressed]="reaction.mine"
                         [disabled]="
                           !dm.canReactInActiveThread() || dm.pendingReactionIds().has(message.id)
                         "
                         (click)="react(message.id, reaction.emoji)"
                       >
-                        <span>{{ reaction.emoji }}</span>
+                        <span aria-hidden="true"
+                          >{{ reaction.emoji }}
+                          @if (reaction.count > 1) {
+                            <span class="reaction-chip-count">{{ reaction.count }}</span>
+                          }
+                        </span>
                       </button>
                     }
                   </div>
@@ -523,7 +563,7 @@
         <p class="notice" role="alert">{{ reason }}</p>
       }
       @if (canSend()) {
-        <div class="composer dm-composer">
+        <div class="composer dm-composer" [class.is-coaching]="teaching()">
           @if (dm.recordingState() !== 'idle' || dm.pendingVoiceNote()) {
             <app-chat-voice-dock
               [conversationId]="conversationId"
@@ -533,9 +573,9 @@
               [draft]="dm.pendingVoiceNote()"
               [uploading]="dm.uploadingVoice()"
               [loadRecording]="dm.loadVoiceRecording"
-              (cancel)="dm.cancelVoiceRecording()"
+              (cancelRecording)="dm.cancelVoiceRecording()"
               (discard)="dm.discardPendingVoice()"
-              (stop)="dm.stopVoiceRecording()"
+              (stopRecording)="dm.stopVoiceRecording()"
               (send)="showResult(dm.sendPendingVoice())"
             />
           } @else {
@@ -546,6 +586,7 @@
             <app-message-composer
               #messageComposer
               appearance="tonal"
+              [docked]="true"
               voiceMode="external"
               [voiceEnabled]="!dm.voiceNoteLocked() && !edit && !correction"
               (voiceRequested)="dm.startVoiceRecording()"

@@ -1,7 +1,9 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { vi } from 'vitest';
@@ -28,6 +30,7 @@ describe('RoomsPage', () => {
         provideNoopAuthForTests(),
         provideRouter([{ path: 'rooms', component: RoomsPage }]),
         RoomsFacade,
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: ToastNotifier, useValue: toastSpy },
       ],
     }).compileComponents();
@@ -41,6 +44,24 @@ describe('RoomsPage', () => {
     expect(fixture.nativeElement.querySelector('app-language-chips')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('#live-h')?.textContent).toContain('Happening now');
     expect(fixture.nativeElement.querySelector('.rooms-recap-banner')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.profile-welcome')).toBeNull();
+  });
+
+  it('shows the one-time profile welcome and focuses the directory from its action', async () => {
+    const harness = await RouterTestingHarness.create();
+    await TestBed.inject(Router).navigateByUrl('/rooms', { info: 'profile-created' });
+    harness.detectChanges();
+
+    const root = harness.routeNativeElement!;
+    const welcome = root.querySelector<HTMLElement>('.profile-welcome')!;
+    expect(welcome.textContent).toContain('Ready to practise');
+    const directory = root.querySelector<HTMLElement>('.rooms-directory')!;
+    const focus = vi.spyOn(directory, 'focus');
+
+    welcome.querySelector<HTMLButtonElement>('button')!.click();
+    harness.detectChanges();
+    expect(root.querySelector('.profile-welcome')).toBeNull();
+    expect(focus).toHaveBeenCalledOnce();
   });
 
   it('hydrates language filter from URL query param and delegates filtering to RoomsStore', async () => {
@@ -85,6 +106,41 @@ describe('RoomsPage', () => {
     expect(store.targetLanguage()).toBe('all');
   });
 
+  it.each([true, false])(
+    'opens language browsing on the correct surface (mobile: %s) and applies a selection',
+    async (mobile) => {
+      vi.spyOn(TestBed.inject(BreakpointObserver), 'isMatched').mockReturnValue(mobile);
+      const harness = await RouterTestingHarness.create();
+      const page = await harness.navigateByUrl('/rooms?lang=ja', RoomsPage);
+      harness.detectChanges();
+
+      const trigger = harness.routeNativeElement?.querySelector<HTMLButtonElement>(
+        'button[aria-label="Languages: browse languages"]',
+      );
+      expect(trigger).toBeTruthy();
+      trigger?.focus();
+      trigger?.click();
+      TestBed.tick();
+
+      expect(document.querySelector(
+        mobile ? '.sada-picker-dialog' : '.sada-searchable-picker-sheet',
+      )).toBeNull();
+      const surface = document.querySelector(
+        mobile ? '.sada-searchable-picker-sheet' : '.sada-picker-dialog',
+      );
+      expect(surface?.querySelector('#pickerDialogTitle')?.textContent).toContain('Browse languages');
+      expect(surface?.querySelector('[data-picker-value="ja"]')?.getAttribute('aria-selected'))
+        .toBe('true');
+      const french = surface?.querySelector<HTMLButtonElement>('[data-picker-value="fr"]');
+      expect(french).toBeTruthy();
+      french?.click();
+
+      await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/rooms?lang=fr'));
+      expect(page.facade.targetLanguage()).toBe('fr');
+      expect(document.activeElement).toBe(trigger);
+    },
+  );
+
   it('surfaces factual room recommendations from learning languages and followed hosts', async () => {
     const identity = TestBed.inject(IdentityStore);
     identity.setProfile({
@@ -108,6 +164,7 @@ describe('RoomsPage', () => {
           id: 'followed-room',
           title: 'Coffee with Camille',
           hostId: 'followed-host',
+          host: { id: 'followed-host', displayName: ' Camille ' },
           targetLanguage: 'en',
           nativeLanguage: 'fr',
           maxStageSeats: 6,
@@ -148,12 +205,23 @@ describe('RoomsPage', () => {
       'other-room',
     ]);
     const cards = harness.routeNativeElement?.querySelectorAll('app-room-card');
-    expect(cards?.[0]?.textContent).toContain('Someone you follow');
-    expect(cards?.[1]?.textContent).toContain('Your learning language');
-    expect(cards?.[2]?.querySelector('.room-reason')).toBeNull();
+    expect(cards).toHaveLength(2);
+    expect(cards?.[0]?.textContent).toContain('Your learning language');
+    expect(cards?.[1]?.querySelector('.room-reason')).toBeNull();
+    expect(harness.routeNativeElement?.querySelector('.rooms-live-count')?.textContent).toContain('3 live');
     const banner = harness.routeNativeElement?.querySelector('app-discovery-banner');
     expect(banner?.textContent).toContain('From your connections');
-    expect(banner?.textContent).toContain('Someone you follow is live');
+    expect(banner?.querySelector('h2')?.textContent).toBe('Coffee with Camille');
+    expect(banner?.querySelector('.banner-meta')?.textContent).toContain('Camille · English');
+    expect(banner?.querySelector('.banner-cta')?.getAttribute('aria-label')).toBe('Join room: Coffee with Camille');
+
+    const menu = banner?.querySelector<HTMLButtonElement>('button[aria-label^="Room options"]');
+    expect(menu).toBeTruthy();
+    menu?.click();
+    await vi.waitFor(() => expect(document.querySelector('[role="menu"]')).toBeTruthy());
+    expect(document.querySelector('[role="menu"]')?.textContent).toContain('Pin room');
+    expect(document.querySelector('[role="menu"]')?.textContent).toContain('View host');
+    expect(document.querySelector('[role="menu"]')?.textContent).toContain('Not interested');
     const selected = page.banner()?.state;
     expect(selected?.variant).toBe('social');
     const oldRooms = page.facade.rooms();
@@ -163,7 +231,7 @@ describe('RoomsPage', () => {
         .reverse()
         .map((room) => ({ ...room, participantCount: room.participantCount + 4 })),
     });
-    expect(page.banner()?.state).toEqual(selected);
+    expect(page.banner()?.state).toEqual({ ...selected, liveParticipantCount: (selected?.liveParticipantCount ?? 0) + 4 });
     expect(page.displayedRooms().map(({ id }) => id)).toEqual([
       'followed-room',
       'learning-room',
@@ -178,6 +246,24 @@ describe('RoomsPage', () => {
     ]);
   });
 
+  it('leaves an unverifiable followed room in the filtered directory and shows a daily idea', async () => {
+    TestBed.inject(SocialRelationshipStore).remember('host', { following: true });
+    const harness = await RouterTestingHarness.create();
+    const page = await harness.navigateByUrl('/rooms?lang=fr', RoomsPage);
+    page.facade.applyFeedEvent({ type: 'SNAPSHOT', rooms: [{
+      id: 'room', hostId: 'host', title: 'Café', targetLanguage: 'fr', nativeLanguage: 'en',
+      host: { id: 'other-person', displayName: 'Not the host' },
+      maxStageSeats: 6, speakers: ['host'], participantCount: 1, handRaiseCount: 0,
+    }] });
+    harness.detectChanges();
+
+    const root = harness.routeNativeElement!;
+    expect(page.shownBanner()?.room).toBeNull();
+    expect(root.querySelector('.banner-cta')?.textContent).toContain('Start a room');
+    expect(root.querySelector('app-room-card')?.textContent).toContain('Café');
+    expect(root.querySelector('.rooms-live-count')?.textContent).toContain('1 live');
+  });
+
   it('reacts to room openings, closings and follow changes without replacing an eligible live card', async () => {
     TestBed.inject(IdentityStore).setProfile({
       id: 'me', username: 'mina', displayName: 'Mina', nativeLanguage: 'ar',
@@ -188,7 +274,7 @@ describe('RoomsPage', () => {
     relationships.remember('host-a', { following: true });
     relationships.remember('host-z', { following: true });
     const room = (id: string, hostId: string): VoiceRoomDto => ({
-      id, hostId, title: id, targetLanguage: 'fr', nativeLanguage: 'en',
+      id, hostId, title: id, host: { id: hostId, displayName: hostId }, targetLanguage: 'fr', nativeLanguage: 'en',
       maxStageSeats: 6, speakers: [hostId], participantCount: 1, handRaiseCount: 0,
     });
 
@@ -209,7 +295,7 @@ describe('RoomsPage', () => {
       type: 'ROOM_STATS', roomId: 'z', live: { speakers: ['host-z'], participantCount: 5, handRaiseCount: 0 },
     });
     feed.applyFeedEvent({ type: 'ROOM_OPENED', room: room('a', 'host-a') });
-    expect(page.banner()?.state).toEqual(followed);
+    expect(page.banner()?.state).toEqual({ ...followed, liveParticipantCount: 5 });
     expect(page.banner()?.room?.id).toBe('z');
 
     feed.applyFeedEvent({ type: 'ROOM_CLOSED', roomId: 'z' });
@@ -247,12 +333,13 @@ describe('RoomsPage', () => {
     button.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
     page.facade.applyFeedEvent({
       type: 'ROOM_OPENED',
-      room: { id: 'r1', hostId: 'host', title: 'French practice', targetLanguage: 'fr', nativeLanguage: 'ar',
+      room: { id: 'r1', hostId: 'host', title: 'French practice', host: { id: 'host', displayName: 'Mina' }, targetLanguage: 'fr', nativeLanguage: 'ar',
         maxStageSeats: 6, speakers: ['host'], participantCount: 1, handRaiseCount: 0 },
     });
     harness.detectChanges();
     expect(page.banner()?.state.variant).toBe('social');
     expect(page.shownBanner()?.state).toEqual(daily);
+    expect(root.querySelectorAll('app-room-card')).toHaveLength(1);
 
     button.click();
     expect(setup).toHaveBeenCalledExactlyOnceWith(daily?.topic, 'fr', expect.anything());
@@ -260,6 +347,52 @@ describe('RoomsPage', () => {
     button.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     harness.detectChanges();
     expect(page.shownBanner()?.state.variant).toBe('social');
+    expect(root.querySelectorAll('app-room-card')).toHaveLength(0);
+    expect(root.querySelector('#roomsEmptyHint')).toBeNull();
+    expect(root.querySelector('.rooms-live-count')?.textContent).toContain('1 live');
+  });
+
+  it('keeps the banner mounted and updates its starter while a new language feed loads', async () => {
+    const harness = await RouterTestingHarness.create();
+    const page = await harness.navigateByUrl('/rooms?lang=fr', RoomsPage);
+    const root = harness.routeNativeElement!;
+    const banner = root.querySelector('app-discovery-banner');
+    expect(banner).not.toBeNull();
+    expect(page.shownBanner()?.state.language).toBe('fr');
+
+    page.facade.applyFeedEvent({ type: 'SNAPSHOT', rooms: [] });
+    harness.detectChanges();
+    page.bannerFocused.set(true);
+    page.onFilterChange('en');
+    harness.detectChanges();
+
+    expect(page.roomAvailabilityUnknown()).toBe(true);
+    expect(root.querySelector('app-discovery-banner')).toBe(banner);
+    expect(page.shownBanner()?.state.language).toBe('en');
+    expect(page.shownBanner()?.state.ctaLabel).toBe('Start a room');
+
+    page.facade.applyFeedEvent({ type: 'SNAPSHOT', rooms: [] });
+    harness.detectChanges();
+    expect(root.querySelector('app-discovery-banner')).toBe(banner);
+    expect(root.querySelector('#roomsEmptyHint')?.textContent).toContain('No English rooms');
+  });
+
+  it('refreshes the daily idea in place while the banner has focus', async () => {
+    const harness = await RouterTestingHarness.create();
+    const page = await harness.navigateByUrl('/rooms?lang=en', RoomsPage);
+    page.facade.applyFeedEvent({ type: 'SNAPSHOT', rooms: [] });
+    harness.detectChanges();
+
+    const topic = page.shownBanner()?.state.topic;
+    const refresh = Array.from(harness.routeNativeElement!.querySelectorAll('button'))
+      .find((button) => button.getAttribute('aria-label') === 'Another idea: show another room idea')!;
+    refresh.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    refresh.click();
+    harness.detectChanges();
+
+    expect(page.shownBanner()?.state.topic).not.toBe(topic);
+    expect(page.shownBanner()?.state.language).toBe('en');
+    expect(refresh.isConnected).toBe(true);
   });
 
   it('uses curated content from the existing own-profile response when the date matches', async () => {

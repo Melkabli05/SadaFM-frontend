@@ -144,7 +144,7 @@ import { describeAvailability } from '../../utils/profile-availability.utils';
       color: inherit;
     }
     .availability-details summary {
-      min-block-size: 2.75rem;
+      min-block-size: var(--touch-min);
       display: flex;
       align-items: center;
       cursor: pointer;

@@ -7,6 +7,10 @@
   min-width: 0;
 }
 
+.composer-accessories {
+  display: contents;
+}
+
 .composer-mode-enter {
   animation: composer-mode-enter var(--motion-effects) var(--motion-standard-easing) both;
 }
@@ -48,13 +52,16 @@
 }
 
 .is-tonal .composer-field {
-  border-radius: var(--r-l-max, var(--r-xl));
+  border-radius: 26px;
   background: var(--mat-sys-surface-container);
-  transition: background-color var(--motion-effects) var(--motion-standard-easing);
+  transition:
+    background-color var(--motion-effects) var(--motion-standard-easing),
+    box-shadow var(--motion-effects) var(--motion-standard-easing);
 }
 
 .is-tonal .composer-field:focus-within {
   background: var(--mat-sys-surface-container-high);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mat-sys-outline-variant) 80%, transparent);
 }
 
 .is-tonal .composer-field:has(textarea:focus-visible) {
@@ -82,7 +89,8 @@
   background: transparent;
   color: var(--mat-sys-on-surface);
   font: inherit;
-  font-size: 1rem;
+  /* 16px floor stops iOS Safari zooming on focus. */
+  font-size: max(1rem, 16px);
   line-height: 1.375;
 }
 
@@ -139,7 +147,10 @@
 .send-btn {
   @include mat.fab-overrides(
     (
-      small-container-shape: var(--message-composer-send-shape, var(--r-m)),
+      small-container-shape: var(
+        --composer-dock-action-shape,
+        var(--message-composer-send-shape, var(--r-m))
+      ),
       small-state-layer-color: var(--on-primary-btn),
       small-disabled-state-container-color: var(
           --message-composer-disabled-send-bg,
@@ -164,7 +175,12 @@
   transition:
     border-radius var(--motion-standard) var(--motion-standard-easing),
     background-color var(--motion-effects) var(--motion-standard-easing),
-    color var(--motion-effects) var(--motion-standard-easing);
+    color var(--motion-effects) var(--motion-standard-easing),
+    scale var(--motion-fast) var(--motion-standard-easing);
+}
+
+.is-tonal .send-btn:active:not(:disabled) {
+  scale: 0.92;
 }
 
 .is-tonal .send-btn:not(:disabled),
@@ -194,11 +210,12 @@
   align-items: center;
   gap: var(--sp-s);
   min-inline-size: 0;
+  padding-block: var(--sp-xxs);
   padding-inline: var(--sp-m) var(--sp-xs);
-  border-radius: var(--r-m);
+  border-radius: var(--r-l);
   background: var(--mat-sys-surface-container);
   color: var(--mat-sys-on-surface-variant);
-  font-size: 0.8125rem;
+  font-size: var(--type-size-metadata);
   line-height: 1.3;
   animation: composer-context-enter var(--motion-spatial) var(--motion-standard-easing);
 }
@@ -266,7 +283,7 @@
 
 @media (min-width: 48rem) and (hover: hover) and (pointer: fine) {
   .composer textarea {
-    font-size: 0.9375rem;
+    font-size: var(--type-size-conversation);
   }
 }
 
@@ -279,7 +296,7 @@
 
 .composer-char-count.is-over {
   color: var(--mat-sys-error);
-  font-weight: 600;
+  font-weight: var(--type-weight-semibold);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -310,6 +327,14 @@
   padding-inline-end: 0;
 }
 
+.gif-preview.is-docked-preview {
+  padding: var(--composer-dock-inset, var(--sp-xxs));
+  border-radius: var(--r-xl);
+  background: var(--composer-dock-surface, var(--mat-sys-primary-container));
+  background-image: var(--composer-dock-wash, none);
+  color: var(--composer-dock-ink, var(--mat-sys-on-primary-container));
+}
+
 .composer-voice--tonal {
   --voice-recorder-inline-end: 0px;
 }
@@ -324,4 +349,105 @@
   block-size: var(--touch-min);
   border-radius: var(--r-m);
   object-fit: contain;
+}
+
+.composer.is-docked {
+  --message-composer-send-shape: var(--r-m);
+  gap: var(--composer-dock-spacing, var(--sp-xxs));
+  align-items: center;
+  padding: var(--composer-dock-inset, var(--sp-xxs));
+  border-radius: var(--r-full);
+  background: var(--composer-dock-surface, var(--mat-sys-primary-container));
+  background-image: var(--composer-dock-wash, none);
+  color: var(--composer-dock-ink, var(--mat-sys-on-primary-container));
+}
+
+/* One quiet inset, not a third button. Keep the same editable area on focus. */
+.composer.is-docked .composer-field {
+  align-items: center;
+  border-radius: var(--r-l-max);
+  background: var(--mat-sys-surface-container-lowest);
+}
+
+.composer.is-docked .composer-field:focus-within {
+  background: var(--mat-sys-surface);
+}
+
+@media (max-width: 30rem) {
+  .composer.is-docked.has-dock-tools-below {
+    align-items: flex-end;
+    border-radius: var(--r-xl);
+  }
+
+  .composer.is-docked.has-dock-tools-below .composer-field {
+    flex-direction: column;
+    align-items: stretch;
+    border-radius: var(--r-l-inc);
+  }
+
+  .composer.is-docked.has-dock-tools-below textarea {
+    flex: none;
+  }
+
+  .composer.is-docked.has-dock-tools-below .composer-accessories {
+    display: flex;
+    justify-content: flex-end;
+  }
+}
+
+.composer.is-docked .send-btn {
+  transition:
+    border-radius var(--motion-fast-spatial),
+    background-color var(--motion-fast-effects),
+    color var(--motion-fast-effects);
+}
+
+.composer.is-docked .send-btn:not(:disabled, [aria-busy='true'], .is-record) mat-icon {
+  animation: dock-send-icon var(--composer-dock-icon-enter, 0ms linear) both;
+}
+
+.composer.is-docked .send-btn:not(:disabled) {
+  background: var(--composer-dock-action-surface, var(--mat-sys-primary));
+  color: var(--composer-dock-action-ink, var(--mat-sys-on-primary));
+  animation: dock-send-ready var(--motion-fast-effects) both;
+}
+
+.composer.is-docked .send-btn:active:not(:disabled) {
+  --message-composer-send-shape: var(--r-s);
+}
+
+@keyframes dock-send-icon {
+  from {
+    scale: 0.84;
+  }
+}
+
+@keyframes dock-send-ready {
+  from {
+    opacity: 0.6;
+    border-radius: var(--r-full);
+  }
+}
+
+.composer.is-docked textarea {
+  max-block-size: calc(3lh + 1.5rem);
+}
+
+.composer.is-docked textarea:placeholder-shown {
+  max-block-size: var(--touch-min);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (forced-colors: active) {
+  .composer.is-docked {
+    border: 1px solid ButtonText;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .composer.is-docked .send-btn:not(:disabled) {
+    animation: none;
+  }
 }

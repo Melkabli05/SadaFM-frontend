@@ -25,7 +25,7 @@
     [attr.aria-expanded]="!collapsed()"
     [attr.aria-label]="collapseText"
     [matTooltip]="collapseText"
-    matTooltipPosition="right"
+    [matTooltipPosition]="tooltipPosition()"
     (click)="toggleCollapse.emit()"
   >
     <mat-icon>chevron_left</mat-icon>
@@ -38,6 +38,7 @@
     class="nav-pill-item"
     [disableRipple]="true"
     data-view="rooms"
+    aria-label="Rooms"
     routerLink="/rooms"
     routerLinkActive="route-active"
     #roomsRla="routerLinkActive"
@@ -45,7 +46,7 @@
     [activated]="!notificationsOpen() && roomsRla.isActive"
     ariaCurrentWhenActive="page"
     matTooltip="Rooms"
-    matTooltipPosition="right"
+    [matTooltipPosition]="tooltipPosition()"
     [matTooltipDisabled]="!collapsed()"
     (click)="closeNotifications.emit()"
   >
@@ -58,6 +59,7 @@
     class="nav-pill-item"
     [disableRipple]="true"
     data-view="people"
+    aria-label="People"
     routerLink="/people"
     routerLinkActive="route-active"
     #peopleRla="routerLinkActive"
@@ -65,7 +67,7 @@
     [activated]="!notificationsOpen() && peopleRla.isActive"
     ariaCurrentWhenActive="page"
     matTooltip="People"
-    matTooltipPosition="right"
+    [matTooltipPosition]="tooltipPosition()"
     [matTooltipDisabled]="!collapsed()"
     (click)="closeNotifications.emit()"
   >
@@ -87,7 +89,7 @@
       [activated]="!notificationsOpen() && chatsRla.isActive"
       ariaCurrentWhenActive="page"
       matTooltip="Chats"
-      matTooltipPosition="right"
+      [matTooltipPosition]="tooltipPosition()"
       [matTooltipDisabled]="!collapsed()"
       (click)="closeNotifications.emit()"
     >
@@ -122,7 +124,7 @@
         : 'Alerts'
     "
     matTooltip="Alerts"
-    matTooltipPosition="right"
+    [matTooltipPosition]="tooltipPosition()"
     [matTooltipDisabled]="!collapsed()"
     (click)="toggleNotifications.emit()"
   >
@@ -148,13 +150,13 @@
     <h2 id="golive-h">Go live</h2>
     <p>Open a room and start talking.</p>
     <app-button
-      variant="tonal"
+      variant="primary"
       buttonClass="btn-lg-pill golive-cta"
       icon="add"
       ariaLabel="Start a room"
       tooltip="Start a room"
       [tooltipDisabled]="!collapsed()"
-      tooltipPosition="right"
+      [tooltipPosition]="tooltipPosition()"
       (clicked)="closeNotifications.emit(); startRoom.emit()"
     >
       <span class="golive-cta-label">Start a room</span>
@@ -164,12 +166,11 @@
 
 <button
   class="account theme-account-btn"
-  [class.active]="colorScheme() === 'dark'"
   matRipple
   type="button"
   [attr.aria-label]="themeLabel()"
   [matTooltip]="themeLabel()"
-  matTooltipPosition="right"
+  [matTooltipPosition]="tooltipPosition()"
   [matTooltipDisabled]="!collapsed()"
   (click)="toggleTheme.emit()"
 >
@@ -190,7 +191,7 @@
   ariaCurrentWhenActive="page"
   [attr.aria-label]="'Profile — ' + name"
   [matTooltip]="'Profile'"
-  matTooltipPosition="right"
+  [matTooltipPosition]="tooltipPosition()"
   [matTooltipDisabled]="!collapsed()"
   (click)="closeNotifications.emit()"
 >

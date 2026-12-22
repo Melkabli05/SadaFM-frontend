@@ -5,8 +5,7 @@
 }
 
 :host:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: var(--sp-xxs);
+  box-shadow: 0 0 0 2px var(--focus-ring);
   border-radius: var(--r-xs);
 }
 
@@ -29,10 +28,12 @@
   border-radius: var(--r-m) var(--r-xs);
   color: var(--on-social-container);
   background: var(--social-container);
+  background-image: var(--brand-wash-coral);
 
   :host([data-state='available']) & {
     color: var(--on-spoken-container);
     background: var(--spoken-container);
+    background-image: var(--brand-wash-ocean);
   }
 
   :host([data-state='unavailable']) & {

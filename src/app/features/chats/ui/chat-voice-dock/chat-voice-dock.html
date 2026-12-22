@@ -1,5 +1,6 @@
 <div
   class="dock"
+  [class.is-recording]="state() === 'recording'"
   role="group"
   [attr.aria-label]="draft() ? 'Voice note preview' : 'Voice recording controls'"
 >
@@ -32,7 +33,9 @@
           <span class="label" role="status">Preparing preview…</span>
         }
         @default {
-          <span class="sr-only" role="status">Recording voice note</span>
+          <span class="recording-label" role="status"
+            >Recording<span class="sr-only"> voice note</span></span
+          >
           <span class="capture-indicator" aria-hidden="true"></span>
           <div class="wave" aria-hidden="true">
             @for (level of bars(); track $index) {
