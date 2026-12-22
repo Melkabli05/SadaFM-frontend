@@ -114,6 +114,16 @@
             (resumeAudio)="facade.resumeAudioRecovery()"
           />
         }
+        @if (showStageInviteShortcut()) {
+          <app-button
+            variant="tonal"
+            icon="mic"
+            ariaHasPopup="dialog"
+            buttonId="reviewStageInviteBtn"
+            (clicked)="reviewStageInvite()"
+            >Stage invite</app-button
+          >
+        }
       </div>
 
       <div class="room-top-col">

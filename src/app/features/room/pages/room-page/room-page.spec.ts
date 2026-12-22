@@ -582,7 +582,8 @@ describe('RoomPage', () => {
       granted: false,
       message: 'Microphone access is blocked. Allow microphone permission and try again.',
     };
-    const micRequester = vi.fn(async () => micResult);
+    let micInFlight: Promise<MicPermissionResult> | undefined;
+    const micRequester = vi.fn(async () => micInFlight ?? micResult);
 
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
@@ -667,9 +668,44 @@ describe('RoomPage', () => {
     expect(inviteDialogRef?._containerInstance._config.width).toBe('440px');
     expect(inviteDialogRef?._containerInstance._config.maxWidth).toBe('calc(100vw - 24px)');
     expect(inviteDialogRef?._containerInstance._config.position).toBeUndefined();
-    expect(document.querySelector('#stageInviteTitle')?.textContent).toContain(
-      'Stage invitation',
-    );
+    expect(document.querySelector('#stageInviteTitle')?.textContent).toContain('Stage invitation');
+
+    // Closing the overlay is not a response. A pending invite can be reviewed again.
+    inviteDialogRef?.close();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(dialog.openDialogs).toHaveLength(0);
+      expect(fixture.componentInstance.showStageInviteShortcut()).toBe(true);
+    });
+    expect(fixture.componentInstance.facade.hasPendingStageInvite()).toBe(true);
+    const reviewInvite = (fixture.nativeElement as HTMLElement).querySelector(
+      '#reviewStageInviteBtn',
+    ) as HTMLButtonElement;
+    expect(reviewInvite.textContent?.trim()).toContain('Stage invite');
+    reviewInvite.click();
+    await vi.waitFor(() => {
+      expect(dialog.openDialogs).toHaveLength(1);
+      expect(document.querySelector('#acceptStageInviteBtn')).not.toBeNull();
+    });
+
+    // A late permission result from a dismissed dialog must not join the stage.
+    let resolveMic!: (result: MicPermissionResult) => void;
+    micInFlight = new Promise((resolve) => {
+      resolveMic = resolve;
+    });
+    (document.querySelector('#acceptStageInviteBtn') as HTMLButtonElement).click();
+    expect(micRequester).toHaveBeenCalledOnce();
+    dialog.openDialogs[0]?.close();
+    await vi.waitFor(() => expect(dialog.openDialogs).toHaveLength(0));
+    reviewInvite.click();
+    await vi.waitFor(() => {
+      expect(dialog.openDialogs).toHaveLength(1);
+      expect(document.querySelector('#acceptStageInviteBtn')).not.toBeNull();
+    });
+    resolveMic({ granted: true });
+    micInFlight = undefined;
+    await fixture.whenStable();
+    http.expectNone({ method: 'POST', url: base + '/stage/invite/accept' });
 
     // 1. Mic permission denied -> keeps dialog open with alert, does NOT hit accept endpoint
     const acceptBtn = document.querySelector('#acceptStageInviteBtn') as HTMLButtonElement;
@@ -719,7 +755,7 @@ describe('RoomPage', () => {
     http.verify();
   });
 
-  it('auto-closes the stage invite dialog without calling decline when host accepts raised hand or cancels invite, and declines on backdrop close', async () => {
+  it('settles a stage invite without declining and sends a decline only when requested', async () => {
     let listener!: LiveKitListener;
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
@@ -826,7 +862,7 @@ describe('RoomPage', () => {
     http.expectNone({ method: 'POST', url: base + '/stage/invite/decline' });
     expect(toastSpy.show).toHaveBeenCalledWith("Hand accepted — you're on stage.");
 
-    // Move back to audience and receive a fresh invite -> dismiss via backdrop (undefined result) calls decline
+    // Move back to audience and receive a fresh invite.
     listener.onRoomEvent({
       type: 'STAGE_UPDATED',
       stage: { speakers: ['host'], handRaiseQueue: [], pendingInvites: [] },
@@ -841,8 +877,18 @@ describe('RoomPage', () => {
     fixture.detectChanges();
     expect(dialog.openDialogs.length).toBe(1);
 
-    // Simulate Escape / backdrop dismiss closing with undefined
+    // Escape / backdrop dismissal leaves the invitation pending.
     dialog.openDialogs[0]?.close(undefined);
+    await vi.waitFor(() => expect(dialog.openDialogs.length).toBe(0));
+    http.expectNone({ method: 'POST', url: base + '/stage/invite/decline' });
+    expect(fixture.componentInstance.facade.hasPendingStageInvite()).toBe(true);
+    fixture.componentInstance.reviewStageInvite();
+    const declineButton = await vi.waitFor(() => {
+      const button = document.querySelector<HTMLButtonElement>('#declineStageInviteBtn');
+      expect(button).not.toBeNull();
+      return button!;
+    });
+    declineButton.click();
     const declineReq = await vi.waitFor(() =>
       http.expectOne({ method: 'POST', url: base + '/stage/invite/decline' }),
     );

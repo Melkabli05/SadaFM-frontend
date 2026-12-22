@@ -25,6 +25,7 @@ import { map } from 'rxjs';
 import type { UserSummaryResponse } from '../../../../core/auth/auth.models';
 import { BackendReaction } from '../../../../shared/models/voice-room.model';
 import { PEOPLE_PICKER_SHEET } from '../../../../shared/utils/people-picker-sheet';
+import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import { KEYBOARD_OFFSET_THRESHOLD_PX } from '../../constants/room.constants';
 import {
@@ -62,6 +63,7 @@ import {
     MatIconModule,
     NgTemplateOutlet,
     AudioRecoveryBanner,
+    AppButton,
     RoomToolbar,
     RoomStage,
     RoomAudience,
@@ -83,6 +85,14 @@ export class RoomPage {
   private readonly inviteSuggestions = inject(RoomInviteSuggestions);
   private readonly dialogs = inject(RoomDialogController);
   private readonly stageInviteDialogs = inject(StageInviteDialogController);
+  readonly showStageInviteShortcut = computed(() => {
+    const invite = this.facade.activeSelfInvite();
+    return (
+      !!invite &&
+      invite.roomId === this.id() &&
+      this.stageInviteDialogs.dismissedInviteId() === invite.inviteId
+    );
+  });
   private readonly dialog = inject(MatDialog);
   private readonly bottomSheet = inject(MatBottomSheet);
   private inviteSheet?: MatBottomSheetRef<RoomInviteDialog>;
@@ -239,6 +249,11 @@ export class RoomPage {
   openEditRoomDialog(): void {
     const roomId = this.id();
     this.dialogs.openEditRoom(roomId, () => this.isStillInRoom(roomId));
+  }
+
+  reviewStageInvite(): void {
+    if (!this.showStageInviteShortcut()) return;
+    this.stageInviteDialogs.sync(this.facade.activeSelfInvite(), () => this.id(), true);
   }
 
   openRoomInviteDialog(): void {

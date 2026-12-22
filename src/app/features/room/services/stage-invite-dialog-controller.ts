@@ -1,6 +1,5 @@
-import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { DestroyRef, inject, Service, signal } from '@angular/core';
-import { MatDialog, type MatDialogRef } from '@angular/material/dialog';
+import { MatDialog, MatDialogState, type MatDialogRef } from '@angular/material/dialog';
 import type { ActiveStageInvite } from '../models/stage-request.model';
 import { RoomFacade } from '../store/room.facade';
 import { STAGE_MIC_PERMISSION_REQUESTER } from '../tokens/stage-mic-permission.token';
@@ -12,13 +11,12 @@ import {
 
 /**
  * Coordinates the stage-invite Material dialog lifecycle, microphone permission pre-check,
- * live announcements, and stale-invite settlement for an active {@link RoomPage}.
+ * dismissal, and stale-invite settlement for an active {@link RoomPage}.
  */
 @Service({ autoProvided: false })
 export class StageInviteDialogController {
   private readonly facade = inject(RoomFacade);
   private readonly dialog = inject(MatDialog);
-  private readonly liveAnnouncer = inject(LiveAnnouncer);
   private readonly requestMicPermission = inject(STAGE_MIC_PERMISSION_REQUESTER);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -29,26 +27,26 @@ export class StageInviteDialogController {
   private readonly actionError = signal<string | null>(null);
   private readonly checkingMic = signal(false);
 
+  private readonly dismissed = signal<string | null>(null);
+  readonly dismissedInviteId = this.dismissed.asReadonly();
+
   constructor() {
     this.destroyRef.onDestroy(() => {
       this.close('destroyed');
     });
   }
 
-  sync(invite: ActiveStageInvite | null, currentRoomId: () => string): void {
+  sync(invite: ActiveStageInvite | null, currentRoomId: () => string, reopen = false): void {
     if (!invite) {
-      if (this.activeDialogRef) {
-        this.close('settled');
-        void this.liveAnnouncer.announce('Stage invite closed.', 'polite');
-      }
+      this.dismissed.set(null);
+      this.close('settled');
       return;
     }
 
-    if (this.activeDialogRef && this.activeInviteId === invite.inviteId) {
-      return;
-    }
-
+    if (this.activeDialogRef && this.activeInviteId === invite.inviteId) return;
+    if (!reopen && this.dismissed() === invite.inviteId) return;
     this.close('replaced');
+    if (Date.parse(invite.expiresAt ?? '') <= Date.now()) return;
     this.micError.set(null);
     this.actionError.set(null);
     this.checkingMic.set(false);
@@ -78,38 +76,36 @@ export class StageInviteDialogController {
         actionError: this.actionError.asReadonly(),
         checkingMic: this.checkingMic.asReadonly(),
         onAccept: () => {
-          void this.handleAccept(roomId, inviteId, currentRoomId);
+          if (this.activeDialogRef === ref) void this.handleAccept(roomId, inviteId, currentRoomId);
         },
         onDecline: () => {
-          this.handleDecline(roomId, inviteId);
+          if (
+            this.activeDialogRef === ref &&
+            this.facade.activeSelfInvite()?.inviteId === inviteId
+          ) {
+            this.handleDecline(roomId, inviteId);
+          }
         },
-        onClose: () => this.close('settled'),
+        onClose: () => {
+          if (this.activeDialogRef === ref) this.close('settled');
+        },
       },
     });
 
     if (!ref) return;
     this.activeDialogRef = ref;
     this.activeInviteId = inviteId;
-    void this.liveAnnouncer.announce(`${invite.inviterLabel} invited you on stage.`, 'polite');
 
     ref.afterClosed().subscribe((reason) => {
-      if (this.activeDialogRef === ref) {
-        this.activeDialogRef = null;
-        this.activeInviteId = null;
-        this.micError.set(null);
-        this.actionError.set(null);
-        this.checkingMic.set(false);
+      if (this.activeDialogRef !== ref) return;
+      if (reason === undefined && this.facade.activeSelfInvite()?.inviteId === inviteId) {
+        this.dismissed.set(inviteId);
       }
-      // Backdrop click or Escape closes with `undefined`: decline on backend so invite isn't left in limbo
-      if (
-        reason === undefined &&
-        !this.destroyRef.destroyed &&
-        currentRoomId() === roomId &&
-        this.facade.activeSelfInvite()?.inviteId === inviteId &&
-        !this.facade.respondingStageInvite()
-      ) {
-        this.facade.declineStageInvite(roomId);
-      }
+      this.activeDialogRef = null;
+      this.activeInviteId = null;
+      this.micError.set(null);
+      this.actionError.set(null);
+      this.checkingMic.set(false);
     });
   }
 
@@ -118,12 +114,14 @@ export class StageInviteDialogController {
     inviteId: string,
     currentRoomId: () => string,
   ): Promise<void> {
-    if (this.checkingMic() || this.facade.respondingStageInvite()) return;
+    const ref = this.activeDialogRef;
+    if (!ref || this.checkingMic() || this.facade.respondingStageInvite()) return;
     this.micError.set(null);
     this.actionError.set(null);
     this.checkingMic.set(true);
 
     const permission = await this.requestMicPermission();
+    if (this.activeDialogRef !== ref || ref.getState() !== MatDialogState.OPEN) return;
     this.checkingMic.set(false);
     const activeInvite = this.facade.activeSelfInvite();
 
@@ -142,7 +140,7 @@ export class StageInviteDialogController {
     }
 
     this.facade.acceptStageInvite(roomId, (res) => {
-      if (this.destroyRef.destroyed || this.activeInviteId !== inviteId) return;
+      if (this.destroyRef.destroyed || this.activeDialogRef !== ref) return;
       if (res.ok) {
         this.close('accepted');
         return;
