@@ -627,3 +627,69 @@
     }
 }
 
+
+.home-about {
+    inline-size: 100%;
+    max-inline-size: 64rem;
+    margin: clamp(2rem, 6svh, 4rem) auto 0;
+    display: grid;
+    gap: 1rem;
+
+    h2 {
+        margin: 0;
+        font-size: clamp(1.5rem, 4vw, 2rem);
+        line-height: 1.2;
+        letter-spacing: -.02em;
+    }
+
+    p {
+        margin: 0;
+        max-inline-size: 44rem;
+        color: var(--mat-sys-on-surface-variant);
+        line-height: 1.65;
+    }
+}
+
+.home-about-steps {
+    margin: .5rem 0 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: .75rem;
+
+    li {
+        display: grid;
+        gap: .25rem;
+        padding: 1rem 1.25rem;
+        border-radius: var(--r-l-max, 1.5rem);
+        background: var(--mat-sys-surface-container-low);
+    }
+
+    span {
+        color: var(--mat-sys-on-surface-variant);
+        line-height: 1.55;
+    }
+
+    @media (min-width: 40rem) {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+.home-about-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem 1.5rem;
+
+    a {
+        display: inline-flex;
+        align-items: center;
+        min-block-size: 48px;
+        color: var(--mat-sys-primary);
+        font-weight: 600;
+        text-decoration: none;
+
+        &:hover {
+            text-decoration: underline;
+        }
+    }
+}

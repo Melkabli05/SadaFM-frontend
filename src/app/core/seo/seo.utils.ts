@@ -82,6 +82,12 @@ export function buildHomeStructuredData(
         '@id': orgId,
         name: 'SadaFM',
         url: homeUrl,
+        sameAs: [
+          'https://github.com/Melkabli05/SadaFM-frontend',
+          'https://github.com/Melkabli05/SadaFM-flutter',
+          'https://github.com/Melkabli05/SadaFM-user-service',
+          'https://github.com/Melkabli05/SadaFM-live-communication-service',
+        ],
         logo: {
           '@type': 'ImageObject',
           url: `${safeOrigin}/icons/icon-512x512.png`,
