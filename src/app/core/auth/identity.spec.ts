@@ -103,6 +103,33 @@ describe('IdentityStore profile edits', () => {
     http.verify();
   });
 
+  it.each([undefined, null, 'FEMALE', 'MALE'] as const)(
+    'does not repeat onboarding for an existing profile with gender %s',
+    async (gender) => {
+      const identity = TestBed.inject(IdentityStore);
+      const http = TestBed.inject(HttpTestingController);
+      const url = '/api/v1/users/me';
+      await flushResources();
+      http.expectOne((req) => req.method === 'GET' && req.url === url).flush({
+        id: 'person',
+        username: 'person',
+        displayName: 'Person',
+        nativeLanguage: 'en',
+        nativeLanguages: ['en'],
+        learningLanguages: [],
+        createdAt: '2026-01-01T00:00:00Z',
+        ...(gender !== undefined ? { gender } : {}),
+      });
+      await flushResources();
+
+      expect(identity.profileStatus()).toBe('ready');
+      expect(identity.hasProfile()).toBe(true);
+      expect(identity.needsOnboarding()).toBe(false);
+      expect(identity.me()?.gender).toBe(gender);
+      http.verify();
+    },
+  );
+
   it('posts optional onboarding details in the existing profile creation request', async () => {
     const identity = TestBed.inject(IdentityStore);
     const http = TestBed.inject(HttpTestingController);

@@ -17,6 +17,7 @@ import { NotificationStreamService } from '../../features/notifications/data-acc
 import type { DmStreamEvent } from '../../features/dm/models/dm.models';
 import { DmSseBridgeService } from '../../features/dm/data-access/dm-sse-bridge.service';
 import { MainLayout } from './main-layout';
+import { IdentityStore } from '../../core/auth/identity';
 
 @Component({ selector: 'app-test-stub', template: '' })
 class TestStubPage {}
@@ -92,6 +93,34 @@ describe('MainLayout', () => {
     expect(fixture.nativeElement.querySelector('app-inroom-banner')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('app-mobile-tabbar')).toBeTruthy();
     expect(fixture.componentInstance.isPhoneViewport()).toBe(false);
+  });
+
+  it('keeps an existing account without a stored gender in the normal app', async () => {
+    const identity = TestBed.inject(IdentityStore);
+    identity.setProfile({
+      id: 'u-1',
+      displayName: 'Amina',
+      username: 'amina',
+      nativeLanguage: 'ar',
+      nativeLanguages: ['ar'],
+      learningLanguages: [],
+      createdAt: '2026-01-01T00:00:00Z',
+    });
+    const router = TestBed.inject(Router);
+    router.resetConfig([...router.config, { path: 'profile', component: TestStubPage }]);
+
+    const navigate = vi.spyOn(router, 'navigate');
+    const fixture = TestBed.createComponent(MainLayout);
+    await router.navigateByUrl('/rooms');
+    fixture.detectChanges();
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(router.url).toBe('/rooms');
+    expect(navigate).not.toHaveBeenCalledWith(['/profile']);
+    expect(fixture.nativeElement.querySelector('.onboarding-active')).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-sidebar')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('app-mobile-tabbar')).toBeTruthy();
   });
 
   it('places mobile inbox navigation beneath the outlet, retaining only the top player slot in a thread', async () => {

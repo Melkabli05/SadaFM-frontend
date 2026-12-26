@@ -1,5 +1,5 @@
 @let me = store.me();
-@let status = me && !me.gender ? 'gender' : store.profileStatus();
+@let status = store.profileStatus();
 @let stats = store.socialStats() ?? null;
 
 <div class="view view-profile">
@@ -52,16 +52,6 @@
             </app-button>
           </div>
         </mat-card>
-      }
-
-      @case ('gender') {
-        <app-profile-gender-setup
-          [gender]="requiredGender()"
-          [saving]="requiredGenderSaving()"
-          [error]="requiredGenderError()"
-          (genderChange)="selectRequiredGender($event)"
-          (save)="saveRequiredGender()"
-        />
       }
 
       @case ('missing') {

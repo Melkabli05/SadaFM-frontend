@@ -239,9 +239,7 @@ export class IdentityStore {
 
   readonly hasProfile = computed(() => this.profileStatus() === 'ready' && this.me() !== null);
   readonly needsOnboarding = computed(
-    () =>
-      this.isAuthenticated() &&
-      (this.profileStatus() === 'missing' || (this.me() !== null && !this.me()?.gender)),
+    () => this.isAuthenticated() && this.profileStatus() === 'missing',
   );
 
   constructor() {
@@ -561,11 +559,8 @@ export class IdentityStore {
 
     this.savingProfileState.set(true);
     const current = this.me();
-    // Captured before the save: completing onboarding through this central
-    // path (new profile, or an existing profile still missing gender) is
-    // the one profile_completed seam for both createProfile and the
-    // profile-edit save. A plain edit of a complete profile is not a
-    // completion and fires none of these.
+    // Only creation of a missing profile completes onboarding. Edits to
+    // existing profiles, including legacy profiles, do not repeat it.
     const wasOnboarding = this.needsOnboarding();
     let avatarUploadFailed = false;
 
@@ -601,7 +596,7 @@ export class IdentityStore {
             step_name: 'profile_setup',
           });
           this.analytics.sendEvent('profile_completed', {
-            source: current ? 'existing_profile' : 'new_profile',
+            source: 'new_profile',
           });
           this.analytics.sendEvent('tutorial_complete');
         }

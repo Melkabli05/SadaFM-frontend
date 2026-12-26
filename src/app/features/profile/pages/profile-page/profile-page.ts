@@ -4,7 +4,6 @@ import {
   DestroyRef,
   effect,
   inject,
-  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
@@ -13,12 +12,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { concatMap, finalize, from, takeWhile, toArray, type Observable } from 'rxjs';
-import type {
-  ProfileGender,
-  ProfileSaveResult,
-  UpdateProfileRequest,
-} from '../../../../core/auth/auth.models';
-import { IdentityStore } from '../../../../core/auth/identity';
+import type { ProfileSaveResult, UpdateProfileRequest } from '../../../../core/auth/auth.models';
 import { ToastNotifier } from '../../../../core/services/toast-notifier';
 import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { PageHeader } from '../../../../shared/ui/page-header/page-header';
@@ -39,7 +33,6 @@ import { ProfileCountryField } from '../../ui/profile-country-field/profile-coun
 import { ProfileDetailsForm } from '../../ui/profile-details-form/profile-details-form';
 import { ProfileDetailsView } from '../../ui/profile-details-view/profile-details-view';
 import { ProfileHeader } from '../../ui/profile-header/profile-header';
-import { ProfileGenderSetup } from '../../ui/profile-gender-setup/profile-gender-setup';
 import { ProfileIdentityForm } from '../../ui/profile-identity-form/profile-identity-form';
 import { ProfileLanguagesSection } from '../../ui/profile-languages-section/profile-languages-section';
 import { ProfileOnboardingForm } from '../../ui/profile-onboarding-form/profile-onboarding-form';
@@ -78,7 +71,6 @@ function fragmentToSectionId(fragment: string | null): ProfileSectionId | null {
     ProfileCountryField,
     ProfileDetailsForm,
     ProfileDetailsView,
-    ProfileGenderSetup,
     ProfileHeader,
     ProfileIdentityForm,
     ProfileLanguagesSection,
@@ -92,22 +84,7 @@ function fragmentToSectionId(fragment: string | null): ProfileSectionId | null {
 })
 export class ProfilePage implements HasUnsavedProfileChanges {
   readonly store = inject(ProfileStore);
-  private readonly identity = inject(IdentityStore);
   private readonly toast = inject(ToastNotifier, { optional: true });
-  readonly auth0Gender = computed<ProfileGender | null>(() => {
-    const user = this.identity.authUser();
-    if (!user || typeof user !== 'object') return null;
-    const value = Reflect.get(user, 'gender');
-    if (typeof value !== 'string') return null;
-    const normalized = value.trim().toLowerCase();
-    return normalized === 'male' ? 'MALE' : normalized === 'female' ? 'FEMALE' : null;
-  });
-  readonly requiredGender = linkedSignal<ProfileGender | null, ProfileGender | null>({
-    source: () => this.store.me()?.gender ?? this.auth0Gender(),
-    computation: (suggestion, previous) => previous?.value ?? suggestion,
-  });
-  readonly requiredGenderSaving = signal(false);
-  readonly requiredGenderError = signal<string | null>(null);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -571,27 +548,6 @@ export class ProfilePage implements HasUnsavedProfileChanges {
     this.store.createProfile(event.input, event.avatarBlob, (res) =>
       this.handleOnboardingResult(res),
     );
-  }
-
-  saveRequiredGender(): void {
-    const gender = this.requiredGender();
-    if (!gender || this.requiredGenderSaving()) return;
-    this.requiredGenderError.set(null);
-    this.requiredGenderSaving.set(true);
-    this.identity
-      .patchMe({ gender })
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.requiredGenderSaving.set(false)),
-      )
-      .subscribe({
-        error: () => this.requiredGenderError.set("Couldn't save that choice. Try again."),
-      });
-  }
-
-  selectRequiredGender(gender: ProfileGender): void {
-    this.requiredGender.set(gender);
-    this.requiredGenderError.set(null);
   }
 
   clearOnboardingError(field: 'avatar' | 'languages' | 'bio' | 'countryCode'): void {

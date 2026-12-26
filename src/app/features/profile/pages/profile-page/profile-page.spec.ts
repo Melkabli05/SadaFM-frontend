@@ -140,6 +140,37 @@ describe('ProfilePage (profile summary, unified editing & settings routes)', () 
     ).toBeTruthy();
   });
 
+  it.each([undefined, null] as const)(
+    'renders the normal profile and editor when an existing account has gender %s',
+    async (gender) => {
+      const identity = TestBed.inject(IdentityStore);
+      identity.setProfile({
+        id: 'legacy-1',
+        displayName: 'Yuki',
+        username: 'yuki',
+        nativeLanguage: 'ja',
+        nativeLanguages: ['ja'],
+        learningLanguages: [],
+        createdAt: '2026-01-01T00:00:00Z',
+        ...(gender !== undefined ? { gender } : {}),
+      });
+
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/profile');
+      harness.detectChanges();
+      expect(harness.routeNativeElement?.querySelector('#myProfileHeading')).toBeTruthy();
+      expect(harness.routeNativeElement?.querySelector('app-profile-onboarding-form')).toBeNull();
+      expect(harness.routeNativeElement?.textContent).not.toContain(
+        'Finish setting up your profile',
+      );
+
+      await harness.navigateByUrl('/profile/edit');
+      harness.detectChanges();
+      expect(harness.routeNativeElement?.querySelector('#profileEditorForm')).toBeTruthy();
+      expect(identity.me()?.gender).toBe(gender);
+    },
+  );
+
   it('uses a mobile settings index and a focused category detail route', async () => {
     TestBed.overrideProvider(BreakpointObserver, {
       useValue: {
